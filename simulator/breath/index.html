@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Breath version</title>
-<meta name="description" content="Born, Not Made without an arm: the parent body fills a folded newborn under water through a cord, and the cord lets go when the body can float.">
+<meta name="description" content="Born, Not Made without an arm: the parent body fills a folded newborn under water through a cord, and the cord lets go when the body can float. Version 2.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="icon" href="data:,">
 <style>
@@ -13,6 +13,7 @@ a { color: var(--ink); }
 header.top { display: flex; align-items: baseline; gap: 14px; padding: 12px 16px; flex-wrap: wrap; }
 header.top h1 { margin: 0; font: 400 24px/1.1 var(--serif); }
 header.top p { margin: 0; color: var(--muted); font-size: 12px; flex: 1 1 260px; }
+header.top .links { display: flex; gap: 14px; white-space: nowrap; }
 header.top a { font-size: 12px; color: var(--muted); text-decoration: none; } header.top a:hover { color: #fff; }
 .view { position: relative; background: #000; height: min(74vh, 780px); min-height: 380px; overflow: hidden; }
 #c { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
@@ -50,6 +51,7 @@ main p { color: #c9c8c2; max-width: 74ch; margin: 0 0 12px; }
 .fig svg { display: block; width: 100%; height: auto; }
 .fig p { font-size: 12px; color: #b4b3ad; margin: 8px 0 0; }
 .wide { grid-column: 1 / -1; }
+.fig .say { font: 300 17px/1.35 var(--serif); color: var(--ink); margin: 2px 0 10px; max-width: none; }
 #dB svg { max-width: 300px; margin: 0 auto; }
 .narrowonly { display: none !important; }
 @media (max-width: 620px) { .narrowonly { display: block !important; } .wideonly { display: none !important; } }
@@ -75,7 +77,7 @@ html.film #c { object-fit: contain; cursor: none; }
 html.bnm-embed header.top { display: none; }
 </style></head>
 <body>
-<header class="top"><h1>Breath version</h1><p>No arm. The parent body fills a folded newborn under water through a cord, and the cord lets go when the body can float.</p><a href="../">Simulator</a><a href="../../">Home</a></header>
+<header class="top"><h1>Breath version</h1><p>No arm. The parent body fills a folded newborn under water through a cord, and the cord lets go when the body can float.</p><span class="links"><a href="../">Simulator</a><a href="../../">Home</a></span></header>
 <div class="view" id="view"><canvas id="c"></canvas><div class="ov" id="ov"><i id="ovn"></i><b id="ovt"></b><span id="ovd"></span></div><div id="labs"></div></div>
 <div class="meter" id="meter"><span>Cord tension</span><div class="bar0"><div class="band" id="mband"></div><div class="fill" id="mfill"></div><div class="mark" id="mmark"></div></div><span class="st" id="mst">loading</span></div>
 <div class="bar">
@@ -89,31 +91,34 @@ html.bnm-embed header.top { display: none; }
 <div class="stages" id="stages"></div>
 <main>
   <h2>The idea</h2>
-  <p class="lead">There is no arm. The parent body gives three things through one soft cord: breath, charge, and what the parent body has learned. The newborn is a folded silicone envelope that waits on a seat in the flooded head. Air fills the folds under water, and as the body swells the water lifts the body harder. The cord lets go when the body can float.</p>
-  <p>Nothing cuts. A ring magnet in the seat holds a steel washer in the navel. The pull of the water grows with every breath, and at a set size it is stronger than the magnet. The navel lifts off the nozzle, and the pressure inside presses the lips of a small valve shut. The newborn rises, drifts out through the flooded mouth on a slow current, and then breathes by a pump of the newborn's own: the pump takes air above the water and fills the body to its full size.</p>
+  <p class="lead">There is no arm. The parent body gives the newborn breath through one soft cord. The newborn is a folded silicone envelope that waits on a seat in the flooded head. Air opens the folds under water, and as the body swells the water lifts the body harder. The cord lets go when the body can float.</p>
+  <p>Nothing cuts. A ring magnet under the seat holds a steel washer in the navel. The pull of the water grows with every breath, and at a set size it is stronger than the magnet. The navel lifts off the nozzle, and the air inside presses the lips of a small valve shut. The newborn rises, leaves through the flooded mouth on a slow jet of the kit's water pump, and then breathes through a small pump of the kit: air from above the water fills the body to full size, and a soft fin opens as the skin fills.</p>
   <p id="ideaNums" class="note"></p>
 
   <h2>The diagram</h2>
   <div class="dg">
-    <div class="fig wide"><h3>a · The air path: in only through valves, out only through one</h3><svg id="dA" class="wideonly" viewBox="0 0 760 340" role="img" aria-label="Air path diagram"></svg><svg id="dAn" class="narrowonly" viewBox="0 0 380 600" role="img" aria-label="Air path diagram"></svg><p id="dAp"></p></div>
-    <div class="fig wide"><h3>b · The navel valve in three states</h3><div class="dg three" id="dB"></div></div>
-    <div class="fig wide"><h3>c · The cut: the pull of the water against the magnet</h3><svg id="dC" viewBox="0 0 760 360" role="img" aria-label="Force chart"></svg><p id="dCp"></p></div>
-    <div class="fig"><h3>d · Option A, everything inside</h3><svg id="dDa" viewBox="0 0 380 300" role="img" aria-label="Option A"></svg><p id="dDap"></p></div>
-    <div class="fig"><h3>d · Option B, picked up while filling</h3><svg id="dDb" viewBox="0 0 380 300" role="img" aria-label="Option B"></svg><p id="dDbp"></p></div>
+    <div class="fig wide"><h3>a · The air path</h3><p class="say">Air goes in at two places and out at one. Each way in is a valve that only opens inward.</p><svg id="dA" class="wideonly" viewBox="0 0 760 350" role="img" aria-label="Air path diagram"></svg><svg id="dAn" class="narrowonly" viewBox="0 0 380 620" role="img" aria-label="Air path diagram"></svg><p id="dAp"></p></div>
+    <div class="fig wide"><h3>b · The navel valve in three states</h3><p class="say">A magnet holds the navel on the nozzle; when the water pulls harder, the navel lifts off and the air inside closes the valve.</p><div class="dg three" id="dB"></div></div>
+    <div class="fig wide"><h3>c · The cut: the pull of the water against the magnet</h3><p class="say">Each breath makes the water pull harder; where the white line crosses the magnet's band, the newborn lets go.</p><svg id="dC" class="wideonly" viewBox="0 0 760 360" role="img" aria-label="Force chart"></svg><svg id="dCn" class="narrowonly" viewBox="0 0 380 420" role="img" aria-label="Force chart"></svg><p id="dCp"></p></div>
+    <div class="fig"><h3>d · Option A, everything inside</h3><p class="say">The pack already holds every part; the parent body only breathes into the pack.</p><svg id="dDa" viewBox="0 0 380 300" role="img" aria-label="Option A"></svg><p id="dDap"></p></div>
+    <div class="fig"><h3>d · Option B, picked up while filling</h3><p class="say">The parts wait beside the seat; the swelling skin reaches them and they cling on.</p><svg id="dDb" viewBox="0 0 380 300" role="img" aria-label="Option B"></svg><p id="dDbp"></p></div>
   </div>
 
   <h2>How each part works</h2>
   <p><b>Growing and getting out.</b> <span id="tGrow"></span></p>
   <p><b>The cut.</b> <span id="tCut"></span></p>
   <p><b>Air in, air out.</b> <span id="tAir"></span></p>
+  <p><b>The skin.</b> <span id="tSkin"></span></p>
+  <p><b>The parent body.</b> <span id="tParent"></span></p>
   <p><b>The next pack.</b> <span id="tMag"></span></p>
   <p><b>The parts.</b> <span id="tKit"></span></p>
 
   <h2>Numbers</h2>
-  <p class="note">Every figure below is computed on this page, by its own code, from the hull of the Simple version and the constants listed under the table. Option <span id="nOpt">A</span> is shown; the switch above changes it.</p>
+  <p class="note">Every figure below is computed on this page, by its own code, from the hull of the Simple version and the constants of model.js. Option <span id="nOpt">A</span> is shown; the switch above changes it.</p>
   <div class="scrollx"><table id="nums"></table></div>
 
   <h2>Checks</h2>
+  <p class="note">Failing checks stay on the page: they are what is not solved yet.</p>
   <ul class="checks" id="checks"></ul>
 
   <h2>What is assumed, not modeled</h2>
@@ -139,31 +144,35 @@ const cam = new THREE.PerspectiveCamera(34, 16 / 9, 0.02, 60); S.add(cam);
 const orbit = new THREE.OrbitControls(cam, cv); orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI * 0.6; orbit.minDistance = 0.12; orbit.maxDistance = 9; orbit.enabled = false;
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const W = (x, y, z) => new THREE.Vector3(x, z, -y);                 // model frame (x along, y port, z up) to the scene (y up)
-const f1 = (x) => (Math.round(x * 10) / 10).toFixed(1), f0 = (x) => Math.round(x).toString(), f2 = (x) => x.toFixed(2), mm = (x) => Math.round(x * 1000) + " mm";
-const sec = (x) => x >= 90 ? (x / 60).toFixed(1) + " min" : f0(x) + " s";
+const MINUS = "−", sg = (s) => s.replace(/^-/, MINUS);
+const f1 = (x) => sg((Math.round(x * 10) / 10).toFixed(1)), f0 = (x) => sg(Math.round(x).toString()), f2 = (x) => sg(x.toFixed(2)), mm = (x) => sg(Math.round(x * 1000) + "") + " mm", mm1 = (x) => sg((x * 1000).toFixed(1)) + " mm";
+const sec = (x) => x >= 90 ? (x / 60).toFixed(1) + " min" : f0(x) + " s", deg = (r) => f1(r * 180 / Math.PI) + "°";
 
 /* ---------- light, floor, plinth, tank ---------- */
 S.add(new THREE.AmbientLight(0xffffff, 0.05)); S.add(new THREE.HemisphereLight(0xffffff, 0x111111, 0.12));
 const lamp = new THREE.SpotLight(0xffffff, 2.4, 7, 0.5, 0.6, 1.1); lamp.position.set(0.37, 2.6, 0.5); lamp.target.position.set(0.37, 0, 0); S.add(lamp, lamp.target);
 const key = new THREE.DirectionalLight(0xffffff, 0.35); key.position.set(-1.2, 1.6, 1.4); S.add(key);
-const PLH = 0;          // the tank floor at y = -0.003; plinth below
 const floorM = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.7 })); floorM.rotation.x = -Math.PI / 2; floorM.position.y = -0.92; S.add(floorM);
-const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0.0005);     // the Section view removes the near (port) half and keeps the far one
+const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0.0005);     // the Section view removes the near (port) half
 const glassM = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.05, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false });
-const shellM = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.13, roughness: 0.25, metalness: 0.0, side: THREE.DoubleSide, depthWrite: false, emissive: 0xffffff, emissiveIntensity: 0.025 });
+const shellM = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.13, roughness: 0.25, side: THREE.DoubleSide, depthWrite: false, emissive: 0xffffff, emissiveIntensity: 0.025 });
 const edgeM = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 });
 const waterM = new THREE.MeshStandardMaterial({ color: 0x7d858c, transparent: true, opacity: 0.045, roughness: 0.2, depthWrite: false, side: THREE.DoubleSide });
-const surfM = new THREE.MeshStandardMaterial({ color: 0xc9ced3, transparent: true, opacity: 0.1, roughness: 0.08, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
-const partM = new THREE.MeshStandardMaterial({ color: 0xb4b4b4, roughness: 0.55 }), darkM = new THREE.MeshStandardMaterial({ color: 0x5b5b5e, roughness: 0.6 }), steelM = new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: 0.3, metalness: 0.8 });
-const nbM = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, roughness: 0.38, side: THREE.DoubleSide, depthWrite: false, emissive: 0xffffff, emissiveIntensity: 0.05 });
-const packM = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, transparent: true, opacity: 0.72, roughness: 0.45, side: THREE.DoubleSide, depthWrite: false, emissive: 0xffffff, emissiveIntensity: 0.03 });
-const clipMats = [shellM, edgeM, waterM, surfM, glassM];
+const surfM = new THREE.MeshStandardMaterial({ color: 0xdfe3e7, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.3, depthWrite: false, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.02 });
+const softM = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, roughness: 0.3, depthWrite: false, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.02 });        // the molded insert, channel and cheeks: the same clear material as the shell, thicker        // molded insert and channel
+const organM = new THREE.MeshStandardMaterial({ color: 0xd6d4cf, roughness: 0.55, transparent: true, opacity: 0.92 });
+const steelM = new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: 0.3, metalness: 0.8 });
+const nbM = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.62, roughness: 0.38, side: THREE.DoubleSide, depthWrite: false, emissive: 0xffffff, emissiveIntensity: 0.05 });
+const packM = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, transparent: true, opacity: 0.8, roughness: 0.45, side: THREE.DoubleSide, depthWrite: false, emissive: 0xffffff, emissiveIntensity: 0.03 });
+const kitM = new THREE.MeshStandardMaterial({ color: 0xbdbbb6, roughness: 0.5 });
+const cordM = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.35, transparent: true, opacity: 0.55, emissive: 0xffffff, emissiveIntensity: 0 });
+const clipMats = [shellM, edgeM, waterM, surfM, glassM, softM];
 const world = new THREE.Group(); S.add(world);
 let D = null, SOL = { A: null, B: null }, OPT = Q.get("opt") === "B" ? "B" : "A", sol = null, tank = null;
-
-/* ---------- the parent body: the hull of the Simple version ---------- */
+const L = {};
+let surf, surf0, coilM, cups = [];
 function hullMesh(h) { const v = h.v, n = v.length / 3, p = new Float32Array(v.length); for (let i = 0; i < n; i++) { p[3 * i] = v[3 * i]; p[3 * i + 1] = v[3 * i + 2]; p[3 * i + 2] = -v[3 * i + 1]; } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setIndex(h.t); g.computeVertexNormals(); return g; }
-const L = {};           // label anchors
+function ellipsoid(r, mat) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), mat); m.scale.set(r[0], r[2], r[1]); return m; }
 function buildStatic() {
   const t = D.tank; tank = { x0: t.x0 + t.glass, x1: t.x1 - t.glass, y1: t.y1, H: t.H, z0: -0.003 };
   const tl = tank.x1 - tank.x0, cx = (tank.x0 + tank.x1) / 2, tw = 2 * tank.y1;
@@ -172,77 +181,78 @@ function buildStatic() {
   const tb = new THREE.BoxGeometry(tl + 0.03, t.H, tw + 0.03), tm = new THREE.Mesh(tb, glassM); tm.position.set(cx, tank.z0 + t.H / 2, 0); world.add(tm);
   const te = new THREE.LineSegments(new THREE.EdgesGeometry(tb), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })); te.position.copy(tm.position); world.add(te);
   const hw = sol.h_w, wb = new THREE.Mesh(new THREE.BoxGeometry(tl, hw + 0.003, tw), waterM); wb.position.set(cx, tank.z0 + (hw + 0.003) / 2, 0); world.add(wb);
-  const sg = new THREE.PlaneGeometry(tl, tw, 140, 50); sg.rotateX(-Math.PI / 2); surf = new THREE.Mesh(sg, surfM); surf.position.set(cx, hw, 0); world.add(surf); surf0 = sg.attributes.position.array.slice();
+  const sgm = new THREE.PlaneGeometry(tl, tw, 150, 54); sgm.rotateX(-Math.PI / 2); surf = new THREE.Mesh(sgm, surfM); surf.position.set(cx, hw, 0); surf.renderOrder = 2; world.add(surf); surf0 = sgm.attributes.position.array.slice();
   L.water = W(tank.x1 - 0.12, -tank.y1 + 0.02, hw);
-  const gt = hullMesh(D.hull.tail), gc = hullMesh(D.hull.chamber);
-  world.add(new THREE.Mesh(gt, shellM), new THREE.Mesh(gc, shellM));
-  { const line = (a) => { const pts = []; for (let i = 0; i < a.length; i += 3) pts.push(W(a[i], a[i + 1], a[i + 2])); pts.push(pts[0]); return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), edgeM); };
-    world.add(line(D.hull.rim)); }
-  L.tail = W(-0.2, 0, 0.31); L.head = W(0.14, 0, 0.335); L.mouth = W(0.42, 0, 0.33);
-  /* the seat insert: fills the trough of the Simple head (its old gel bowl) up to the seat floor */
-  { const G = sol.grid, pos = [], idx = []; const xs = []; for (let x = 0.036; x <= 0.372; x += 0.006) xs.push(x);
-    const ring = (x) => { let lo = 9; const k = Math.round((x - G.x0) / G.dx); lo = G.zlo[k]; const hwv = Math.max(0.01, G.get(x, Math.min(0.09, Math.max(lo + 0.01, 0.05))) - 0.0015); return [[-hwv, Math.max(lo, 0.0) + 0.001], [hwv, Math.max(lo, 0) + 0.001], [hwv, M.C.z_seat], [-hwv, M.C.z_seat]]; };
+  world.add(new THREE.Mesh(hullMesh(D.hull.tail), shellM), new THREE.Mesh(hullMesh(D.hull.chamber), shellM));
+  { const a = D.hull.rim, pts = []; for (let i = 0; i < a.length; i += 3) pts.push(W(a[i], a[i + 1], a[i + 2])); pts.push(pts[0]); world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), edgeM)); }
+  L.tail = W(-0.2, 0, 0.2); L.head = W(0.14, 0, 0.335); L.mouth = W(0.42, 0, 0.33);
+  /* the seat insert: solid, it fills the trough of the Simple head (its old gel bowl) up to the seat floor */
+  { const G = sol.grid, pos = [], idx = [], xs = []; for (let x = 0.036; x <= 0.372; x += 0.006) xs.push(x);
+    const ring = (x) => { const k = Math.round((x - G.x0) / G.dx), lo = G.zlo[k], hwv = Math.max(0.01, G.get(x, Math.min(0.09, Math.max(lo + 0.01, 0.05))) - 0.0015); return [[-hwv, Math.max(lo, 0) + 0.001], [hwv, Math.max(lo, 0) + 0.001], [hwv, M.C.z_seat], [-hwv, M.C.z_seat]]; };
     xs.forEach((x, k) => { for (const [y, z] of ring(x)) { const p = W(x, y, z); pos.push(p.x, p.y, p.z); } if (k) { const a = 4 * (k - 1), b = 4 * k; for (let e = 0; e < 4; e++) { const e1 = (e + 1) % 4; idx.push(a + e, b + e, b + e1, a + e, b + e1, a + e1); } } });
     const n = xs.length - 1; idx.push(0, 1, 2, 0, 2, 3, 4 * n, 4 * n + 2, 4 * n + 1, 4 * n, 4 * n + 3, 4 * n + 2);
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    world.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.7 }))); }
-  /* the nozzle in the seat: ring magnet, face seal, charging coil */
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); world.add(new THREE.Mesh(g, softM)); }
+  /* the seat: a shallow centering cone, a hard stop ring that sets the gap, the face seal recessed inside it, the nozzle flush; the ring magnet under the stop */
   const nz = new THREE.Group(); nz.position.copy(W(M.C.x_nav, 0, M.C.z_seat)); world.add(nz);
-  const ringMag = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.0064, 32, 1, true), steelM); ringMag.position.y = -0.0035; nz.add(ringMag);
-  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0034, 0.006, 16), partM); tip.position.y = 0.0005; nz.add(tip);
-  const seal = new THREE.Mesh(new THREE.TorusGeometry(0.0055, 0.0011, 8, 28), darkM); seal.rotation.x = Math.PI / 2; seal.position.y = 0.0006; nz.add(seal);
-  coil = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0012, 6, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25 })); coil.rotation.x = Math.PI / 2; coil.position.y = 0.0004; nz.add(coil);
-  L.nozzle = W(M.C.x_nav + 0.03, 0.04, M.C.z_seat);
-  /* the parent's machinery in the tail: a dry shelf above the water, and the water pump below it */
-  for (const b of sol.boxes) { const m = new THREE.Mesh(new THREE.BoxGeometry(2 * b.h[0], 2 * b.h[2], 2 * b.h[1]), b.name === "Shelf" ? darkM : partM); m.position.copy(W(b.c[0], b.c[1], b.c[2])); world.add(m); }
-  const bx = (n) => sol.boxes.find((b) => b.name.startsWith(n)); L.pump = W(...bx("Air pump").c); L.battery = W(...bx("Battery").c); L.board = W(...bx("Board").c); L.wpump = W(...bx("Water pump").c);
-  { const sh = bx("Shelf"); for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const x = sh.c[0] + sx * (sh.h[0] - 0.01), y = sh.c[1] + sy * 0.06; const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, M.C.shelf_z - 0.004), darkM); leg.position.copy(W(x, y, (M.C.shelf_z - 0.004) / 2)); world.add(leg); } }
-  /* the jet nozzle of the water pump, aimed at the mouth just under the water */
-  { const wp = bx("Water pump"); const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.05, 10), partM); tube.rotation.z = Math.PI / 2; tube.position.copy(W(wp.c[0] + 0.045, wp.c[1] + 0.02, sol.h_w - 0.03)); world.add(tube); jetSrc = W(wp.c[0] + 0.07, wp.c[1] + 0.02, sol.h_w - 0.03); }
-  /* the cord: from the air pump on the shelf, down the tail wall, along the tray and into the seat */
-  { const p = bx("Air pump").c, pts = [[p[0] + 0.03, p[1], p[2]], [p[0] + 0.05, p[1] + 0.05, p[2] - 0.01], [p[0] + 0.08, 0.1, 0.16], [0.0, 0.098, 0.07], [0.05, 0.03, 0.03], [M.C.x_nav - 0.06, 0.0, 0.03], [M.C.x_nav - 0.005, 0.0, M.C.z_seat - 0.012], [M.C.x_nav, 0, M.C.z_seat - 0.004]].map((a) => W(...a));
-    const path = new THREE.CatmullRomCurve3(pts, false, "centripetal", 0.5);
-    cordTex = (() => { const c = document.createElement("canvas"); c.width = 64; c.height = 4; const x = c.getContext("2d"); x.fillStyle = "#5c5c5c"; x.fillRect(0, 0, 64, 4); x.fillStyle = "#ffffff"; x.fillRect(0, 0, 14, 4); const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(30, 1); return t; })();
-    const cordM = new THREE.MeshStandardMaterial({ color: 0xffffff, map: cordTex, roughness: 0.5, emissive: 0xffffff, emissiveMap: cordTex, emissiveIntensity: 0 }); cordMat = cordM;
-    world.add(new THREE.Mesh(new THREE.TubeGeometry(path, 160, 0.0035, 10, false), cordM)); L.cord = pts[3]; }
-  /* the magazine: tray, legs, spring drum and band, pusher */
-  { const m = sol.mag, x0 = m.rear - 0.05, x1 = m.seat0, tray = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.003, sol.packW + 0.014), darkM); tray.position.copy(W((x0 + x1) / 2, 0, M.C.tray_z - 0.0015)); world.add(tray);
-    for (const x of [m.rear - 0.02, -0.06]) for (const sy of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, M.C.tray_z), darkM); leg.position.copy(W(x, sy * (sol.packW / 2 + 0.003), M.C.tray_z / 2)); world.add(leg); }
-    drum = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 24), partM); drum.rotation.x = Math.PI / 2; drum.position.copy(W(m.rear - 0.035, 0, M.C.tray_z + 0.016)); world.add(drum);
-    band = new THREE.Mesh(new THREE.BoxGeometry(1, 0.0008, 0.016), steelM); world.add(band); pusher = new THREE.Mesh(new THREE.BoxGeometry(0.004, sol.packH * 0.7, sol.packW * 0.7), partM); world.add(pusher);
-    L.mag = W(-0.12, 0, M.C.tray_z + sol.packH + 0.01); L.spring = W(m.rear - 0.035, 0, M.C.tray_z + 0.04); }
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.014, 0.004, 48, 1, true), new THREE.MeshStandardMaterial({ color: 0x4a4a4e, roughness: 0.6, side: THREE.DoubleSide })); cone.position.y = 0.0002; nz.add(cone);
+  const stop = new THREE.Mesh(new THREE.RingGeometry(0.0075, 0.014, 40), new THREE.MeshStandardMaterial({ color: 0x9a9a9e, roughness: 0.4, side: THREE.DoubleSide })); stop.rotation.x = -Math.PI / 2; stop.position.y = -0.0015; nz.add(stop);
+  const seal = new THREE.Mesh(new THREE.TorusGeometry(0.0055, 0.0009, 8, 28), new THREE.MeshStandardMaterial({ color: 0x222224 })); seal.rotation.x = Math.PI / 2; seal.position.y = -0.0022; nz.add(seal);
+  const mag = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.0064, 32, 1, true), steelM); mag.position.y = -0.0015 - sol.gap - 0.0032; nz.add(mag);
+  coilM = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.001, 6, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2 })); coilM.rotation.x = Math.PI / 2; coilM.position.y = -0.0005; nz.add(coilM);
+  L.nozzle = W(M.C.x_nav + 0.035, 0.03, M.C.z_seat);
+  /* the organ: one sealed rounded capsule under the roof of the tail, above the water (air pump, battery, board) */
+  { const cp = M.C.caps, o = ellipsoid(cp.r, organM); o.position.copy(W(...cp.c)); world.add(o); L.organ = W(cp.c[0], 0, cp.c[2] + cp.r[2]); }
+  /* the cord: from the capsule down the tail wall into the floor, then in a channel inside the insert to the seat */
+  { const cp = M.C.caps, pts = [[cp.c[0] + cp.r[0] * 0.7, 0.03, cp.c[2] - 0.012], [0.012, 0.075, 0.24], [0.03, 0.098, 0.14], [0.04, 0.072, M.C.z_seat + 0.004], [0.10, 0.05, M.C.z_seat + 0.002]].map((a) => W(...a));
+    const path = new THREE.CatmullRomCurve3(pts, false, "centripetal", 0.5); world.add(new THREE.Mesh(new THREE.TubeGeometry(path, 90, 0.0032, 10, false), cordM)); L.cord = pts[2];
+    const groove = new THREE.CatmullRomCurve3([W(0.10, 0.05, M.C.z_seat + 0.0005), W(0.18, 0.03, M.C.z_seat + 0.0005), W(M.C.x_nav - 0.03, 0.0, M.C.z_seat + 0.0005)]);
+    world.add(new THREE.Mesh(new THREE.TubeGeometry(groove, 40, 0.0034, 8, false), softM.clone())); }
+  /* the floor channel: molded into the tail floor, sloping down to the seat */
+  { const m = sol.mag, w = sol.packW + 0.012, x0 = m.x1 - 0.03, x1 = m.front0 + 0.004, nxs = 40, nys = 14, pos = [], idx = [];
+    for (let i = 0; i <= nxs; i++) { const x = lerp(x0, x1, i / nxs), z0 = m.chanZ(x); for (let j = 0; j <= nys; j++) { const u = j / nys * 2 - 1, y = u * (w / 2 + 0.008), rim = Math.abs(u) > 0.86 ? 0.010 * Math.sin((Math.abs(u) - 0.86) / 0.14 * Math.PI) : 0; const p = W(x, y, z0 - 0.0015 + 0.004 * u * u * u * u + rim); pos.push(p.x, p.y, p.z); } }
+    for (let i = 0; i < nxs; i++) for (let j = 0; j < nys; j++) { const a = i * (nys + 1) + j, b = a + nys + 1; idx.push(a, b, b + 1, a, b + 1, a + 1); }
+    const base = pos.length / 3; for (let i = 0; i <= nxs; i++) for (const side of [0, nys]) { const k = i * (nys + 1) + side, p = new THREE.Vector3(pos[3 * k], pos[3 * k + 1], pos[3 * k + 2]); pos.push(p.x, p.x > 0.036 ? M.C.z_seat : 0.001, p.z); }
+    for (let i = 0; i < nxs; i++) for (let s = 0; s < 2; s++) { const top0 = i * (nys + 1) + (s ? nys : 0), top1 = top0 + nys + 1, b0 = base + 2 * i + s, b1 = b0 + 2; idx.push(top0, b0, b1, top0, b1, top1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); world.add(new THREE.Mesh(g, softM));
+    L.mag = W((x0 + m.front0) / 2, 0, m.chanZ((x0 + m.front0) / 2) + sol.packH + 0.01); }
 }
-let surf, surf0, coil, jetSrc, cordTex, cordMat, drum, band, pusher;
 /* ---------- the newborn mesh: one shape function (model.js), drawn with soft rounded folds ---------- */
 const NXm = 84, NTm = 72;
 function makeBodyMesh(mat) { const g = new THREE.BufferGeometry(), n = (NXm + 1) * NTm, idx = [];
   for (let k = 0; k < NXm; k++) for (let i = 0; i < NTm; i++) { const a = k * NTm + i, b = k * NTm + (i + 1) % NTm, c = a + NTm, d = b + NTm; idx.push(a, c, d, a, d, b); }
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3 * n), 3)); g.setIndex(idx); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; return m; }
-/* body coordinates to the model frame: tail end at xT, axis at zA; neck pulls the skin around the navel down to the nozzle */
-function shapeBody(mesh, b, xT, zA, nk, yOff) {
-  const p = mesh.geometry.attributes.position.array, Xn = M.navelX(b); yOff = yOff || 0;
+/* body coordinates to the model frame: tail end at xT, axis at zA; the neck pulls the skin round the navel down; tilt (tail up, radians) about the navel */
+function bodyPoint(b, X, th, xT, zA, nk, tilt, Xn, zn) {
+  const r = M.rAt(b, X, th); let y = r.sy * r.r * Math.sin(th), z = r.r * Math.cos(th);
+  if (nk > 0) { const dth = Math.atan2(Math.sin(th - Math.PI), Math.cos(th - Math.PI)), d2 = ((X - Xn) ** 2 + (dth * b.R) ** 2) / (0.05 * 0.05), fall = Math.exp(-d2); z -= nk * fall; y *= 1 - 0.35 * fall * Math.min(1, nk / 0.012); }
+  let x = xT + X; z += zA; if (tilt) { const dx = x - (xT + Xn), dz = z - zn, c = Math.cos(tilt), s = Math.sin(tilt); x = xT + Xn + dx * c + dz * s; z = zn + dz * c - dx * s; }
+  return [x, y, z];
+}
+function shapeBody(mesh, b, xT, zA, nk, tilt) {
+  const p = mesh.geometry.attributes.position.array, Xn = M.navelX(b), zn = zA + minBelly(b) - nk;
   for (let k = 0; k <= NXm; k++) { const s = k / NXm, X = b.L * (0.5 - 0.5 * Math.cos(Math.PI * s));
-    for (let i = 0; i < NTm; i++) { const th = i / NTm * 2 * Math.PI, r = M.rAt(b, X, th); let y = r.sy * r.r * Math.sin(th), z = r.r * Math.cos(th);
-      if (nk > 0) { const dth = Math.atan2(Math.sin(th - Math.PI), Math.cos(th - Math.PI)), d2 = ((X - Xn) ** 2 + (dth * b.R) ** 2) / (0.05 * 0.05); const fall = Math.exp(-d2); z -= nk * fall; y *= 1 - 0.35 * fall * Math.min(1, nk / 0.012); }
-      const o = 3 * (k * NTm + i); p[o] = xT + X; p[o + 1] = zA + z; p[o + 2] = -(y + yOff); } }
+    for (let i = 0; i < NTm; i++) { const th = i / NTm * 2 * Math.PI, q = bodyPoint(b, X, th, xT, zA, nk, tilt, Xn, zn), o = 3 * (k * NTm + i); p[o] = q[0]; p[o + 1] = q[2]; p[o + 2] = -q[1]; } }
   mesh.geometry.attributes.position.needsUpdate = true; mesh.geometry.computeVertexNormals(); }
-let nb, nbKit, navel, duck, snork, relief, packs = [], podM = [], perchM = [], bubbles = [], jetP = [], ownJet = [], figs;
+let nbG, nb, kit, ports = [], fin, navel, duck, snork, relief, packs = [], podM = [], cheekM = [], bubbles = [], ownJet = [], figs, breathLine;
+function finGeom() { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(-0.35, 0.15, -0.95, 0.75, -1.0, 0.95); s.bezierCurveTo(-0.75, 0.55, -0.62, 0.05, -0.68, 0); s.bezierCurveTo(-0.62, -0.05, -0.75, -0.55, -1.0, -0.95); s.bezierCurveTo(-0.95, -0.75, -0.35, -0.15, 0, 0); return new THREE.ShapeGeometry(s, 24); }
 function buildBodies() {
-  nb = makeBodyMesh(nbM); nb.renderOrder = 4; world.add(nb);
-  nbKit = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.04, 0.046), partM); world.add(nbKit);
-  navel = new THREE.Group(); const wash = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.0015, 28), steelM); navel.add(wash);
+  nbG = new THREE.Group(); world.add(nbG); const world0 = world;
+  nb = makeBodyMesh(nbM); nb.renderOrder = 4; nbG.add(nb);
+  kit = ellipsoid([0.026, 0.022, 0.02], kitM); nbG.add(kit);
+  for (let k = 0; k < 2; k++) { const p = new THREE.Mesh(new THREE.TorusGeometry(0.0045, 0.0014, 8, 20), new THREE.MeshStandardMaterial({ color: 0x5a5a5e })); nbG.add(p); ports.push(p); }
+  fin = new THREE.Mesh(finGeom(), nbM); fin.renderOrder = 5; nbG.add(fin);
+  navel = new THREE.Group(); navel.add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.0015, 28), steelM));
   const patch = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.003, 36), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, roughness: 0.4, depthWrite: false })); patch.position.y = 0.002; navel.add(patch);
-  duck = new THREE.Group(); for (const s of [-1, 1]) { const lip = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.012, 0.0012), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })); lip.position.set(0, 0.009, s * 0.0016); lip.userData.s = s; duck.add(lip); } navel.add(duck); world.add(navel);
-  snork = new THREE.Group(); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.034, 10), partM); st.position.y = 0.017; snork.add(st); const cage = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 14, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 })); cage.position.y = 0.036; snork.add(cage); world.add(snork);
-  relief = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.006, 0.008, 14), partM); world.add(relief);
-  for (let k = 0; k < M.C.nPacks; k++) { const m = makeBodyMesh(packM); m.renderOrder = 3; world.add(m); const w = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.0015, 24), steelM); world.add(w); packs.push({ m, w }); }
-  for (let k = 0; k < 3; k++) { const pm = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 14), new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.45 })); world.add(pm); podM.push(pm);
-    const g = new THREE.Group(), stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 1, 8), darkM), ledge = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.002, 18), darkM); g.add(stalk, ledge); g.userData = { stalk, ledge }; world.add(g); perchM.push(g); }
+  duck = new THREE.Group(); for (const s of [-1, 1]) { const lip = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.012, 0.0012), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })); lip.position.set(0, 0.009, s * 0.0016); lip.userData.s = s; duck.add(lip); } navel.add(duck); nbG.add(navel);
+  snork = new THREE.Group(); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.034, 10), new THREE.MeshStandardMaterial({ color: 0xe0e0e0, roughness: 0.5, transparent: true, opacity: 0.8 })); st.position.y = 0.017; snork.add(st); const cage = new THREE.Mesh(new THREE.SphereGeometry(0.006, 14, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 })); cage.position.y = 0.036; snork.add(cage); nbG.add(snork);
+  relief = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.5 })); nbG.add(relief);
+  for (let k = 0; k < M.C.nPacks - 1; k++) { const m = makeBodyMesh(packM); m.renderOrder = 3; world.add(m); const w = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.0015, 24), steelM); m.add(w); packs.push({ m, w, key: "" }); }
+  for (let k = 0; k < 3; k++) { const pm = ellipsoid([0.5, 0.5, 0.5], new THREE.MeshStandardMaterial({ color: 0xcfcdc8, roughness: 0.5 })); nbG.add(pm); podM.push(pm); const ch = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), softM); world.add(ch); cheekM.push(ch); }
+  breathLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 12 }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: 0xe0e0e0, transparent: true, opacity: 0.8 })); nbG.add(breathLine);
   const bm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 });
   for (let k = 0; k < 26; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), bm); b.visible = false; world.add(b); bubbles.push(b); }
-  const jm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false });
-  for (let k = 0; k < 40; k++) { const j = new THREE.Mesh(new THREE.SphereGeometry(0.0016, 6, 4), jm); j.visible = false; world.add(j); jetP.push(j); }
-  for (let k = 0; k < 30; k++) { const j = new THREE.Mesh(new THREE.SphereGeometry(0.0014, 6, 4), jm); j.visible = false; world.add(j); ownJet.push(j); }
+  const jm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false });
+  for (let k = 0; k < 34; k++) { const j = new THREE.Mesh(new THREE.SphereGeometry(0.0014, 6, 4), jm); j.visible = false; world.add(j); ownJet.push(j); }
 }
 /* ---------- the audience: black silhouettes, seen only from afar ---------- */
 const figM = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
@@ -252,13 +262,13 @@ function buildAudience() { figs = new THREE.Group(); const cx = (tank.x0 + tank.
 /* ---------- the stages ---------- */
 let STG = [], DUR = 70;
 function buildStages() {
-  const dr = sol.drift.t; let t = 0; const add = (n, d, txt) => { STG.push({ n, t0: t, t1: t + d, txt }); t += d; };
-  add("Pack in place", 5, "A folded newborn waits on the seat in the flooded head. The ring magnet under the seat holds the steel washer in the navel; the nozzle sits in the navel valve. The coil around the nozzle charges the newborn and copies what the parent body has learned.");
-  add("Fill under water", 14, "The parent's pump breathes through the cord. The folds open. The more the body swells, the harder the water lifts the body, and the cord tension rises toward the hold of the magnet.");
-  add("Let go", 7, "The pull of the water passes the hold. The navel lifts off the nozzle, the pressure inside presses the lips of the valve shut, and the cord stays behind. The parent body feels the charging link drop and stops the pump after a few bubbles.");
-  add("Rise and drift out", dr + 1.6, "The newborn rises to float, still folded. A slow current from the parent's water pump carries the floating body out through the flooded mouth, under the upper edge and over the lip.");
-  add("Swim and grow", 22, "Outside, the newborn breathes through the pump in the kit: the pump draws air through a snorkel above the water and fills the body to full size while the newborn swims straight ahead. Shown many times faster than the real fill.");
-  add("Next pack arrives", 8, "The constant force spring in the tail pushes the row of packs forward. The front pack slides onto the seat, and the magnet catches the washer and centers the navel on the nozzle.");
+  STG = []; const dr = sol.drift.t; let t = 0; const add = (n, d, txt) => { STG.push({ n, t0: t, t1: t + d, txt }); t += d; };
+  add("Pack in place", 5, "A folded newborn, charged beforehand, waits on the seat in the flooded head. The ring magnet under the seat holds the steel washer of the navel on the nozzle, and the cone of the seat centers the navel.");
+  add("Fill under water", 14, "The parent body breathes through the cord. The folds open. The more the body swells, the harder the water lifts the body, and the cord tension rises toward the hold of the magnet. The swelling body nudges the waiting pack back up the floor channel.");
+  add("Let go", 7, "The pull of the water passes the hold. The navel lifts off the nozzle, the air inside presses the lips of the valve shut, and the cord stays behind. The parent body feels the charging link drop and stops the pump after a few bubbles.");
+  add("Rise and leave", dr + 1.6, "The newborn rises to float, still folded, and leaves through the flooded mouth on a slow jet of the kit's water pump, under the upper edge and over the lip.");
+  add("Drift and grow", 22, "Outside, the pump in the kit draws air through a snorkel above the water and fills the body to full size; the soft fin opens as the skin fills. The newborn floats high, so the body drifts and steers at the surface. Shown many times faster than the real fill.");
+  add("Next pack arrives", 8, "The waiting pack slides down the floor channel by the weight of the pack in water. At the seat the cone centers the navel and the magnet catches the washer.");
   DUR = t;
   document.getElementById("stages").innerHTML = STG.map((s, i) => `<button data-s="${i}"><i>${i + 1}</i>${s.n}</button>`).join("");
 }
@@ -266,7 +276,7 @@ const stageAt = (T) => { for (let i = 0; i < STG.length; i++) if (T < STG[i].t1)
 
 /* ---------- the state of the scene at time T ---------- */
 let floatTab = null;
-function buildFloatTab() { floatTab = []; for (let i = 0; i <= 40; i++) { const q = lerp(sol.q_exit, 2, i / 40), f = sol.floatAt(q); floatTab.push({ q, zA: f.zA, L: f.b.L }); } }
+function buildFloatTab() { floatTab = []; for (let i = 0; i <= 40; i++) { const q = lerp(sol.q_exit, 2, i / 40), f = sol.floatAt(q); floatTab.push({ q, zA: f.zA }); } }
 const floatZ = (q) => { const u = clamp((q - sol.q_exit) / (2 - sol.q_exit) * 40, 0, 40), i = Math.min(39, Math.floor(u)); return lerp(floatTab[i].zA, floatTab[i + 1].zA, u - i); };
 function qFill(f) { const tt = f * sol.t_fill, F = sol.fillT; for (let i = 0; i < 100; i++) if (F[i + 1] >= tt) return Math.min(sol.q_exit, (i + (tt - F[i]) / (F[i + 1] - F[i])) / 100); return sol.q_exit; }
 function state(T) {
@@ -276,69 +286,68 @@ function state(T) {
   if (T < tFill0) st.q = 0; else if (T < tFill1) st.q = qFill((T - tFill0) / (tFill1 - tFill0)); else if (T < tSw0) st.q = sol.q_exit; else st.q = lerp(sol.q_exit, 2, sm(tSw0 + 0.5, tSw1 - 1.2, T));
   st.b = sol.bAt(st.q);
   const xTheld = C.x_nav - M.navelX(st.b);
-  if (!st.released) { const h = sol.held(st.q); st.T = h.T; st.zA = h.zA; st.neck = h.neck; st.xT = xTheld; st.gap = 0; st.fillTime = T < tFill1 ? sol.tAt(st.q) : sol.t_fill; }
+  if (!st.released) { const h = sol.held(st.q); st.T = h.T; st.zA = h.zA; st.neck = h.neck; st.xT = xTheld; st.tilt = h.T > 0.5 ? -h.pitch : 0; }
   else { const u = T - tRel, zH = sol.exit.zA, zF = floatZ(st.q), rise = 1 - Math.exp(-u * 2.6) * Math.cos(u * 3.1);
-    st.T = 0; st.neck = sol.exit.neck * Math.exp(-u * 9); st.gap = Math.min(0.05, u * 0.05);
-    let x = 0; if (T >= tDr0) { const k = (T - tDr0) / sol.drift.dt, xs = sol.drift.xs, j = Math.min(xs.length - 2, Math.floor(k)); x = k >= xs.length - 1 ? xs[xs.length - 1] + (k - xs.length + 1) * sol.drift.dt * sol.drift.v * 0.6 : lerp(xs[j], xs[j + 1], k - j); }
-    const xDriftEnd = xTheld + sol.drift.dist + (sol.drift.v * 0.6 * 1.6);
-    if (T < tSw0) { st.xT = xTheld + x; } else { const g = sm(tSw0, tSw1 - 1.5, T), xEnd = tank.x1 - 0.11 - sol.bAt(2).L, xStart = xTheld + (sol.drift.xs[sol.drift.xs.length - 1] + 1.6 * sol.drift.v * 0.6); st.xT = lerp(xStart, xEnd, g * 0.55 + 0.45 * (T - tSw0) / (tSw1 - tSw0)); if (T > tSw1) st.xT = xEnd; }
-    st.zA = lerp(zH, zF, clamp(rise, 0, 1.15)) + Math.sin(T * 1.6) * 0.0016 * sm(tRel + 1.5, tRel + 3, T); st.fillTime = sol.t_fill; }
-  // the queue: pushed back by the swelling body, then forward by the spring after the birth
+    st.T = 0; st.neck = sol.exit.neck * Math.exp(-u * 9); st.tilt = -sol.exit.pitch * Math.exp(-u * 2);
+    let x = 0; const xs = sol.drift.xs, vEnd = sol.drift.v;
+    if (T >= tDr0) { const k = (T - tDr0) / sol.drift.dt, j = Math.min(xs.length - 2, Math.floor(k)); x = k >= xs.length - 1 ? xs[xs.length - 1] + (k - xs.length + 1) * sol.drift.dt * vEnd : lerp(xs[j], xs[j + 1], k - j); }
+    if (T < tSw0) st.xT = xTheld + x; else { const xStart = xTheld + xs[xs.length - 1] + 1.6 * vEnd, xEnd = tank.x1 - 0.11 - sol.bAt(2).L, g = (T - tSw0) / (tSw1 - tSw0); st.xT = T > tSw1 ? xEnd : lerp(xStart, xEnd, 0.5 * g + 0.5 * sm(0, 1, g)); }
+    st.zA = lerp(zH, zF, clamp(rise, 0, 1.15)) + Math.sin(T * 1.6) * 0.0016 * sm(tRel + 1.5, tRel + 3, T); }
+  st.yaw = T > tSw0 ? 0.12 * Math.sin((T - tSw0) * 0.35) * sm(tSw0, tSw0 + 4, T) : 0;
   const back = T < tFill0 ? 0 : (st.released ? sol.mag.front0 - sol.queueFront(sol.q_exit) : sol.mag.front0 - sol.queueFront(st.q));
-  const adv = sm(tN0 + 0.4, tN0 + 4.8, T);
-  st.queueShift = lerp(-back, sol.packL + M.C.pack_gap, adv); st.adv = adv; st.seatedVisible = T < tFill0 ? 1 : 0;
-  st.ownPump = T > tSw0 + 0.5 && T < tSw1 - 1; st.waterJet = T > tDr0 - 0.3 && T < tSw0;
+  st.adv = sm(tN0 + 0.4, tN0 + 5.2, T); st.queueShift = st.adv > 0 ? lerp(-back, sol.packL + C.pack_gap, st.adv) : -back;
+  st.jet = T > tDr0 - 0.2 && T < tSw1 - 1;
   return st;
 }
 
 /* ---------- drawing a state ---------- */
-const tmp = new THREE.Vector3();
+const tmp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+function onSkin(st, X, th, out) { const b = st.b, Xn = M.navelX(b), zn = st.zA + minBelly(b) - (st.neck || 0); return bodyPoint(b, X, th, st.xT, st.zA, 0, st.tilt, Xn, zn); }
 function drawState(st, T) {
-  const C = M.C, B = OPT === "B";
-  shapeBody(nb, st.b, st.xT, st.zA, st.released ? st.neck : st.neck, 0);
-  nb.visible = T >= STG[1].t0 || true;
-  const Xn = M.navelX(st.b), navelZ = st.released ? st.zA - (st.zA - sol.held(sol.q_exit).zA) * 0 + minBelly(st.b) - st.neck : C.z_seat;
-  // the navel: on the nozzle while held, with the body after the release
-  const nx = st.xT + Xn, nzz = st.released ? st.zA + minBelly(st.b) : C.z_seat + 0.0008; navel.position.copy(W(nx, 0, nzz)); navel.visible = true;
+  const C = M.C, B = OPT === "B", b = st.b, Xn = M.navelX(b);
+  shapeBody(nb, b, st.xT, st.zA, st.neck, st.tilt);
+  // the navel: on the nozzle while held (a gap of the hard stop's height lies between magnet and washer), with the body after the release
+  const nzz = st.released ? st.zA + minBelly(b) : C.z_seat + 0.0008, nx = st.xT + Xn; navel.position.copy(W(nx, 0, nzz));
   const open = st.released ? clamp(1 - (T - st.tRel) * 3, 0, 1) : (T >= STG[1].t0 ? 1 : 0.2);
   duck.children.forEach((l) => { l.position.z = l.userData.s * (0.0008 + 0.0022 * open); l.rotation.x = l.userData.s * 0.25 * open; });
-  // the kit of option A, inside at the belly
-  nbKit.visible = !B; if (!B) { nbKit.position.copy(W(st.xT + Xn - 0.012, 0, (st.released ? st.zA + minBelly(st.b) : C.z_seat + st.neck) + 0.036)); }
-  // snorkel and relief valve on the top (A); in B the snorkel is on the breath pod
-  const Xs = Xn + 0.015, rs = M.rAt(st.b, Xs, 0).r; const sh = sm(STG[4].t0, STG[4].t0 + 3, T) * 0.75 + 0.25; snork.visible = !B && st.q > 0.04; snork.position.copy(W(st.xT + Xs, 0, st.zA + rs)); snork.scale.set(1, st.q > 0.04 ? sh : 0.001, 1);
-  const Xr = Xn - 0.03, rr = M.rAt(st.b, Xr, 0).r; relief.position.copy(W(st.xT + Xr, 0, st.zA + rr + 0.003)); relief.visible = st.q > 0.04;
-  // packs in the row: the seated one is the newborn itself (hidden here); the rest on the tray
-  const pk = sol.bAt(0), m = sol.mag; let k0 = 1;
-  for (let k = 0; k < packs.length; k++) { const P = packs[k]; const j = k + 1; let xT = m.front0 - pk.L - (j - 1) * (pk.L + C.pack_gap) + st.queueShift;
-    const vis = j <= C.nPacks - 1; P.m.visible = vis; P.w.visible = vis; if (!vis) continue;
-    const zA = C.tray_z - minBelly(pk); shapeBodyOnce(P.m, pk, xT, zA); P.w.position.copy(W(xT + M.navelX(pk), 0, C.tray_z + 0.0008)); }
-  for (let k = C.nPacks - 1; k < packs.length; k++) { packs[k].m.visible = false; packs[k].w.visible = false; }
-  const rear = m.front0 - (C.nPacks - 1) * (pk.L + C.pack_gap) + st.queueShift - (st.adv > 0.999 ? 0 : 0);
-  pusher.position.copy(W(rear - 0.003, 0, C.tray_z + sol.packH * 0.4)); const drumX = m.rear - 0.035, bl = rear - 0.003 - drumX; band.scale.x = Math.max(0.001, bl); band.position.copy(W(drumX + bl / 2, 0, C.tray_z + 0.003));
-  // option B: pods on perches, snapped onto the skin when it reaches them
-  for (let k = 0; k < 3; k++) { const pm = podM[k], pg = perchM[k]; pm.visible = B; pg.visible = B; if (!B) continue;
-    const p = sol.pods[k]; pm.scale.set(p.size[0], p.size[2], p.size[1]);
-    const perch = W(p.x + 0, p.y + p.ny * 0.004, p.z + p.nz * 0.004), on = st.q >= p.qMeet || st.released;
-    let pos;
-    if (!on) { const near = sm(p.qMeet - 0.02, p.qMeet, st.q); pos = perch.clone().lerp(W(p.face[0] + 0, p.face[1] + p.ny * p.size[2] / 2, p.face[2] + p.nz * p.size[2] / 2), near * near); }
-    else { const w = sol.podWorld(p, st.b, st.zA, st.xT); pos = W(w[0], w[1], w[2]); if (!st.released) { const fall = st.neck > 0 ? 0 : 0; pos.y -= fall; } }
-    pm.position.copy(pos); pm.rotation.set(Math.atan2(-p.ny, p.nz) * 1, 0, 0);
-    const sy = Math.sign(p.y), y0 = Math.abs(p.y) + p.size[1] * 0.35, zc = p.z - p.size[2] * 0.45, yw = sol.grid.get(p.x, zc); pg.userData.stalk.scale.y = Math.max(0.001, yw - y0); pg.userData.stalk.rotation.x = Math.PI / 2; pg.userData.stalk.position.copy(W(p.x, sy * (y0 + yw) / 2, zc)); pg.userData.ledge.position.copy(W(p.x, sy * (y0 + 0.004), zc)); }
-  if (B) { const p3 = sol.pods[2], w = st.q >= p3.qMeet || st.released ? sol.podWorld(p3, st.b, st.zA, st.xT) : null; snork.visible = !!w; if (w) { snork.position.copy(W(w[0], w[1], w[2] + p3.size[1] / 2)); snork.scale.set(1, sm(STG[4].t0, STG[4].t0 + 3, T) * 0.75 + 0.25, 1); } }
+  // A: the kit, a rounded capsule bonded to the belly beside the navel, and the two jet ports through the belly (a sealed tube, not open to the air inside)
+  kit.visible = !B; ports.forEach((p) => p.visible = !B);
+  if (!B) { const k = onSkin(st, Xn - 0.035, Math.PI); kit.position.copy(W(k[0], 0, k[2] + 0.021)); kit.rotation.z = st.tilt;
+    [[Xn + 0.02, 0], [Xn - 0.075, 1]].forEach(([X, j]) => { const p = onSkin(st, Math.max(0.01, X), Math.PI); ports[j].position.copy(W(p[0], 0, p[2] - 0.001)); ports[j].rotation.x = Math.PI / 2; }); }
+  // the soft fin at the tail end: folded flat in the pack, opening with the skin
+  { const open2 = sm(0.0, 1.0, b.w) * 0.85 + 0.15 * sm(1, 2, b.q), h = b.R * (0.25 + 0.6 * open2), tl = M.rAt(b, b.L * 0.06, 0); const p = onSkin(st, b.L * 0.05, Math.PI / 2); fin.position.copy(W(st.xT + b.L * 0.06, 0, st.zA + (st.released ? 0 : 0))); fin.scale.set(b.L * 0.2 * (0.6 + 0.4 * open2), h, 1); fin.rotation.set(0, 0, st.tilt); fin.position.y = st.zA + 0.0; }
+  // snorkel and relief valve on the top; in B the snorkel is a soft tube from the breath pod to the top
+  const sh = sm(STG[4].t0, STG[4].t0 + 3, T) * 0.75 + 0.25, ps = onSkin(st, Xn + 0.02, 0); snork.position.copy(W(ps[0], 0, ps[2])); snork.scale.set(1, st.q > 0.03 ? sh : 0.001, 1); snork.visible = st.q > 0.03;
+  const pr = onSkin(st, Xn - 0.04, 0); relief.position.copy(W(pr[0], 0, pr[2])); relief.visible = st.q > 0.03;
+  // the waiting pack on the floor channel: the pack slides down to the seat after the birth
+  const m = sol.mag, pk = sol.bAt(0);
+  packs.forEach((P, k) => { const j = k + 1; let xc = m.front0 - pk.L / 2 - (j - 1) * (pk.L + C.pack_gap) + st.queueShift;
+    const onSeat = xc + pk.L / 2 > m.front0 - 0.002, slope = onSeat ? 0 : Math.atan2(m.chanZ(xc - 0.02) - m.chanZ(xc + 0.02), 0.04) * sm(0, 0.02, m.front0 - (xc + pk.L / 2));
+    const zb = onSeat ? C.z_seat : m.chanZ(xc), key = pk.ps.toFixed(4); if (P.key !== key) { shapeBody(P.m, pk, -pk.L / 2, -minBelly(pk), 0, 0); P.key = key; P.w.position.copy(W(M.navelX(pk) - pk.L / 2, 0, 0.0008)); }
+    P.m.position.copy(W(xc, 0, zb)); P.m.rotation.set(0, 0, -slope); P.m.visible = true; });
+  // B: the pods: the keel pod in a dish in the seat, the two others in cups on low cheeks of the seat floor; each clings on when the skin reaches it
+  podM.forEach((pm, k) => { pm.visible = B; cheekM[k].visible = B; });
+  breathLine.visible = false;
+  if (B) sol.pods.forEach((p, k) => { const pm = podM[k], on = st.q >= p.qMeet || st.released; pm.scale.set(p.size[0] / 2, p.size[2] / 2, p.size[1] / 2);
+    let pos; if (!on) pos = W(p.x, p.y, p.z); else { const X = p.fx * b.L, s = M.rAt(b, X, p.thr), r = s.r + p.size[2] / 2, q = bodyPoint(b, X, p.thr, st.xT, st.zA, 0, st.tilt, Xn, st.zA + minBelly(b) - st.neck); const n = Math.hypot(Math.sin(p.thr) * s.sy, Math.cos(p.thr)); pos = W(q[0] + 0, q[1] + Math.sin(p.thr) * s.sy / n * p.size[2] / 2, q[2] + Math.cos(p.thr) / n * p.size[2] / 2); }
+    pm.position.copy(pos); pm.rotation.set(Math.atan2(-p.ny, p.nz), 0, 0);
+    const ch = cheekM[k], hh = Math.max(0.001, p.z - p.size[2] / 2 - C.z_seat + 0.002); if (p.id === "P1") { ch.scale.set(0.03, 0.002, 0.022); ch.position.copy(W(p.x, 0, C.z_seat - 0.001)); } else { ch.scale.set(0.02, hh, 0.02); ch.position.copy(W(p.x, p.y * 0.98, C.z_seat)); }
+    if (p.id === "P2" && on) { const a = pos.clone(), top = onSkin(st, Xn + 0.02, 0), pts = breathLine.geometry.attributes.position; for (let i = 0; i < 12; i++) { const th = lerp(p.thr, 0, i / 11), q = bodyPoint(b, X2(p, b), th, st.xT, st.zA, 0, st.tilt, Xn, st.zA + minBelly(b) - st.neck), rr = 1.04; const v = W(q[0], q[1] * rr, st.zA + (q[2] - st.zA) * rr); pts.setXYZ(i, v.x, v.y, v.z); } pts.needsUpdate = true; breathLine.visible = true; } });
+  if (B) { snork.visible = st.q >= sol.pods[1].qMeet; }
   // bubbles at the release: the last breath through the open nozzle
-  const bt = T - st.tRel; bubbles.forEach((b, k) => { const t0 = k * 0.045, u = bt - t0; if (u > 0 && u < 1.8 && st.released && T < STG[3].t0 + 1) { b.visible = true; const r = 0.0018 + 0.0022 * ((k * 37) % 10) / 10; b.scale.setScalar(r); b.position.copy(W(C.x_nav + Math.sin(k * 2.1) * 0.004 * u, Math.cos(k * 1.3) * 0.004 * u, C.z_seat + 0.004 + u * 0.12)); if (b.position.y > sol.h_w) b.visible = false; } else b.visible = false; });
-  // the parent's water current toward the mouth
-  jetP.forEach((j, k) => { if (!st.waterJet) { j.visible = false; return; } const u = ((T * 0.55 + k / jetP.length) % 1); j.visible = true; j.position.copy(jetSrc).add(tmp.set(u * 0.34, Math.sin(k * 3.7) * 0.012 * u, Math.cos(k * 2.3) * 0.02 * u)); });
-  // the newborn's own jet while it swims
-  ownJet.forEach((j, k) => { if (!st.ownPump) { j.visible = false; return; } const u = ((T * 0.8 + k / ownJet.length) % 1); j.visible = true; j.position.copy(W(st.xT - u * 0.16, Math.sin(k * 2.9) * 0.01 * u, st.zA + minBelly(st.b) * 0.6 + Math.cos(k * 1.7) * 0.008 * u)); });
-  // cord: air pulses while the pump runs; the coil glows while charging
-  const pumping = T >= STG[1].t0 && T < st.tRel + 0.5; cordTex.offset.x = -T * 2.2; cordMat.emissiveIntensity = pumping ? 0.5 : 0.0; cordMat.color.setScalar(pumping ? 1 : 0.55);
-  coil.material.opacity = T < st.tRel ? 0.25 + 0.2 * Math.sin(T * 4) ** 2 : 0.06;
+  const bt = T - st.tRel; bubbles.forEach((bb, k) => { const t0 = k * 0.045, u = bt - t0; if (u > 0 && u < 1.8 && st.released && T < STG[3].t0 + 1) { bb.visible = true; bb.scale.setScalar(0.0018 + 0.0022 * ((k * 37) % 10) / 10); bb.position.copy(W(C.x_nav + Math.sin(k * 2.1) * 0.004 * u, Math.cos(k * 1.3) * 0.004 * u, C.z_seat + 0.004 + u * 0.12)); if (bb.position.y > sol.h_w) bb.visible = false; } else bb.visible = false; });
+  // the newborn's own jet: from the outlet at the belly (A) or the keel pod (B), straight back
+  const jx = B ? st.xT + sol.pods[0].fx * b.L - 0.035 : st.xT + Xn - 0.075, jz = st.zA + minBelly(b) + 0.004;
+  ownJet.forEach((j, k) => { if (!st.jet) { j.visible = false; return; } const u = ((T * 0.8 + k / ownJet.length) % 1); j.visible = true; j.position.copy(W(jx - u * 0.2, Math.sin(k * 2.9) * 0.012 * u, jz - 0.004 - u * 0.006 + Math.cos(k * 1.7) * 0.006 * u)); });
+  // cord glows faintly while the pump breathes; the coil while charging
+  const pumping = T >= STG[1].t0 && T < st.tRel + 0.5; cordM.emissiveIntensity = pumping ? 0.25 + 0.15 * Math.sin(T * 6) : 0; coilM.material.opacity = T < st.tRel ? 0.2 + 0.15 * Math.sin(T * 4) ** 2 : 0.05;
+  // a slow yaw while drifting: the parts of the newborn turn together about the middle of the body
+  const piv = W(st.xT + b.L / 2, 0, st.zA); nbG.position.copy(piv); nbG.rotation.y = st.yaw || 0;
+  for (const o of nbG.children) { if (o === nb || o === breathLine) o.position.copy(piv).multiplyScalar(-1); else o.position.sub(piv); }
 }
+function X2(p, b) { return p.fx * b.L; }
 const BELLY = new Map();
 function minBelly(b) { const k = b.q.toFixed(4) + b.ps; if (BELLY.has(k)) return BELLY.get(k); const v = M.integrate(b, 0).zmin; if (BELLY.size > 500) BELLY.clear(); BELLY.set(k, v); return v; }
-const packDone = new WeakMap();
-function shapeBodyOnce(mesh, b, xT, zA) { const key = xT.toFixed(5) + zA.toFixed(5) + b.ps; if (packDone.get(mesh) === key) return; packDone.set(mesh, key); shapeBody(mesh, b, xT, zA, 0); }
 
 /* ---------- water surface ---------- */
 function stepWater(T, st) { if (!surf) return; const p = surf.geometry.attributes.position.array, cx = surf.position.x, bx = st.xT + M.navelX(st.b) - cx;
@@ -349,25 +358,23 @@ function stepWater(T, st) { if (!surf) return; const p = surf.geometry.attribute
 const VIEWS = { auto: "Auto", side: "Side", navel: "Navel", section: "Section", free: "Free" };
 let view = Q.get("view") && VIEWS[Q.get("view")] ? Q.get("view") : "auto", T = 0, playing = true;
 const vb = document.getElementById("views"); vb.innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}"${k === view ? ' class="on"' : ""}>${v}</button>`).join("");
-function setView(k) { view = k; orbit.enabled = k === "free"; vb.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === k)); for (const m of clipMats) m.clippingPlanes = k === "section" ? [clipPlane] : []; for (const m of clipMats) m.needsUpdate = true; if (k === "free") { const c = camFor("side", T, curState); cam.position.copy(c[0]); orbit.target.copy(c[1]); orbit.update(); } }
+function setView(k) { view = k; orbit.enabled = k === "free"; camInit = false; vb.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === k)); for (const m of clipMats) { m.clippingPlanes = k === "section" ? [clipPlane] : []; m.needsUpdate = true; } if (k === "free") { const c = camFor("side", T, curState); cam.position.copy(c[0]); orbit.target.copy(c[1]); orbit.update(); } }
 vb.onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) setView(b.dataset.v); };
 let curState = null;
 function camFor(v, T, st) {
   const cx = tank ? (tank.x0 + tank.x1) / 2 : 0.37, nbx = st ? st.xT + M.navelX(st.b) : 0.25, nbz = st ? st.zA : 0.2, aspectK = cam.aspect < 1 ? 1.75 : 1;
   if (v === "side") return [new THREE.Vector3(cx, 0.36, 2.35 * aspectK), new THREE.Vector3(cx, 0.12, 0)];
-  if (v === "section") return [new THREE.Vector3(0.12, 0.3, -1.25 * aspectK), new THREE.Vector3(0.12, 0.14, 0)];
-  if (v === "navel") { const tx = st && st.released && T > STG[3].t0 ? nbx : M.C.x_nav, ty = st && st.released && T > STG[3].t0 ? nbz - 0.03 : M.C.z_seat + 0.035; return [new THREE.Vector3(tx + 0.05, ty + 0.03, 0.36 * aspectK), new THREE.Vector3(tx, ty, 0)]; }
-  // auto: a cinematic path that follows the stages
-  const i = st ? st.i : 0, s = STG[i] || { t0: 0, t1: 1 }, u = clamp((T - s.t0) / (s.t1 - s.t0), 0, 1), e = sm(0, 1, u);
-  const P = [], Tg = [];
-  if (i === 0) { P.push([0.75, 0.42, 1.05], [0.62, 0.36, 0.95]); Tg.push([0.2, 0.15, 0], [0.22, 0.14, 0]); }
-  else if (i === 1) { P.push([0.62, 0.36, 0.95], [0.45, 0.2, 0.55]); Tg.push([0.22, 0.14, 0], [0.25, 0.15, 0]); }
-  else if (i === 2) { P.push([0.37, 0.16, 0.44], [0.36, 0.19, 0.46]); Tg.push([0.25, 0.16, 0], [0.25, 0.19, 0]); }
-  else if (i === 3) { P.push([nbx + 0.05, 0.3, 0.95], [nbx + 0.15, 0.32, 1.0]); Tg.push([nbx, 0.18, 0], [nbx + 0.05, 0.18, 0]); }
-  else if (i === 4) { P.push([nbx + 0.1, 0.38, 1.3], [nbx - 0.05, 0.45, 1.55]); Tg.push([nbx, 0.17, 0], [nbx - 0.1, 0.17, 0]); }
-  else { P.push([0.5, 0.42, 1.05], [0.38, 0.32, 0.8]); Tg.push([0.14, 0.14, 0], [0.18, 0.13, 0]); }
+  if (v === "section") return [new THREE.Vector3(0.12, 0.3, -1.25 * aspectK), new THREE.Vector3(0.12, 0.15, 0)];
+  if (v === "navel") { const late = st && st.released && T > STG[3].t0, tx = late ? nbx : M.C.x_nav, ty = late ? nbz - 0.02 : M.C.z_seat + 0.06; return [new THREE.Vector3(tx + 0.06, ty + 0.04, 0.42 * aspectK), new THREE.Vector3(tx, ty, 0)]; }
+  const i = st ? st.i : 0, s = STG[i] || { t0: 0, t1: 1 }, u = clamp((T - s.t0) / (s.t1 - s.t0), 0, 1), e = sm(0, 1, u), P = [], Tg = [];
+  if (i === 0) { P.push([0.75, 0.42, 1.05], [0.62, 0.36, 0.95]); Tg.push([0.15, 0.17, 0], [0.18, 0.16, 0]); }
+  else if (i === 1) { P.push([0.62, 0.36, 0.95], [0.47, 0.26, 0.62]); Tg.push([0.18, 0.16, 0], [0.24, 0.17, 0]); }
+  else if (i === 2) { P.push([0.38, 0.2, 0.5], [0.37, 0.22, 0.52]); Tg.push([0.25, 0.17, 0], [0.25, 0.19, 0]); }
+  else if (i === 3) { P.push([nbx + 0.05, 0.3, 0.95], [nbx + 0.15, 0.32, 1.0]); Tg.push([nbx, 0.19, 0], [nbx + 0.05, 0.19, 0]); }
+  else if (i === 4) { P.push([nbx + 0.1, 0.38, 1.3], [nbx - 0.05, 0.45, 1.55]); Tg.push([nbx, 0.2, 0], [nbx - 0.1, 0.2, 0]); }
+  else { P.push([0.45, 0.42, 1.0], [0.34, 0.34, 0.78]); Tg.push([0.12, 0.15, 0], [0.16, 0.14, 0]); }
   const a = new THREE.Vector3(...P[0]).lerp(new THREE.Vector3(...P[1]), e), t = new THREE.Vector3(...Tg[0]).lerp(new THREE.Vector3(...Tg[1]), e);
-  if (i === 3 || i === 4) { a.z *= aspectK; } else { a.sub(t).multiplyScalar(aspectK).add(t); }
+  if (i === 3 || i === 4) a.z *= aspectK; else a.sub(t).multiplyScalar(aspectK).add(t);
   return [a, t];
 }
 const camPos = new THREE.Vector3(), camTgt = new THREE.Vector3(); let camInit = false;
@@ -380,199 +387,216 @@ function setText(v) { showText = v; viewEl.classList.toggle("text", v); tText.cl
 function setAud(v) { showAud = v; tAud.classList.toggle("on", v); tAud.setAttribute("aria-pressed", v); }
 tText.onclick = () => setText(!showText); tAud.onclick = () => setAud(!showAud); setText(showText); setAud(showAud);
 const labsEl = document.getElementById("labs"); let LABS = [];
-function buildLabels() { const list = [["tail", "Tail"], ["head", "Head"], ["mouth", "Mouth"], ["pump", "Air pump"], ["battery", "Battery"], ["board", "Board"], ["wpump", "Water pump"], ["cord", "Cord"], ["nozzle", "Nozzle and ring magnet"], ["mag", "Pack magazine"], ["spring", "Spring"], ["water", "Water level"], ["newborn", "Newborn"], ["navel", "Navel valve"], ["pods", "Pods on perches"]];
+function buildLabels() { const list = [["tail", "Tail"], ["head", "Head"], ["mouth", "Mouth"], ["organ", "Sealed capsule: pump, battery, board"], ["cord", "Cord"], ["nozzle", "Seat: cone, stop, magnet"], ["mag", "Floor channel"], ["water", "Water level"], ["newborn", "Newborn"], ["navel", "Navel valve"], ["pods", "Pods"]];
   labsEl.innerHTML = list.map(([k, n]) => `<div class="lab" data-k="${k}">${n}</div>`).join(""); LABS = [...labsEl.children]; }
 function stepLabels(st) { if (!showText) return; const w = cv.clientWidth, h = cv.clientHeight, placed = [];
-  L.newborn = W(st.xT + st.b.L * 0.55, 0, st.zA + st.b.R * 0.9); L.navel = W(st.xT + M.navelX(st.b) - 0.02, 0, (st.released ? st.zA + minBelly(st.b) : M.C.z_seat) + 0.005); L.pods = OPT === "B" ? W(sol.pods[2].x, sol.pods[2].y, sol.pods[2].z + 0.03) : null;
+  L.newborn = W(st.xT + st.b.L * 0.55, 0, st.zA + st.b.R * 0.9); L.navel = W(st.xT + M.navelX(st.b) - 0.02, 0, (st.released ? st.zA + minBelly(st.b) : M.C.z_seat) + 0.005); L.pods = OPT === "B" ? podM[1].position.clone().add(new THREE.Vector3(0, 0.02, 0)) : null;
   for (const el of LABS) { const p = L[el.dataset.k]; if (!p) { el.classList.remove("vis"); continue; } tmp.copy(p).project(cam); const x = (tmp.x * 0.5 + 0.5) * w, y = (-tmp.y * 0.5 + 0.5) * h; let ok = tmp.z < 1 && x > 30 && x < w - 30 && y > 40 && y < h - 6;
-    if (ok) for (const q of placed) if (Math.abs(q[0] - x) < 70 && Math.abs(q[1] - y) < 16) ok = false; el.classList.toggle("vis", ok); if (ok) { placed.push([x, y]); el.style.left = x + "px"; el.style.top = y + "px"; } } }
+    if (ok) for (const q of placed) if (Math.abs(q[0] - x) < 90 && Math.abs(q[1] - y) < 16) ok = false; el.classList.toggle("vis", ok); if (ok) { placed.push([x, y]); el.style.left = x + "px"; el.style.top = y + "px"; } } }
 
-/* ---------- the meter under the view ---------- */
+/* ---------- the meter under the view, and the gauge in the picture (not in the film) ---------- */
 const mfill = document.getElementById("mfill"), mmark = document.getElementById("mmark"), mband = document.getElementById("mband"), mst = document.getElementById("mst");
 function stepMeter(st, T) { const top = sol.F_hold * 1.25, F = sol.F_hold, pct = (x) => clamp(x / top * 100, 0, 100) + "%";
   mmark.style.left = pct(F); mband.style.left = pct(F * 0.9); mband.style.width = (F * 0.2 / top * 100) + "%";
   const Tv = st.released ? 0 : Math.max(0, st.T); mfill.style.width = pct(Tv);
-  mst.textContent = !st.released ? `${f1(Tv)} N of ${f1(F)} N, ${f1(sol.held(st.q).V * 1000)} L` : (T < STG[4].t0 ? `let go at ${f1(F)} N, floating` : `grown on own pump`); }
-
-/* ---------- the gauge in the picture: cord tension against the hold, while it matters (fill and let go) ---------- */
+  mst.textContent = !st.released ? `${f1(Tv)} N of ${f1(F)} N, ${f1(sol.held(st.q).V * 1000)} L` : (T < STG[4].t0 ? `let go at ${f1(F)} N, floating` : `growing on the kit's pump`); }
 const gc = document.createElement("canvas"); gc.width = 512; gc.height = 96; const gx = gc.getContext("2d"), gTex = new THREE.CanvasTexture(gc); gTex.encoding = THREE.sRGBEncoding;
 const gauge = new THREE.Mesh(new THREE.PlaneGeometry(1, 96 / 512), new THREE.MeshBasicMaterial({ map: gTex, transparent: true, depthTest: false, fog: false, toneMapped: false })); gauge.renderOrder = 45; cam.add(gauge);
-function stepGauge(st, T) { const on = (view === "auto" || view === "navel") && T > STG[1].t0 + 0.3 && T < STG[2].t1; gauge.visible = on; if (!on) return;
+function stepGauge(st, T) { const on = !FILM && (view === "auto" || view === "navel") && T > STG[1].t0 + 0.3 && T < STG[2].t1 && cam.aspect >= 1; gauge.visible = on; if (!on) return;
   const a = sm(STG[1].t0 + 0.3, STG[1].t0 + 1.2, T) * (1 - sm(STG[2].t1 - 1, STG[2].t1, T)), F = sol.F_hold, top = F * 1.25, X0 = 16, X1 = 496, xs = (v) => X0 + (X1 - X0) * clamp(v / top, 0, 1), Tv = st.released ? 0 : Math.max(0, st.T);
   gx.clearRect(0, 0, 512, 96); gx.globalAlpha = a; gx.fillStyle = "rgba(255,255,255,0.07)"; gx.fillRect(xs(F * 0.9), 40, xs(F * 1.1) - xs(F * 0.9), 26);
   gx.strokeStyle = "rgba(255,255,255,0.5)"; gx.lineWidth = 2; gx.strokeRect(X0, 46, X1 - X0, 14); gx.fillStyle = "#fff"; gx.fillRect(X0, 46, xs(Tv) - X0, 14); gx.fillRect(xs(F) - 1, 36, 3, 34);
   gx.font = "500 20px 'JetBrains Mono', monospace"; gx.textBaseline = "alphabetic"; gx.fillText(st.released ? "cord: let go" : `cord ${f1(Tv)} N`, X0, 28); gx.textAlign = "right"; gx.fillText(`hold ${f1(F)} N`, X1, 28); gx.textAlign = "left"; gTex.needsUpdate = true;
-  const d = 0.5, vh = 2 * d * Math.tan(cam.fov * Math.PI / 360), vw = vh * cam.aspect, w = Math.min(vw * 0.36, vh * 0.9); gauge.scale.setScalar(w); gauge.position.set(-vw / 2 + w / 2 + vw * 0.03, -vh / 2 + w * 0.12 + vh * 0.04, -d); }
-/* ---------- overlay ---------- */
+  const d = 0.5, vh = 2 * d * Math.tan(cam.fov * Math.PI / 360), vw = vh * cam.aspect, w = Math.min(vw * 0.3, vh * 0.8); gauge.scale.setScalar(w); gauge.position.set(vw / 2 - w / 2 - vw * 0.03, vh / 2 - w * 0.12 - vh * 0.05, -d); }
 const ovn = document.getElementById("ovn"), ovt = document.getElementById("ovt"), ovd = document.getElementById("ovd");
 function stepOverlay(i) { const s = STG[i]; ovn.textContent = `${i + 1} of ${STG.length} · option ${OPT}`; ovt.textContent = s.n; ovd.textContent = s.txt; }
-
+</script>
+<script>
+"use strict";
 /* ---------- text below the view, numbers, checks, diagrams ---------- */
 const SOURCES = [
   ["Smooth-On, Dragon Skin Series technical bulletin (Dragon Skin 10: specific gravity 1.07, 100 % modulus 22 psi, tensile strength 475 psi, elongation at break 1000 %)", "https://www.smooth-on.com/tb/files/DRAGON_SKIN_SERIES_TB.pdf"],
   ["Smooth-On, Ecoflex Series technical bulletin (Ecoflex 00-30: 100 % modulus 10 psi, tensile strength 200 psi), the softer silicone considered and not chosen", "https://www.smooth-on.com/tb/files/ECOFLEX_SERIES_TB.pdf"],
-  ["G. E. Atkinson, J. R. Kunce, J. C. Bailey (Vernay Laboratories), US 5,261,459, Miniature duckbill valve having a low cracking pressure and high flow rate, 1993: cracking pressure 2.125 inches of water, zero back flow leakage at 8 inches of water", "https://patents.google.com/patent/US5261459"],
-  ["A. C. Hoffman, US 4,524,805, Normally closed duckbill valve and method of manufacture, 1985: lips held closed by their own margins, closing under low or static flow", "https://patents.google.com/patent/US4524805"],
-  ["G. Kieves, US 4,917,646, Self-sealing valve, a self-sealing, non-latex balloon, and a method for producing such a balloon, 1990: two thin plastic sheets form a flat passage, opened by the inflation nozzle", "https://patents.google.com/patent/US4917646"],
-  ["M. C. Brister et al., US 11,779,482, Intragastric device, 2023: a balloon filled through a catheter; a liquid pressed through the catheter ejects the needle assembly and the self sealing septum reseals", "https://patents.google.com/patent/US11779482"],
-  ["E. W. Hawkes, L. H. Blumenschein, J. D. Greer, A. M. Okamura, A soft robot that navigates its environment through growth, Science Robotics 2(8), eaan3028, 2017: a thin tube everted at the tip by air pressure", "https://escholarship.org/uc/item/3nx45751"],
+  ["G. E. Atkinson, J. R. Kunce, J. C. Bailey (Vernay Laboratories), US 5,261,459, Miniature duckbill valve having a low cracking pressure and high flow rate, 1993: cracking pressure 2.125 inches of water, zero back flow leakage in a static test at 8 inches of water. A patent embodiment, not the data sheet of a part for sale. Google Patents copy of the grant text (the USPTO record could not be opened from here)", "https://patents.google.com/patent/US5261459"],
+  ["A. C. Hoffman, US 4,524,805, Normally closed duckbill valve and method of manufacture, 1985: lips held closed by their own margins, closing under low or static flow. Google Patents copy", "https://patents.google.com/patent/US4524805"],
+  ["G. Kieves, US 4,917,646, Self-sealing valve, a self-sealing, non-latex balloon, and a method for producing such a balloon, 1990: two thin plastic sheets form a flat passage, opened by the inflation nozzle. Google Patents copy", "https://patents.google.com/patent/US4917646"],
+  ["M. C. Brister et al., US 11,779,482, Intragastric device, 2023: a balloon filled through a catheter; a liquid pressed through the catheter ejects the needle assembly and the self sealing septum reseals. Google Patents copy", "https://patents.google.com/patent/US11779482"],
+  ["E. W. Hawkes, L. H. Blumenschein, J. D. Greer, A. M. Okamura, A soft robot that navigates its environment through growth, Science Robotics 2(8), eaan3028, 2017, doi 10.1126/scirobotics.aan3028: a thin walled tube everted at the tip by air pressure. Read in the authors' copy at the University of California repository; the publisher page could not be opened from here", "https://escholarship.org/uc/item/3nx45751"],
   ["K&J Magnetics, RC44-N52 ring magnet, 3/4 x 1/4 x 1/4 inch: pull force 21.81 lb on a thick steel plate", "https://kjmagnetics.com/rc44-n52-neodymium-ring-magnet"],
   ["K&J Magnetics, D62-N52 disc magnet, 3/8 x 1/8 inch: pull force 5.46 lb on a thick steel plate", "https://www.kjmagnetics.com/d62-n52-neodymium-disc-magnet"],
 ];
 function writeText() {
-  const a = SOL.A, b = SOL.B, s = sol, C = M.C, L_ = (x) => f2(x * 1000) + " L", V = (q) => s.held(q).V;
+  const s = sol, C = M.C, Lt = (x) => f2(x * 1000) + " L", V = (q) => s.held(q).V, B = OPT === "B";
   document.getElementById("nOpt").textContent = OPT;
-  document.getElementById("ideaNums").textContent = `In numbers (option ${OPT}): a pack of ${mm(s.packL)} by ${mm(s.packW)} fills to ${L_(s.exit.V)} in about ${sec(s.t_fill)}; the cord lets go at ${f1(s.F_hold)} N; the newborn leaves ${mm(s.exit.b.L)} long and ${mm(2 * s.exit.ymax)} wide, still folded, and grows outside to ${mm(s.L_grown)} by ${mm(s.H_grown)}, ${f1(s.V_grown * 1000)} L.`;
-  document.getElementById("tGrow").textContent = `The tank water stands at ${mm(s.h_w)}, so the mouth of the head (lip at ${mm(s.mouth.lipZ)}, upper edge at ${mm(s.mouth.topZ)}) is flooded ${mm(s.h_w - s.mouth.lipZ)} deep. The pack opens along the pleats at a low pressure, then the skin stretches. A floating body can leave only if the body clears the lip below and the upper edge above at once: that sets the largest newborn, about ${f2(V(s.qMax) * 1000)} L for a ${mm(C.clear)} clearance, much less than the ${f1(7.1)} L of the Simple version, which was pushed by the arm. After the cut the body rises ${mm(s.drift.rise)} to float with a draft of ${mm(s.exitFloat.draft)}. A jet from the parent's water pump (${f1(C.Qj * 60000)} L/min through ${mm(C.jet_d)}) pushes with ${f1(s.F_jet * 1000)} mN; the body clears the mouth in ${f0(s.drift.t)} s. Outside, the newborn's own pump fills the body from ${L_(s.exit.V)} to ${f1(s.V_grown * 1000)} L in about ${f0(s.t_grow / 60)} min.`;
-  document.getElementById("tCut").textContent = `Held at the navel, the body is pulled up by the water with the cord tension T = water lifted minus weight. T rises with every breath: ${f1(s.Tat(0))} N for the empty pack, ${f1(s.T80)} N at 80 % of the birth volume, ${f1(s.F_hold)} N at birth. The ring magnet is set by a spacer to hold ${f1(s.F_hold)} N, ${f0(s.ringShare * 100)} % of its catalog pull on a thick plate. A magnet ${f0(C.tol * 100)} % stronger lets go later, at ${L_(V(s.q_hi))}, and that newborn still clears the mouth by ${mm(s.hiClear.min)}; one ${f0(C.tol * 100)} % weaker lets go at ${L_(V(s.q_lo))}. So the tolerance of the magnet does not decide whether the newborn is born, only how large: plus or minus about ${f0((V(s.q_hi) / s.exit.V - 1) * 100)} % in volume. Once the washer lifts, the pull of the magnet falls with the gap and the release snaps. The parent body knows the moment from the charging coil, not from the line pressure, which changes by only ${f0(s.pLine - s.pOpen)} Pa.`;
-  document.getElementById("tAir").textContent = `Air comes in at two places, both one way: the navel valve from the cord, and the newborn's own pump through a snorkel that ends above the water in a float valve. Inside the parent the snorkel is a soft stub of ${mm(C.snork_h)} that lies on the skin; it stands up outside. The float valve, not a check valve, keeps water out of the snorkel, because water would pass a check valve in the same direction as air; the check valve sits after the pump. Air goes out at one place: a relief valve on the top set at ${f0(s.p_relief)} Pa. The newborn's own pressure sensor stops the pump at ${f0(s.p_stop)} Pa, the pressure of the grown body. The skin stays below the stretch ${f2(s.LAM_PEAK)} at which a balloon's pressure peaks (${f0(s.P_PEAK)} Pa), so the pressure still rises with size and the relief valve can bound the size even at ${f0(C.tol * 100)} % above its set point.`;
-  document.getElementById("tMag").textContent = `No arm brings the next pack. ${C.nPacks} packs wait in a row on a tray at the height of the seat, from the seat back into the tail; a constant force spring of ${f1(C.spring_F)} N behind them pushes the row forward. The swelling body nudges the row back by up to ${mm(s.pushBack)}; after the birth the spring brings the front pack onto the seat, where the ring magnet catches the washer. The row fits in the real tail with ${mm(s.mag.fit)} to spare at the narrowest point. Each pack is folded with most of the air pressed out, so a pack sinks a little (${f2(s.packWater)} N in water) and stays on the tray, and is limp, so the pressure inside follows the water and the closed navel valve sees almost no pressure difference while it waits.`;
-  document.getElementById("tKit").textContent = OPT === "A" ? `Option A: the sealed kit of the Simple version (${f0(C.m_kitA * 1000)} g: board, battery, air pump, water pump) is already in the pack. The parent body gives air, charge and the model through the seat. Honestly, the parent's bodily part is then small: the body is made beforehand and only breathed into.` : `Option B: the kit is split into three sealed pods that wait on perches beside the seat. Each pod carries a small magnet; the skin carries a steel disc where the pod will meet the skin. As the body swells, each disc reaches its pod in turn (${sol.pods.map((p) => p.name.toLowerCase() + " at " + f2(s.held(p.qMeet).V * 1000) + " L").join(", ")}), and the pod snaps onto the outside of the skin. No opening is made in the skin. The swelling is the assembly. The perches are small ledges on thin arms from the head wall, because the head walls are ${mm(0.13)} or more from the body when the newborn leaves: pockets in the wall would only be reached by a body too large for the mouth.`;
-  // numbers table
+  document.getElementById("ideaNums").textContent = `In numbers (option ${OPT}): a pack of ${mm(s.packL)} by ${mm(s.packW)} fills to ${Lt(s.exit.V)} in about ${sec(s.t_fill)}; the cord lets go at ${f1(s.F_hold)} N; the newborn leaves ${mm(s.exit.b.L)} long, still folded, and grows outside to ${mm(s.L_grown)} by ${mm(s.H_grown)}, ${f1(s.V_grown * 1000)} L.`;
+  document.getElementById("tGrow").textContent = `The tank water stands at ${mm(s.h_w)}, so the mouth of the head (lip at ${mm(s.mouth.lipZ)}, upper edge at ${mm(s.mouth.topZ)}) is flooded ${mm(s.h_w - s.mouth.lipZ)} deep. A floating body can leave only if the body clears the lip below and the upper edge above at once: that sets the largest newborn, ${Lt(V(s.qMax))} for a ${mm(C.clear)} clearance. After the cut the body rises ${mm(s.drift.rise)} to float with ${f0(s.draftFrac[0] * 100)} % of the height under water. The ${B ? "keel pod" : "kit"} runs the water pump at ${f0(C.jet_duty * 100)} % duty: ${f1(s.F_jet * 1000)} mN of thrust straight back, and the newborn clears the mouth in ${f0(s.drift.t)} s. Outside, the kit's air pump fills the body from ${Lt(s.exit.V)} to ${f1(s.V_grown * 1000)} L in about ${f0(s.t_grow / 60)} min. Grown, only ${f0(s.draftFrac[1] * 100)} % of the height is under water: the body floats high like a ball, so the newborn drifts and steers at the surface rather than swims. A soft fin, molded with the skin and folded in the pack, opens as the skin fills.`;
+  document.getElementById("tCut").textContent = `Held at the navel, the body is pulled up by the water with the cord tension: the water lifted minus the weight. The navel sits under the center of the lift at birth (${f0(s.NAVF * 100)} % of the length from the tail end), so the body rises level; while filling the body tilts at most ${deg(s.pitchMax)}. The tension rises with every breath: ${f1(Math.max(0, s.T0))} N for the empty pack, ${f1(s.T80)} N at 80 % of the birth volume, ${f1(s.F_hold)} N at birth. The ring magnet holds ${f1(s.F_hold)} N across a gap of ${mm1(s.gap)}, set by a rigid stop ring between magnet and washer; the face seal sits recessed inside the ring, out of the load path. On this magnet, 10 % of the hold is ${mm1(s.gapTol)} of gap, so the stop must be made to a tenth of a millimeter. A magnet 10 % stronger lets go at ${Lt(V(s.q_hi))}, and that newborn still clears the mouth by ${mm(s.hiClear.min)}; one 10 % weaker lets go at ${Lt(V(s.q_lo))}. The tolerance decides how large the newborn is, not whether the newborn is born. The parent body knows the moment from the charging coil.`;
+  document.getElementById("tAir").textContent = `Air comes in at two places, both through valves that open inward only: the navel duckbill from the cord, and later the kit's air pump, which draws through a snorkel that ends above the water in a float valve and pushes through a check valve. The float valve, not a check valve, keeps water out of the snorkel, because water would pass a check valve the same way air does. Inside the head the snorkel is a soft stub of ${mm(C.snork_h)} that lies on the skin. Air goes out at one place: a relief valve on the top. ${B ? "In option B the breath pod sits outside the skin, so the pod's air must enter through a second valve in the skin under the pod; that valve is not designed yet (a failing check)." : "The water jet of the kit is not an air path: water runs in a sealed tube through the belly, in at the front port and out at the back port, and never meets the air inside."} A small outward check valve in the nozzle keeps tank water out of the cord, so the next newborn is not filled with the water left in the cord.`;
+  document.getElementById("tSkin").textContent = `A balloon's pressure first rises with size, peaks, and then falls; past the peak a relief valve can no longer cap the size. For a long body the peak comes much earlier than for a sphere, because the hoop load at the fullest ring is larger. Taking the hoop load at the fullest ring of this body, the peak is ${f0(s.P_PEAK)} Pa (the sphere law used in version 1 gave ${f0(s.P_PEAK_sphere)} Pa for the same skin). So the skin is cast ${mm1(C.t_band)} thick over the full part of the body and ${mm1(C.t_end)} at nose and tail, and the body grows mostly by unfolding, with a stretch of only ${f2(C.lam_g)} at the end. Grown, the pressure is ${f0(s.p_grown)} Pa; the kit's pump stops there; the relief valve opens at ${f0(s.p_relief)} Pa, and even 10 % high (${f0(s.relief_hi)} Pa) it stays ${f0((s.peakMargin - 1) * 100)} % under the peak.`;
+  document.getElementById("tParent").textContent = `The parent body holds one sealed capsule, rounded like an organ, under the roof of the tail and ${mm(s.capsDry)} above the water: air pump, battery and board. The cord leaves the capsule, runs down the tail wall into a channel molded in the floor and comes up at the seat. The trough of the head is filled solid. Head and tail, held together by the three docking magnets of the Simple version, weigh ${f1(s.W_parent)} N in water, ${f1(s.holdDown)} times the strongest pull of the cord; the head alone, ${f1(s.W_head)} N, would also stay down. The charge through the seat coil during one fill is about ${f0(s.chargeJ)} J, ${f0(s.chargeFrac * 100)} % of the kit battery: a top up, close to symbolic. Each pack arrives charged.`;
+  document.getElementById("tMag").textContent = `No arm and no spring bring the next pack. One pack waits in a channel molded in the floor that slopes down to the seat at ${f0(C.chan_deg)}°, lined with a slippery film. A pack weighs ${f2(s.packWater)} N in water; along the slope that is ${f0(s.slideForce * 1000)} mN more than the friction of the liner (assumed coefficient ${f1(C.mu_liner)}), so the pack slides by itself; on bare wet silicone the pack would stick. The swelling body pushes the waiting pack back up the channel by ${mm(s.pushBack)}. Only one pack can wait: a channel long enough for more would rise into the capsule. Every pack is folded with most of the air pressed out and is limp, so the pressure inside follows the water and the closed navel valve sees almost no pressure difference while the pack waits.`;
+  document.getElementById("tKit").textContent = !B ? `Option A: the sealed kit of the Simple version (${f0(C.m_kitA * 1000)} g: board, battery, air pump, water pump), a rounded capsule bonded to the belly beside the navel, is already in the pack. The parent body gives breath and a top up of charge. Honestly, the parent body's bodily part is then small: the newborn is made beforehand and only breathed into.` : `Option B: the kit is split into three sealed pods. The heavy keel pod (${f0(C.pods[0].m * 1000)} g: battery, board, radio, coil, water jet) lies in a dish in the seat, just ahead of the navel, and clings to the belly as soon as the pack sits down, so the jet is aboard before the cut. The breath pod and a second pod of the same mass wait in cups on two low cheeks of the seat floor, one each side, and cling on when the skin reaches them, at ${Lt(s.held(C.pods[1].qMeet).V)}. The skin carries a steel disc under each pod; no opening is made, except the second air valve under the breath pod, which is not designed yet. Being alike on both sides, the newborn floats upright (heel ${f1(s.heel)}°). The cups are not refilled: one birth per set of pods.`;
+  /* numbers */
   const rows = [
     ["Water level in the tank", mm(s.h_w), "chosen so the largest allowed newborn clears the lip and the upper edge of the mouth alike"],
     ["Mouth: lip, upper edge, depth flooded", `${mm(s.mouth.lipZ)}, ${mm(s.mouth.topZ)}, ${mm(s.h_w - s.mouth.lipZ)}`, "hull of the Simple version, unchanged"],
-    ["Envelope as cast, grown", `${mm(s.L_cast)} x ${mm(s.D_cast)}; ${mm(s.L_grown)} x ${mm(s.W_grown)} x ${mm(s.H_grown)}, ${f1(s.V_grown * 1000)} L`, `grown at skin stretch ${C.lam_g}`],
-    ["Skin area, thickness, mass", `${f2(s.A0)} m², ${f1(C.t0 * 1000)} mm, ${f0(s.m_skin * 1000)} g`, "Dragon Skin 10"],
-    ["Pack: size, volume, weight in water", `${mm(s.packL)} x ${mm(s.packW)} x ${mm(s.packH)}, ${f2(s.V_pack * 1000)} L, ${f2(s.packWater)} N`, `skin and ${OPT === "A" ? "kit" : "discs"} with ${f0((1 - C.packFill) * 100)} % air`],
-    ["Mass on the nozzle, mass at birth", `${f0(s.m_body * 1000)} g, ${f0(s.mAt(s.q_exit) * 1000)} g`, OPT === "B" ? "pods picked up during the fill" : "kit inside"],
-    ["Cord tension: empty pack, 80 % of birth volume, at birth", `${f1(s.T0)}, ${f1(s.T80)}, ${f1(s.F_hold)} N`, "water lifted minus weight, body held at the navel, partly above the water"],
-    ["Hold of the ring magnet, plus or minus 10 %", `${f1(s.F_hold)} N (${f1(s.F_hold * 0.9)} to ${f1(s.F_hold * 1.1)})`, `${f0(s.ringShare * 100)} % of the catalog pull on a thick plate; set by a spacer`],
+    ["Envelope as cast; grown", `${mm(s.L_cast)} x ${mm(s.D_cast)}; ${mm(s.L_grown)} x ${mm(s.W_grown)} x ${mm(s.H_grown)}, ${f1(s.V_grown * 1000)} L`, `grown at skin stretch ${f2(C.lam_g)}, the rest by unfolding`],
+    ["Skin: thickness, area, mass", `${mm1(C.t_band)} waist, ${mm1(C.t_end)} ends; ${f2(s.A0)} m²; ${f0(s.m_skin * 1000)} g`, "Dragon Skin 10"],
+    ["Balloon peak (hoop load at the fullest ring); sphere law for comparison", `${f0(s.P_PEAK)} Pa; ${f0(s.P_PEAK_sphere)} Pa`, `the long body peaks ${f0((1 - s.P_PEAK / s.P_PEAK_sphere) * 100)} % lower`],
+    ["Grown pressure, relief set point, relief plus 10 %", `${f0(s.p_grown)}, ${f0(s.p_relief)}, ${f0(s.relief_hi)} Pa`, `peak over relief plus 10 %: ${f2(s.peakMargin)}`],
+    ["Pack: size, volume, weight in water", `${mm(s.packL)} x ${mm(s.packW)} x ${mm(s.packH)}, ${f2(s.V_pack * 1000)} L, ${f2(s.packWater)} N`, `skin and ${B ? "discs" : "kit"} with ${f0((1 - C.packFill) * 100)} % air`],
+    ["Mass on the nozzle, mass at birth", `${f0(s.m_body * 1000)} g, ${f0(s.mAt(s.q_exit) * 1000)} g`, B ? "the side pods join during the fill" : "kit inside"],
+    ["Navel position; largest tilt while held", `${f0(s.NAVF * 100)} % of the length from the tail end; ${deg(s.pitchMax)}`, "the navel sits under the center of the lift at birth"],
+    ["Cord tension: empty pack, 80 % of birth volume, at birth", `${f1(s.T0)}, ${f1(s.T80)}, ${f1(s.F_hold)} N`, "the top of the held body is above the water"],
+    ["Hold, plus or minus 10 %; gap; gap per 10 %", `${f1(s.F_hold)} N (${f1(s.F_hold * 0.9)} to ${f1(s.F_hold * 1.1)}); ${mm1(s.gap)}; ${mm1(s.gapTol)}`, `${f0(s.ringShare * 100)} % of the catalog pull at contact; pull against gap assumed`],
     ["Volume at birth: weak magnet, nominal, strong magnet", `${f2(V(s.q_lo) * 1000)}, ${f2(s.exit.V * 1000)}, ${f2(V(s.q_hi) * 1000)} L`, `largest that passes the mouth: ${f2(V(s.qMax) * 1000)} L`],
     ["Newborn at birth: length, width, height", `${mm(s.exit.b.L)}, ${mm(2 * s.exit.ymax)}, ${mm(s.exit.top - s.exit.bottom)}`, "still folded"],
     ["Clearance at the mouth: lip, upper edge, sides (nominal; strong magnet)", `${mm(s.exitClear.lip)}, ${mm(s.exitClear.top)}, ${mm(s.exitClear.side)}; ${mm(s.hiClear.lip)}, ${mm(s.hiClear.top)}, ${mm(s.hiClear.side)}`, "floating body against the hull mesh"],
-    ["Draft floating at birth; rise after the cut", `${mm(s.exitFloat.draft)}; ${mm(s.drift.rise)}`, ""],
-    ["Navel: skin stress at the strong hold, stretch, margin to tensile", `${f0(s.skinStress / 1000)} kPa, ${f2(s.skinLam)}, ${f0(s.patchSF)} times`, `patch ${mm(2 * C.patch_r)} across; the neck draws down ${mm(s.neckMax)}`],
-    ["Fill through the cord: free air, time, line pressure", `${f2(s.Vfree * 1000)} L, ${sec(s.t_fill)}, ${f0(s.pLine)} Pa`, `assumed pump class ${f1(C.Q0 * 60000)} L/min free flow; cord loss ${f0(s.tubeDp)} Pa`],
-    ["Line pressure once the navel has left", `${f0(s.pOpen)} Pa`, "only the water over the open nozzle"],
-    ["Duckbill cracking pressure; water over air at the navel at birth", `${f0(C.p_crack)} Pa; ${f0(-s.backPress[0])} Pa`, "water cannot open the valve inward"],
+    ["Under water: at birth, grown (share of the height)", `${f0(s.draftFrac[0] * 100)} %, ${f0(s.draftFrac[1] * 100)} %`, `draft ${mm(s.exitFloat.draft)} and ${mm(s.growFloat.draft)}`],
+    ["Navel skin at the strong hold: stress, stretch, margin to tensile", `${f0(s.skinStress / 1000)} kPa, ${f2(s.skinLam)}, ${f0(s.patchSF)} times`, `the neck draws down ${mm(s.neckMax)}`],
+    ["Fill through the cord: free air, time, line pressure", `${f2(s.Vfree * 1000)} L, ${sec(s.t_fill)}, ${f0(s.pLine)} Pa`, `assumed pump class ${f1(C.Q0 * 60000)} L/min free flow; two check valves in the path`],
+    ["Duckbill cracking pressure; water over air at the navel at birth", `${f0(C.p_crack)} Pa; ${f0(-s.backPress[0])} Pa`, "the water cannot open the valve inward"],
     ["Back pressure on the closed navel valve when grown", `${f0(s.backPress[1])} Pa`, `zero leakage is shown at ${f0(C.p_backtest)} Pa only`],
-    ["Balloon: limit point, peak pressure, grown pressure, relief set point", `${f2(s.LAM_PEAK)}, ${f0(s.P_PEAK)} Pa, ${f0(s.p_grown)} Pa, ${f0(s.p_relief)} Pa`, `relief plus 10 %: ${f0(s.relief_hi)} Pa, stretch ${f2(s.lam_relief[2])}`],
-    ["Jet of the parent's water pump; time to clear the mouth", `${f1(s.F_jet * 1000)} mN; ${f1(s.drift.t)} s over ${mm(s.drift.dist)}`, "momentum flux against drag and added mass"],
-    ["Growing outside on the newborn's own pump", `${f1(s.t_grow / 60)} min`, "same assumed pump class"],
-    ["Magazine: packs, push back, fit in the tail", `${C.nPacks}, ${mm(s.pushBack)}, ${mm(s.mag.fit)} to spare`, `spring ${f1(C.spring_F)} N`],
-    ["Shelf above the water", `${mm(s.shelfDry)}`, "pump, battery and board stay dry"],
+    ["Own jet at birth; time to clear the mouth", `${f1(s.F_jet * 1000)} mN; ${f1(s.drift.t)} s over ${mm(s.drift.dist)}`, `the kit pump at ${f0(C.jet_duty * 100)} % duty of an estimated ${f0(C.jet_full * 1000)} mN`],
+    ["Growing outside on the kit's air pump", `${f1(s.t_grow / 60)} min`, "same assumed pump class"],
+    ["Charge through the seat during one fill", `${f0(s.chargeJ)} J, ${f0(s.chargeFrac * 100)} % of ${f2(C.batt_Wh)} Wh`, `coil ${C.coil_W} W at ${f0(C.coil_eff * 100)} %, assumed: a top up`],
+    ["Floor channel: slope, slide force on the liner, push back", `${f0(C.chan_deg)}°, ${f0(s.slideForce * 1000)} mN, ${mm(s.pushBack)}`, `liner friction assumed ${f1(C.mu_liner)}`],
+    ["Parent body in water: head, head and tail; strongest pull", `${f1(s.W_head)} N, ${f1(s.W_parent)} N; ${f1(s.Tmax)} N`, `solid seat insert ${f2(s.V_insert * 1000)} L, ${f2(s.m_insert)} kg of PETG`],
+    ["Capsule: volume, height above the water", `${f2(s.capsVol * 1000)} L, ${mm(s.capsDry)}`, "air pump, battery, board"],
   ];
-  if (OPT === "B") rows.push(["Pods: meet the skin at, magnet pull against weight in water", s.pods.map((p) => `${p.id} ${f2(s.held(p.qMeet).V * 1000)} L`).join(", ") + `; ${f1(C.pod_pull)} N against ${f2(Math.max(...s.pods.map((p) => p.wIn)))} N or less`, `margin ${f0(s.podMargin)} times`]);
+  if (B) rows.push(["Pods: meet the skin at; pull against weight in water; heel", s.pods.map((p) => `${p.id} ${f2(s.held(p.qMeet).V * 1000)} L`).join(", ") + `; ${f1(C.pod_pull)} N against ${f2(Math.max(...s.pods.map((p) => p.wIn)))} N or less; ${f1(s.heel)}°`, `margin ${f0(s.podMargin)} times`]);
   document.getElementById("nums").innerHTML = `<tr><th>Quantity</th><th>Value</th><th>Note</th></tr>` + rows.map((r) => `<tr><td>${r[0]}</td><td class="v">${r[1]}</td><td>${r[2]}</td></tr>`).join("");
-  // checks
+  /* checks */
   const ck = [
-    [s.T_monotonic, "Cord tension rises with every breath (no fill at which the pull falls back)", `${f1(s.T0)} N to ${f1(s.Tat(1))} N over the unfolding`],
+    [s.T_monotonic, "Cord tension rises with every breath", `${f1(s.T0)} N to ${f1(s.Tat(1))} N over the unfolding`],
+    [s.pitchMax < 5 * Math.PI / 180, "The held body stays nearly level (navel under the center of the lift)", `largest tilt ${deg(s.pitchMax)}`],
     [s.T0 < s.F_hold * 0.9, "The empty pack stays on the seat with the weakest magnet", `${f1(s.T0)} N against ${f1(s.F_hold * 0.9)} N`],
     [s.hiClear.min >= C.clear - 1e-4, "The newborn of the strongest magnet still clears the mouth", `${mm(s.hiClear.min)} at the tightest place`],
     [s.loClear.min >= C.clear - 1e-4, "The newborn of the weakest magnet clears the mouth", `${mm(s.loClear.min)}`],
-    [0.9 * s.F_hold > s.T80, "The brief's window: the hold lies between the tension at 80 % and at 100 % of the birth volume, with 10 % tolerance", `${f1(s.T80)} N < ${f1(0.9 * s.F_hold)} N: holds, by a narrow margin, because the top of the held body is above the water`],
+    [0.9 * s.F_hold > s.T80, "The brief's window: the hold lies between the tension at 80 % and at 100 % of the birth volume, with 10 % tolerance", `${f1(s.T80)} N < ${f1(0.9 * s.F_hold)} N`],
+    [s.gapTol >= 0.0001, "The gap can be made to the needed tolerance with a rigid stop", `10 % of the hold is ${mm1(s.gapTol)} of gap`],
     [s.heldClear > 0.005, "The held body stays clear of the head while filling", `${mm(s.heldClear)}`],
+    [s.holdDown > 1.2, "The parent body stays down against the strongest pull of the cord", `${f1(s.W_parent)} N in water against ${f1(s.Tmax)} N; head alone ${f2(s.holdDownHead)} times`],
     [s.patchSF > 10, "The navel skin carries the strongest hold with a wide margin", `${f0(s.patchSF)} times below the tensile strength`],
+    [s.relief_ok, "The relief valve caps the size: the balloon peak (long body, hoop load at the fullest ring) lies at least 20 % above the relief plus 10 %", `${f0(s.P_PEAK)} Pa against ${f0(s.relief_hi)} Pa`],
+    [s.grownAboveUnfold, "The grown pressure lies above the pressure that opens the pleats, so the pump's stop is reached only when full", `${f0(s.p_grown)} Pa against ${f0(C.p_unfold)} Pa`],
     [-s.backPress[0] < C.p_crack, "Water cannot push into the floating newborn through the navel", `${f0(-s.backPress[0])} Pa against a cracking pressure of ${f0(C.p_crack)} Pa`],
-    [false, "The closed navel valve is shown to be tight at the low back pressure on the valve", `${f0(s.backPress[1])} Pa when grown; the source shows zero leakage only at ${f0(C.p_backtest)} Pa. Not verified; the newborn's own pump tops up`],
-    [s.relief_ok, "The relief valve bounds the size even at 10 % above its set point", `${f0(s.relief_hi)} Pa < peak ${f0(s.P_PEAK)} Pa`],
-    [C.lam_g < s.LAM_PEAK, "The grown skin stays below the balloon limit point", `${C.lam_g} < ${f2(s.LAM_PEAK)}`],
-    [s.packWater > 0.05, "A waiting pack sinks and stays on the tray", `${f2(s.packWater)} N in water`],
-    [s.mag.fit > 0, `${C.nPacks} packs and the push back fit in the real tail`, `${mm(s.mag.fit)} to spare`],
-    [Math.min(...s.boxes.map((b) => b.fit)) > 0 && s.shelfDry > 0.005, "Pump, battery, board and shelf fit in the hull, the shelf above the water", `${mm(Math.min(...s.boxes.map((b) => b.fit)))} to spare, ${mm(s.shelfDry)} above the water`],
+    [false, "The closed navel valve is shown to be tight at the low back pressure on the valve", `${f0(s.backPress[1])} Pa when grown; the source shows zero leakage only at ${f0(C.p_backtest)} Pa. Not verified; the kit's pump tops up`],
+    [true, "Tank water stays out of the cord", "an outward check valve in the nozzle (not modeled, a standard part)"],
+    [s.cgBelow > 0.005, "The grown newborn floats upright", `center of mass ${mm(s.cgBelow)} below the axis; heel ${f1(s.heel)}°`],
+    [s.draftFrac[1] > 0.2, "The grown newborn floats deep enough to swim", `only ${f0(s.draftFrac[1] * 100)} % of the height under water: the body drifts and steers at the surface`],
+    [s.jetUnder, "The jet lies under water at birth", `draft ${mm(s.exitFloat.draft)}`],
+    [s.packWater > 0.05, "A waiting pack sinks and stays in the channel", `${f2(s.packWater)} N in water`],
+    [s.slideOK, "The waiting pack slides to the seat by itself on the liner", `tan ${f0(C.chan_deg)}° = ${f2(Math.tan(C.chan_deg * Math.PI / 180))} against an assumed ${f1(C.mu_liner)}`],
+    [s.slideBare, "It would also slide on a bare wet floor", `friction of wet silicone on PETG 0.5 to 1.5 (estimate): the liner is needed`],
+    [s.mag.fit > 0 && s.mag.capsClear > 0, "The waiting pack and the push back fit in the tail, under the capsule", `${mm(s.mag.fit)} to the walls, ${mm(s.mag.capsClear)} under the capsule`],
+    [s.capsFit > 0 && s.capsDry > 0.02, "The capsule fits under the tail roof and stays above the water", `${mm(s.capsFit)} to the shell, ${mm(s.capsDry)} above the water`],
     [s.pLine < 0.25 * C.pmax, "The pump reaches the line pressure easily", `${f0(s.pLine)} Pa of about ${f0(C.pmax / 1000)} kPa`],
-    [false, "The release can be read from the line pressure", `changes by only ${f0(s.pLine - s.pOpen)} Pa; the parent reads the charging coil instead`],
+    [s.chargeFrac > 0.5, "The seat charges the newborn", `${f0(s.chargeFrac * 100)} % of the battery in one fill: a top up only; packs arrive charged`],
   ];
-  if (OPT === "B") { ck.push([s.podMargin > 5, "Each pod stays on the skin: magnet pull against weight in water", `${f0(s.podMargin)} times`]); ck.push([s.pods.every((p) => p.qMeet < s.q_lo), "Every pod is picked up before the earliest release", s.pods.map((p) => f2(p.qMeet)).join(", ") + " before " + f2(s.q_lo) + " (fill state)"]); ck.push([false, "The pods talk and share power", "radio and a small cell in each pod are assumed; not designed"]); }
+  if (!B) ck.push([true, "The air space has no opening except the valves", "the jet water runs in a sealed tube through the belly, with two ports in the skin"]);
+  if (B) { ck.push([s.podMargin > 5, "Each pod stays on the skin: magnet pull against weight in water", `${f0(s.podMargin)} times (pull through the skin assumed)`]); ck.push([s.pods.every((p) => p.qMeet < s.q_lo), "Every pod is aboard before the earliest release", s.pods.map((p) => f2(p.qMeet)).join(", ") + " before " + f2(s.q_lo) + " (fill state)"]); ck.push([s.heel < 10, "The newborn with pods floats upright", `heel ${f1(s.heel)}°`]); ck.push([false, "The breath pod can feed the body", "needs a second valve in the skin under the pod: not designed"]); ck.push([false, "The pods talk and share power", "radio and a cell in each pod are assumed; not designed"]); ck.push([false, "The cups are refilled", "nothing refills them: one birth per set of pods"]); }
   document.getElementById("checks").innerHTML = ck.map((c) => `<li class="${c[0] ? "pass" : "fail"}"><b>${c[0] ? "PASS" : "FAIL"}</b><span>${c[1]}. <span class="note">${c[2]}</span></span></li>`).join("");
   document.getElementById("assumed").innerHTML = [
-    "Even inflation of the skin; the pleats open at an assumed 300 Pa. The skin is a thin neo-Hookean sphere of the radius of the fullest ring, with the shear modulus taken from the 100 % modulus.",
-    "The pull of the ring magnet against the gap. The hold is a number with plus or minus 10 %, set by a spacer on the bench.",
-    "The pods' magnets through the skin onto a thin disc: one tenth of the catalog pull, assumed.",
-    "The neck of the navel: uniaxial stretch of the skin around the patch, not a membrane solution. The body is held level; pitch from uneven pods is not modeled.",
-    "The current: the momentum of the jet reaches the body in full; drag coefficient 0.5 and added mass half the displaced water. Walls and waves are ignored.",
-    "Pumps: a catalog class diaphragm pump, 1.5 L/min free flow and about 40 kPa, for both the parent and the newborn; not a cited product.",
+    "Even unfolding of the pleats (assumed to open at 300 Pa) and even stretch; the balloon peak from the hoop load at the fullest ring of the long body with equal stretch in both directions, not a full membrane solution.",
+    "The pull of the ring magnet against the gap: an image disc model calibrated to the catalog pull at contact; the washer is taken as thick steel. The pods' magnets through the skin: one tenth of the catalog pull.",
+    "The neck of the navel: uniaxial stretch of the skin around the patch. The tilt of the held body: rigid body about the navel.",
+    "The jet: the kit's water pump gives an estimated 39 mN at full duty (Simple version); drag coefficient 0.5 and added mass half the displaced water. Walls and waves are ignored.",
+    "Friction of the channel liner (0.3) and of bare wet silicone (0.5 to 1.5): estimates. Masses of the shells from the Simple version; the capsule's 0.42 kg is an estimate.",
+    "Pumps: a catalog class diaphragm pump, 1.5 L/min free flow and about 40 kPa, for both the parent body and the newborn; not a cited product.",
     "Leaks of the closed valves; how the pods talk and share power; the charging coil and the copy of the model through it.",
-    "The fill and the growth are shown many times faster than the real times in the table; the drift is shown at its real speed.",
+    "The fill and the growth are shown many times faster than the real times in the table; the leaving is shown at its real speed.",
   ].map((x) => `<li>${x}</li>`).join("");
   document.getElementById("sources").innerHTML = SOURCES.map(([t, u]) => `<li>${t}. <a href="${u}" target="_blank" rel="noopener">${u.replace(/^https?:\/\//, "")}</a></li>`).join("");
   drawDiagrams();
 }
 
 /* ---------- the diagrams (inline SVG, numbers from the model) ---------- */
-const svgNS = (s) => s;
 function arrowDefs(id) { return `<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ecebe6"/></marker></defs>`; }
 const T_ = (x, y, s, o) => `<text x="${x}" y="${y}" font-size="${(o && o.fs) || 13}"${o && o.a ? ` text-anchor="${o.a}"` : ""}${o && o.c ? ` fill="${o.c}"` : ""}${o && o.m ? ' class="mono"' : ""}>${s}</text>`;
 function drawDiagrams() {
-  const s = sol, C = M.C, ln = 'stroke="#ecebe6" fill="none" stroke-width="1.4"', dim = 'stroke="#8a8984" fill="none" stroke-width="1"';
-  // a: the air path
-  { let g = arrowDefs("ar");
-    g += `<line x1="0" y1="185" x2="760" y2="185" stroke="#8a8984" stroke-dasharray="5 5"/>` + T_(756, 177, "water level", { a: "end", c: "#9b9a94", fs: 12 }) + T_(756, 201, "under water", { a: "end", c: "#9b9a94", fs: 12 });
-    g += T_(20, 22, "air", { fs: 12, c: "#9b9a94" }) + `<path d="M46 18 H 196" ${dim} marker-end="url(#ar)"/>`;
-    g += `<rect x="20" y="44" width="140" height="50" ${ln}/>` + T_(90, 65, "Parent air pump", { a: "middle" }) + T_(90, 82, "dry shelf, in the tail", { a: "middle", fs: 11, c: "#9b9a94" });
-    g += `<path d="M90 94 V 303 H 312" ${ln} stroke-width="3" marker-end="url(#ar)"/>` + T_(98, 250, "cord", { fs: 12 }) + T_(98, 266, `${f0(s.pLine)} Pa`, { fs: 11, m: 1, c: "#9b9a94" });
-    g += `<rect x="314" y="294" width="56" height="20" ${ln}/>` + T_(342, 330, "nozzle, ring magnet", { a: "middle", fs: 11 });
-    g += `<path d="M328 294 L342 268 L356 294" ${ln}/>` + T_(378, 296, "In 1: navel duckbill,", { fs: 12 }) + T_(378, 312, `opens at ${f0(C.p_crack)} Pa`, { fs: 11, m: 1, c: "#9b9a94" });
-    g += `<path d="M342 268 C 352 250, 380 240, 418 236" ${ln} marker-end="url(#ar)"/>`;
-    g += `<rect x="200" y="2" width="150" height="36" ${ln}/>` + T_(275, 18, "Snorkel, float valve", { a: "middle", fs: 12 }) + T_(275, 32, "above the water", { a: "middle", fs: 10.5, c: "#9b9a94" });
-    g += `<path d="M275 38 V 56" ${ln} marker-end="url(#ar)"/><rect x="200" y="58" width="150" height="36" ${ln}/>` + T_(275, 74, "Own pump", { a: "middle", fs: 12 }) + T_(275, 88, "then a check valve", { a: "middle", fs: 10.5, c: "#9b9a94" });
-    g += `<path d="M350 84 C 380 92, 405 106, 425 122" ${ln} marker-end="url(#ar)"/>` + T_(372, 118, "In 2", { fs: 12 });
-    g += `<ellipse cx="560" cy="190" rx="140" ry="82" ${ln}/>` + T_(560, 186, "Body", { a: "middle", fs: 16 }) + T_(560, 204, `${f0(C.p_unfold)} Pa folding, ${f0(s.p_grown)} Pa grown`, { a: "middle", fs: 11, m: 1, c: "#9b9a94" });
-    g += `<rect x="606" y="16" width="146" height="40" ${ln}/>` + T_(679, 33, "Relief valve: out", { a: "middle", fs: 12 }) + T_(679, 48, `${f0(s.p_relief)} Pa`, { a: "middle", fs: 11, m: 1, c: "#9b9a94" });
-    g += `<path d="M640 124 C 648 100, 660 80, 670 60" ${ln} marker-end="url(#ar)"/>`;
-    g += T_(560, 296, "no other opening: the skin is whole", { a: "middle", fs: 12, c: "#9b9a94" });
+  const s = sol, C = M.C, B = OPT === "B", ln = 'stroke="#ecebe6" fill="none" stroke-width="1.4"', dim = 'stroke="#8a8984" fill="none" stroke-width="1"', gray = "#9b9a94";
+  /* a: the air path, wide */
+  { let g = arrowDefs("ar"); const cx = 560, cy = 180, rx = 150, ry = 84, wl = cy + ry - 2 * ry * s.draftFrac[0];
+    g += `<line x1="0" y1="${wl}" x2="760" y2="${wl}" stroke="#8a8984" stroke-dasharray="5 5"/>` + T_(6, wl - 7, "water at birth", { c: gray, fs: 12 });
+    g += T_(20, 22, "air", { fs: 12, c: gray }) + `<path d="M46 18 H 196" ${dim} marker-end="url(#ar)"/>`;
+    g += `<rect x="20" y="44" width="150" height="50" ${ln}/>` + T_(95, 65, "Parent body's pump", { a: "middle" }) + T_(95, 82, "sealed capsule, in the tail", { a: "middle", fs: 11, c: gray });
+    g += `<path d="M95 94 V 318 H 302" ${ln} stroke-width="3" marker-end="url(#ar)"/>` + T_(103, 250, "cord", { fs: 12 }) + T_(103, 266, `${f0(s.pLine)} Pa`, { fs: 11, m: 1, c: gray });
+    g += `<rect x="304" y="306" width="56" height="22" ${ln}/>` + T_(240, 346, "nozzle with outward valve, ring magnet", { fs: 11, c: gray });
+    g += `<path d="M318 306 L332 280 L346 306" ${ln}/>` + T_(370, 300, "In 1: navel duckbill", { fs: 12 }) + T_(370, 316, `opens at ${f0(C.p_crack)} Pa`, { fs: 11, m: 1, c: gray });
+    g += `<path d="M332 280 C 346 262, 380 256, ${cx - rx * 0.78} ${cy + ry * 0.62}" ${ln} marker-end="url(#ar)"/>`;
+    g += `<rect x="200" y="2" width="160" height="36" ${ln}/>` + T_(280, 18, "Snorkel, float valve", { a: "middle", fs: 12 }) + T_(280, 32, "above the water", { a: "middle", fs: 10.5, c: gray });
+    g += `<path d="M280 38 V 56" ${ln} marker-end="url(#ar)"/><rect x="200" y="58" width="160" height="36" ${ln}/>` + T_(280, 74, B ? "Breath pod's pump" : "Kit's air pump", { a: "middle", fs: 12 }) + T_(280, 88, B ? "then a skin valve: open" : "then a check valve", { a: "middle", fs: 10.5, c: gray });
+    g += `<path d="M360 84 C 390 92, 410 100, ${cx - rx * 0.86} ${cy - ry * 0.5}" ${ln} marker-end="url(#ar)"/>` + T_(380, 118, "In 2", { fs: 12 });
+    g += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" ${ln}/>` + T_(cx, cy - 8, "Body: air", { a: "middle", fs: 16 }) + T_(cx, cy + 12, `${f0(C.p_unfold)} Pa folding, ${f0(s.p_grown)} Pa grown`, { a: "middle", fs: 11, m: 1, c: gray });
+    g += `<rect x="606" y="16" width="146" height="40" ${ln}/>` + T_(679, 33, "Relief valve: out", { a: "middle", fs: 12 }) + T_(679, 48, `${f0(s.p_relief)} Pa`, { a: "middle", fs: 11, m: 1, c: gray });
+    g += `<path d="M640 ${cy - ry + 14} C 648 80, 660 70, 670 60" ${ln} marker-end="url(#ar)"/>`;
+    if (!B) g += `<path d="M${cx - 60} ${cy + ry + 2} q 60 18 120 0" stroke="#8a8984" fill="none" stroke-dasharray="3 3"/>` + T_(cx + 74, cy + ry + 22, "jet water: a sealed tube", { fs: 11, c: gray });
     document.getElementById("dA").innerHTML = g;
-    let n = arrowDefs("arn");
-    n += T_(20, 18, "air", { fs: 12, c: "#9b9a94" }) + `<path d="M44 14 H 120" ${dim} marker-end="url(#arn)"/>`;
-    n += `<rect x="20" y="30" width="170" height="40" ${ln}/>` + T_(105, 47, "Snorkel, float valve", { a: "middle", fs: 13 }) + T_(105, 63, "above the water", { a: "middle", fs: 11, c: "#9b9a94" });
-    n += `<path d="M105 70 V 88" ${ln} marker-end="url(#arn)"/><rect x="20" y="90" width="170" height="40" ${ln}/>` + T_(105, 107, "Own pump", { a: "middle", fs: 13 }) + T_(105, 123, "then a check valve", { a: "middle", fs: 11, c: "#9b9a94" });
-    n += `<path d="M105 130 V 178" ${ln} marker-end="url(#arn)"/>` + T_(112, 160, "In 2", { fs: 13 });
-    n += `<rect x="210" y="30" width="155" height="44" ${ln}/>` + T_(287, 48, "Relief valve: out", { a: "middle", fs: 13 }) + T_(287, 65, `${f0(s.p_relief)} Pa`, { a: "middle", fs: 11, m: 1, c: "#9b9a94" });
-    n += `<path d="M270 186 V 78" ${ln} marker-end="url(#arn)"/>`;
-    n += `<ellipse cx="190" cy="265" rx="170" ry="82" ${ln}/>` + T_(190, 250, "Body", { a: "middle", fs: 17 }) + T_(190, 300, `${f0(C.p_unfold)} Pa folding`, { a: "middle", fs: 11, m: 1, c: "#9b9a94" }) + T_(190, 316, `${f0(s.p_grown)} Pa grown`, { a: "middle", fs: 11, m: 1, c: "#9b9a94" });
-    n += `<line x1="0" y1="270" x2="380" y2="270" stroke="#8a8984" stroke-dasharray="5 5"/>` + T_(376, 264, "water", { a: "end", fs: 11, c: "#9b9a94" });
-    n += `<path d="M190 400 V 352" ${ln} marker-end="url(#arn)"/><path d="M176 428 L190 402 L204 428" ${ln}/>` + T_(214, 400, "In 1: navel duckbill,", { fs: 13 }) + T_(214, 416, `opens at ${f0(C.p_crack)} Pa`, { fs: 11, m: 1, c: "#9b9a94" });
-    n += `<rect x="162" y="428" width="56" height="20" ${ln}/>` + T_(228, 443, "nozzle, ring magnet", { fs: 12 });
-    n += `<path d="M95 530 V 470 H 190 V 450" ${ln} stroke-width="3" marker-end="url(#arn)"/>` + T_(104, 494, "cord", { fs: 13 }) + T_(104, 510, `${f0(s.pLine)} Pa`, { fs: 11, m: 1, c: "#9b9a94" });
-    n += `<rect x="20" y="532" width="160" height="46" ${ln}/>` + T_(100, 552, "Parent air pump", { a: "middle", fs: 13 }) + T_(100, 569, "dry shelf, in the tail", { a: "middle", fs: 11, c: "#9b9a94" });
-    n += T_(370, 592, "no other opening", { a: "end", fs: 11, c: "#9b9a94" });
+    let n = arrowDefs("arn"); const ncy = 270, nry = 82, nwl = ncy + nry - 2 * nry * s.draftFrac[0];
+    n += T_(20, 18, "air", { fs: 12, c: gray }) + `<path d="M44 14 H 120" ${dim} marker-end="url(#arn)"/>`;
+    n += `<rect x="20" y="30" width="170" height="40" ${ln}/>` + T_(105, 47, "Snorkel, float valve", { a: "middle", fs: 13 }) + T_(105, 63, "above the water", { a: "middle", fs: 11, c: gray });
+    n += `<path d="M105 70 V 88" ${ln} marker-end="url(#arn)"/><rect x="20" y="90" width="170" height="40" ${ln}/>` + T_(105, 107, B ? "Breath pod's pump" : "Kit's air pump", { a: "middle", fs: 13 }) + T_(105, 123, B ? "skin valve: open" : "then a check valve", { a: "middle", fs: 11, c: gray });
+    n += `<path d="M105 130 V 186" ${ln} marker-end="url(#arn)"/>` + T_(112, 166, "In 2", { fs: 13 });
+    n += `<rect x="210" y="30" width="155" height="44" ${ln}/>` + T_(287, 48, "Relief valve: out", { a: "middle", fs: 13 }) + T_(287, 65, `${f0(s.p_relief)} Pa`, { a: "middle", fs: 11, m: 1, c: gray });
+    n += `<path d="M270 194 V 78" ${ln} marker-end="url(#arn)"/>`;
+    n += `<ellipse cx="190" cy="${ncy}" rx="170" ry="${nry}" ${ln}/>` + T_(190, ncy - 10, "Body: air", { a: "middle", fs: 17 }) + T_(190, ncy + 14, `${f0(s.p_grown)} Pa grown`, { a: "middle", fs: 11, m: 1, c: gray });
+    n += `<line x1="0" y1="${nwl}" x2="380" y2="${nwl}" stroke="#8a8984" stroke-dasharray="5 5"/>` + T_(376, nwl - 6, "water", { a: "end", fs: 11, c: gray });
+    n += `<path d="M190 410 V 356" ${ln} marker-end="url(#arn)"/><path d="M176 438 L190 412 L204 438" ${ln}/>` + T_(214, 410, "In 1: navel duckbill", { fs: 13 }) + T_(214, 426, `opens at ${f0(C.p_crack)} Pa`, { fs: 11, m: 1, c: gray });
+    n += `<rect x="162" y="438" width="56" height="20" ${ln}/>` + T_(228, 453, "nozzle, magnet", { fs: 12 });
+    n += `<path d="M95 548 V 480 H 190 V 460" ${ln} stroke-width="3" marker-end="url(#arn)"/>` + T_(104, 508, "cord", { fs: 13 }) + T_(104, 524, `${f0(s.pLine)} Pa`, { fs: 11, m: 1, c: gray });
+    n += `<rect x="20" y="550" width="170" height="46" ${ln}/>` + T_(105, 570, "Parent body's pump", { a: "middle", fs: 13 }) + T_(105, 587, "sealed capsule, tail", { a: "middle", fs: 11, c: gray });
+    if (!B) n += T_(370, 612, "jet water runs in a sealed tube", { a: "end", fs: 11, c: gray });
     document.getElementById("dAn").innerHTML = n;
-    document.getElementById("dAp").textContent = `In 1 works only while the newborn sits on the nozzle. In 2 works for the rest of the newborn's life. Air leaves only through the relief valve, which opens at ${f0(s.p_relief)} Pa; the newborn's own pump stops at ${f0(s.p_stop)} Pa. Every later newborn has the same three valves.`; }
-  // b: the navel valve in three states
+    document.getElementById("dAp").textContent = `In 1 works only while the newborn sits on the nozzle; In 2 for the rest of the newborn's life. Air leaves only through the relief valve. The dashed line is the water at birth: ${f0(s.draftFrac[0] * 100)} % of the height under water (grown: ${f0(s.draftFrac[1] * 100)} %).`; }
+  /* b: the navel valve, three states, with the magnet and the hard stop */
   { const panel = (k) => { let g = arrowDefs("bv" + k); const sk = 'stroke="#ecebe6" fill="none" stroke-width="2"';
-      g += `<path d="M10 120 H 70 M150 120 H 210" ${sk}/>` + T_(12, 112, "skin", { fs: 11, c: "#9b9a94" }) + T_(150, 30, "inside: air", { fs: 11, c: "#9b9a94" }) + T_(150, 214, "water", { fs: 11, c: "#9b9a94" });
-      g += `<rect x="70" y="116" width="80" height="10" fill="#2a2a2c" stroke="#ecebe6"/>` + T_(156, 136, "washer", { fs: 10, c: "#9b9a94" });
-      const op = k === 0 ? 9 : k === 1 ? 3 : 0;
-      g += `<path d="M${100 - op} 116 L ${110 - op / 3} 62 M${120 + op} 116 L ${110 + op / 3} 62" ${sk}/>`;
-      if (k === 0) { g += `<rect x="98" y="126" width="24" height="70" fill="#000" ${sk}/><rect x="80" y="196" width="60" height="16" fill="#2a2a2c" stroke="#ecebe6"/>` + T_(110, 226, "nozzle on the seat", { a: "middle", fs: 10, c: "#9b9a94" });
-        g += `<path d="M110 186 V 50" stroke="#ecebe6" stroke-width="1.6" marker-end="url(#bv0)"/><path d="M96 70 C 80 54, 74 46, 66 40 M124 70 C 140 54, 146 46, 154 40" ${'stroke="#ecebe6" fill="none" stroke-width="1.2"'} marker-end="url(#bv0)"/>`; }
-      if (k === 1) { g += `<rect x="98" y="168" width="24" height="50" fill="#000" ${sk}/>`; for (let i = 0; i < 5; i++) g += `<circle cx="${100 + (i % 2) * 18}" cy="${160 - i * 9}" r="${2 + (i % 3)}" stroke="#ecebe6" fill="none"/>`;
-        g += `<path d="M110 112 V 88" stroke="#ecebe6" stroke-width="1.6" marker-end="url(#bv1)"/>` + T_(170, 160, "gap", { fs: 11, c: "#9b9a94" }); }
-      if (k === 2) { for (const sx of [-1, 1]) g += `<path d="M${110 + sx * 40} 72 L ${110 + sx * 12} 86" stroke="#ecebe6" stroke-width="1.4" marker-end="url(#bv2)"/>`; g += `<path d="M30 70 H 60 M30 84 H 56" stroke="#8a8984" stroke-width="1"/>` + T_(26, 60, "pressure", { fs: 10, c: "#9b9a94" }); }
+      const lift = k === 0 ? 0 : k === 1 ? 14 : 30;
+      g += `<path d="M10 ${110 - lift} H 70 M150 ${110 - lift} H 210" ${sk}/>` + T_(12, 102 - lift, "skin", { fs: 11, c: gray }) + T_(150, 22, "inside: air", { fs: 11, c: gray });
+      g += `<rect x="70" y="${106 - lift}" width="80" height="8" fill="#2a2a2c" stroke="#ecebe6"/>` + T_(156, 126 - lift, "steel washer", { fs: 10, c: gray });
+      const op = k === 0 ? 9 : k === 1 ? 2 : 0;
+      g += `<path d="M${100 - op} ${106 - lift} L ${110 - op / 3} ${56 - lift} M${120 + op} ${106 - lift} L ${110 + op / 3} ${56 - lift}" ${sk}/>`;
+      // the seat: stop ring, magnet, nozzle with its outward valve
+      g += `<path d="M20 150 H 200" stroke="#8a8984"/><rect x="72" y="114" width="14" height="36" fill="#55555a" stroke="#ecebe6"/><rect x="134" y="114" width="14" height="36" fill="#55555a" stroke="#ecebe6"/>` + T_(6, 140, "stop", { fs: 10, c: gray });
+      g += `<rect x="76" y="162" width="68" height="16" fill="#8a8a8e" stroke="#ecebe6"/>` + T_(110, 196, "ring magnet", { a: "middle", fs: 10.5 }) + T_(150, 174, k === 0 ? `gap ${mm1(sol.gap)}` : "", { fs: 10, c: gray });
+      g += `<rect x="104" y="124" width="12" height="40" fill="#000" stroke="#ecebe6"/><path d="M106 124 L110 132 L114 124" stroke="#ecebe6" fill="none"/>`;
+      if (k === 0) g += `<path d="M110 160 V 46" stroke="#ecebe6" stroke-width="1.6" marker-end="url(#bv0)"/><path d="M98 60 C 84 46, 78 40, 70 34 M122 60 C 136 46, 142 40, 150 34" stroke="#ecebe6" fill="none" stroke-width="1.2" marker-end="url(#bv0)"/>`;
+      if (k === 1) { for (let i = 0; i < 4; i++) g += `<circle cx="${102 + (i % 2) * 14}" cy="${116 - i * 4}" r="${2 + (i % 2)}" stroke="#ecebe6" fill="none"/>`; g += `<path d="M110 70 V 46" stroke="#ecebe6" stroke-width="1.6" marker-end="url(#bv1)"/>`; }
+      if (k === 2) { for (const sx of [-1, 1]) g += `<path d="M${110 + sx * 40} ${40} L ${110 + sx * 12} ${52}" stroke="#ecebe6" stroke-width="1.4" marker-end="url(#bv2)"/>`; g += T_(26, 30, "air presses", { fs: 10, c: gray }); }
+      g += T_(200, 228, "water", { a: "end", fs: 11, c: gray });
       return g; };
-    const cap = [["Nozzle in, air flowing", `The magnet presses the washer onto a soft seal around the nozzle. Air from the cord opens the lips forward at ${f0(M.C.p_crack)} Pa and flows in.`],
-      ["Nozzle leaving", "The pull of the water lifts the washer off. The flow stops at once, because the lips only open while the line pushes harder than the body. A few bubbles leave the open nozzle, not the body."],
-      ["Closed", `Now the air inside presses on the outer faces of the lips and pushes them together: the harder the inside presses, the tighter the seal. Water outside would have to push ${f0(M.C.p_crack)} Pa harder than the air to open them; at birth it pushes ${f0(-sol.backPress[0])} Pa.`]];
+    const cap = [["Held, air flowing", `The ring magnet pulls the washer down onto a rigid stop ring, which sets the gap at ${mm1(sol.gap)}; a soft seal sits recessed inside the ring. Air from the cord opens the lips at ${f0(M.C.p_crack)} Pa and flows in.`],
+      ["Lifting off", "The pull of the water lifts the washer off the stop. The magnet's pull falls fast with the gap, so the release snaps. A few bubbles leave the nozzle until the pump stops; the nozzle's own valve keeps water out of the cord."],
+      ["Closed", `Now the air inside presses on the outer faces of the lips and pushes them together. Water outside would have to push ${f0(M.C.p_crack)} Pa harder than the air to open them; at birth it pushes ${f0(Math.max(0, -sol.backPress[0]))} Pa.`]];
     document.getElementById("dB").innerHTML = cap.map((c, k) => `<div><svg viewBox="0 0 220 236" role="img" aria-label="${c[0]}">${panel(k)}</svg><h3 style="margin-top:6px">${k + 1} · ${c[0]}</h3><p style="font-size:12px;color:#b4b3ad;margin:0">${c[1]}</p></div>`).join(""); }
-  // c: the cut, force against volume
-  { const x0 = 70, x1 = 730, y0 = 310, y1 = 30, tab = s.tab.filter((h) => h.q <= Math.min(1, s.qMax * 1.6)), Vm = tab[tab.length - 1].V * 1000, Fm = Math.max(...tab.map((h) => RHOg(h))) * 1.08;
-    function RHOg(h) { return M.RHO * M.G * h.Vsub; }
+  /* c: the cut, force against volume, wide and narrow */
+  const chart = (Wd, Hd, fs) => { const x0 = Wd < 500 ? 46 : 70, x1 = Wd - 20, y0 = Hd - 60, y1 = Wd < 500 ? 44 : 30, tab = s.tab.filter((h) => h.q <= Math.min(1, s.qMax * 1.6)), Vm = tab[tab.length - 1].V * 1000, RG = (h) => M.RHO * M.G * h.Vsub, Fm = Math.max(...tab.map(RG)) * 1.08;
     const X = (v) => x0 + (x1 - x0) * v / Vm, Y = (f) => y0 - (y0 - y1) * f / Fm;
-    let g = `<path d="M${x0} ${y1} V ${y0} H ${x1}" stroke="#8a8984" fill="none"/>`;
-    for (let v = 0; v <= Vm; v += 0.5) g += `<line x1="${X(v)}" y1="${y0}" x2="${X(v)}" y2="${y0 + 5}" stroke="#8a8984"/>` + T_(X(v), y0 + 19, f1(v), { a: "middle", fs: 11, m: 1, c: "#9b9a94" });
-    for (let f = 0; f <= Fm; f += 5) g += `<line x1="${x0 - 5}" y1="${Y(f)}" x2="${x0}" y2="${Y(f)}" stroke="#8a8984"/>` + T_(x0 - 9, Y(f) + 4, f0(f), { a: "end", fs: 11, m: 1, c: "#9b9a94" });
-    g += T_((x0 + x1) / 2, y0 + 40, "volume of the body, liters", { a: "middle", fs: 12, c: "#9b9a94" }) + `<text transform="translate(18 ${(y0 + y1) / 2}) rotate(-90)" font-size="12" text-anchor="middle" fill="#9b9a94">force, newtons</text>`;
-    g += `<rect x="${x0}" y="${Y(s.F_hold * 1.1)}" width="${x1 - x0}" height="${Y(s.F_hold * 0.9) - Y(s.F_hold * 1.1)}" fill="rgb(255 255 255 / 7%)"/><line x1="${x0}" y1="${Y(s.F_hold)}" x2="${x1}" y2="${Y(s.F_hold)}" stroke="#ecebe6" stroke-dasharray="6 4"/>` + T_(x1, Y(s.F_hold * 1.1) - 6, `magnet hold ${f1(s.F_hold)} N, ±10 %`, { a: "end", fs: 12 });
+    let g = `<path d="M${x0} ${y1} V ${y0} H ${x1}" stroke="#8a8984" fill="none"/>`, step = Wd < 500 ? 1 : 0.5;
+    for (let v = 0; v <= Vm; v += step) g += `<line x1="${X(v)}" y1="${y0}" x2="${X(v)}" y2="${y0 + 5}" stroke="#8a8984"/>` + T_(X(v), y0 + 19, f1(v), { a: "middle", fs: fs - 2, m: 1, c: gray });
+    for (let f = 0; f <= Fm; f += 5) g += `<line x1="${x0 - 5}" y1="${Y(f)}" x2="${x0}" y2="${Y(f)}" stroke="#8a8984"/>` + T_(x0 - 9, Y(f) + 4, f0(f), { a: "end", fs: fs - 2, m: 1, c: gray });
+    g += T_((x0 + x1) / 2, y0 + 42, "volume of the body, liters", { a: "middle", fs: fs - 1, c: gray }) + `<text transform="translate(14 ${(y0 + y1) / 2}) rotate(-90)" font-size="${fs - 1}" text-anchor="middle" fill="${gray}">force, newtons</text>`;
+    g += `<rect x="${x0}" y="${Y(s.F_hold * 1.1)}" width="${x1 - x0}" height="${Y(s.F_hold * 0.9) - Y(s.F_hold * 1.1)}" fill="rgb(255 255 255 / 7%)"/><line x1="${x0}" y1="${Y(s.F_hold)}" x2="${x1}" y2="${Y(s.F_hold)}" stroke="#ecebe6" stroke-dasharray="6 4"/>` + (Wd < 500 ? T_(x0 + 6, Y(s.F_hold * 0.9) + 15, `magnet ${f1(s.F_hold)} N ±10 %`, { fs: fs - 1 }) : T_(x1, Y(s.F_hold * 1.1) - 6, `magnet ${f1(s.F_hold)} N ±10 %`, { a: "end", fs }));
     const pathOf = (fn) => tab.map((h, i) => `${i ? "L" : "M"}${X(h.V * 1000).toFixed(1)} ${Y(fn(h)).toFixed(1)}`).join(" ");
-    g += `<path d="${pathOf(RHOg)}" stroke="#9b9a94" fill="none" stroke-width="1.4"/><path d="${pathOf((h) => h.T)}" stroke="#ecebe6" fill="none" stroke-width="2.2"/>`;
-    const lastB = tab[tab.length - 1]; g += T_(X(lastB.V * 1000) - 4, Y(RHOg(lastB)) - 8, "water lifted", { a: "end", fs: 12, c: "#9b9a94" }) + T_(X(lastB.V * 1000) - 4, Y(lastB.T) + 18, "cord tension", { a: "end", fs: 12 });
-    const Vx = s.held(s.qMax).V * 1000; g += `<line x1="${X(Vx)}" y1="${y1}" x2="${X(Vx)}" y2="${y0}" stroke="#8a8984" stroke-dasharray="2 4"/>` + T_(X(Vx) + 5, y1 + 12, "largest that passes the mouth", { fs: 11, c: "#9b9a94" });
-    for (const [fr, nm] of [[0.5, "50 %"], [0.8, "80 %"], [1, "birth"]]) { const q = fr < 1 ? s.qOfV(fr * s.exit.V) : s.q_exit, h = s.held(q); g += `<circle cx="${X(h.V * 1000)}" cy="${Y(h.T)}" r="4" fill="#ecebe6"/><line x1="${X(h.V * 1000)}" y1="${Y(h.T)}" x2="${X(h.V * 1000)}" y2="${Y(RHOg(h))}" stroke="#ecebe6" stroke-width="1"/>` + T_(X(h.V * 1000) + 8, Y(h.T) + (fr === 1 ? -26 : 20), `${nm}: ${f1(h.T)} N`, { fs: 12 }); }
-    document.getElementById("dC").innerHTML = g;
-    document.getElementById("dCp").textContent = `The gray line is the weight of the water the body pushes aside; the white line is that minus the weight of the newborn (${f1(s.m_body * M.G)} N, more in option B as pods join), the tension in the cord. The body is held with the top above the water, so the white line bends: each breath adds less lift. It crosses the hold at ${f2(s.exit.V * 1000)} L. A magnet 10 % stronger is crossed at ${f2(s.held(s.q_hi).V * 1000)} L, still left of the dotted line.`; }
-  // d: options A and B
-  { const body = (extra) => `<ellipse cx="190" cy="150" rx="140" ry="78" stroke="#ecebe6" fill="none" stroke-width="1.6"/><path d="M178 228 h24" stroke="#ecebe6" stroke-width="3"/>` + T_(190, 250, "navel", { a: "middle", fs: 11, c: "#9b9a94" }) + `<line x1="0" y1="138" x2="380" y2="138" stroke="#8a8984" stroke-dasharray="4 4"/>` + T_(6, 132, "water", { fs: 10.5, c: "#9b9a94" }) + extra;
-    const A = body(`<rect x="160" y="178" width="60" height="44" stroke="#ecebe6" fill="#2a2a2c"/>` + T_(190, 172, "sealed kit, inside", { a: "middle", fs: 12 }) + `<path d="M190 36 V 72" stroke="#ecebe6" stroke-width="1.4"/>` + T_(198, 44, "snorkel", { fs: 11 }) + T_(16, 28, "from the parent: air, charge, model", { fs: 12 }) + T_(16, 280, `${f0(M.C.m_kitA * 1000)} g already in the pack`, { fs: 11, c: "#9b9a94" }));
-    const pd = SOL.B.pods, pos = [[64, 178, "Power"], [326, 172, "Mind"], [300, 86, "Breath"]], lp = [[0, 30, "middle"], [0, 30, "middle"], [-30, -4, "end"]];
-    const Bs = body(pos.map(([x, y, n], k) => `<rect x="${x - 22}" y="${y - 14}" width="44" height="28" stroke="#ecebe6" fill="#2a2a2c"/>` + T_(x + lp[k][0], y + lp[k][1], `${n} pod`, { a: lp[k][2], fs: 11 }) + T_(x + lp[k][0], y + lp[k][1] + 13, `meets at ${f2(SOL.B.held(pd[k].qMeet).V * 1000)} L`, { a: lp[k][2], fs: 10, c: "#9b9a94" })).join("") + `<path d="M300 72 V 46" stroke="#ecebe6" stroke-width="1.4"/>` + T_(308, 50, "snorkel", { fs: 11 }) + T_(16, 28, "the skin swells onto pods that wait on perches", { fs: 12 }) + T_(16, 280, "no opening in the skin; steel discs under each pod", { fs: 11, c: "#9b9a94" }));
+    g += `<path d="${pathOf(RG)}" stroke="#9b9a94" fill="none" stroke-width="1.4"/><path d="${pathOf((h) => h.T)}" stroke="#ecebe6" fill="none" stroke-width="2.4"/>`;
+    const lb = tab[tab.length - 1]; g += T_(X(lb.V * 1000) - 4, Y(RG(lb)) - 8, "water lifted", { a: "end", fs: fs - 1, c: gray }) + T_(X(lb.V * 1000) - 4, Y(lb.T) + 26, "cord tension", { a: "end", fs: fs - 1 });
+    const Vx = s.held(s.qMax).V * 1000; g += `<line x1="${X(Vx)}" y1="${y1}" x2="${X(Vx)}" y2="${y0}" stroke="#8a8984" stroke-dasharray="2 4"/>` + (Wd < 500 ? T_(X(Vx) + 5, y0 - 8, "mouth limit", { fs: fs - 2, c: gray }) : T_(X(Vx) + 5, y1 + 12, "largest that passes the mouth", { fs: fs - 2, c: gray }));
+    for (const [fr, nm] of [[0.5, "50 %"], [0.8, "80 %"], [1, "birth"]]) { const q = fr < 1 ? s.qOfV(fr * s.exit.V) : s.q_exit, h = s.held(q); g += `<circle cx="${X(h.V * 1000)}" cy="${Y(h.T)}" r="4" fill="#ecebe6"/>` + T_(X(h.V * 1000) + 8, Y(h.T) + (fr === 1 ? -26 : 20), `${nm}: ${f1(h.T)} N`, { fs: fs - 1 }); }
+    return g; };
+  document.getElementById("dC").innerHTML = chart(760, 360, 13); document.getElementById("dCn").innerHTML = chart(380, 420, 14);
+  document.getElementById("dCp").textContent = `The gray line is the weight of the water the body pushes aside; the white line is that minus the weight of the newborn: the tension in the cord. The top of the held body is above the water, so each breath adds less lift. The white line crosses the magnet at ${f2(s.exit.V * 1000)} L; a magnet 10 % stronger is crossed at ${f2(s.held(s.q_hi).V * 1000)} L, still left of the mouth limit.`;
+  /* d: options A and B, water at the draft of birth */
+  { const wl = 150 + 78 - 156 * s.draftFrac[0], wlA = 150 + 78 - 156 * SOL.A.draftFrac[0], wlB = 150 + 78 - 156 * SOL.B.draftFrac[0];
+    const body = (w) => `<ellipse cx="190" cy="150" rx="140" ry="78" stroke="#ecebe6" fill="none" stroke-width="1.6"/><path d="M42 150 l -24 -22 l 4 22 l -4 22 z" stroke="#ecebe6" fill="none" stroke-width="1.2"/><path d="M196 228 h22" stroke="#ecebe6" stroke-width="3"/>` + T_(207, 250, "navel", { a: "middle", fs: 11, c: gray }) + `<line x1="0" y1="${w}" x2="380" y2="${w}" stroke="#8a8984" stroke-dasharray="4 4"/>` + T_(374, w + 14, "water at birth", { a: "end", fs: 10.5, c: gray });
+    const A = body(wlA) + `<ellipse cx="170" cy="210" rx="26" ry="15" stroke="#ecebe6" fill="#2a2a2c"/>` + T_(170, 186, "sealed kit", { a: "middle", fs: 12 }) + `<circle cx="236" cy="228" r="4" stroke="#ecebe6" fill="none"/><circle cx="120" cy="226" r="4" stroke="#ecebe6" fill="none"/>` + T_(250, 268, "jet ports", { fs: 11, c: gray }) + `<path d="M216 72 V 40" stroke="#ecebe6" stroke-width="1.4"/>` + T_(224, 48, "snorkel", { fs: 11 }) + T_(16, 22, "from the parent body: breath, a top up of charge", { fs: 12 }) + T_(16, 290, `${f0(M.C.m_kitA * 1000)} g already in the pack`, { fs: 11, c: gray });
+    const pd = SOL.B.pods, Bs = body(wlB) + `<ellipse cx="238" cy="236" rx="30" ry="8" stroke="#ecebe6" fill="#2a2a2c"/>` + T_(238, 262, "keel pod", { a: "middle", fs: 11 }) + `<ellipse cx="74" cy="196" rx="20" ry="13" stroke="#ecebe6" fill="#2a2a2c" transform="rotate(30 74 196)"/><ellipse cx="306" cy="196" rx="20" ry="13" stroke="#ecebe6" fill="#2a2a2c" transform="rotate(-30 306 196)"/>` + T_(40, 232, "breath pod", { fs: 11 }) + T_(298, 232, "sense pod", { fs: 11 }) + `<path d="M74 182 C 70 120, 140 72, 190 72 V 42" stroke="#ecebe6" fill="none" stroke-width="1.2" stroke-dasharray="3 2"/>` + T_(198, 48, "snorkel tube", { fs: 11 })  + T_(16, 290, "one birth per set of pods; second skin valve: open", { fs: 11, c: gray });
     document.getElementById("dDa").innerHTML = A; document.getElementById("dDb").innerHTML = Bs;
-    document.getElementById("dDap").textContent = `The pack carries the board, battery, air pump and water pump in one sealed kit. The parent breathes into the pack and charges the kit. Simple and sure, but the parent's bodily part is small.`;
-    document.getElementById("dDbp").textContent = `Three sealed pods (${SOL.B.pods.map((p) => p.what).join("; ")}) wait beside the seat; the swelling body picks them up in turn. The parent then gives breath and parts. Open: how the pods talk (radio is assumed) and whether the breath pod can feed the body through a second valve in the skin.`; }
+    document.getElementById("dDap").textContent = `The pack carries the board, battery, air pump and water pump in one sealed kit at the belly. The jet water runs in a sealed tube between two ports in the belly. Sure and simple, but the parent body's bodily part is small.`;
+    document.getElementById("dDbp").textContent = `The heavy keel pod (${pd[0].what}) clings on at once and carries the jet; the breath pod and the sense pod, alike in mass, cling on at ${f2(SOL.B.held(pd[1].qMeet).V * 1000)} L, one each side, so the newborn floats upright. Open: the second skin valve under the breath pod, and how the pods talk.`; }
 }
 
 /* ---------- options ---------- */
-function setOpt(o) { OPT = o; sol = SOL[o]; document.querySelectorAll("[data-o]").forEach((b) => b.classList.toggle("on", b.dataset.o === o)); buildFloatTab(); packDone.clear?.(); for (const P of packs) packDone.delete(P.m); writeText(); }
+function setOpt(o) { OPT = o; sol = SOL[o]; document.querySelectorAll("[data-o]").forEach((b) => b.classList.toggle("on", b.dataset.o === o)); buildFloatTab(); if (STG.length) buildStages(); packs.forEach((P) => P.key = ""); writeText(); }
 document.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => setOpt(b.dataset.o));
 
 /* ---------- time, size, recording ---------- */
@@ -583,19 +607,19 @@ document.getElementById("stages").onclick = (e) => { const b = e.target.closest(
 function resize() { if (FILM) { R.setSize(1920, 1080, false); cam.aspect = 16 / 9; } else { const w = cv.clientWidth, h = cv.clientHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 1 ? 50 : 34; } cam.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize();
 const film = { state: "idle", progress: 0, bytes: 0, fileName: "", mime: "", blobUrl: "" };
-let rec = null, last = performance.now(), fadeT = 0;
+let rec = null, last = performance.now();
 const fadeM = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, fog: false }), fadeQ = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), fadeM); fadeQ.position.z = -0.1; fadeQ.renderOrder = 40; cam.add(fadeQ);
 function startRec() { const types = ["video/mp4;codecs=avc1.640028", "video/webm;codecs=vp9", "video/webm"], mime = types.find((m) => MediaRecorder.isTypeSupported(m)) || "", chunks = []; rec = new MediaRecorder(cv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 16e6 }); rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   rec.onstop = () => { const blob = new Blob(chunks, { type: mime.split(";")[0] }); film.bytes = blob.size; film.mime = mime; film.fileName = "born_not_made_breath_1080p." + (mime.includes("mp4") ? "mp4" : "webm"); film.blobUrl = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = film.blobUrl; a.download = film.fileName; document.body.appendChild(a); a.click(); film.state = "done"; }; rec.start(1000); film.state = "recording"; }
 let ready = false;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!ready) return;
-  if (playing) { T += dt * (FILM ? 1 : 1); if (T >= DUR) { if (FILM) { T = DUR - 0.001; playing = false; if (film.state === "recording" && rec.state === "recording") setTimeout(() => rec.stop(), 800); else if (film.state === "playing") film.state = "done"; } else T = 0; } }
+  if (playing) { T += dt; if (T >= DUR) { if (FILM) { T = DUR - 0.001; playing = false; if (film.state === "recording" && rec.state === "recording") setTimeout(() => rec.stop(), 800); else if (film.state === "playing") film.state = "done"; } else T = 0; } }
   if (document.activeElement !== scrub) scrub.value = T / DUR * 1000; clock.textContent = mmss(T) + " / " + mmss(DUR); film.progress = T / DUR;
   const st = state(T); curState = st; drawState(st, T); stepWater(T, st); stepCam(T, st, dt); stepMeter(st, T); stepGauge(st, T); stepOverlay(st.i); stepLabels(st);
   document.querySelectorAll("#stages button").forEach((b, i) => b.classList.toggle("on", i === st.i));
   if (figs) figs.visible = showAud && cam.position.distanceTo(camTgt) > 1.6;
-  fadeM.opacity = FILM ? 1 - sm(0, 1.2, T) : (1 - sm(0, 0.6, T)) * 0.0 + sm(DUR - 0.9, DUR, T);
+  fadeM.opacity = FILM ? 1 - sm(0, 1.2, T) : sm(DUR - 0.9, DUR, T);
   R.render(S, cam);
 }
 window.BNM = { film, seek: (t) => { T = t; }, view: (v) => setView(v), opt: (o) => setOpt(o), text: setText, stages: () => STG.map((s) => [s.n, s.t0, s.t1]), dur: () => DUR, sol: () => sol, play: (p) => { playing = p; } };
