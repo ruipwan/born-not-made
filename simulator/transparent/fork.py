@@ -149,5 +149,63 @@ R('  mk("Tail", "", () => [-0.16 + STATE.dock, 0, 0.36]);', '''  mk("Tail", "", 
   mk("One skin from the tail floor to the wrist; the motors are the only arm parts kept", "", () => inS("gel", "print", "cure") && ARM.joints[1] ? [ARM.joints[1].x + STATE.dock, ARM.joints[1].y, ARM.joints[1].z + 0.07] : null);''')
 R('$("#audTgl").addEventListener("click", () => setAudience(!SHOWAUD));', '$("#audTgl").addEventListener("click", () => setAudience(!SHOWAUD)); const setArmLook = (v) => { SKIN.on = v; const b = $("#skinTgl"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); b.textContent = v ? "Arm: organic" : "Arm: acrylic"; }; $("#skinTgl").addEventListener("click", () => setArmLook(!SKIN.on)); setArmLook(_qs.get("arm") !== "acrylic");')
 
+
+# ==== round 5: one almond body without a seam, a ring of oblique lips on the back that open over the arm
+import re
+def RX(pat, rep, flags=re.S):
+    global s
+    s2, n = re.subn(pat, lambda m: rep, s, count=1, flags=flags)
+    if n != 1: sys.exit("fork.py: pattern not found: " + pat[:60])
+    s = s2
+RX(r'const SLIT = \{ A: 0\.045.*?\nfunction shellMat\(', """const SLIT = { A: 0.05, W: 0.008, N: 9, list: [], open: 0, u4: { value: [] } };      // nine oblique lips on a ring on the back, seen from above: x, y, direction in plan, half opening
+for (let k = 0; k < SLIT.N; k++) { const th = 2 * Math.PI * (k + 0.5) / SLIT.N, ax = 0.29, ay = 0.112; SLIT.u4.value.push(new THREE.Vector4(-0.05 + ax * Math.cos(th), ay * Math.sin(th), Math.atan2(ay * Math.cos(th), -ax * Math.sin(th)) + 0.5, 0)); }
+const SLITGL = "if (vOPw.z > 0.17) { for (int i = 0; i < 9; i++) { vec4 s = uSl[i]; float dx = vOPw.x - s.x; float dy = vOPw.y - s.y; float cs = cos(s.z); float sn = sin(s.z); float u = dx * cs + dy * sn; float v = dy * cs - dx * sn; float q = u / 0.05; if (abs(q) < 1.0 && abs(v) < s.w * (1.0 - q * q)) discard; } }\\n";
+function shellMat(""")
+R('sh.uniforms.uSl = SLIT.u4; sh.uniforms.uSlR = SLIT.uR;', 'sh.uniforms.uSl = SLIT.u4;')
+R('uniform vec4 uSl[6]; uniform float uSlR[6];', 'uniform vec4 uSl[9];')
+s = s.replace('shellMat(0.105, 0.62, clip, 1, k === "tail")', 'shellMat(0.105, 0.62, clip, 1, true)')
+RX(r'function buildSlits\(\) \{.*?\nfunction buildArm\(\) \{', """function buildSlits() {      // the lips lie on the back of the body; their height is read from the shell points nearest in plan
+  const top = []; for (const k of ["tail", "chamber"]) { const v = J.hull[k].v; for (let i = 0; i < v.length; i += 3) if (v[i + 2] > 0.16) top.push(v[i], v[i + 1], v[i + 2]); }
+  const zAt = (x, y) => { const best = [[1e9, 0], [1e9, 0], [1e9, 0], [1e9, 0]]; for (let i = 0; i < top.length; i += 3) { const d = (top[i] - x) ** 2 + (top[i + 1] - y) ** 2; if (d < best[3][0]) { best[3] = [d, top[i + 2]]; best.sort((a, b) => a[0] - b[0]); } } let sw = 0, sz = 0; for (const [d, z] of best) { const w = 1 / (d + 1e-7); sw += w; sz += w * z; } return sz / sw; };
+  SLIT.rimM = clayMat(0xe6e4dd, { sub: 0.5, clip: [SECT] }); const NU = 14;
+  const hwAt = (x) => { let m = 0; for (const k of ["tail", "chamber"]) { const v = J.hull[k].v; for (let i = 0; i < v.length; i += 3) if (Math.abs(v[i] - x) < 0.008) m = Math.max(m, Math.abs(v[i + 1])); } return m; };
+  const ring = (th) => { const x = -0.02 + 0.26 * Math.cos(th); return [x, 0.72 * hwAt(x) * Math.sin(th)]; };      // the ring follows the outline of the body, at 72 percent of the half width
+  SLIT.u4.value.forEach((s, k) => { const th = 2 * Math.PI * (k + 0.5) / SLIT.N, a = ring(th - 0.05), b = ring(th + 0.05), c = ring(th); s.x = c[0]; s.y = c[1]; s.z = Math.atan2(b[1] - a[1], b[0] - a[0]) + 0.5; });
+  for (const s of SLIT.u4.value) { const cs = Math.cos(s.z), sn = Math.sin(s.z);
+    const rows = [-1, 0, 1].map((kv) => { const pts = []; for (let j = 0; j <= NU; j++) { const u = (j / NU * 2 - 1) * SLIT.A, v = kv * SLIT.W, x = s.x + u * cs - v * sn, y = s.y + u * sn + v * cs; pts.push(new THREE.Vector3(x, y, zAt(x, y))); } return pts; });
+    SLIT.list.push({ s, c: new THREE.Vector3(s.x, s.y, zAt(s.x, s.y)), rows, NU, lips: [null, null], w: 0 }); }
+}
+function slitsUpdate() {      // a lip opens when the arm is under it: the nearest of elbow, wrist and the two turret ends, measured in plan
+  if (!SLIT.list.length || !ARM.joints[1]) return; const P = [ARM.joints[1], ARM.joints[2], ...[1, -1].map((sg) => new THREE.Vector3(sg * 0.09, -0.0105, 0.13).applyMatrix4(ORG.yaw.matrix))]; let open = 0;
+  for (const L of SLIT.list) { let d = 1e9; for (const p of P) d = Math.min(d, Math.hypot(p.x - L.c.x, p.y - L.c.y));
+    const target = SLIT.W * clamp((0.17 - d) / 0.09, 0, 1); L.w += (target - L.w) * 0.12; L.s.w = L.w; open += L.w / SLIT.W / SLIT.list.length;
+    for (let k = 0; k < 2; k++) { const sg = k ? 1 : -1, pts = []; for (let j = 0; j <= L.NU; j++) { const q = j / L.NU * 2 - 1, b = 1 - q * q, a = L.rows[1][j]; const p = a.clone().lerp(L.rows[1 + sg][j], L.w * b / SLIT.W); p.z += 0.0014 + 0.2 * L.w * b; pts.push(p); }
+      if (L.lips[k]) { R3.chamber.remove(L.lips[k]); L.lips[k].geometry.dispose(); } const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0017, 6, false), SLIT.rimM); m.renderOrder = 7.2; R3.chamber.add(m); L.lips[k] = m; } }
+  SLIT.open = open;
+}
+function reshapeBody() {      // one body, no seam: the tail is drawn out to a point, so the plan is an almond; the head and its mouth stay as simulated
+  const g = (x) => 1 + 0.14 * Math.exp(-(((x - 0.02) / 0.17) ** 2)), H = J.hull;      // a little wider in the middle, so the outline curves all the way
+  const v = H.tail.v, XA = -0.12, K = 2.0, TIP = XA + (-0.3 - XA) * K, Z0 = 0.06;
+  { const c = H.chamber.v; for (let i = 0; i < c.length; i += 3) c[i + 1] *= g(c[i]); for (let i = 0; i < H.rim.length; i += 3) H.rim[i + 1] *= g(H.rim[i]);
+    H.gel.hw = H.gel.hw.map((row) => row.map((w, i) => w * g(H.gel.x[i]))); const Ww = J.scene.wp_womb; Ww.b = Ww.b.map((w, i) => w * g(Ww.x0 + Ww.dx * i)); }
+  for (let i = 0; i < v.length; i += 3) { if (v[i] >= XA) continue; const x = XA + (v[i] - XA) * K, u = clamp((x - TIP) / (XA - TIP), 0, 1), t = u >= 1 ? 1 : Math.min(1, (1 - (1 - u) ** 1.6) / Math.sqrt(Math.max(1e-9, 1 - (1 - u) ** 2))); v[i] = x; v[i + 1] *= t; v[i + 2] = Z0 + (v[i + 2] - Z0) * t; }
+  for (let i = 0; i < v.length; i += 3) v[i + 1] *= g(v[i]);
+  const W = J.scene.wp_tail, WLz = J.WL, tr = J.hull.tail.t, n = W.b.length, x0 = TIP - 0.004, x1 = W.x0 + W.dx * (n - 1), dx = (x1 - x0) / (n - 1), b = new Array(n).fill(0);
+  for (let i = 0; i < tr.length; i += 3) for (let k = 0; k < 3; k++) { const A = 3 * tr[i + k], B = 3 * tr[i + (k + 1) % 3]; if ((v[A + 2] - WLz) * (v[B + 2] - WLz) < 0) { const f = (WLz - v[A + 2]) / (v[B + 2] - v[A + 2]), x = v[A] + f * (v[B] - v[A]), y = Math.abs(v[A + 1] + f * (v[B + 1] - v[A + 1])), j = Math.round((x - x0) / dx); if (j >= 0 && j < n) b[j] = Math.max(b[j], y); } }
+  for (let j = 1; j < n - 1; j++) if (b[j] === 0 && b[j - 1] > 0 && b[j + 1] > 0) b[j] = 0.5 * (b[j - 1] + b[j + 1]);
+  J.scene.wp_tail = { x0, dx, b }; J.fr.dock = J.fr.dock.map(() => 0);
+  const one = "One body, no seam. Water in the tank and gel in the body from the first frame."; J.stages[0].name = "One body"; J.stages[0].text = one; J.notes = J.notes.map((t) => /dock/i.test(t) ? one : t);
+}
+function buildArm() {""")
+R('J = j; J.read.wlz = J.WL;', 'J = j; reshapeBody(); J.read.wlz = J.WL;')
+R('buildArm(); buildSlits(); buildBaby();', 'buildArm(); buildSlits(); buildBaby();')
+R('slitsUpdate(); FOGU.value', 'slitsUpdate(); FOGU.value')
+RX(r'\$\{rr\("Lips on the tail, port and starboard".*?SLIT\.open > 0\.02\)\}', '${rr("Lips on the back, open", `${SLIT.list.filter((l) => l.w > 0.002).length} of ${SLIT.N}, widest ${f0(Math.max(0, ...SLIT.list.map((l) => l.w)) * 2000)} mm`, "", SLIT.open > 0.02)}')
+s = s.replace('for (const r of PARTS.dockRings) r.visible = CAM === "section" || CAM === "tailcam";', 'for (const r of PARTS.dockRings) r.visible = false;')
+s = s.replace('for (const r of PARTS.dockRings) r.visible = name === "section" || name === "tailcam";', 'for (const r of PARTS.dockRings) r.visible = false;')
+R('mk("Docking from behind, in the water, gel face to gel face: three magnets, the seam on a cord", "", () => inS("dock") ? [J.read.dock_x, 0, 0.3] : null);', '')
+RX(r'  <p>The lips: six oblique cuts.*?the openings are estimates\.</p>', """  <p>The body is one piece, with no seam and no docking: seen from above an almond, drawn out to a point at the tail; the head and its mouth are those of the Simple version, so the print and the “birth” stay as simulated. On the back, on one ring, lie nine lips. Each is a cut with a soft rim, set oblique to the ring: a cut that runs neither along the length nor around the girth is not pulled open by the weight of the shell and is not clamped shut by it, so a soft lip can hold it closed and a light push can open it. A lip opens when the arm is under it, pushed by the skin of the arm, and shuts when the arm has gone; the lips above the turret, the elbow and the wrist are open, the others closed, so the opening travels along the back with the arm. Open, a lip lets the warm damp air out where the motors are, and the closed ones keep the gel from drying. All lips are above the waterline. How far a lip opens is drawn from the distance to the arm, not calculated.</p>""")
+R('the Simple version with the arm rebuilt clear: only the motors stay, and one skin runs from the tail floor over the arm</span>', 'one almond body, no seam: the arm rebuilt clear with only its motors kept, and a ring of oblique lips on the back that open over the arm</span>')
+
 (here / "index.html").write_text(s)
 print("wrote", here / "index.html", len(s))

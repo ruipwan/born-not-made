@@ -185,7 +185,7 @@ body.film #vp > canvas { visibility: visible !important; position: fixed !import
   <header class="area top">
     <div class="logo" aria-hidden="true"></div>
     <span class="file">Printing simulator, semi transparent</span>
-    <span class="sub">Born, Not Made · the Simple version with the arm rebuilt clear: only the motors stay, and one skin runs from the tail floor over the arm</span>
+    <span class="sub">Born, Not Made · one almond body, no seam: the arm rebuilt clear with only its motors kept, and a ring of oblique lips on the back that open over the arm</span>
     <span class="sp"></span>
     <a class="home s2" href="../simple/">Simple version</a>
     <a class="home" href="../../">Home</a>
@@ -251,7 +251,7 @@ body.film #vp > canvas { visibility: visible !important; position: fixed !import
   <p>This page is the Simple version, unchanged in its body, its print and its “birth”. Only the arm is rebuilt. Of the Rotrics DexArm three things stay: the three joint motors with their reducers and encoders, and the board. Every housing and link is redrawn clear, in the form and at the size of the original link meshes. One soft clear skin runs from the tail floor over the base, the turret and both links to the wrist, so the arm is no longer an object standing in the tail; the arm is a fold of the body's own skin.</p>
   <p>Why a skin, from the machine itself: clear plastic is about 20 times softer than aluminum and cracks at sharp corners, so the base cannot stand on a small plate and is rooted in the tail floor over a wide flare; the arm works above and in a water based gel, so its joints and motors need a seal, and a sleeve with pleats at the joints is how a moving arm is sealed. The skin holds a little air pressure to keep the gel out. When the arm folds, the skin has less room and tightens; when the arm stretches, the skin slackens; a pressure switch tops the air up. That is the breath: it follows the arm, nothing drives it for show.</p>
   <p>Heat, checked: the print does almost no mechanical work. The firmware feeds each motor 0.6 A and half of that when still, so the three motors give about 5 W while moving and 1.5 W while holding, and the controller about 4 W. That is too little to need a cooling organ. It is enough for two signs: the wall that the tank cools mists over while the arm works, and a motor in a closed clear housing may reach about 50 °C during the long print, which is where clear resin begins to soften. Both figures are estimates, to be measured on the real arm.</p>
-  <p>The lips: six oblique cuts with soft lips in the upper flanks of the tail, above the waterline. They are oblique for a reason. When the base turns, the arm twists the tail, and a twisted shell is pulled along lines at 45 degrees to its axis; a cut across that pull opens, and a cut along the pull stays shut. So the lips of one flank open when the arm turns away from that flank, and all of them open a little when the arm reaches forward into the head. Each lip is tied by one tendon to the turret end on its side: the motor that turns the arm is the motor that opens the lips, there is no other. Open, they let the warm damp air of the tail out, so the mist on the wall thins where the arm has just worked. Drawn from the geometry of the tendons; the openings are estimates.</p>
+  <p>The body is one piece, with no seam and no docking: seen from above an almond, drawn out to a point at the tail; the head and its mouth are those of the Simple version, so the print and the “birth” stay as simulated. On the back, on one ring, lie nine lips. Each is a cut with a soft rim, set oblique to the ring: a cut that runs neither along the length nor around the girth is not pulled open by the weight of the shell and is not clamped shut by it, so a soft lip can hold it closed and a light push can open it. A lip opens when the arm is under it, pushed by the skin of the arm, and shuts when the arm has gone; the lips above the turret, the elbow and the wrist are open, the others closed, so the opening travels along the back with the arm. Open, a lip lets the warm damp air out where the motors are, and the closed ones keep the gel from drying. All lips are above the waterline. How far a lip opens is drawn from the distance to the arm, not calculated.</p>
   <h4>The Simple version, as built</h4>
   <h2>A simplified parent body, after the sketch</h2>
   <p>Two parts that read as one spindle, tallest and widest at the docking seam. The tail is short and rounded, one continuous shell: it carries the Rotrics DexArm on a fixed base and everything for the tools behind the docking plane, with a magazine of kits, and behind the arm the store for the next birth (silicone, cells, gel for the top up). The head has the outline of the double wall head: long, its roof one gentle arch to the top of the mouth, the floor level under the print and then rising in one long smooth curve to a high lower lip, and the mouth an oblique, bowl like opening with a rolled, rounded edge. The tail and the head are drawn in the same clear shell. The outline is tangent continuous everywhere, also across the docking seam. The gel is held by the shell alone: it starts at a ridge of the tail shell in front of the arm base, runs across the seam, and ends where the lower lip rises through its surface. The tools hang with their stems in the gel and travel in the gel. The tank is full and the gel is in from the first frame: before docking each part holds its own gel at its open docking face, level with the water, since gel and water weigh nearly the same. The tail docks from behind, in the water, sliding along the floor, gel face to gel face; the seam closes on a cord. There is no filling stage; the arm only tops up the little gel each newborn takes along. The parent body rests on the tank floor, apart or docked; only the newborn floats. This page calculates every dimension. Where a wish does not hold, the page says so and shows the smallest change that works.</p>
@@ -372,16 +372,16 @@ function clayMat(hex, o = {}) {      // white clay as a physically based materia
   return m;
 }
 const FOGU = { value: 0 };
-const SLIT = { A: 0.045, W: 0.012, zc: 0.16, list: [], open: 0, u4: { value: [] }, uR: { value: [] } };      // six oblique lips in the upper flanks of the tail, above the waterline: x, angle from the top, hand, half opening
-for (const x of [-0.18, -0.125, -0.07]) for (const sg of [1, -1]) { SLIT.u4.value.push(new THREE.Vector4(x, sg * 0.95, sg, 0)); SLIT.uR.value.push(0.15); }
-const SLITGL = "{ float phS = atan(vOPw.y, vOPw.z - 0.16); for (int i = 0; i < 6; i++) { vec4 s = uSl[i]; float dx = vOPw.x - s.x; float ds = (phS - s.y) * uSlR[i]; float u = (dx + s.z * ds) * 0.70711; float v = (ds - s.z * dx) * 0.70711; float q = u / 0.045; if (abs(q) < 1.0 && abs(v) < s.w * (1.0 - q * q)) discard; } }\n";
+const SLIT = { A: 0.05, W: 0.008, N: 9, list: [], open: 0, u4: { value: [] } };      // nine oblique lips on a ring on the back, seen from above: x, y, direction in plan, half opening
+for (let k = 0; k < SLIT.N; k++) { const th = 2 * Math.PI * (k + 0.5) / SLIT.N, ax = 0.29, ay = 0.112; SLIT.u4.value.push(new THREE.Vector4(-0.05 + ax * Math.cos(th), ay * Math.sin(th), Math.atan2(ay * Math.cos(th), -ax * Math.sin(th)) + 0.5, 0)); }
+const SLITGL = "if (vOPw.z > 0.17) { for (int i = 0; i < 9; i++) { vec4 s = uSl[i]; float dx = vOPw.x - s.x; float dy = vOPw.y - s.y; float cs = cos(s.z); float sn = sin(s.z); float u = dx * cs + dy * sn; float v = dy * cs - dx * sn; float q = u / 0.05; if (abs(q) < 1.0 && abs(v) < s.w * (1.0 - q * q)) discard; } }\n";
 function shellMat(a0, a1, clip, fogK = 1, slits = false) {    // the clear shell: a thin wall, so what passes is the scene behind, less the Fresnel reflection; the highlights, the rim and the ripple shimmer are added on top
   const m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0xe6ecee).convertSRGBToLinear(), roughness: 0.13, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   if (clip) m.clippingPlanes = clip;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uA0 = { value: a0 }; sh.uniforms.uA1 = { value: a1 }; sh.uniforms.uFog = FOGU; sh.uniforms.uFogK = { value: fogK }; sh.uniforms.uSl = SLIT.u4; sh.uniforms.uSlR = SLIT.uR;
-    sh.fragmentShader = "uniform float uA0; uniform float uA1; uniform float uFog; uniform float uFogK; uniform vec4 uSl[6]; uniform float uSlR[6];\n" + sh.fragmentShader;
+    sh.uniforms.uA0 = { value: a0 }; sh.uniforms.uA1 = { value: a1 }; sh.uniforms.uFog = FOGU; sh.uniforms.uFogK = { value: fogK }; sh.uniforms.uSl = SLIT.u4;
+    sh.fragmentShader = "uniform float uA0; uniform float uA1; uniform float uFog; uniform float uFogK; uniform vec4 uSl[9];\n" + sh.fragmentShader;
     addWater(sh, { line: 1.0, sub: 0.5, sss: 0.3, sssi: 0.0, rip: 0.11, pre: (slits ? SLITGL : "") + `{ float fr = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.6); float aS = clamp(uA0 * 0.55 + uA1 * 0.75 * fr, 0.0, 1.0); aS = clamp(aS + uFog * uFogK * (0.3 + 0.7 * smoothstep(uWL + 0.035, uWL - 0.01, vWPw.z)), 0.0, 1.0);
       float litS = spotK(vWPw) * uLI; float shS = causW(vWPw.xy * 1.3 + vWPw.z * vec2(0.9, 0.5), uTime, 0.95);
       vec3 milkS = totalDiffuse * (0.04 + 0.4 * aS) * (0.55 + 0.45 * shS);
@@ -672,13 +672,13 @@ function boxMesh(b, mat, parent) { const m = new THREE.Mesh(new THREE.BoxGeometr
 function buildBody() {
   const H = J.hull, clip = [SECT];
   for (const [k, grp] of [["tail", R3.tail], ["chamber", R3.chamber]]) {
-    const m = meshOf(H[k].v, capless(H[k].v, H[k].t, J.read.dock_x), shellMat(0.105, 0.62, clip, 1, k === "tail")); m.renderOrder = 7; m.layers.enable(1); grp.add(m); PARTS[k] = m;
-    const mb = new THREE.Mesh(m.geometry, shellMat(0.105, 0.62, clip, 1, k === "tail")); mb.material.side = THREE.BackSide; mb.renderOrder = 6.95; grp.add(mb);          // round 17: the far walls of both shells first, then the near walls, so the two shells blend in one order and the seam does not show          // round 17: no end faces at the docking plane, so the two shells read as one surface
+    const m = meshOf(H[k].v, capless(H[k].v, H[k].t, J.read.dock_x), shellMat(0.105, 0.62, clip, 1, true)); m.renderOrder = 7; m.layers.enable(1); grp.add(m); PARTS[k] = m;
+    const mb = new THREE.Mesh(m.geometry, shellMat(0.105, 0.62, clip, 1, true)); mb.material.side = THREE.BackSide; mb.renderOrder = 6.95; grp.add(mb);          // round 17: the far walls of both shells first, then the near walls, so the two shells blend in one order and the seam does not show          // round 17: no end faces at the docking plane, so the two shells read as one surface
   }
   const rimM = clayMat(0xe6e4dd, { sub: 0.5 });
   PARTS.rim = loopTube(H.rim, J.read.rim_r || 0.0015, rimM, R3.chamber);          // round 14: the rolled edge of the mouth, radius from the code if (H.cut) loopTube(H.cut, 0.0012, rimM, R3.chamber);
   const dk = H.dock.slice(), dk2 = H.dock.slice(), XD = J.read.dock_x; for (let i = 0; i < dk.length; i += 3) { dk[i] = XD + 0.002; dk2[i] = XD - 0.002; }
-  PARTS.dockRings = [loopTube(dk, 0.002, rimM, R3.chamber), loopTube(dk2, 0.002, rimM, R3.tail)]; for (const r of PARTS.dockRings) r.visible = CAM === "section" || CAM === "tailcam";          // round 17: the seam is drawn only in the Section and Tail views
+  PARTS.dockRings = [loopTube(dk, 0.002, rimM, R3.chamber), loopTube(dk2, 0.002, rimM, R3.tail)]; for (const r of PARTS.dockRings) r.visible = false;          // round 17: the seam is drawn only in the Section and Tail views
   for (const mg of J.magnets) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.0032, 20).rotateZ(Math.PI / 2), clayMat(0x9aa0a8, { rough: 0.3 })); a.position.set(mg.c[0] - 0.0036, mg.c[1], mg.c[2]); R3.tail.add(a);
     const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.002, 20).rotateZ(Math.PI / 2), clayMat(0xc9ccd0, { rough: 0.35 })); s.position.set(mg.c[0] + 0.003, mg.c[1], mg.c[2]); R3.chamber.add(s);
     a.visible = s.visible = false; PARTS.dockRings.push(a, s); }          // round 17: the docking magnets and their steel discs are drawn with the seam, in the Section and Tail views only
@@ -792,24 +792,37 @@ function skinUpdate(q, S, E2, W2, yb, now) {
   if (SKIN.fillT > 0) { SKIN.fillT -= dt; SKIN.p = Math.min(300, SKIN.p + dt * 170); } else { SKIN.p -= dt * (3.2 + 9 * mv); if (SKIN.p < 200) SKIN.fillT = 0.6; }
   const fold = clamp((q[2] - q[1] + 0.4) / 1.6, 0, 1); SKIN.pNow = SKIN.p + 40 * fold; SKIN.puff = clamp((SKIN.pNow - 200) / 140, 0, 1);
 }
-function buildSlits() {      // the lips: found once on the tail wall by rays from the tail axis; each lip is tied by a tendon to the turret end on its side
-  R3.tail.updateMatrixWorld(true); const rc = new THREE.Raycaster(), mesh = PARTS.tail, inv = new THREE.Matrix4().copy(R3.tail.matrixWorld).invert(), NU = 16;
-  const hit = (x, ph) => { const o = new THREE.Vector3(x, 0, SLIT.zc).applyMatrix4(R3.tail.matrixWorld), d = new THREE.Vector3(0, Math.sin(ph), Math.cos(ph)); rc.set(o, d); const h = rc.intersectObject(mesh, false)[0]; return h ? { p: h.point.clone().applyMatrix4(inv), r: h.distance, n: d } : null; };
-  SLIT.rimM = clayMat(0xe6e4dd, { sub: 0.5, clip: [SECT] }); SLIT.lineM = litLine(new THREE.LineBasicMaterial({ color: 0xdfe3ea, transparent: true, opacity: 0.3, depthWrite: false }));
-  SLIT.u4.value.forEach((s, i) => { const c = hit(s.x, s.y); if (!c) return; SLIT.uR.value[i] = c.r;
-    const rows = [-1, 0, 1].map((kv) => { const pts = []; for (let j = 0; j <= NU; j++) { const u = (j / NU * 2 - 1) * SLIT.A, v = kv * SLIT.W, dx = (u - s.z * v) * 0.70711, ds = (s.z * u + v) * 0.70711, h = hit(s.x + dx, s.y + ds / c.r); pts.push(h ? h.p : c.p.clone()); } return pts; });
-    const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)); const ten = new THREE.Line(tg, SLIT.lineM); ten.frustumCulled = false; R3.tail.add(ten);
-    SLIT.list.push({ s, c: c.p, n: c.n, rows, lips: [null, null], w: 0, ten }); });
-  const F = J.fr; poseArm([F.q0[0], F.q1[0], F.q2[0]], 0, { air: 0 }, 0); slitsUpdate(true);
+function buildSlits() {      // the lips lie on the back of the body; their height is read from the shell points nearest in plan
+  const top = []; for (const k of ["tail", "chamber"]) { const v = J.hull[k].v; for (let i = 0; i < v.length; i += 3) if (v[i + 2] > 0.16) top.push(v[i], v[i + 1], v[i + 2]); }
+  const zAt = (x, y) => { const best = [[1e9, 0], [1e9, 0], [1e9, 0], [1e9, 0]]; for (let i = 0; i < top.length; i += 3) { const d = (top[i] - x) ** 2 + (top[i + 1] - y) ** 2; if (d < best[3][0]) { best[3] = [d, top[i + 2]]; best.sort((a, b) => a[0] - b[0]); } } let sw = 0, sz = 0; for (const [d, z] of best) { const w = 1 / (d + 1e-7); sw += w; sz += w * z; } return sz / sw; };
+  SLIT.rimM = clayMat(0xe6e4dd, { sub: 0.5, clip: [SECT] }); const NU = 14;
+  const hwAt = (x) => { let m = 0; for (const k of ["tail", "chamber"]) { const v = J.hull[k].v; for (let i = 0; i < v.length; i += 3) if (Math.abs(v[i] - x) < 0.008) m = Math.max(m, Math.abs(v[i + 1])); } return m; };
+  const ring = (th) => { const x = -0.02 + 0.26 * Math.cos(th); return [x, 0.72 * hwAt(x) * Math.sin(th)]; };      // the ring follows the outline of the body, at 72 percent of the half width
+  SLIT.u4.value.forEach((s, k) => { const th = 2 * Math.PI * (k + 0.5) / SLIT.N, a = ring(th - 0.05), b = ring(th + 0.05), c = ring(th); s.x = c[0]; s.y = c[1]; s.z = Math.atan2(b[1] - a[1], b[0] - a[0]) + 0.5; });
+  for (const s of SLIT.u4.value) { const cs = Math.cos(s.z), sn = Math.sin(s.z);
+    const rows = [-1, 0, 1].map((kv) => { const pts = []; for (let j = 0; j <= NU; j++) { const u = (j / NU * 2 - 1) * SLIT.A, v = kv * SLIT.W, x = s.x + u * cs - v * sn, y = s.y + u * sn + v * cs; pts.push(new THREE.Vector3(x, y, zAt(x, y))); } return pts; });
+    SLIT.list.push({ s, c: new THREE.Vector3(s.x, s.y, zAt(s.x, s.y)), rows, NU, lips: [null, null], w: 0 }); }
 }
-function slitsUpdate(rest) {
-  if (!SLIT.list.length || !ARM.joints[1]) return; const E = ARM.joints[1], ends = [1, -1].map((sg) => new THREE.Vector3(sg * 0.09, -0.0105, 0.13).applyMatrix4(ORG.yaw.matrix)); let open = 0;
-  for (const L of SLIT.list) { const e = ends[L.s.z > 0 ? 0 : 1], dT = e.distanceTo(L.c), dE = E.distanceTo(L.c); if (rest) { L.dT0 = dT; L.dE0 = dE; }
-    const target = clamp(0.4 * Math.max(0, dT - L.dT0) + 0.07 * Math.max(0, dE - L.dE0), 0, SLIT.W); L.w += (target - L.w) * 0.15; L.s.w = L.w; open += L.w / SLIT.W / SLIT.list.length;
-    for (let k = 0; k < 2; k++) { const sg = k ? 1 : -1, pts = []; for (let j = 0; j <= 16; j++) { const q = j / 8 - 1, b = 1 - q * q, a = L.rows[1][j]; pts.push(a.clone().lerp(L.rows[1 + sg][j], L.w * b / SLIT.W).addScaledVector(L.n, 0.0012 + 0.25 * L.w * b)); }
-      if (L.lips[k]) { R3.tail.remove(L.lips[k]); L.lips[k].geometry.dispose(); } const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0016, 6, false), SLIT.rimM); m.renderOrder = 7.2; R3.tail.add(m); L.lips[k] = m; }
-    const tp = L.ten.geometry.attributes.position; tp.setXYZ(0, e.x, e.y, e.z); tp.setXYZ(1, L.c.x, L.c.y, L.c.z); tp.needsUpdate = true; }
+function slitsUpdate() {      // a lip opens when the arm is under it: the nearest of elbow, wrist and the two turret ends, measured in plan
+  if (!SLIT.list.length || !ARM.joints[1]) return; const P = [ARM.joints[1], ARM.joints[2], ...[1, -1].map((sg) => new THREE.Vector3(sg * 0.09, -0.0105, 0.13).applyMatrix4(ORG.yaw.matrix))]; let open = 0;
+  for (const L of SLIT.list) { let d = 1e9; for (const p of P) d = Math.min(d, Math.hypot(p.x - L.c.x, p.y - L.c.y));
+    const target = SLIT.W * clamp((0.17 - d) / 0.09, 0, 1); L.w += (target - L.w) * 0.12; L.s.w = L.w; open += L.w / SLIT.W / SLIT.list.length;
+    for (let k = 0; k < 2; k++) { const sg = k ? 1 : -1, pts = []; for (let j = 0; j <= L.NU; j++) { const q = j / L.NU * 2 - 1, b = 1 - q * q, a = L.rows[1][j]; const p = a.clone().lerp(L.rows[1 + sg][j], L.w * b / SLIT.W); p.z += 0.0014 + 0.2 * L.w * b; pts.push(p); }
+      if (L.lips[k]) { R3.chamber.remove(L.lips[k]); L.lips[k].geometry.dispose(); } const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0017, 6, false), SLIT.rimM); m.renderOrder = 7.2; R3.chamber.add(m); L.lips[k] = m; } }
   SLIT.open = open;
+}
+function reshapeBody() {      // one body, no seam: the tail is drawn out to a point, so the plan is an almond; the head and its mouth stay as simulated
+  const g = (x) => 1 + 0.14 * Math.exp(-(((x - 0.02) / 0.17) ** 2)), H = J.hull;      // a little wider in the middle, so the outline curves all the way
+  const v = H.tail.v, XA = -0.12, K = 2.0, TIP = XA + (-0.3 - XA) * K, Z0 = 0.06;
+  { const c = H.chamber.v; for (let i = 0; i < c.length; i += 3) c[i + 1] *= g(c[i]); for (let i = 0; i < H.rim.length; i += 3) H.rim[i + 1] *= g(H.rim[i]);
+    H.gel.hw = H.gel.hw.map((row) => row.map((w, i) => w * g(H.gel.x[i]))); const Ww = J.scene.wp_womb; Ww.b = Ww.b.map((w, i) => w * g(Ww.x0 + Ww.dx * i)); }
+  for (let i = 0; i < v.length; i += 3) { if (v[i] >= XA) continue; const x = XA + (v[i] - XA) * K, u = clamp((x - TIP) / (XA - TIP), 0, 1), t = u >= 1 ? 1 : Math.min(1, (1 - (1 - u) ** 1.6) / Math.sqrt(Math.max(1e-9, 1 - (1 - u) ** 2))); v[i] = x; v[i + 1] *= t; v[i + 2] = Z0 + (v[i + 2] - Z0) * t; }
+  for (let i = 0; i < v.length; i += 3) v[i + 1] *= g(v[i]);
+  const W = J.scene.wp_tail, WLz = J.WL, tr = J.hull.tail.t, n = W.b.length, x0 = TIP - 0.004, x1 = W.x0 + W.dx * (n - 1), dx = (x1 - x0) / (n - 1), b = new Array(n).fill(0);
+  for (let i = 0; i < tr.length; i += 3) for (let k = 0; k < 3; k++) { const A = 3 * tr[i + k], B = 3 * tr[i + (k + 1) % 3]; if ((v[A + 2] - WLz) * (v[B + 2] - WLz) < 0) { const f = (WLz - v[A + 2]) / (v[B + 2] - v[A + 2]), x = v[A] + f * (v[B] - v[A]), y = Math.abs(v[A + 1] + f * (v[B + 1] - v[A + 1])), j = Math.round((x - x0) / dx); if (j >= 0 && j < n) b[j] = Math.max(b[j], y); } }
+  for (let j = 1; j < n - 1; j++) if (b[j] === 0 && b[j - 1] > 0 && b[j + 1] > 0) b[j] = 0.5 * (b[j - 1] + b[j + 1]);
+  J.scene.wp_tail = { x0, dx, b }; J.fr.dock = J.fr.dock.map(() => 0);
+  const one = "One body, no seam. Water in the tank and gel in the body from the first frame."; J.stages[0].name = "One body"; J.stages[0].text = one; J.notes = J.notes.map((t) => /dock/i.test(t) ? one : t);
 }
 function buildArm() {
   const mat = clayMat(0xeef2f4, { opacity: 0.13, side: THREE.DoubleSide, sub: 0.3, rough: 0.18, clip: [SECT] });
@@ -1033,7 +1046,7 @@ function buildLabels() {
   const inS = (...ks) => ks.includes(STATE.k);
   mk("Tail", "", () => [-0.16 + STATE.dock, 0, 0.36]);
   mk("One skin from the tail floor to the wrist; the motors are the only arm parts kept", "", () => inS("gel", "print", "cure") && ARM.joints[1] ? [ARM.joints[1].x + STATE.dock, ARM.joints[1].y, ARM.joints[1].z + 0.07] : null); mk("Head, the gel chamber", "", () => [0.22, 0, 0.36]);
-  mk("Docking from behind, in the water, gel face to gel face: three magnets, the seam on a cord", "", () => inS("dock") ? [J.read.dock_x, 0, 0.3] : null);
+  
   mk("Open gel face, level with the water", "w", () => inS("dock") && STATE.dock < -0.01 ? [J.read.dock_x + 0.004, -0.06, STATE.gel - 0.02] : null);
   mk("Mouth", "", () => inS("dock", "gel", "push", "fill") ? [J.mouth.top[0] + 0.02, 0, J.mouth.top[2] + 0.02] : null);
   mk("Gel, in from the first frame, held by the shell", "w", () => inS("gel", "kit", "print") ? [0.12, -0.05, STATE.gel + 0.005] : null);
@@ -1077,7 +1090,7 @@ const CAMS = {
   magazine: () => ({ p: [0.42, -0.05, 0.42], t: [-0.004, 0, 0.05] }),
   kit: () => { const b = new THREE.Vector3().setFromMatrixPosition(BB.kitG.matrix); return { p: [b.x - 0.05, b.y - 0.34, b.z + 0.12], t: [b.x, b.y, b.z] }; },
 };
-function setCam(name, snap = false) { CAM = name; if (PARTS.dockRings) for (const r of PARTS.dockRings) r.visible = name === "section" || name === "tailcam"; camGoal = CAMS[name](); SECT.constant = name === "section" ? 0 : 100; document.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === name)); if (snap) CAMSNAP = true; }
+function setCam(name, snap = false) { CAM = name; if (PARTS.dockRings) for (const r of PARTS.dockRings) r.visible = false; camGoal = CAMS[name](); SECT.constant = name === "section" ? 0 : 100; document.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === name)); if (snap) CAMSNAP = true; }
 function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
 function autoCam(S) { const want = { dock: S.st.f < 0.45 ? "wide" : "overview", gel: "overview", kit: "rack", change: "rack", print: "print", cure: "rack", drain: "push", push: "push", fill: "birthcam", lower: "birthcam", float: "birthcam", swim: "swimcam", grow: "growcam" }[S.k]; if (want !== CAM) setCam(want); }
 const CAMV = { p: new THREE.Vector3(), t: new THREE.Vector3(), gp: new THREE.Vector3(), gt: new THREE.Vector3(), d: new THREE.Vector3() };
@@ -1115,7 +1128,7 @@ const bar = (f, warn) => `<div class="bar${warn ? " w" : ""}"><i style="width:${
 const TOOLN = ["none (bare quick release)", "holder: electromagnet and ball needle", "print needle"], KITN = ["in the kit magazine in the tail", "held by the magnet", "on the seat in the gel", "in the newborn"];
 function renderReadouts(S) {
   const R = J.read, D = 180 / Math.PI, mm = (x) => f0(x * 1000); let h = "";
-  h += `<div class="rg"><h4>Body signs, from the machine</h4>${rr("Motors and board, now", f1(SIG.Pw[S.i]), "W", SIG.mv[S.i] > 0)}${rr("Air in the tail", f1(S.Ta), "°C")}${rr("Motor in its clear housing, estimate", f0(SIG.Tm[S.i]), "°C", SIG.Tm[S.i] > 48)}${rr("Mist on the cooled wall", f0(S.fog * 100), "%")}${bar(S.fog)}${rr("Lips on the tail, port and starboard", SLIT.list.length ? `${f0(Math.max(...SLIT.list.filter((l) => l.s.z > 0).map((l) => l.w)) * 2000)}, ${f0(Math.max(...SLIT.list.filter((l) => l.s.z < 0).map((l) => l.w)) * 2000)}` : "0, 0", "mm open", SLIT.open > 0.02)}${rr("Air under the skin", f0(SKIN.pNow || 0), "Pa", SKIN.fillT > 0)}${rr("Skin, volume", f2(SKIN.vol * 1000), "L")}${rr("Gel, tide against the start", (S.gel - J.fr.gel[0] >= 0 ? "+" : "") + f1((S.gel - J.fr.gel[0]) * 1000), "mm")}</div>`;
+  h += `<div class="rg"><h4>Body signs, from the machine</h4>${rr("Motors and board, now", f1(SIG.Pw[S.i]), "W", SIG.mv[S.i] > 0)}${rr("Air in the tail", f1(S.Ta), "°C")}${rr("Motor in its clear housing, estimate", f0(SIG.Tm[S.i]), "°C", SIG.Tm[S.i] > 48)}${rr("Mist on the cooled wall", f0(S.fog * 100), "%")}${bar(S.fog)}${rr("Lips on the back, open", `${SLIT.list.filter((l) => l.w > 0.002).length} of ${SLIT.N}, widest ${f0(Math.max(0, ...SLIT.list.map((l) => l.w)) * 2000)} mm`, "", SLIT.open > 0.02)}${rr("Air under the skin", f0(SKIN.pNow || 0), "Pa", SKIN.fillT > 0)}${rr("Skin, volume", f2(SKIN.vol * 1000), "L")}${rr("Gel, tide against the start", (S.gel - J.fr.gel[0] >= 0 ? "+" : "") + f1((S.gel - J.fr.gel[0]) * 1000), "mm")}</div>`;
   h += `<div class="rg"><h4>Arm, fixed base</h4>${rr("Base, J1, J2", `${f1(S.q0 * D)}, ${f1(S.q1 * D)}, ${f1(S.q2 * D)}`, "deg")}${rr("Tool tip x, y, z", `${mm(ARM.tip[0])}, ${mm(ARM.tip[1])}, ${mm(ARM.tip[2])}`, "mm")}${rr("Tool", TOOLN[S.tool])}`;
   if (S.vac) h += rr("Magnet lifts", f2(R.suction_N), "N", true) + rr("Kit weight, margin", `${f2(R.kit_N)} N, ${f1(R.suction_N / R.kit_N)} x`) ;
   if (["drain", "push", "fill"].includes(S.k)) h += rr("Force on the valve", f2(S.F), "N", true) + bar(S.F / R.payload_N, S.F > R.payload_N) + rr("Limit (payload 500 g)", f2(R.payload_N), "N");
@@ -1188,7 +1201,7 @@ function renderDoc() {
 async function loadAll() {
   const [j, a, g] = await Promise.all([getJSON("../simple/simple.json"), getJSON("../simple/arm.json"), fetch("../simple/simple_print.gcode").then((r) => r.ok ? r.text() : "").catch(() => "")]);
   if (!j || !a) { $("#ovStage").textContent = "The data files did not load"; throw new Error("data"); }
-  J = j; J.read.wlz = J.WL; UW.uWL.value = J.WL; Object.assign(ARMD, a); GCL = g.split("\n").filter((l) => l.length);
+  J = j; reshapeBody(); J.read.wlz = J.WL; UW.uWL.value = J.WL; Object.assign(ARMD, a); GCL = g.split("\n").filter((l) => l.length);
   buildSigns(); buildWater(); buildBody(); buildArm(); buildSlits(); buildBaby(); buildGallery(); setShadows(); buildLabels(); renderDoc();
   log("simple.json: " + J.fr.q0.length + " frames, " + J.checks.length + " checks", "a"); const bad = J.checks.filter((c) => !c.ok); for (const c of bad) log("fails: " + c.name, "w");
   log("penetration test: worst pair " + f2(J.read.pen_max * 1000) + " mm over " + J.fr.pen.length + " frames", J.read.pen_max > 0.001 ? "w" : "a");
