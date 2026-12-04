@@ -13,8 +13,8 @@
 * { box-sizing: border-box; }
 html, body { background: #000; color: var(--ink); margin: 0; }
 body { font: 12.5px/1.45 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
-.app { display: grid; gap: 2px; padding: 2px; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: 40px auto auto;
-  grid-template-areas: "top top" "view side" "time time"; align-items: start; }
+.app { display: grid; gap: 2px; padding: 2px; grid-template-columns: minmax(0, 1fr); grid-template-rows: 40px auto auto auto;
+  grid-template-areas: "top" "view" "time" "side"; align-items: start; }
 .top { grid-area: top; display: flex; align-items: center; gap: 14px; padding: 0 12px; height: 40px; border-bottom: 1px solid #1c1c1e; }
 .top .file { font: 500 20px/1 var(--serif); white-space: nowrap; }
 .top .sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -25,7 +25,10 @@ body { font: 12.5px/1.45 var(--sans); -webkit-font-smoothing: antialiased; overf
 .ahead { height: 30px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px; color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; }
 .ahead b { color: var(--ink); font-weight: 500; }
 .ahead .sp { flex: 1; }
-#vp { position: relative; height: clamp(440px, calc(100vh - 170px), 900px); background: #000; overflow: hidden; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px; height: clamp(440px, calc(100vh - 170px), 900px); }
+#sec { display: block; width: 100%; height: 100%; background: #000; }
+#vp { position: relative; height: 100%; background: #000; overflow: hidden; }
+@media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr 1fr; height: 1100px; } }
 #vp > canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .ov { position: absolute; left: 12px; top: 10px; right: 12px; pointer-events: none; line-height: 1.35; max-width: 640px;
   background: linear-gradient(90deg, rgb(0 0 0 / 70%), rgb(0 0 0 / 40%) 70%, rgb(0 0 0 / 0%)); padding: 6px 10px 7px; }
@@ -76,7 +79,7 @@ html.embed, html.embed body { height: 100%; overflow: hidden; }
 html.embed .app { height: 100%; padding: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "view" "time"; align-items: stretch; }
 html.embed .top, html.embed .side, html.embed .doc, html.embed .opt, html.embed .speed { display: none; }
 html.embed .view { min-height: 0; }
-html.embed #vp { height: auto; flex: 1; min-height: 0; }
+html.embed .split { height: auto; flex: 1; min-height: 0; } html.embed #vp { height: 100%; }
 html.embed .time { height: 46px; padding: 4px 6px; }
 html.embed .ov .stg { font-size: clamp(16px, 2.2vw, 24px); }
 html.embed .ov .stepl { font-size: clamp(11px, 1.3vw, 13px); }
@@ -93,17 +96,18 @@ html.embed .ov .stepl { font-size: clamp(11px, 1.3vw, 13px); }
     <a class="home" href="../../">Home</a>
   </header>
   <section class="view" aria-label="3D viewport">
-    <div class="ahead"><b>3D</b><span class="opt">the kit, the gel bed, the arm and its tool rack</span><span class="sp"></span>
+    <div class="ahead"><b>3D</b><span class="opt">left, the section in lines, to scale; right, the kit, the gel bed, the arm and its tool rack</span><span class="sp"></span>
       <div class="cams" role="group" aria-label="Camera">
         <button class="btn" data-cam="kit">Kit</button><button class="btn" data-cam="wide">Wide</button><button class="btn" data-cam="bed">Bed</button><button class="btn" data-cam="rack">Rack</button>
       </div>
       <button class="btn on" id="autoCam" aria-pressed="true" title="The camera follows the stage">Auto</button>
       <button class="btn" id="labT" aria-pressed="true">Text</button>
     </div>
+    <div class="split"><canvas id="sec" role="img" aria-label="A section through the head, in lines, kept in step with the 3D view: the first layer laid bead by bead in the gel, the kit pressed into it, the next layer laid over it."></canvas>
     <div id="vp">
       <div class="ov"><div class="stg" id="ovStage">Loading</div><div class="stepl" id="ovStep"></div><div class="clk" id="ovClock"></div></div>
       <div id="labs"></div>
-    </div>
+    </div></div>
   </section>
   <aside class="side" aria-label="Readouts"><div id="ro"></div></aside>
   <section class="time" aria-label="Timeline">
@@ -117,31 +121,33 @@ html.embed .ov .stepl { font-size: clamp(11px, 1.3vw, 13px); }
 
 <section class="doc" id="how">
   <h2>Print and place, in one process</h2>
-  <p>The newborn is not printed first and fitted with electronics later. The parts are joined into one kit before the print starts: a Raspberry Pi 5, the sensors, a motor driver, two water pumps, a micro air pump, a cell and a regulator, wired on one plate and cast in silicone. Then one arm does everything inside the head. It prints a layer of the newborn's wall in the gel, changes its tool, picks the kit up, presses it into the wet layer, changes back, and prints over it. When the print is done, the parts are already inside, and the newborn can move.</p>
+  <p>The newborn is not printed first and fitted with electronics later. The parts are joined into one kit before the print starts: a Raspberry Pi Compute Module 5 on a small carrier, the sensors, a motor driver, two water pumps, a micro air pump and a flat cell, wired on one plate and cast in silicone. Then one arm does everything inside the head. It prints a layer of the newborn's wall in the gel, changes its tool, picks the kit up, presses it into the wet layer, changes back, and prints over it. When the print is done, the parts are already inside, and the newborn can move.</p>
   <p>The gel is what makes this simple. A print in a gel bath needs no supports, so nothing has to be cut away, and the soft body slides out whole. Because nothing has to be held from below, a small desktop arm is enough. The arm is a Rotrics DexArm, which takes interchangeable heads on one mount: a printing head, an air pick with suction cups, and a soft gripper, with a rotary module as the fourth axis.</p>
   <h4>Numbers</h4>
   <ul>
-    <li>Kit pod 156 x 88 x 27 mm, as on the <a href="../wall/">wall page</a>; the folded print is 143 x 194 mm in plan.</li>
-    <li>Raspberry Pi 5, 85 x 56 mm; regulator 22.9 x 22.9 x 9.7 mm; two pumps of 42.6 x 23.9 x 22.7 mm; one 18650 cell.</li>
+    <li>Kit pod 78 x 98 x 27 mm, about a quarter of the folded print, which is 143 x 194 mm in plan. The two pumps set the height.</li>
+    <li>Compute Module 5, 55 x 40 x 4.7 mm, the same chip as the Raspberry Pi 5; two pumps of 42.6 x 23.9 x 22.7 mm; a 503450 LiPo cell, 50 x 34 x 5 mm, under the carrier.</li>
     <li>Bead about 1.5 mm, one layer shown here; the real print stacks many.</li>
     <li>DexArm: payload 500 g at most, repeatability 0.05 mm; the pneumatic rotary module carries 350 g, suction cups of 5, 10 and 15 mm, soft gripper range 30 mm.</li>
   </ul>
   <h4>Assumptions</h4>
   <ul>
-    <li>The size of the micro air pump (30 x 12 x 12 mm) and of the sensor boards is assumed.</li>
+    <li>The size of the micro air pump (30 x 12 x 12 mm), of the sensor boards and of the carrier (drawn the size of the module, 8 mm tall with connectors) is assumed. The carrier is assumed to take the cell through its own 5 V converter.</li>
     <li>One layer stands for the whole wall; the layer height and path are drawn, not sliced from the real model.</li>
-    <li>The pod weighs about 0.5 kg in air, over the 350 g of the air pick; in the gel it weighs far less. Untested.</li>
+    <li>The pod weighs roughly 0.3 kg in air, scaled by volume from the 0.5 kg of the larger Pi 5 pod, under the 350 g of the air pick; in the gel it weighs far less. Untested.</li>
   </ul>
   <h4>Sources</h4>
   <ul>
     <li><a href="https://rotricsarm.gitbook.io/get-start/rotary-module">Rotrics, Rotary Module guide</a>: the universal adapter switches between the soft gripper and the suction cup module.</li>
     <li><a href="https://www.robotshop.com/products/rotrics-dexarm-pneumatic-kit">DexArm pneumatic kit listing</a>: suction cups of 5, 10 and 15 mm, soft gripper range 30 mm, payload 350 g.</li>
+    <li><a href="https://datasheets.raspberrypi.com/cm5/cm5-datasheet.pdf">Raspberry Pi Compute Module 5 datasheet</a>: 55 x 40 mm, the BCM2712 of the Raspberry Pi 5.</li>
     <li><a href="https://doi.org/10.1126/sciadv.1500655">Bhattacharjee et al., Writing in the granular gel medium, Sci. Adv. 2015</a>; <a href="https://doi.org/10.1002/adma.201703817">Valentine et al., Hybrid 3D printing of soft electronics, Adv. Mater. 2017</a>.</li>
   </ul>
 </section>
 
 <script src="../../assets/vendor/three-r147/three.min.js"></script>
 <script src="../../assets/vendor/three-r147/OrbitControls.js"></script>
+<script src="section.js" defer></script>
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s);
@@ -154,31 +160,30 @@ const EMBED = document.documentElement.classList.contains("embed");
 const QP = new URLSearchParams(location.search);
 
 /* ============================================================ the scene, in mm. z up. The gel bed is centered at the origin; the arm stands behind it at -x. */
-const BED = { w: 150, d: 205, gel: 22 };          // the gel bed inside the head, a little larger than the folded print
+const BED = { w: 150, d: 205, gel: 40 };          // the gel bed inside the head, a little larger than the folded print
 const PRINT = { w: 143, d: 194, bead: 1.5, pitch: 3.2 };
 const Z1 = 1.5;                                     // first layer, bead center
-const POD = { w: 88, d: 156, h: 27 };               // pod, long side along y here
+const POD = { w: 78, d: 98, h: 27 };               // pod, long side along y here
 const ZC = Z1 + 0.75 + POD.h + 0.75;                // cover layer over the pod
 const ARMBASE = V(-205, 0, 0);
 const L1 = 150, L2 = 165, H0 = 118, R0 = 18;        // DexArm links (drawn), shoulder height and offset
 const RACK = { x: -150, y: -175, z: 40 };           // tool rack, three heads
 const SHELF = V(-140, 190, 40);                     // the kit waits on a shelf in the tail, dry
 
-/* ---------- parts of the kit, on a plate of 88 x 156: x across, y along */
+/* ---------- parts of the kit, on a plate of 74 x 94: x across, y along; the module sits on its carrier over the flat cell */
 const PARTS = [
-  { k: "pi",   n: "Raspberry Pi 5",  w: 56, d: 85, h: 16, at: [-12, 32],  col: 0x6f8f6a },
-  { k: "cell", n: "18650 cell",      w: 18, d: 65, h: 18, at: [-31, -43], col: 0x5a6f8a, cyl: true },
-  { k: "reg",  n: "5 V regulator",   w: 22.9, d: 22.9, h: 9.7, at: [-8, -25], col: 0x8a7a5a },
-  { k: "drv",  n: "motor driver",    w: 18, d: 20, h: 4, at: [-10, -55], col: 0x7a5a6a },
-  { k: "pumpA",n: "water pump",      w: 23.9, d: 42.6, h: 22.7, at: [29, -12], col: 0x888888 },
-  { k: "pumpB",n: "water pump",      w: 23.9, d: 42.6, h: 22.7, at: [29, 40], col: 0x888888 },
-  { k: "air",  n: "micro air pump",  w: 12, d: 30, h: 12, at: [10, -55], col: 0x9a9a9a, cyl: true },
-  { k: "sen",  n: "sensors",         w: 18, d: 25, h: 3, at: [29, -55], col: 0x5a7a8a },
+  { k: "cm",   n: "Compute Module 5", w: 55, d: 40, h: 8, at: [-8.5, -25], z: 7, col: 0x6f8f6a },
+  { k: "cell", n: "LiPo cell",        w: 50, d: 34, h: 5, at: [-8.5, -25], col: 0x5a6f8a },
+  { k: "drv",  n: "motor driver",     w: 18, d: 20, h: 4, at: [28, -25], col: 0x7a5a6a },
+  { k: "sen",  n: "sensors",          w: 14, d: 20, h: 3, at: [29, 9], col: 0x5a7a8a },
+  { k: "pumpA",n: "water pump",       w: 42.6, d: 23.9, h: 22.7, at: [-12, 33], col: 0x888888 },
+  { k: "pumpB",n: "water pump",       w: 42.6, d: 23.9, h: 22.7, at: [-12, 9], col: 0x888888 },
+  { k: "air",  n: "micro air pump",   w: 12, d: 30, h: 12, at: [15.5, 27], col: 0x9a9a9a, cyl: true },
 ];
 
 /* ---------- stages: k, name, caption, seconds on screen */
 const STAGES = [
-  ["parts",  "The parts",            "Everything the newborn needs to move and think: a Raspberry Pi 5, sensors, a motor driver, two water pumps, a micro air pump, a cell and a regulator.", 5],
+  ["parts",  "The parts",            "Everything the newborn needs to move and think: a Compute Module 5 on a small carrier, sensors, a motor driver, two water pumps, a micro air pump and a flat cell.", 5],
   ["plate",  "One plate",            "The parts are wired on one aluminum plate. No wire will run through the print.", 5],
   ["pod",    "One pod",              "The plate is cast in silicone: one sealed pod, the kit. It waits dry in the tail.", 4],
   ["print1", "Print the first layer","The arm, with its printing head, draws the lower skin of the newborn in the gel. The gel holds the soft bead where it is laid, so no support is needed.", 9],
@@ -256,7 +261,7 @@ function build() {
   // wires: thin lines from the Pi to every part
   const wm = new THREE.LineBasicMaterial({ color: 0xe3b36a, transparent: true, opacity: 0 });
   const wg = new THREE.BufferGeometry(), arr = [];
-  PARTS.forEach((p) => { if (p.k === "pi") return; arr.push(-12, 32, 18, p.at[0], p.at[1], 6); });
+  PARTS.forEach((p) => { if (p.k === "cm" || p.k === "cell") return; arr.push(-8.5, -25, 17, p.at[0], p.at[1], 6); });
   wg.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); OBJ.wires = new THREE.LineSegments(wg, wm); kit.add(OBJ.wires);
   const shell = boxM(POD.w, POD.d, POD.h, mat(0xe8eef2, { transparent: true, opacity: 0, roughness: .25, depthWrite: false })); kit.add(shell); OBJ.shell = shell;
   const shellE = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(POD.w, POD.d, POD.h)), new THREE.LineBasicMaterial({ color: 0xdfe7ee, transparent: true, opacity: 0 })); shellE.position.z = POD.h / 2; kit.add(shellE); OBJ.shellE = shellE;
@@ -321,11 +326,11 @@ function setArm(P, toolLen, spin = 0) {
 function toolAt(tool, P, yaw, spin) { const t = OBJ.tools[tool]; const off = TOOL_OFF.clone().applyAxisAngle(V(0, 0, 1), yaw); const base = OBJ.flange.position.clone().add(off); t.position.copy(base); t.rotation.set(0, 0, yaw + spin); }
 
 /* ============================================================ state at time T */
-const KITPOS = (p) => V(p.at[0], p.at[1], 2);
+const KITPOS = (p) => V(p.at[0], p.at[1], 2 + (p.z || 0));
 function kitLayout(f) { // f 0: parts spread in a row in the air, 1: on the plate
   OBJ.parts.forEach((o, i) => { const p = o.userData.p;
     const spread = V(-70 + i * 0, 0, 0); const sx = (i - 3.5) * 46, sp = V(sx * 0 + 0, 0, 0);
-    const from = V((i % 4 - 1.5) * 80, (i < 4 ? -75 : 75), 60 + (i % 2) * 30), to = KITPOS(p);
+    const from = V(35 + (i % 4 - 1.5) * 62, (i < 4 ? -55 : 60), 50 + (i % 2) * 24), to = KITPOS(p);
     const q = from.clone().lerp(to, sm(f)); o.position.set(q.x, q.y, q.z + (p.cyl ? p.w / 2 : 0)); if (p.cyl) { o.rotation.set(0, 0, 0); } });
 }
 const PODHOME = V(0, 0, Z1 + .75);
@@ -442,7 +447,7 @@ function frame(now) {
   if (TL.playing) { TL.T += dt * TL.speed; if (TL.T >= TOTAL) TL.T = 0; }
   STATE = evalState(TL.T); applyState(STATE);
   if (AUTO) autoCam(STATE); camStep(dt); CTRL.update();
-  R.render(SCN, CAM); placeLabels(STATE); updateTrack(STATE); renderRO(STATE);
+  R.render(SCN, CAM); if (window.SEC) SEC.draw(STATE); placeLabels(STATE); updateTrack(STATE); renderRO(STATE);
   requestAnimationFrame(frame);
 }
 initThree(); build(); initLabels(); renderTrack(); wireUI(); setCam("kit", true);
