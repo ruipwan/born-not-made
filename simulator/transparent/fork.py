@@ -34,17 +34,23 @@ R('<section class="doc" id="how">\n', '''<section class="doc" id="how">
   <p>This page is the Simple version, unchanged in its body, its print and its “birth”. Only the arm is rebuilt. Of the Rotrics DexArm three things stay: the three joint motors with their reducers and encoders, and the board. Every housing and link is redrawn clear, in the form and at the size of the original link meshes. One soft clear skin runs from the tail floor over the base, the turret and both links to the wrist, so the arm is no longer an object standing in the tail; the arm is a fold of the body's own skin.</p>
   <p>Why a skin, from the machine itself: clear plastic is about 20 times softer than aluminum and cracks at sharp corners, so the base cannot stand on a small plate and is rooted in the tail floor over a wide flare; the arm works above and in a water based gel, so its joints and motors need a seal, and a sleeve with pleats at the joints is how a moving arm is sealed. The skin holds a little air pressure to keep the gel out. When the arm folds, the skin has less room and tightens; when the arm stretches, the skin slackens; a pressure switch tops the air up. That is the breath: it follows the arm, nothing drives it for show.</p>
   <p>Heat, checked: the print does almost no mechanical work. The firmware feeds each motor 0.6 A and half of that when still, so the three motors give about 5 W while moving and 1.5 W while holding, and the controller about 4 W. That is too little to need a cooling organ. It is enough for two signs: the wall that the tank cools mists over while the arm works, and a motor in a closed clear housing may reach about 50 °C during the long print, which is where clear resin begins to soften. Both figures are estimates, to be measured on the real arm.</p>
+  <p>The lips: six oblique cuts with soft lips in the upper flanks of the tail, above the waterline. They are oblique for a reason. When the base turns, the arm twists the tail, and a twisted shell is pulled along lines at 45 degrees to its axis; a cut across that pull opens, and a cut along the pull stays shut. So the lips of one flank open when the arm turns away from that flank, and all of them open a little when the arm reaches forward into the head. Each lip is tied by one tendon to the turret end on its side: the motor that turns the arm is the motor that opens the lips, there is no other. Open, they let the warm damp air of the tail out, so the mist on the wall thins where the arm has just worked. Drawn from the geometry of the tendons; the openings are estimates.</p>
   <h4>The Simple version, as built</h4>
 ''')
 
 # ---- shell: a little milk in the wall (semi transparent), and mist where the tank cools the wall
-R('function shellMat(a0, a1, clip) {', 'const FOGU = { value: 0 };\nfunction shellMat(a0, a1, clip, fogK = 1) {')
-R('sh.uniforms.uA0 = { value: a0 }; sh.uniforms.uA1 = { value: a1 };', 'sh.uniforms.uA0 = { value: a0 }; sh.uniforms.uA1 = { value: a1 }; sh.uniforms.uFog = FOGU; sh.uniforms.uFogK = { value: fogK };')
-R('sh.fragmentShader = "uniform float uA0; uniform float uA1;\\n" + sh.fragmentShader;', 'sh.fragmentShader = "uniform float uA0; uniform float uA1; uniform float uFog; uniform float uFogK;\\n" + sh.fragmentShader;')
+R('function shellMat(a0, a1, clip) {', """const FOGU = { value: 0 };
+const SLIT = { A: 0.045, W: 0.012, zc: 0.16, list: [], open: 0, u4: { value: [] }, uR: { value: [] } };      // six oblique lips in the upper flanks of the tail, above the waterline: x, angle from the top, hand, half opening
+for (const x of [-0.18, -0.125, -0.07]) for (const sg of [1, -1]) { SLIT.u4.value.push(new THREE.Vector4(x, sg * 0.95, sg, 0)); SLIT.uR.value.push(0.15); }
+const SLITGL = "{ float phS = atan(vOPw.y, vOPw.z - 0.16); for (int i = 0; i < 6; i++) { vec4 s = uSl[i]; float dx = vOPw.x - s.x; float ds = (phS - s.y) * uSlR[i]; float u = (dx + s.z * ds) * 0.70711; float v = (ds - s.z * dx) * 0.70711; float q = u / 0.045; if (abs(q) < 1.0 && abs(v) < s.w * (1.0 - q * q)) discard; } }\\n";
+function shellMat(a0, a1, clip, fogK = 1, slits = false) {""")
+R('addWater(sh, { line: 1.0, sub: 0.5, sss: 0.3, sssi: 0.0, rip: 0.11, pre: `{ float fr', 'addWater(sh, { line: 1.0, sub: 0.5, sss: 0.3, sssi: 0.0, rip: 0.11, pre: (slits ? SLITGL : "") + `{ float fr')
+R('sh.uniforms.uA0 = { value: a0 }; sh.uniforms.uA1 = { value: a1 };', 'sh.uniforms.uA0 = { value: a0 }; sh.uniforms.uA1 = { value: a1 }; sh.uniforms.uFog = FOGU; sh.uniforms.uFogK = { value: fogK }; sh.uniforms.uSl = SLIT.u4; sh.uniforms.uSlR = SLIT.uR;')
+R('sh.fragmentShader = "uniform float uA0; uniform float uA1;\\n" + sh.fragmentShader;', 'sh.fragmentShader = "uniform float uA0; uniform float uA1; uniform float uFog; uniform float uFogK; uniform vec4 uSl[6]; uniform float uSlR[6];\\n" + sh.fragmentShader;')
 R('float aS = clamp(uA0 * 0.55 + uA1 * 0.75 * fr, 0.0, 1.0);', 'float aS = clamp(uA0 * 0.55 + uA1 * 0.75 * fr, 0.0, 1.0); aS = clamp(aS + uFog * uFogK * (0.3 + 0.7 * smoothstep(uWL + 0.035, uWL - 0.01, vWPw.z)), 0.0, 1.0);')
-R('m.customProgramCacheKey = () => "shell" + a0 + a1;', 'm.customProgramCacheKey = () => "shell" + a0 + a1 + "f" + fogK;')
-R('const m = meshOf(H[k].v, capless(H[k].v, H[k].t, J.read.dock_x), shellMat(0.07, 0.6, clip));', 'const m = meshOf(H[k].v, capless(H[k].v, H[k].t, J.read.dock_x), shellMat(0.105, 0.62, clip));')
-R('const mb = new THREE.Mesh(m.geometry, shellMat(0.07, 0.6, clip));', 'const mb = new THREE.Mesh(m.geometry, shellMat(0.105, 0.62, clip));')
+R('m.customProgramCacheKey = () => "shell" + a0 + a1;', 'm.customProgramCacheKey = () => "shell" + a0 + a1 + "f" + fogK + (slits ? "s" : "");')
+R('const m = meshOf(H[k].v, capless(H[k].v, H[k].t, J.read.dock_x), shellMat(0.07, 0.6, clip));', 'const m = meshOf(H[k].v, capless(H[k].v, H[k].t, J.read.dock_x), shellMat(0.105, 0.62, clip, 1, k === "tail"));')
+R('const mb = new THREE.Mesh(m.geometry, shellMat(0.07, 0.6, clip));', 'const mb = new THREE.Mesh(m.geometry, shellMat(0.105, 0.62, clip, 1, k === "tail"));')
 
 # ---- the arm: clear housings, dark motors, one skin
 R('''function buildArm() {
@@ -96,6 +102,25 @@ function skinUpdate(q, S, E2, W2, yb, now) {
   if (SKIN.fillT > 0) { SKIN.fillT -= dt; SKIN.p = Math.min(300, SKIN.p + dt * 170); } else { SKIN.p -= dt * (3.2 + 9 * mv); if (SKIN.p < 200) SKIN.fillT = 0.6; }
   const fold = clamp((q[2] - q[1] + 0.4) / 1.6, 0, 1); SKIN.pNow = SKIN.p + 40 * fold; SKIN.puff = clamp((SKIN.pNow - 200) / 140, 0, 1);
 }
+function buildSlits() {      // the lips: found once on the tail wall by rays from the tail axis; each lip is tied by a tendon to the turret end on its side
+  R3.tail.updateMatrixWorld(true); const rc = new THREE.Raycaster(), mesh = PARTS.tail, inv = new THREE.Matrix4().copy(R3.tail.matrixWorld).invert(), NU = 16;
+  const hit = (x, ph) => { const o = new THREE.Vector3(x, 0, SLIT.zc).applyMatrix4(R3.tail.matrixWorld), d = new THREE.Vector3(0, Math.sin(ph), Math.cos(ph)); rc.set(o, d); const h = rc.intersectObject(mesh, false)[0]; return h ? { p: h.point.clone().applyMatrix4(inv), r: h.distance, n: d } : null; };
+  SLIT.rimM = clayMat(0xe6e4dd, { sub: 0.5, clip: [SECT] }); SLIT.lineM = litLine(new THREE.LineBasicMaterial({ color: 0xdfe3ea, transparent: true, opacity: 0.3, depthWrite: false }));
+  SLIT.u4.value.forEach((s, i) => { const c = hit(s.x, s.y); if (!c) return; SLIT.uR.value[i] = c.r;
+    const rows = [-1, 0, 1].map((kv) => { const pts = []; for (let j = 0; j <= NU; j++) { const u = (j / NU * 2 - 1) * SLIT.A, v = kv * SLIT.W, dx = (u - s.z * v) * 0.70711, ds = (s.z * u + v) * 0.70711, h = hit(s.x + dx, s.y + ds / c.r); pts.push(h ? h.p : c.p.clone()); } return pts; });
+    const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)); const ten = new THREE.Line(tg, SLIT.lineM); ten.frustumCulled = false; R3.tail.add(ten);
+    SLIT.list.push({ s, c: c.p, n: c.n, rows, lips: [null, null], w: 0, ten }); });
+  const F = J.fr; poseArm([F.q0[0], F.q1[0], F.q2[0]], 0, { air: 0 }, 0); slitsUpdate(true);
+}
+function slitsUpdate(rest) {
+  if (!SLIT.list.length || !ARM.joints[1]) return; const E = ARM.joints[1], ends = [1, -1].map((sg) => new THREE.Vector3(sg * 0.09, -0.0105, 0.13).applyMatrix4(ORG.yaw.matrix)); let open = 0;
+  for (const L of SLIT.list) { const e = ends[L.s.z > 0 ? 0 : 1], dT = e.distanceTo(L.c), dE = E.distanceTo(L.c); if (rest) { L.dT0 = dT; L.dE0 = dE; }
+    const target = clamp(0.4 * Math.max(0, dT - L.dT0) + 0.07 * Math.max(0, dE - L.dE0), 0, SLIT.W); L.w += (target - L.w) * 0.15; L.s.w = L.w; open += L.w / SLIT.W / SLIT.list.length;
+    for (let k = 0; k < 2; k++) { const sg = k ? 1 : -1, pts = []; for (let j = 0; j <= 16; j++) { const q = j / 8 - 1, b = 1 - q * q, a = L.rows[1][j]; pts.push(a.clone().lerp(L.rows[1 + sg][j], L.w * b / SLIT.W).addScaledVector(L.n, 0.0012 + 0.25 * L.w * b)); }
+      if (L.lips[k]) { R3.tail.remove(L.lips[k]); L.lips[k].geometry.dispose(); } const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0016, 6, false), SLIT.rimM); m.renderOrder = 7.2; R3.tail.add(m); L.lips[k] = m; }
+    const tp = L.ten.geometry.attributes.position; tp.setXYZ(0, e.x, e.y, e.z); tp.setXYZ(1, L.c.x, L.c.y, L.c.z); tp.needsUpdate = true; }
+  SLIT.open = open;
+}
 function buildArm() {
   const mat = clayMat(0xeef2f4, { opacity: 0.13, side: THREE.DoubleSide, sub: 0.3, rough: 0.18, clip: [SECT] });
   for (const n in ARMD.parts) { const p = ARMD.parts[n]; const m = meshOf(b64f32(p.p), b64u32(p.i), mat); m.matrixAutoUpdate = false; m.renderOrder = 6.5; R3.arm.add(m); PARTS["A_" + n] = m; (SKIN.edges = SKIN.edges || []).push(edgeLines(m, 38, 0.2, 0xdfe3ea, [SECT])); }
@@ -116,9 +141,9 @@ function buildSigns() {      // lumped heat in the closed tail: controller 4 W, 
   Object.assign(SIG, { Ta, Pw, mv, Tm });
 }
 function evalState(T) {''')
-R('buildWater(); buildBody(); buildArm(); buildBaby();', 'buildSigns(); buildWater(); buildBody(); buildArm(); buildBaby();')
-R('  UW.uTime.value = now; STATE = S;\n}', '  UW.uTime.value = now; STATE = S;\n  S.Ta = SIG.Ta[S.i]; S.fog = clamp((S.Ta - 22 - 1.5) / 4.5, 0, 1); FOGU.value += (S.fog * 0.2 - FOGU.value) * 0.08;\n}')
-R('  h += `<div class="rg"><h4>Arm, fixed base</h4>', '''  h += `<div class="rg"><h4>Body signs, from the machine</h4>${rr("Motors and board, now", f1(SIG.Pw[S.i]), "W", SIG.mv[S.i] > 0)}${rr("Air in the tail", f1(S.Ta), "°C")}${rr("Motor in its clear housing, estimate", f0(SIG.Tm[S.i]), "°C", SIG.Tm[S.i] > 48)}${rr("Mist on the cooled wall", f0(S.fog * 100), "%")}${bar(S.fog)}${rr("Air under the skin", f0(SKIN.pNow || 0), "Pa", SKIN.fillT > 0)}${rr("Skin, volume", f2(SKIN.vol * 1000), "L")}${rr("Gel, tide against the start", (S.gel - J.fr.gel[0] >= 0 ? "+" : "") + f1((S.gel - J.fr.gel[0]) * 1000), "mm")}</div>`;
+R('buildWater(); buildBody(); buildArm(); buildBaby();', 'buildSigns(); buildWater(); buildBody(); buildArm(); buildSlits(); buildBaby();')
+R('  UW.uTime.value = now; STATE = S;\n}', '  UW.uTime.value = now; STATE = S;\n  S.Ta = SIG.Ta[S.i]; S.fog = clamp((S.Ta - 22 - 1.5) / 4.5, 0, 1); slitsUpdate(); FOGU.value += (S.fog * 0.2 * (1 - 0.5 * SLIT.open) - FOGU.value) * 0.08;\n}')
+R('  h += `<div class="rg"><h4>Arm, fixed base</h4>', '''  h += `<div class="rg"><h4>Body signs, from the machine</h4>${rr("Motors and board, now", f1(SIG.Pw[S.i]), "W", SIG.mv[S.i] > 0)}${rr("Air in the tail", f1(S.Ta), "°C")}${rr("Motor in its clear housing, estimate", f0(SIG.Tm[S.i]), "°C", SIG.Tm[S.i] > 48)}${rr("Mist on the cooled wall", f0(S.fog * 100), "%")}${bar(S.fog)}${rr("Lips on the tail, port and starboard", SLIT.list.length ? `${f0(Math.max(...SLIT.list.filter((l) => l.s.z > 0).map((l) => l.w)) * 2000)}, ${f0(Math.max(...SLIT.list.filter((l) => l.s.z < 0).map((l) => l.w)) * 2000)}` : "0, 0", "mm open", SLIT.open > 0.02)}${rr("Air under the skin", f0(SKIN.pNow || 0), "Pa", SKIN.fillT > 0)}${rr("Skin, volume", f2(SKIN.vol * 1000), "L")}${rr("Gel, tide against the start", (S.gel - J.fr.gel[0] >= 0 ? "+" : "") + f1((S.gel - J.fr.gel[0]) * 1000), "mm")}</div>`;
   h += `<div class="rg"><h4>Arm, fixed base</h4>''')
 R('  mk("Tail", "", () => [-0.16 + STATE.dock, 0, 0.36]);', '''  mk("Tail", "", () => [-0.16 + STATE.dock, 0, 0.36]);
   mk("One skin from the tail floor to the wrist; the motors are the only arm parts kept", "", () => inS("gel", "print", "cure") && ARM.joints[1] ? [ARM.joints[1].x + STATE.dock, ARM.joints[1].y, ARM.joints[1].z + 0.07] : null);''')
