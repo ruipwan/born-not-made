@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Semi transparent version</title>
+<meta name="description" content="A semi transparent body. Only the motors of the 4 axis arm are kept; every housing and link is clear plate or clear print. The body signs follow from the machine itself: it breathes to carry motor heat into the tank, the wall fogs, the belly swells as the newborn fills, a lip ring opens for the “birth”.">
+<style>
+:root{--ink:#ecebe6;--muted:#9a9a96;--dim:#5e5e5a;--line:#2a2a2a;--mono:ui-monospace,"JetBrains Mono",Menlo,monospace;--sans:Inter,system-ui,Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:var(--sans)}
+#app{display:grid;grid-template-columns:1fr 330px;grid-template-rows:1fr auto;height:100vh}
+#view{position:relative;min-height:0}#view canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;left:18px;top:14px;pointer-events:none}
+#hud h1{font-family:Georgia,serif;font-weight:400;font-size:28px;margin:0 0 4px}
+#hud p{margin:0;font-size:13px;color:var(--muted);max-width:560px;line-height:1.45}
+#stage{position:absolute;left:18px;bottom:14px;font-family:var(--mono);font-size:13px;letter-spacing:.06em;color:var(--ink)}
+#stage small{display:block;color:var(--muted);letter-spacing:0;font-family:var(--sans);font-size:13px;margin-top:4px;max-width:620px}
+aside{border-left:1px solid var(--line);overflow:auto;padding:14px 14px 20px}
+aside h2{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:400;margin:4px 0 10px}
+.part{padding:8px 8px 9px;border-top:1px solid var(--line);cursor:pointer}
+.part:hover,.part.on{background:#111}
+.part b{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+.part b i{font-style:normal;font-family:var(--mono);font-size:11px;font-weight:400;color:var(--muted)}
+.part b i.act{color:#fff}
+.part span{display:block;font-size:12px;color:var(--muted);line-height:1.4;margin-top:3px}
+#bar{grid-column:1/3;border-top:1px solid var(--line);padding:10px 14px 12px;display:grid;grid-template-columns:auto auto auto 1fr;gap:14px;align-items:center}
+button{background:none;border:1px solid #444;color:var(--ink);font-family:var(--mono);font-size:12px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:#fff}
+#tl{position:relative;height:34px;cursor:pointer}
+#tl .seg{position:absolute;top:0;height:22px;border-left:1px solid #333;font-family:var(--mono);font-size:10.5px;color:var(--muted);padding:4px 0 0 6px;white-space:nowrap;overflow:hidden}
+#tl .seg.cur{color:#fff}
+#tl .track{position:absolute;left:0;right:0;top:26px;height:2px;background:#222}
+#tl .head{position:absolute;top:20px;width:2px;height:14px;background:#fff}
+body.notext #hud,body.notext #stage{display:none}
+@media (max-width:900px){#app{grid-template-columns:1fr;grid-template-rows:60vh auto auto}aside{border-left:0;border-top:1px solid var(--line)}#bar{grid-column:1;grid-template-columns:auto auto auto;}#tl{grid-column:1/4}}
+</style></head><body>
+<div id="app">
+  <div id="view">
+    <div id="hud"><h1>Semi transparent version</h1><p>Only the motors of the 4 axis arm are kept. Every housing and link is clear plate or clear print, so the arm is one organ inside a clear body. Nothing moves for show: each body sign follows from heat, volume or pressure. Rough estimates, drawn to test the direction.</p></div>
+    <div id="stage"></div>
+  </div>
+  <aside><h2>BODY SIGNS AND WHERE THEY COME FROM · CLICK TO FIND</h2><div id="parts"></div></aside>
+  <div id="bar"><button id="play">Pause</button><button id="look">Look: clear</button><button id="txt">Text: on</button><div id="tl"><div class="track"></div><div class="head"></div></div></div>
+</div>
+<script src="../../assets/vendor/three-r147/three.min.js"></script>
+<script src="../../assets/vendor/three-r147/OrbitControls.js"></script>
+<script>
+(()=>{
+const T=THREE, PI=Math.PI, clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2, seg=(t,a,b)=>ease(clamp((t-a)/(b-a))), sm=x=>{x=clamp(x);return x*x*(3-2*x)};
+const qs=new URLSearchParams(location.search), V=(x,y,z)=>new T.Vector3(x,y,z);
+
+/* ---------- renderer, scene, light ---------- */
+const view=document.getElementById('view');
+const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setPixelRatio(Math.min(2,devicePixelRatio));
+R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.1;R.localClippingEnabled=true;
+view.appendChild(R.domElement);
+const scene=new T.Scene();scene.background=new T.Color(0x000000);
+const cam=new T.PerspectiveCamera(30,1,.01,50);cam.position.set(.3,.3,1.78);
+const ctl=new T.OrbitControls(cam,R.domElement);ctl.target.set(.08,-.03,0);ctl.enableDamping=true;ctl.minDistance=.5;ctl.maxDistance=4;
+{const env=new T.Scene(),pm=new T.PMREMGenerator(R);env.add(new T.Mesh(new T.BoxGeometry(10,10,10),new T.MeshBasicMaterial({color:0x0a0a0a,side:T.BackSide})));
+ [[0,4.8,0,5,5,PI/2,0],[4.8,1,0,2,5,0,-PI/2],[-4.8,1,1,1.5,4,0,PI/2],[0,1,4.8,4,1.5,0,PI]].forEach(([x,y,z,w,h,rx,ry])=>{const p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}));p.position.set(x,y,z);p.rotation.set(rx,ry,0);env.add(p)});
+ scene.environment=pm.fromScene(env,.04).texture;}
+scene.add(new T.HemisphereLight(0xffffff,0x111111,.3));
+const key=new T.DirectionalLight(0xffffff,1.0);key.position.set(.6,2.5,1.2);scene.add(key);
+
+/* ---------- materials: clear things, and the few things that stay opaque ---------- */
+const clear=(o,r)=>new T.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:o,roughness:r,metalness:0,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.6,side:T.DoubleSide,depthWrite:false});
+const gelClip=new T.Plane(), printClip=new T.Plane();
+const M={
+  shell:clear(.10,.06), plate:clear(.16,.04), mantle:clear(.13,.12), lip:clear(.30,.25), tube:clear(.22,.1),
+  fog:new T.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0,roughness:1,metalness:0,side:T.DoubleSide,depthWrite:false}),
+  gel:new T.MeshStandardMaterial({color:0xdfe6ea,transparent:true,opacity:.10,roughness:.2,side:T.DoubleSide,depthWrite:false,clippingPlanes:[gelClip]}),
+  gelTop:new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.07,side:T.DoubleSide,depthWrite:false}),
+  skin:new T.MeshStandardMaterial({color:0xf4f3ee,transparent:true,opacity:.62,roughness:.6,side:T.DoubleSide,clippingPlanes:[printClip]}),
+  motor:new T.MeshStandardMaterial({color:0x1c1c1c,metalness:.85,roughness:.38,emissive:0xffffff,emissiveIntensity:0}),
+  steel:new T.MeshStandardMaterial({color:0xb8b8b4,metalness:1,roughness:.22}),
+  board:new T.MeshStandardMaterial({color:0x161616,metalness:.3,roughness:.6}),
+  bead:new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8}),
+  edge:new T.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.42}),
+  line:new T.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.16}),
+  water:new T.MeshStandardMaterial({color:0x9aa3a8,transparent:true,opacity:.035,roughness:.12,depthWrite:false,side:T.DoubleSide}),
+  hi:new T.MeshStandardMaterial({color:0xffffff,emissive:0x888888,transparent:true,opacity:.55,roughness:.3,side:T.DoubleSide,depthWrite:false})
+};
+const edged=(mesh,parent)=>{const e=new T.LineSegments(new T.EdgesGeometry(mesh.geometry,30),M.edge);mesh.add(e);(parent||robot).add(mesh);return mesh};
+
+/* ---------- the body: one clear membrane, tail (arm, dry) and head (gel) ---------- */
+const robot=new T.Group();scene.add(robot);
+const X0=-.40,X1=.34,RB=.17,RM=.085,LIFT=.05;       // m: tail end, mouth plane, body radius, mouth radius, mouth raised
+const base=u=>u<.24?RB*Math.sqrt(Math.max(0,1-(1-u/.24)**2)):u<.66?RB:lerp(RB,RM,sm((u-.66)/.34));
+const cy=u=>LIFT*sm((u-.6)/.4);
+function pt(u,th,swell,inset,out){const r=Math.max(base(u)-inset,.0006),bump=swell*.05*Math.exp(-(((u-.66)/.16)**2))*Math.max(0,Math.cos(th))**1.5;
+  return out.set(lerp(X0,X1,u),cy(u)+(r+bump)*Math.cos(th)+(inset?0:0),r*Math.sin(th)*(1+bump*1.2))}
+function skinGeo(u0,u1,nu,nt){const g=new T.BufferGeometry(),pos=new Float32Array((nu+1)*(nt+1)*3),idx=[];
+  for(let i=0;i<nu;i++)for(let j=0;j<nt;j++){const a=i*(nt+1)+j,b=a+nt+1;idx.push(a,b,a+1,b,b+1,a+1)}
+  g.setAttribute('position',new T.BufferAttribute(pos,3));g.setIndex(idx);g.userData={u0,u1,nu,nt};return g}
+const _v=V(0,0,0);
+function fillSkin(g,swell,inset,extra){const {u0,u1,nu,nt}=g.userData,p=g.attributes.position;let k=0;
+  for(let i=0;i<=nu;i++){const u=lerp(u0,u1,i/nu);for(let j=0;j<=nt;j++){const th=j/nt*2*PI;pt(u,th,swell,inset,_v);
+    if(extra){const e=extra(u);_v.y=cy(u)+(_v.y-cy(u))*e;_v.z*=e}p.setXYZ(k++,_v.x,_v.y,_v.z)}}
+  p.needsUpdate=true;g.computeVertexNormals()}
+const shellG=skinGeo(0,1,72,64);const shell=new T.Mesh(shellG,M.shell);robot.add(shell);
+const fogG=skinGeo(.02,.5,30,64);const fogM=new T.Mesh(fogG,M.fog);robot.add(fogM);fillSkin(fogG,0,.003);
+const gelG=skinGeo(.47,1,36,64);const gel=new T.Mesh(gelG,M.gel);robot.add(gel);
+const GELY=-.045;const gelTop=new T.Mesh(new T.CircleGeometry(1,48),M.gelTop);gelTop.rotation.x=-PI/2;gelTop.scale.set(.185,.155,1);gelTop.position.set(.135,GELY,0);robot.add(gelTop);
+// a low clear wall keeps the gel in the head; the arm reaches over it
+const weir=edged(new T.Mesh(new T.CircleGeometry(RB-.006,48,PI,PI),M.plate));weir.rotation.y=PI/2;weir.position.set(lerp(X0,X1,.47),0,0);
+// a clear floor plate carries the arm and the dry parts
+const deck=edged(new T.Mesh(new T.BoxGeometry(.3,.005,.2),M.plate));deck.position.set(-.215,-.128,0);
+
+/* ---------- parts list ---------- */
+const P={},ORDER=[];function part(id,name,fn){P[id]={id,name,fn,meshes:[],state:'',act:false};ORDER.push(id);return P[id]}
+const own=(id,...ms)=>ms.forEach(m=>{m.userData.mat=m.material;P[id].meshes.push(m)});
+
+part('motors','Motors, the only parts kept','Three stepper drives with their reducers and encoders. A stepper holds current even when still, so nearly all the power ends up as heat.');
+part('arm','Clear arm','Housings and links redrawn as clear plate. Plate is about 20 times softer than aluminium, so each link is a deep double fin, not a thin bar.');
+part('breath','Breath','A soft bell at the tail pulses tank water through a tube coiled on the motors. The warmer the motors, the faster the breath.');
+part('fog','Fogged wall','Warm, damp air inside meets a wall cooled by the tank. The clear wall mists while printing and clears at rest.');
+part('belly','Belly','The newborn fills inside a closed body. The volume has to go somewhere, so the soft upper wall rises.');
+part('lip','Lip ring','An inflated ring holds the mouth shut and keeps tank water out of the gel. Let the air out and the mouth opens.');
+part('posture','Posture','Air in the front makes the front lighter. The body tips nose up, then rocks back after the “birth”.');
+part('gel','Gel bath','The newborn is printed folded in gel, which holds the soft print while it cures.');
+part('newborn','Newborn','Printed folded around a sealed kit, filled part way inside, pressed out by the stretched belly, and unfolded in the water.');
+own('fog',fogM);own('belly',shell);own('gel',gel);
+
+/* ---------- the arm: three dark motors in clear flesh ---------- */
+const arm=new T.Group();arm.position.set(-.19,-.125,0);robot.add(arm);
+const SH=.08,L1=.15,L2=.17,TOOL=.07;                 // shoulder height, upper arm, forearm, tool drop
+const motors=[];
+{const m=new T.Mesh(new T.BoxGeometry(.042,.04,.042),M.motor);m.position.y=.021;arm.add(m);motors.push(m);
+ const can=edged(new T.Mesh(new T.CylinderGeometry(.045,.05,.046,40,1,true),M.plate),arm);can.position.y=.023;own('arm',can)}
+const turret=new T.Group();turret.position.y=.046;arm.add(turret);
+{const d=edged(new T.Mesh(new T.CylinderGeometry(.05,.05,.006,40),M.plate),turret);d.position.y=.003;own('arm',d);
+ [-1,1].forEach(s=>{const m=new T.Mesh(new T.BoxGeometry(.042,.042,.036),M.motor);m.position.set(0,SH-.046,s*.05);turret.add(m);motors.push(m);
+   const cheek=edged(new T.Mesh(new T.BoxGeometry(.06,.07,.005),M.plate),turret);cheek.position.set(0,.03,s*.028);own('arm',cheek);
+   const ring=new T.Mesh(new T.TorusGeometry(.031,.0035,8,28),M.tube);ring.position.set(0,SH-.046,s*.05);turret.add(ring);own('breath',ring)});
+ const ax=new T.Mesh(new T.CylinderGeometry(.004,.004,.075,12),M.steel);ax.rotation.x=PI/2;ax.position.y=SH-.046;turret.add(ax)}
+own('motors',...motors);
+function fin(len,depth){const g=new T.Group();[-1,1].forEach(s=>{const p=edged(new T.Mesh(new T.BoxGeometry(len,depth,.005),M.plate),g);p.position.set(len/2,0,s*.02);own('arm',p)});
+  [0,len].forEach(x=>{const pin=new T.Mesh(new T.CylinderGeometry(.0045,.0045,.052,12),M.steel);pin.rotation.x=PI/2;pin.position.x=x;g.add(pin)});turret.add(g);return g}
+const up=fin(L1,.046),fo=fin(L2,.038);
+const rod=(len)=>{const m=new T.Mesh(new T.CylinderGeometry(.003,.003,len,8),M.tube);m.rotation.z=PI/2;const g=new T.Group();m.position.x=len/2;g.add(m);turret.add(g);own('arm',m);return g};
+const rodU=rod(L1),rodF=rod(L2);
+const flange=edged(new T.Mesh(new T.BoxGeometry(.034,.012,.05),M.plate),turret);own('arm',flange);
+const needle=new T.Mesh(new T.CylinderGeometry(.0018,.0018,TOOL,8),M.steel);turret.add(needle);
+function setArm(loc){ // loc: tool tip in robot coordinates
+  const p=loc.clone().sub(arm.position);const yaw=Math.atan2(-p.z,p.x);turret.rotation.y=yaw;
+  const h=Math.hypot(p.x,p.z),wy=p.y+TOOL-turret.position.y,dy=wy-(SH-.046),d=Math.min(Math.hypot(h,dy),L1+L2-.002);
+  const a=Math.atan2(dy,h),b=Math.acos(clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1)),a1=a+b;
+  const ex=L1*Math.cos(a1),ey=SH-.046+L1*Math.sin(a1),a2=Math.atan2(wy-ey,h-ex);
+  up.position.set(0,SH-.046,0);up.rotation.z=a1;fo.position.set(ex,ey,0);fo.rotation.z=a2;
+  rodU.position.set(-.022,SH-.046+.012,0);rodU.rotation.z=a1;rodF.position.set(ex+.01,ey+.024,0);rodF.rotation.z=a2;
+  flange.position.set(h,wy,0);needle.position.set(h,wy-TOOL/2,0)}
+// the dry parts behind the arm: board, battery, one small pump for air and water
+{const b=new T.Mesh(new T.BoxGeometry(.085,.006,.056),M.board);b.position.set(-.315,-.118,.04);robot.add(b);
+ const bat=new T.Mesh(new T.BoxGeometry(.07,.022,.04),M.board);bat.position.set(-.315,-.112,-.045);robot.add(bat);
+ const pump=new T.Mesh(new T.CylinderGeometry(.014,.014,.04,20),M.motor);pump.rotation.z=PI/2;pump.position.set(-.27,-.108,-.075);robot.add(pump);motors.push(pump)}
+// the kit waits on a clear shelf in the tail (never on the gel side)
+const shelf=edged(new T.Mesh(new T.BoxGeometry(.06,.004,.05),M.plate));shelf.position.set(-.15,-.085,.115);
+const kit=new T.Mesh(new T.BoxGeometry(.042,.016,.03),M.board);robot.add(kit);const KIT0=V(-.15,-.075,.115);
+
+/* ---------- breath: the bell at the tail, the coil on the motors ---------- */
+const bellG=skinGeo(.0,.27,26,64);const bell=new T.Mesh(bellG,M.mantle);robot.add(bell);own('breath',bell);
+const coilPts=[];for(let i=0;i<=120;i++){const s=i/120,a=s*2*PI*3.5;coilPts.push(V(-.19+.058*Math.cos(a),-.122+.05*s,.058*Math.sin(a)))}
+coilPts.unshift(V(-.36,-.06,.03),V(-.30,-.11,.05));coilPts.push(V(-.30,-.03,-.06),V(-.365,-.02,-.03));
+const coilC=new T.CatmullRomCurve3(coilPts);const coil=new T.Mesh(new T.TubeGeometry(coilC,220,.0042,8),M.tube);robot.add(coil);own('breath',coil);
+const beads=[];for(let i=0;i<14;i++){const b=new T.Mesh(new T.SphereGeometry(.0026,8,8),M.bead);robot.add(b);beads.push(b)}
+
+/* ---------- the mouth: an inflated lip ring ---------- */
+const lip=new T.Mesh(new T.TorusGeometry(.044,.044,18,56),M.lip);lip.rotation.y=PI/2;lip.position.set(X1,LIFT,0);robot.add(lip);own('lip',lip);let lipK=-1;
+function setLip(o){const k=Math.round(o*40);if(k===lipK)return;lipK=k;const maj=lerp(.044,.079,o),tube=lerp(.044,.012,o);lip.geometry.dispose();lip.geometry=new T.TorusGeometry(maj,tube,18,56)}
+
+/* ---------- newborn: folded silicone, opens as it fills ---------- */
+function pleated(f){const g=new T.CylinderGeometry(.05,.05,.15,72,28,false),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x),u=y/.15+.5;
+    const end=Math.sin(PI*clamp(u,.001,.999))**.55,r=(.05*end+.003)*(1-f*.26*Math.abs(Math.cos(a*6)))*(1+(1-f)*.45);p.setXYZ(i,Math.cos(a)*r,y,Math.sin(a)*r)}
+  g.rotateZ(PI/2);g.computeVertexNormals();return g}
+const NBG=[];for(let i=0;i<=16;i++)NBG.push(pleated(1-i/16));
+const newborn=new T.Mesh(NBG[0],M.skin);scene.add(newborn);own('newborn',newborn);
+const N0=V(.115,-.088,0);
+
+/* ---------- tank and water ---------- */
+const FLOOR=-.172,WY=.03;
+{const b=new T.Box3(V(-.62,FLOOR,-.36),V(.98,.2,.36));const h=new T.Box3Helper(b,0xffffff);h.material=M.line;scene.add(h);
+ const w=new T.Mesh(new T.PlaneGeometry(1.6,.72),M.water);w.rotation.x=-PI/2;w.position.set(.18,WY,0);scene.add(w)}
+
+/* ---------- the cycle ---------- */
+const STAGES=[[0,8,'1 · REST','Motors off. One slow breath now and then. The wall is clear.'],
+ [8,30,'2 · PRINT','The arm prints the newborn folded in the gel and sets the kit inside. The motors warm, the breath quickens, the wall mists.'],
+ [30,40,'3 · FILL','Air goes into the newborn. The belly rises by the same volume and the body tips nose up.'],
+ [40,50,'4 · “BIRTH”','The lip ring lets its air go and the mouth opens. The stretched belly presses the newborn out.'],
+ [50,60,'5 · RECOVER','The ring fills and the mouth closes. Motors off, the breath slows, the wall clears.']];
+const LOOP=60;let t=+(qs.get('t')||0),playing=!qs.has('t'),last=performance.now();
+
+// heat, from first principles (lumped): C dT/dt = P - G (T - Twater), G = passive + breath
+// each breath moves about 15 mL of tank water past the motors and picks up about a quarter of the possible heat
+const TW=22,CAP=600,G0=.25,GB=.26;                                   // °C, J/K, W/K, W/K per breath per minute
+const POW=[5,20,14,14,5],RATE=[30,245,30,18,120];                    // W per stage; simulated seconds per second of picture
+const bpmOf=T=>clamp(4+2*(T-28),4,24);
+const N=3000,TAB={T:new Float32Array(N+1),ph:new Float32Array(N+1),W:new Float32Array(N+1)};
+{let Tm=26,ph=0;for(let pass=0;pass<3;pass++){ph=0;for(let i=0;i<=N;i++){const tt=i/N*LOOP,s=STAGES.findIndex(q=>tt>=q[0]&&tt<q[1]),k=s<0?4:s;
+   const f=bpmOf(Tm),dt=LOOP/N;TAB.T[i]=Tm;TAB.ph[i]=ph;TAB.W[i]=POW[k];
+   const sub=20,h=dt*RATE[k]/sub;for(let j=0;j<sub;j++)Tm+=h*(POW[k]-(G0+GB*bpmOf(Tm))*(Tm-TW))/CAP;
+   ph+=dt*f/12*2*PI}}}
+const tab=(a,t)=>{const x=clamp(t/LOOP)*N,i=Math.min(N-1,Math.floor(x));return lerp(a[i],a[i+1],x-i)};
+
+const ring=(c,rx,rz,y,a)=>V(c.x+rx*Math.cos(a),y,c.z+rz*Math.sin(a));
+function tipAt(t){ // tool tip in robot coordinates
+  const PARK=V(-.07,-.01,0),UPK=V(-.15,.0,.09),UPN=V(.1,.02,0),NC=V(N0.x,N0.y+.012,0);
+  const pr=(a,b,y0,y1)=>{const u=clamp((t-a)/(b-a));return ring(N0,.058,.036,lerp(y0,y1,u),u*2*PI*11)};
+  if(t<6)return PARK;
+  if(t<8)return PARK.clone().lerp(pr(8,17,-.132,-.095),seg(t,6,8));
+  if(t<17)return pr(8,17,-.132,-.095);
+  if(t<18.2)return pr(17,17,-.095,-.095).lerp(UPK,seg(t,17,18.2));
+  if(t<18.8)return UPK.clone().lerp(KIT0.clone().setY(KIT0.y+.008),seg(t,18.2,18.8));
+  if(t<19.4)return KIT0.clone().setY(KIT0.y+.008).lerp(UPK,seg(t,18.8,19.4));
+  if(t<20.3)return UPK.clone().lerp(UPN,seg(t,19.4,20.3));
+  if(t<20.9)return UPN.clone().lerp(NC,seg(t,20.3,20.9));
+  if(t<21.5)return NC.clone().lerp(pr(21.5,30,-.085,-.04),seg(t,20.9,21.5));
+  if(t<30)return pr(21.5,30,-.085,-.04);
+  const VALVE=V(N0.x,N0.y+.05,0);
+  if(t<31)return pr(30,30,-.04,-.04).lerp(VALVE,seg(t,30,31));
+  if(t<40)return VALVE.clone().setY(VALVE.y+.03*seg(t,31,40));
+  if(t<42.5)return VALVE.clone().setY(VALVE.y+.03).lerp(PARK,seg(t,40,42.5));
+  return PARK}
+
+let lookFrost=0;
+function update(t){
+  const st=STAGES.find(s=>t>=s[0]&&t<s[1])||STAGES[0];
+  const Tm=tab(TAB.T,t),bpm=bpmOf(Tm),ph=tab(TAB.ph,t),W=tab(TAB.W,t);
+  const pulse=Math.max(0,Math.sin(ph))**3;                              // quick squeeze, slow release
+  const fog=clamp((Tm-26.3)/3.2);
+  const swell=seg(t,31,40)*(1-seg(t,43,48.5));
+  const open=seg(t,40,43)*(1-seg(t,51,55));
+  const pitch=.045*swell;
+
+  // body: belly, breath bell, fog, posture
+  fillSkin(shellG,swell,0);fillSkin(gelG,swell*.2,.006);
+  fillSkin(bellG,0,-.014-.018*(1-pulse),u=>1);
+  M.fog.opacity=(lookFrost?.08:0)+fog*.17;
+  robot.rotation.z=pitch;robot.position.set(0,.02*Math.sin(pitch)*8,0);robot.updateMatrixWorld(true);
+  gelClip.set(V(0,-1,0),GELY+.002*seg(t,8,30)).applyMatrix4(robot.matrixWorld);
+  motors.forEach(m=>m.material.emissiveIntensity=clamp((Tm-24)/9)*.16);
+  beads.forEach((b,i)=>{const s=(((ph/(2*PI))*.35+i/beads.length)%1+1)%1;b.position.copy(coilC.getPointAt(s))});
+  setLip(open);
+
+  // arm
+  setArm(tipAt(t));
+  // kit: on the shelf, carried on the tip, then inside the newborn
+  const tipW=V(0,0,0);needle.getWorldPosition(tipW);tipW.y-=TOOL/2;
+  // newborn: printed bottom up, filled, pressed out, unfolded in the water
+  const printed=t<8?0:t<17?.42*clamp((t-8)/9):t<21.5?.42:lerp(.42,1,clamp((t-21.5)/8.5));
+  const fold=t<30?0:t<40?.4*seg(t,30,40):lerp(.4,1,seg(t,43,53));        // 0 folded, 1 open
+  const grow=1+.12*seg(t,30,40)+.5*seg(t,45,56);
+  const pathL=[N0,V(.24,.0,0),V(X1+.03,LIFT,0)].map(p=>robot.localToWorld(p.clone()));
+  const pathW=[...pathL,V(.56,.0,0),V(.8,-.03,0)];
+  const u=seg(t,42,52);const n=pathW.length-1,k=Math.min(n-1,Math.floor(u*n)),f=u*n-k;
+  newborn.position.copy(pathW[k]).lerp(pathW[k+1],f);
+  const mouthW=robot.localToWorld(V(X1,LIFT,0));const sq=1-.5*Math.exp(-(((newborn.position.x-mouthW.x)/.075)**2))*(t>40?1:0);
+  newborn.geometry=NBG[Math.round(fold*16)];newborn.scale.set(grow/Math.sqrt(sq),grow*sq,grow*sq);
+  newborn.rotation.z=t<42?pitch:lerp(pitch,0,seg(t,44,50));
+  newborn.visible=printed>0;M.skin.opacity=.62*(1-seg(t,58,60));
+  const y0=-.145,y1=-.02;printClip.set(V(0,-1,0),t<30?lerp(y0,y1,printed):10);if(t<30)printClip.applyMatrix4(robot.matrixWorld);
+  if(t<18.8)kit.position.copy(KIT0);
+  else if(t<20.9){kit.position.copy(robot.worldToLocal(tipW.clone()));kit.position.y-=.008}
+  else kit.position.copy(robot.worldToLocal(newborn.position.clone())).setY(robot.worldToLocal(newborn.position.clone()).y-.02*(t<40?1:0));
+  kit.visible=t<57;
+
+  // states for the list
+  const S=(id,s,act)=>{P[id].state=s;P[id].act=!!act};
+  S('motors',Tm.toFixed(1)+' °C · '+W.toFixed(0)+' W',W>6);
+  S('arm',t>=8&&t<30?(t>=17&&t<21.5?'sets the kit':'prints'):t>=30&&t<40?'gives air':'parked',t>=8&&t<40);
+  S('breath',bpm.toFixed(1)+' per min',bpm>4.5);
+  S('fog',Math.round(fog*100)+' %',fog>.05);
+  S('belly','+'+(swell*2.4).toFixed(1)+' L',swell>.02);
+  S('lip',open<.02?'shut':Math.round(open*132)+' mm open',open>.02);
+  S('posture',(pitch*180/PI).toFixed(1)+'° nose up',pitch>.002);
+  S('gel',t>=8&&t<30?'holds the print':'still',t>=8&&t<30);
+  S('newborn',t<8?'not yet':t<30?Math.round(printed*100)+' % printed':t<40?'filling':t<52?'leaving':'unfolded',t>=30&&t<56);
+  return st;
+}
+
+/* ---------- interface ---------- */
+const list=document.getElementById('parts');let sel=null;
+ORDER.forEach(id=>{const p=P[id],d=document.createElement('div');d.className='part';d.innerHTML='<b>'+p.name+'<i></i></b><span>'+p.fn+'</span>';
+  d.onclick=()=>{sel=sel===id?null:id;document.querySelectorAll('.part').forEach(e=>e.classList.toggle('on',e===d&&sel===id));
+    Object.values(P).forEach(q=>q.meshes.forEach(m=>m.material=(sel===q.id)?M.hi:m.userData.mat))};p.el=d;list.appendChild(d)});
+const tl=document.getElementById('tl'),headEl=tl.querySelector('.head');
+STAGES.forEach(s=>{const e=document.createElement('div');e.className='seg';e.style.left=(s[0]/LOOP*100)+'%';e.style.width=((s[1]-s[0])/LOOP*100)+'%';e.textContent=s[2];tl.appendChild(e);s.el=e});
+tl.onclick=e=>{const r=tl.getBoundingClientRect();t=clamp((e.clientX-r.left)/r.width)*LOOP};
+document.getElementById('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'Pause':'Play'};
+function setLook(f){lookFrost=f;document.getElementById('look').textContent='Look: '+(f?'frosted':'clear');
+  M.shell.opacity=f?.2:.10;M.shell.roughness=f?.75:.06;M.plate.opacity=f?.3:.16;M.plate.roughness=f?.7:.04;M.plate.clearcoat=M.shell.clearcoat=f?0:1;M.mantle.roughness=f?.6:.12}
+document.getElementById('look').onclick=()=>setLook(lookFrost?0:1);
+document.getElementById('txt').onclick=e=>{const off=document.body.classList.toggle('notext');e.target.textContent='Text: '+(off?'off':'on')};
+if(qs.get('look')==='frosted')setLook(1);if(qs.has('notext'))document.body.classList.add('notext');
+if(qs.has('cam')){const c=qs.get('cam').split(',').map(Number);cam.position.set(c[0],c[1],c[2]);if(c.length>5)ctl.target.set(c[3],c[4],c[5])}
+const stageEl=document.getElementById('stage');
+function size(){const w=view.clientWidth,h=view.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(view);size();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing)t=(t+dt)%LOOP;
+  const st=update(t);stageEl.innerHTML=st[2]+'<small>'+st[3]+'</small>';headEl.style.left=(t/LOOP*100)+'%';
+  STAGES.forEach(s=>s.el.classList.toggle('cur',s===st));
+  ORDER.forEach(id=>{const p=P[id],i=p.el.querySelector('i');i.textContent=p.state;i.classList.toggle('act',p.act)});
+  ctl.update();R.render(scene,cam);requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+window.setT=v=>{t=v;playing=false};
+})();
+</script></body></html>
