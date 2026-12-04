@@ -1,306 +1,1280 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Semi transparent version</title>
-<meta name="description" content="A semi transparent body. Only the motors of the 4 axis arm are kept; every housing and link is clear plate or clear print. The body signs follow from the machine itself: it breathes to carry motor heat into the tank, the wall fogs, the belly swells as the newborn fills, a lip ring opens for the “birth”.">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Printing Simulator, semi transparent</title>
+<meta name="description" content="Born, Not Made, a simplified version after the artist's sketch: two printed parts, a Rotrics DexArm on a fixed base in the tail, gel held by the gel chamber, one opening. Water and gel are in from the first frame; the arm tops up the gel, places the electronics kit once, prints the folded newborn and pushes while inflating. Every dimension is calculated; every frame is tested for overlap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-:root{--ink:#ecebe6;--muted:#9a9a96;--dim:#5e5e5a;--line:#2a2a2a;--mono:ui-monospace,"JetBrains Mono",Menlo,monospace;--sans:Inter,system-ui,Arial,sans-serif}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:var(--sans)}
-#app{display:grid;grid-template-columns:1fr 330px;grid-template-rows:1fr auto;height:100vh}
-#view{position:relative;min-height:0}#view canvas{display:block;width:100%;height:100%}
-#hud{position:absolute;left:18px;top:14px;pointer-events:none}
-#hud h1{font-family:Georgia,serif;font-weight:400;font-size:28px;margin:0 0 4px}
-#hud p{margin:0;font-size:13px;color:var(--muted);max-width:560px;line-height:1.45}
-#stage{position:absolute;left:18px;bottom:14px;font-family:var(--mono);font-size:13px;letter-spacing:.06em;color:var(--ink)}
-#stage small{display:block;color:var(--muted);letter-spacing:0;font-family:var(--sans);font-size:13px;margin-top:4px;max-width:620px}
-aside{border-left:1px solid var(--line);overflow:auto;padding:14px 14px 20px}
-aside h2{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:400;margin:4px 0 10px}
-.part{padding:8px 8px 9px;border-top:1px solid var(--line);cursor:pointer}
-.part:hover,.part.on{background:#111}
-.part b{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
-.part b i{font-style:normal;font-family:var(--mono);font-size:11px;font-weight:400;color:var(--muted)}
-.part b i.act{color:#fff}
-.part span{display:block;font-size:12px;color:var(--muted);line-height:1.4;margin-top:3px}
-#bar{grid-column:1/3;border-top:1px solid var(--line);padding:10px 14px 12px;display:grid;grid-template-columns:auto auto auto 1fr;gap:14px;align-items:center}
-button{background:none;border:1px solid #444;color:var(--ink);font-family:var(--mono);font-size:12px;padding:5px 10px;cursor:pointer}
-button:hover{border-color:#fff}
-#tl{position:relative;height:34px;cursor:pointer}
-#tl .seg{position:absolute;top:0;height:22px;border-left:1px solid #333;font-family:var(--mono);font-size:10.5px;color:var(--muted);padding:4px 0 0 6px;white-space:nowrap;overflow:hidden}
-#tl .seg.cur{color:#fff}
-#tl .track{position:absolute;left:0;right:0;top:26px;height:2px;background:#222}
-#tl .head{position:absolute;top:20px;width:2px;height:14px;background:#fff}
-body.notext #hud,body.notext #stage{display:none}
-@media (max-width:900px){#app{grid-template-columns:1fr;grid-template-rows:60vh auto auto}aside{border-left:0;border-top:1px solid var(--line)}#bar{grid-column:1;grid-template-columns:auto auto auto;}#tl{grid-column:1/4}}
-</style></head><body>
-<div id="app">
-  <div id="view">
-    <div id="hud"><h1>Semi transparent version</h1><p>Only the motors of the 4 axis arm are kept. Every housing and link is clear plate or clear print, so the arm is one organ inside a clear body. Nothing moves for show: each body sign follows from heat, volume or pressure. Rough estimates, drawn to test the direction.</p></div>
-    <div id="stage"></div>
+@layer cinema, monochrome;
+/* Stage 3 workspace on the site's black: 3D viewport, readouts and panels on the right, G-code and log below, a scrubbable timeline across the bottom. */
+:root {
+  --bg: #000; --region: #141415; --header: #19191b; --panel: #1d1d20; --field: #0f0f10; --line: #2a2a2c;
+  --ink: #ecebe6; --muted: #9b9a94; --dim: #67665f; --gel: #9cc8ec; --warn: #e3b36a; --ok: #9fd29a; --bad: #e39a8a;
+  --serif: "Cormorant Garamond", Georgia, serif; --sans: "Inter", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--bg); color: var(--ink); margin: 0; }
+body { font: 12.5px/1.45 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+.app { display: grid; gap: 2px; padding: 2px max(2px, env(safe-area-inset-right, 0px)) 2px max(2px, env(safe-area-inset-left, 0px));
+  grid-template-columns: minmax(0, 1fr) 372px; grid-template-rows: 40px minmax(420px, calc(100vh - 336px)) 200px 78px;
+  grid-template-areas: "top top" "view side" "bottom side" "time time"; }
+.area { background: var(--region); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ahead { height: 28px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--header); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+.ahead b { color: var(--ink); font-weight: 500; }
+.ahead .sp { flex: 1; }
+.top { grid-area: top; flex-direction: row; align-items: center; gap: 14px; padding: 0 12px; background: var(--header); }
+.logo { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--ink); position: relative; flex: none; }
+.logo::after { content: ""; position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--gel); right: -4px; top: 4px; }
+.top .file { font: 500 20px/1 var(--serif); letter-spacing: -0.01em; white-space: nowrap; }
+.top .sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top .sp { flex: 1; }
+.home { font: 500 12px var(--sans); color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: 4px 11px; border-radius: 999px; text-decoration: none; white-space: nowrap; }
+.home:hover { background: #26262a; }
+.view { grid-area: view; position: relative; }
+#vp { position: relative; flex: 1; min-height: 0; background: #070708; overflow: hidden; }
+#vp > canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.ov { position: absolute; left: 10px; top: 8px; pointer-events: none; line-height: 1.35; max-width: min(600px, calc(100% - 20px)); background: #0c0c0dc4; border: 1px solid #222; border-radius: 6px; padding: 6px 10px 7px; }
+.ov .stg { font: 500 26px/1.1 var(--serif); color: var(--ink); }
+.ov .stepl { color: var(--muted); font-size: 12.5px; margin-top: 3px; max-width: 560px; }
+.ov .clk { font: 500 13px var(--mono); color: var(--gel); margin-top: 6px; }
+.ov .clk span { color: var(--muted); font-weight: 400; }
+.notes { position: absolute; left: 12px; bottom: 10px; right: 12px; pointer-events: none; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.notes div { font-size: 11px; color: #b9b8b2; background: #0c0c0dcc; border: 1px solid var(--line); border-radius: 4px; padding: 3px 7px; max-width: 760px; }
+.notes div b { color: var(--warn); font-weight: 500; }
+.lab { position: absolute; left: 0; top: 0; pointer-events: none; font: 500 10.5px var(--sans); color: #dfe7ee; background: #0c0c0dc0; border: 1px solid #33404b; border-radius: 3px; padding: 1px 5px; white-space: nowrap; transform: translate(-50%, -130%); }
+.lab.w { color: #9cc8ec; border-color: #2c4a63; }
+.lab.k { color: #e3b36a; border-color: #5a4a2c; }
+/* the labels sit on the picture like film captions: no boxes, small letterspaced type, a hairline down to the part */
+@layer cinema {
+  .app .lab { background: none !important; color: rgb(255 255 255 / 72%) !important; font: 500 9.5px/1 var(--mono); letter-spacing: .09em; text-transform: uppercase; text-shadow: 0 0 5px #000, 0 0 2px #000; padding: 0 0 12px; }
+  .app .lab::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 1px; height: 9px; background: rgb(255 255 255 / 40%); }
+  .app .ov { background: linear-gradient(90deg, rgb(0 0 0 / 62%), rgb(0 0 0 / 38%) 70%, rgb(0 0 0 / 0%)) !important; }
+  .app .notes div { background: rgb(0 0 0 / 50%) !important; }
+}
+.cams { display: inline-flex; gap: 0; }
+.btn { font: 500 11.5px var(--sans); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: #26262a; }
+.btn.on, .btn[aria-pressed="true"] { background: var(--ink); color: #111; border-color: var(--ink); }
+.btn:disabled { opacity: .45; cursor: default; }
+.cams .btn { border-radius: 0; margin-left: -1px; }
+.cams .btn:first-child { border-radius: 999px 0 0 999px; margin-left: 0; }
+.cams .btn:last-child { border-radius: 0 999px 999px 0; }
+.cams.inner { align-items: center; gap: 2px; margin-right: 6px; }
+.cams.inner .tl2 { color: var(--muted); font-size: 11.5px; margin-right: 2px; }
+.cams.inner .bar2 { color: var(--dim); }
+button:focus-visible, input:focus-visible, a:focus-visible, .track:focus-visible { outline: 1px solid var(--gel); outline-offset: 1px; }
+.side { grid-area: side; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 2px; min-height: 0; }
+.ro { padding: 8px 10px 10px; display: grid; grid-template-columns: 1fr; gap: 6px; overflow: auto; max-height: 56vh; }
+.rg h4 { margin: 2px 0 3px; font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.rr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 1px 0; border-bottom: 1px solid #1c1c1e; }
+.rr span:first-child { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rr span:last-child { font: 500 12px var(--mono); color: var(--ink); text-align: right; white-space: nowrap; }
+.rr span:last-child em { font-style: normal; color: var(--dim); font-weight: 400; margin-left: 4px; }
+.rr.hot span:last-child { color: var(--gel); }
+.bar { height: 4px; background: var(--field); border-radius: 2px; overflow: hidden; margin: 2px 0 4px; }
+.bar i { display: block; height: 100%; background: var(--gel); }
+.bar.w i { background: var(--warn); }
+#chart { width: 100%; height: 92px; display: block; background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
+.leg { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin-top: 3px; }
+.leg i { display: inline-block; width: 10px; height: 2px; vertical-align: 3px; margin-right: 4px; }
+.tabs { display: flex; gap: 2px; padding: 5px 6px 0; background: var(--header); }
+.tabs button { flex: 1; font: 500 11.5px var(--sans); color: var(--muted); background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 5px 4px 6px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.props { flex: 1; overflow: auto; padding: 8px 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.pnl { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 9px; display: flex; flex-direction: column; gap: 6px; }
+.pnl h3 { margin: 0; font: 500 17px/1.1 var(--serif); color: var(--ink); }
+.pnl p { margin: 0; color: var(--muted); }
+.chk { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; font-size: 12px; color: #cfcdc6; }
+.chk i { font-style: normal; font: 600 11px var(--mono); color: var(--ok); }
+.chk.no i { color: var(--bad); }
+.kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; font-size: 12px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; font-family: var(--mono); text-align: right; }
+.bottom { grid-area: bottom; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 2px; min-height: 0; }
+.code { flex: 1; overflow: hidden; font: 11.5px/17px var(--mono); padding: 4px 0; background: var(--field); }
+.code div { display: flex; white-space: pre; }
+.code .ln { width: 58px; text-align: right; padding-right: 10px; color: #4b4a45; flex: none; }
+.code .cur { background: #1b2a38; }
+.code .cm { color: #8a9a7b; } .code .g0 { color: #c9b08a; } .code .g1 { color: #dcdad3; } .code .mc { color: #b7a3d0; }
+.info { flex: 1; overflow: auto; font: 11.5px/17px var(--mono); padding: 4px 8px; background: var(--field); color: #cfcdc6; }
+.info .t { color: #4f4e49; margin-right: 8px; }
+.info .a { color: var(--gel); } .info .w { color: var(--warn); }
+.time { grid-area: time; }
+.tl { flex: 1; display: flex; align-items: stretch; gap: 8px; padding: 6px 8px; min-height: 0; }
+.tl .ctl { display: flex; gap: 4px; align-items: center; }
+.track { flex: 1; position: relative; display: flex; gap: 2px; min-width: 0; cursor: pointer; touch-action: none; user-select: none; }
+.seg { position: relative; background: #1a1a1c; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; display: flex; align-items: flex-end; padding: 3px 5px; color: var(--muted); font-size: 11px; min-width: 0; }
+.seg span { position: relative; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.seg .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: #1b2734; pointer-events: none; }
+.seg.on { color: var(--ink); border-color: var(--gel); }
+.seg.on .fill { background: #20354a; }
+.head { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--gel); pointer-events: none; border-radius: 1px; }
+.doc { padding: 34px max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)); max-width: 980px; margin: 0 auto; color: #cfcdc6; font-size: 14.5px; line-height: 1.62; }
+.doc h2 { font: 500 30px/1.1 var(--serif); margin: 0 0 10px; color: var(--ink); text-wrap: balance; }
+.derivfig { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; margin: 10px 0 12px; }
+.derivfig figure { margin: 0; }
+.derivfig img, .derivfig svg { width: 100%; height: auto; display: block; background: #f3f2ef; border-radius: 6px; }
+.derivfig figcaption { font-size: 11px; opacity: 0.75; margin-top: 4px; }
+@media (max-width: 700px) { .derivfig { grid-template-columns: 1fr; } }
+.doc h4 { font: 500 19px/1.2 var(--serif); margin: 24px 0 6px; color: var(--ink); }
+.doc p { margin: 0 0 10px; max-width: 72ch; }
+.doc ul { margin: 0 0 10px; padding-left: 18px; max-width: 72ch; }
+.doc li { margin: 0 0 4px; }
+.doc code { font: 12.5px var(--mono); color: var(--gel); }
+.doc table { border-collapse: collapse; font-size: 13px; margin: 6px 0 12px; max-width: 100%; display: block; overflow-x: auto; }
+.doc td, .doc th { border-bottom: 1px solid var(--line); padding: 4px 10px 4px 0; text-align: left; vertical-align: top; }
+.doc th { color: var(--muted); font-weight: 500; }
+.empty { color: var(--dim); font-style: italic; }
+@media (max-width: 980px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40px 62vh auto auto auto; grid-template-areas: "top" "view" "time" "side" "bottom"; }
+  .side { grid-template-rows: auto auto; }
+  .ro { max-height: none; }
+  .bottom { grid-template-columns: minmax(0, 1fr); }
+  .code, .info { height: 190px; flex: none; }
+  .tl { flex-wrap: wrap; }
+  .track { flex-basis: 100%; height: 34px; }
+  .top .sub { display: none; }
+  .top .file { font-size: 18px; }
+  .view .ahead .opt { display: none; }
+  .ov .stg { font-size: 21px; }
+  .notes div { font-size: 10.5px; }
+  .notes div:nth-child(n+3) { display: none; }
+}
+@media (max-width: 760px) {
+  .view .ahead { flex-wrap: wrap; height: auto; min-height: 38px; row-gap: 5px; padding-top: 5px; padding-bottom: 5px; overflow: visible; }
+  .view .ahead .sp { display: none; }
+  .ov .stepl { font-size: 11.5px; }
+}
+@media (max-width: 480px) {
+  .top .home.s2 { display: none; }
+  .top .home { font-size: 11px; padding: 4px 8px; }
+  .top .file { font-size: 15px; }
+  .top .logo { display: none; }
+  .top { padding: 0 8px; }
+  .top { gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .top::-webkit-scrollbar { display: none; }
+  .top .sp { flex: 0 0 0; }
+  .seg { padding: 3px 2px; font-size: 9px; }
+  .ahead { padding: 0 6px; gap: 5px; }
+  .cams .btn { padding: 3px 7px; font-size: 11px; }
+  .lab { font-size: 9.5px; }
+}
+/* embedded in the home page: no scroll inside the page's scroll; panels grow, the page scrolls as a whole */
+html.bnm-embed .app { grid-template-rows: 40px 560px 200px 78px auto; grid-template-areas: "top top" "view side" "bottom side" "time side" ". side"; }
+html.bnm-embed .side, html.bnm-embed .side .area { overflow: visible; min-height: 0; }
+html.bnm-embed .ro, html.bnm-embed .props { overflow: visible; max-height: none; flex: none; }
+html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
+.notes { right: 215px; }
+.doc table td:first-child { min-width: 150px; }
+.doc a { color: var(--gel); }
+@media (max-width: 980px) { .notes { right: 12px; } }
+.pnl ul.lim { margin: 6px 0; padding-left: 18px; } .pnl ul.lim li { margin: 4px 0; } .pnl .eq { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
+
+#vp.notext .ov, #vp.notext .notes, #vp.notext .lab { display: none !important; }
+.ctl .tgl { display: inline-flex; gap: 2px; margin-left: 8px; padding-left: 8px; border-left: 1px solid #333; }
+
+/* round 20: film mode, only the picture: the canvas renders 1920 x 1080 and is scaled to fit the window */
+body.film { overflow: hidden !important; background: #000 !important; cursor: none; }
+body.film * { visibility: hidden !important; }
+body.film #vp > canvas { visibility: visible !important; position: fixed !important; left: 0; top: 0; width: 100vw !important; height: 100vh !important; object-fit: contain; z-index: 2147483647; background: #000; cursor: none; }
+</style>
+<link rel="stylesheet" href="../../assets/css/monochrome.css">
+</head><body>
+
+<div class="app">
+  <header class="area top">
+    <div class="logo" aria-hidden="true"></div>
+    <span class="file">Printing simulator, semi transparent</span>
+    <span class="sub">Born, Not Made · the Simple version with the arm rebuilt clear: only the motors stay, and one skin runs from the tail floor over the arm</span>
+    <span class="sp"></span>
+    <a class="home s2" href="../simple/">Simple version</a>
+    <a class="home" href="../../">Home</a>
+  </header>
+
+  <section class="area view" aria-label="3D viewport">
+    <div class="ahead"><b>3D Viewport</b><span class="opt">glass tank, one lamp above</span><span class="sp"></span>
+      <div class="cams inner" role="group" aria-label="Inner light"><span class="tl2" id="innerLbl">Inner light:</span><button class="btn on" data-inner="off" aria-pressed="true" aria-describedby="innerLbl">off</button><span class="bar2" aria-hidden="true">|</span><button class="btn" data-inner="on" aria-pressed="false" aria-describedby="innerLbl">on</button></div>
+      <div class="cams" role="group" aria-label="Camera">
+        <button class="btn" data-cam="overview">Side</button><button class="btn" data-cam="section">Section</button><button class="btn" data-cam="rack">Tools</button><button class="btn" data-cam="print">Print</button><button class="btn" data-cam="opening">Mouth</button><button class="btn" data-cam="tailcam">Tail</button><button class="btn" data-cam="plancam">Plan</button><button class="btn" data-cam="newborn">Newborn</button><button class="btn" data-cam="kit">Kit</button>
+      </div>
+      <button class="btn on" id="autoCam" aria-pressed="true" title="Camera follows the process">Auto</button>
+    </div>
+    <div id="vp" class="notext">
+      <div class="ov"><div class="stg" id="ovStage">Loading</div><div class="stepl" id="ovStep"></div><div class="clk" id="ovClock"></div></div>
+      <div class="notes" id="notes"></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="area" aria-label="Readouts">
+      <div class="ahead"><b>Readouts</b><span class="sp"></span><span id="roLbl">live</span></div>
+      <div class="ro" id="ro"></div>
+    </section>
+    <section class="area" aria-label="Panels">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="checks">Checks</button>
+        <button role="tab" aria-selected="false" data-tab="birth">Birth</button>
+        <button role="tab" aria-selected="false" data-tab="masses">Masses</button>
+        <button role="tab" aria-selected="false" data-tab="kit">Kit</button>
+        <button role="tab" aria-selected="false" data-tab="growth">Growth</button>
+      </div>
+      <div class="props" id="props"></div>
+    </section>
+  </aside>
+
+  <div class="bottom">
+    <section class="area" aria-label="G-code">
+      <div class="ahead"><b>Text Editor</b><span id="gcName">simple_print.gcode</span><span class="sp"></span><span id="gcPos">line 0 / 0</span></div>
+      <div class="code" id="code"></div>
+    </section>
+    <section class="area" aria-label="Log">
+      <div class="ahead"><b>Info</b><span class="sp"></span><span>process log</span></div>
+      <div class="info" id="info"></div>
+    </section>
   </div>
-  <aside><h2>BODY SIGNS AND WHERE THEY COME FROM · CLICK TO FIND</h2><div id="parts"></div></aside>
-  <div id="bar"><button id="play">Pause</button><button id="look">Look: clear</button><button id="txt">Text: on</button><div id="tl"><div class="track"></div><div class="head"></div></div></div>
+
+  <section class="area time" aria-label="Timeline">
+    <div class="ahead"><b>Timeline</b><span id="tlLbl">the whole cycle, drag to scrub</span><span class="sp"></span><span id="tlClock">0:00:00</span></div>
+    <div class="tl">
+      <div class="ctl">
+        <button class="btn" id="play" aria-pressed="true">Pause</button>
+        <button class="btn on" data-speed="1">1×</button><button class="btn" data-speed="2">2×</button><button class="btn" data-speed="4">4×</button>
+        <span class="tgl"><button class="btn" id="txtTgl" aria-pressed="false" title="Show or hide all text in the viewport">Text</button><button class="btn on" id="skinTgl" aria-pressed="true" title="The arm as one organic clear body, or part for part in clear acrylic">Arm: organic</button><button class="btn on" id="audTgl" aria-pressed="true" title="Show or hide the audience">Audience</button></span>
+      </div>
+      <div class="track" id="track" tabindex="0" role="slider" aria-label="Timeline, drag to scrub" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    </div>
+  </section>
 </div>
+
+<section class="doc" id="how">
+  <h2>Semi transparent: the arm as an organ of the body</h2>
+  <p>This page is the Simple version, unchanged in its body, its print and its “birth”. Only the arm is rebuilt. Of the Rotrics DexArm three things stay: the three joint motors with their reducers and encoders, and the board. Every housing and link is redrawn clear, in the form and at the size of the original link meshes. One soft clear skin runs from the tail floor over the base, the turret and both links to the wrist, so the arm is no longer an object standing in the tail; the arm is a fold of the body's own skin.</p>
+  <p>Why a skin, from the machine itself: clear plastic is about 20 times softer than aluminum and cracks at sharp corners, so the base cannot stand on a small plate and is rooted in the tail floor over a wide flare; the arm works above and in a water based gel, so its joints and motors need a seal, and a sleeve with pleats at the joints is how a moving arm is sealed. The skin holds a little air pressure to keep the gel out. When the arm folds, the skin has less room and tightens; when the arm stretches, the skin slackens; a pressure switch tops the air up. That is the breath: it follows the arm, nothing drives it for show.</p>
+  <p>Heat, checked: the print does almost no mechanical work. The firmware feeds each motor 0.6 A and half of that when still, so the three motors give about 5 W while moving and 1.5 W while holding, and the controller about 4 W. That is too little to need a cooling organ. It is enough for two signs: the wall that the tank cools mists over while the arm works, and a motor in a closed clear housing may reach about 50 °C during the long print, which is where clear resin begins to soften. Both figures are estimates, to be measured on the real arm.</p>
+  <h4>The Simple version, as built</h4>
+  <h2>A simplified parent body, after the sketch</h2>
+  <p>Two parts that read as one spindle, tallest and widest at the docking seam. The tail is short and rounded, one continuous shell: it carries the Rotrics DexArm on a fixed base and everything for the tools behind the docking plane, with a magazine of kits, and behind the arm the store for the next birth (silicone, cells, gel for the top up). The head has the outline of the double wall head: long, its roof one gentle arch to the top of the mouth, the floor level under the print and then rising in one long smooth curve to a high lower lip, and the mouth an oblique, bowl like opening with a rolled, rounded edge. The tail and the head are drawn in the same clear shell. The outline is tangent continuous everywhere, also across the docking seam. The gel is held by the shell alone: it starts at a ridge of the tail shell in front of the arm base, runs across the seam, and ends where the lower lip rises through its surface. The tools hang with their stems in the gel and travel in the gel. The tank is full and the gel is in from the first frame: before docking each part holds its own gel at its open docking face, level with the water, since gel and water weigh nearly the same. The tail docks from behind, in the water, sliding along the floor, gel face to gel face; the seam closes on a cord. There is no filling stage; the arm only tops up the little gel each newborn takes along. The parent body rests on the tank floor, apart or docked; only the newborn floats. This page calculates every dimension. Where a wish does not hold, the page says so and shows the smallest change that works.</p>
+  <h4>Point by point</h4>
+  <table id="verdict"></table>
+  <h4>How each dimension is set</h4>
+  <div class="derivfig"><figure><svg id="secSvg" viewBox="0 0 400 230" role="img" aria-label="Side section of the parent body, built from the calculated dimensions"></svg><figcaption>The side section built from the numbers below, to scale: the docking plane (green), the gel, the water in the tank, the opening (red), the folded print and the folded arm.</figcaption></figure></div>
+  <ul id="deriv"></ul>
+  <h4>How this is simulated</h4>
+  <p>A Python script (<code>bnm_design/simple/design.py</code>) builds the hull, the newborn and the arm, plans every move of the cycle, and writes <code>simple.json</code>; the browser replays and interpolates. The arm uses the link meshes and the kinematics of the Stage 2 DexArm model with the official joint ranges; each pose on the timeline is solved by inverse kinematics, and a pose outside the ranges is reported as a failed check. The newborn is the folded body of the full size study, resized: Kresling stories with sixteen radial star pleats, opened by air and finished by a 25 percent stretch of the skin. While the arm pushes, the body is a rigid body on a pin at the valve: the pitch is the smallest pitch at which the body clears the gel chamber and the rim, and the part outside droops until the water carries that part or the hull stops the droop, with a lag. The three slender stories at the tail end open inside the mouth; each wider segment opens after the segment has passed the lip, with a lag as well. After the nozzle lets go, the newborn is a rigid body in the vertical plane with gravity, buoyancy from forty slices, drag in heave, pitch and surge, a contact at the lip, the thrust of the two kit pumps and the ballast water; the roll is a damped oscillator with the righting moment of the calculated metacentric height. The clock shows process time; the view is a time lapse.</p>
+  <p>Colliders: the two shells (the inner surface as a function, the wall as a 3 mm band), the rim of the opening, the saddles, the kit magazine and its two spare kits, the parts of the store, the seat, the eight arm links (their mesh vertices), the module head and stem, the magnet, the parked modules, the kit as a box, and the newborn as a dense point set in every state. Every frame of the timeline is tested for every pair; the Checks panel lists the deepest overlap of each pair. The ball needle in the valve and in the well of the kit, the print needle in the work, the magnet on the kit and the kit in the newborn are contacts by design and are left out.</p>
+  <h4>Printing on the Bambu Lab H2S</h4>
+  <p>Two watertight STL files in millimeters, each lying on its docking face as it prints, with the 3 mm wall grown outward from the simulated inner surface (magnet pockets, alignment pins, the seam flange with the groove for the cord, the saddles, the kit magazine, the seat bumps). Checked with trimesh: watertight, one body each. The shorter tail now fits the Bambu Lab H2S (340 x 320 x 340 mm) in one print, with no joint. The head, 390 mm long like the double wall head, is longer than the bed: it needs a larger printer or a split, which is not shown. Mass and time come from the mesh volume at 12 mm3 per second; the slicer gives the real numbers. The plan for the H2S (orientations, clear PETG settings, how the gel shell is made tight) is in <a href="../simple/print/PRINT_PLAN.md">PRINT_PLAN.md</a>.</p>
+  <table><tr><th>Part</th><th>File</th><th>Box on the plate</th><th>Margin</th><th>Plastic</th><th>Time</th></tr><tr><td>Tail</td><td><a href="../simple/print/bnm_simple_tail.stl">bnm_simple_tail.stl</a></td><td>336 x 314 x 335 mm</td><td>4, 6, 5 mm</td><td>942 cm3, 1.20 kg</td><td>about 27 h</td></tr><tr><td>Head</td><td><a href="../simple/print/bnm_simple_head.stl">bnm_simple_head.stl</a></td><td>336 x 314 x 390 mm</td><td>does not fit: longer than the bed</td><td>892 cm3, 1.13 kg</td><td>about 26 h</td></tr></table>
+  <h4>The tank</h4>
+  <p id="tankp"></p>
+  <h4>Staging</h4>
+  <p>One long glass tank on a dark plinth in a black room, one lamp straight above. The water is nearly still: faint, slow caustics and a quiet surface. The switch above the view adds a few slow inner lights in the parent body and the newborn; the default is off. None of this changes the physics.</p>
+  <h4>Limits</h4>
+  <ul id="limits"></ul>
+  <h4>Sources</h4>
+  <ul id="sources"></ul>
+  <h4>Files</h4>
+  <p><a href="../simple/simple.json">simple.json</a> · <a href="../simple/simple_print.gcode">simple_print.gcode</a> · <a href="../simple/arm.json">arm.json</a> · <a href="../">the full version</a></p>
+  <h4>AI disclosure</h4>
+  <p>The page, the script and the model were written with Claude.</p>
+</section>
+
 <script src="../../assets/vendor/three-r147/three.min.js"></script>
 <script src="../../assets/vendor/three-r147/OrbitControls.js"></script>
 <script>
-(()=>{
-const T=THREE, PI=Math.PI, clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), lerp=(a,b,t)=>a+(b-a)*t;
-const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2, seg=(t,a,b)=>ease(clamp((t-a)/(b-a))), sm=x=>{x=clamp(x);return x*x*(3-2*x)};
-const qs=new URLSearchParams(location.search), V=(x,y,z)=>new T.Vector3(x,y,z);
+"use strict";
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const mj = (u) => { u = clamp(u, 0, 1); return u * u * u * (10 - 15 * u + 6 * u * u); };
+const D2R = Math.PI / 180;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hms = (s) => { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = Math.floor(s % 60); return h + ":" + String(m).padStart(2, "0") + ":" + String(x).padStart(2, "0"); };
+const f0 = (x) => (+x).toFixed(0), f1 = (x) => (+x).toFixed(1), f2 = (x) => (+x).toFixed(2), f3 = (x) => (+x).toFixed(3);
+async function getJSON(u) { try { const r = await fetch(u, { cache: "no-cache" }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
+function track(arr, t, col = 0) {
+  let lo = 0, hi = arr.length - 1; if (t <= arr[0][col]) return [0, 0]; if (t >= arr[hi][col]) return [hi, 0];
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arr[m][col] <= t) lo = m; else hi = m; }
+  return [lo, (t - arr[lo][col]) / ((arr[lo + 1][col] - arr[lo][col]) || 1)];
+}
+function at(arr, t, k) { const [i, f] = track(arr, t); const a = arr[i], b = arr[Math.min(i + 1, arr.length - 1)]; return Array.isArray(a[k]) ? a[k].map((v, j) => lerp(v, b[k][j], f)) : lerp(a[k], b[k], f); }
+let J = null, SC = null, GC = null;
 
-/* ---------- renderer, scene, light ---------- */
-const view=document.getElementById('view');
-const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setPixelRatio(Math.min(2,devicePixelRatio));
-R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.1;R.localClippingEnabled=true;
-view.appendChild(R.domElement);
-const scene=new T.Scene();scene.background=new T.Color(0x000000);
-const cam=new T.PerspectiveCamera(30,1,.01,50);cam.position.set(.3,.3,1.78);
-const ctl=new T.OrbitControls(cam,R.domElement);ctl.target.set(.08,-.03,0);ctl.enableDamping=true;ctl.minDistance=.5;ctl.maxDistance=4;
-{const env=new T.Scene(),pm=new T.PMREMGenerator(R);env.add(new T.Mesh(new T.BoxGeometry(10,10,10),new T.MeshBasicMaterial({color:0x0a0a0a,side:T.BackSide})));
- [[0,4.8,0,5,5,PI/2,0],[4.8,1,0,2,5,0,-PI/2],[-4.8,1,1,1.5,4,0,PI/2],[0,1,4.8,4,1.5,0,PI]].forEach(([x,y,z,w,h,rx,ry])=>{const p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}));p.position.set(x,y,z);p.rotation.set(rx,ry,0);env.add(p)});
- scene.environment=pm.fromScene(env,.04).texture;}
-scene.add(new T.HemisphereLight(0xffffff,0x111111,.3));
-const key=new T.DirectionalLight(0xffffff,1.0);key.position.set(.6,2.5,1.2);scene.add(key);
-
-/* ---------- materials: clear things, and the few things that stay opaque ---------- */
-const clear=(o,r)=>new T.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:o,roughness:r,metalness:0,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.6,side:T.DoubleSide,depthWrite:false});
-const gelClip=new T.Plane(), printClip=new T.Plane();
-const M={
-  shell:clear(.10,.06), plate:clear(.16,.04), mantle:clear(.13,.12), lip:clear(.30,.25), tube:clear(.22,.1),
-  fog:new T.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0,roughness:1,metalness:0,side:T.DoubleSide,depthWrite:false}),
-  gel:new T.MeshStandardMaterial({color:0xdfe6ea,transparent:true,opacity:.10,roughness:.2,side:T.DoubleSide,depthWrite:false,clippingPlanes:[gelClip]}),
-  gelTop:new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.07,side:T.DoubleSide,depthWrite:false}),
-  skin:new T.MeshStandardMaterial({color:0xf4f3ee,transparent:true,opacity:.62,roughness:.6,side:T.DoubleSide,clippingPlanes:[printClip]}),
-  motor:new T.MeshStandardMaterial({color:0x1c1c1c,metalness:.85,roughness:.38,emissive:0xffffff,emissiveIntensity:0}),
-  steel:new T.MeshStandardMaterial({color:0xb8b8b4,metalness:1,roughness:.22}),
-  board:new T.MeshStandardMaterial({color:0x161616,metalness:.3,roughness:.6}),
-  bead:new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8}),
-  edge:new T.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.42}),
-  line:new T.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.16}),
-  water:new T.MeshStandardMaterial({color:0x9aa3a8,transparent:true,opacity:.035,roughness:.12,depthWrite:false,side:T.DoubleSide}),
-  hi:new T.MeshStandardMaterial({color:0xffffff,emissive:0x888888,transparent:true,opacity:.55,roughness:.3,side:T.DoubleSide,depthWrite:false})
-};
-const edged=(mesh,parent)=>{const e=new T.LineSegments(new T.EdgesGeometry(mesh.geometry,30),M.edge);mesh.add(e);(parent||robot).add(mesh);return mesh};
-
-/* ---------- the body: one clear membrane, tail (arm, dry) and head (gel) ---------- */
-const robot=new T.Group();scene.add(robot);
-const X0=-.40,X1=.34,RB=.17,RM=.085,LIFT=.05;       // m: tail end, mouth plane, body radius, mouth radius, mouth raised
-const base=u=>u<.24?RB*Math.sqrt(Math.max(0,1-(1-u/.24)**2)):u<.66?RB:lerp(RB,RM,sm((u-.66)/.34));
-const cy=u=>LIFT*sm((u-.6)/.4);
-function pt(u,th,swell,inset,out){const r=Math.max(base(u)-inset,.0006),bump=swell*.05*Math.exp(-(((u-.66)/.16)**2))*Math.max(0,Math.cos(th))**1.5;
-  return out.set(lerp(X0,X1,u),cy(u)+(r+bump)*Math.cos(th)+(inset?0:0),r*Math.sin(th)*(1+bump*1.2))}
-function skinGeo(u0,u1,nu,nt){const g=new T.BufferGeometry(),pos=new Float32Array((nu+1)*(nt+1)*3),idx=[];
-  for(let i=0;i<nu;i++)for(let j=0;j<nt;j++){const a=i*(nt+1)+j,b=a+nt+1;idx.push(a,b,a+1,b,b+1,a+1)}
-  g.setAttribute('position',new T.BufferAttribute(pos,3));g.setIndex(idx);g.userData={u0,u1,nu,nt};return g}
-const _v=V(0,0,0);
-function fillSkin(g,swell,inset,extra){const {u0,u1,nu,nt}=g.userData,p=g.attributes.position;let k=0;
-  for(let i=0;i<=nu;i++){const u=lerp(u0,u1,i/nu);for(let j=0;j<=nt;j++){const th=j/nt*2*PI;pt(u,th,swell,inset,_v);
-    if(extra){const e=extra(u);_v.y=cy(u)+(_v.y-cy(u))*e;_v.z*=e}p.setXYZ(k++,_v.x,_v.y,_v.z)}}
-  p.needsUpdate=true;g.computeVertexNormals()}
-const shellG=skinGeo(0,1,72,64);const shell=new T.Mesh(shellG,M.shell);robot.add(shell);
-const fogG=skinGeo(.02,.5,30,64);const fogM=new T.Mesh(fogG,M.fog);robot.add(fogM);fillSkin(fogG,0,.003);
-const gelG=skinGeo(.47,1,36,64);const gel=new T.Mesh(gelG,M.gel);robot.add(gel);
-const GELY=-.045;const gelTop=new T.Mesh(new T.CircleGeometry(1,48),M.gelTop);gelTop.rotation.x=-PI/2;gelTop.scale.set(.185,.155,1);gelTop.position.set(.135,GELY,0);robot.add(gelTop);
-// a low clear wall keeps the gel in the head; the arm reaches over it
-const weir=edged(new T.Mesh(new T.CircleGeometry(RB-.006,48,PI,PI),M.plate));weir.rotation.y=PI/2;weir.position.set(lerp(X0,X1,.47),0,0);
-// a clear floor plate carries the arm and the dry parts
-const deck=edged(new T.Mesh(new T.BoxGeometry(.3,.005,.2),M.plate));deck.position.set(-.215,-.128,0);
-
-/* ---------- parts list ---------- */
-const P={},ORDER=[];function part(id,name,fn){P[id]={id,name,fn,meshes:[],state:'',act:false};ORDER.push(id);return P[id]}
-const own=(id,...ms)=>ms.forEach(m=>{m.userData.mat=m.material;P[id].meshes.push(m)});
-
-part('motors','Motors, the only parts kept','Three stepper drives with their reducers and encoders. A stepper holds current even when still, so nearly all the power ends up as heat.');
-part('arm','Clear arm','Housings and links redrawn as clear plate. Plate is about 20 times softer than aluminium, so each link is a deep double fin, not a thin bar.');
-part('breath','Breath','A soft bell at the tail pulses tank water through a tube coiled on the motors. The warmer the motors, the faster the breath.');
-part('fog','Fogged wall','Warm, damp air inside meets a wall cooled by the tank. The clear wall mists while printing and clears at rest.');
-part('belly','Belly','The newborn fills inside a closed body. The volume has to go somewhere, so the soft upper wall rises.');
-part('lip','Lip ring','An inflated ring holds the mouth shut and keeps tank water out of the gel. Let the air out and the mouth opens.');
-part('posture','Posture','Air in the front makes the front lighter. The body tips nose up, then rocks back after the “birth”.');
-part('gel','Gel bath','The newborn is printed folded in gel, which holds the soft print while it cures.');
-part('newborn','Newborn','Printed folded around a sealed kit, filled part way inside, pressed out by the stretched belly, and unfolded in the water.');
-own('fog',fogM);own('belly',shell);own('gel',gel);
-
-/* ---------- the arm: three dark motors in clear flesh ---------- */
-const arm=new T.Group();arm.position.set(-.19,-.125,0);robot.add(arm);
-const SH=.08,L1=.15,L2=.17,TOOL=.07;                 // shoulder height, upper arm, forearm, tool drop
-const motors=[];
-{const m=new T.Mesh(new T.BoxGeometry(.042,.04,.042),M.motor);m.position.y=.021;arm.add(m);motors.push(m);
- const can=edged(new T.Mesh(new T.CylinderGeometry(.045,.05,.046,40,1,true),M.plate),arm);can.position.y=.023;own('arm',can)}
-const turret=new T.Group();turret.position.y=.046;arm.add(turret);
-{const d=edged(new T.Mesh(new T.CylinderGeometry(.05,.05,.006,40),M.plate),turret);d.position.y=.003;own('arm',d);
- [-1,1].forEach(s=>{const m=new T.Mesh(new T.BoxGeometry(.042,.042,.036),M.motor);m.position.set(0,SH-.046,s*.05);turret.add(m);motors.push(m);
-   const cheek=edged(new T.Mesh(new T.BoxGeometry(.06,.07,.005),M.plate),turret);cheek.position.set(0,.03,s*.028);own('arm',cheek);
-   const ring=new T.Mesh(new T.TorusGeometry(.031,.0035,8,28),M.tube);ring.position.set(0,SH-.046,s*.05);turret.add(ring);own('breath',ring)});
- const ax=new T.Mesh(new T.CylinderGeometry(.004,.004,.075,12),M.steel);ax.rotation.x=PI/2;ax.position.y=SH-.046;turret.add(ax)}
-own('motors',...motors);
-function fin(len,depth){const g=new T.Group();[-1,1].forEach(s=>{const p=edged(new T.Mesh(new T.BoxGeometry(len,depth,.005),M.plate),g);p.position.set(len/2,0,s*.02);own('arm',p)});
-  [0,len].forEach(x=>{const pin=new T.Mesh(new T.CylinderGeometry(.0045,.0045,.052,12),M.steel);pin.rotation.x=PI/2;pin.position.x=x;g.add(pin)});turret.add(g);return g}
-const up=fin(L1,.046),fo=fin(L2,.038);
-const rod=(len)=>{const m=new T.Mesh(new T.CylinderGeometry(.003,.003,len,8),M.tube);m.rotation.z=PI/2;const g=new T.Group();m.position.x=len/2;g.add(m);turret.add(g);own('arm',m);return g};
-const rodU=rod(L1),rodF=rod(L2);
-const flange=edged(new T.Mesh(new T.BoxGeometry(.034,.012,.05),M.plate),turret);own('arm',flange);
-const needle=new T.Mesh(new T.CylinderGeometry(.0018,.0018,TOOL,8),M.steel);turret.add(needle);
-function setArm(loc){ // loc: tool tip in robot coordinates
-  const p=loc.clone().sub(arm.position);const yaw=Math.atan2(-p.z,p.x);turret.rotation.y=yaw;
-  const h=Math.hypot(p.x,p.z),wy=p.y+TOOL-turret.position.y,dy=wy-(SH-.046),d=Math.min(Math.hypot(h,dy),L1+L2-.002);
-  const a=Math.atan2(dy,h),b=Math.acos(clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1)),a1=a+b;
-  const ex=L1*Math.cos(a1),ey=SH-.046+L1*Math.sin(a1),a2=Math.atan2(wy-ey,h-ex);
-  up.position.set(0,SH-.046,0);up.rotation.z=a1;fo.position.set(ex,ey,0);fo.rotation.z=a2;
-  rodU.position.set(-.022,SH-.046+.012,0);rodU.rotation.z=a1;rodF.position.set(ex+.01,ey+.024,0);rodF.rotation.z=a2;
-  flange.position.set(h,wy,0);needle.position.set(h,wy-TOOL/2,0)}
-// the dry parts behind the arm: board, battery, one small pump for air and water
-{const b=new T.Mesh(new T.BoxGeometry(.085,.006,.056),M.board);b.position.set(-.315,-.118,.04);robot.add(b);
- const bat=new T.Mesh(new T.BoxGeometry(.07,.022,.04),M.board);bat.position.set(-.315,-.112,-.045);robot.add(bat);
- const pump=new T.Mesh(new T.CylinderGeometry(.014,.014,.04,20),M.motor);pump.rotation.z=PI/2;pump.position.set(-.27,-.108,-.075);robot.add(pump);motors.push(pump)}
-// the kit waits on a clear shelf in the tail (never on the gel side)
-const shelf=edged(new T.Mesh(new T.BoxGeometry(.06,.004,.05),M.plate));shelf.position.set(-.15,-.085,.115);
-const kit=new T.Mesh(new T.BoxGeometry(.042,.016,.03),M.board);robot.add(kit);const KIT0=V(-.15,-.075,.115);
-
-/* ---------- breath: the bell at the tail, the coil on the motors ---------- */
-const bellG=skinGeo(.0,.27,26,64);const bell=new T.Mesh(bellG,M.mantle);robot.add(bell);own('breath',bell);
-const coilPts=[];for(let i=0;i<=120;i++){const s=i/120,a=s*2*PI*3.5;coilPts.push(V(-.19+.058*Math.cos(a),-.122+.05*s,.058*Math.sin(a)))}
-coilPts.unshift(V(-.36,-.06,.03),V(-.30,-.11,.05));coilPts.push(V(-.30,-.03,-.06),V(-.365,-.02,-.03));
-const coilC=new T.CatmullRomCurve3(coilPts);const coil=new T.Mesh(new T.TubeGeometry(coilC,220,.0042,8),M.tube);robot.add(coil);own('breath',coil);
-const beads=[];for(let i=0;i<14;i++){const b=new T.Mesh(new T.SphereGeometry(.0026,8,8),M.bead);robot.add(b);beads.push(b)}
-
-/* ---------- the mouth: an inflated lip ring ---------- */
-const lip=new T.Mesh(new T.TorusGeometry(.044,.044,18,56),M.lip);lip.rotation.y=PI/2;lip.position.set(X1,LIFT,0);robot.add(lip);own('lip',lip);let lipK=-1;
-function setLip(o){const k=Math.round(o*40);if(k===lipK)return;lipK=k;const maj=lerp(.044,.079,o),tube=lerp(.044,.012,o);lip.geometry.dispose();lip.geometry=new T.TorusGeometry(maj,tube,18,56)}
-
-/* ---------- newborn: folded silicone, opens as it fills ---------- */
-function pleated(f){const g=new T.CylinderGeometry(.05,.05,.15,72,28,false),p=g.attributes.position;
-  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x),u=y/.15+.5;
-    const end=Math.sin(PI*clamp(u,.001,.999))**.55,r=(.05*end+.003)*(1-f*.26*Math.abs(Math.cos(a*6)))*(1+(1-f)*.45);p.setXYZ(i,Math.cos(a)*r,y,Math.sin(a)*r)}
-  g.rotateZ(PI/2);g.computeVertexNormals();return g}
-const NBG=[];for(let i=0;i<=16;i++)NBG.push(pleated(1-i/16));
-const newborn=new T.Mesh(NBG[0],M.skin);scene.add(newborn);own('newborn',newborn);
-const N0=V(.115,-.088,0);
-
-/* ---------- tank and water ---------- */
-const FLOOR=-.172,WY=.03;
-{const b=new T.Box3(V(-.62,FLOOR,-.36),V(.98,.2,.36));const h=new T.Box3Helper(b,0xffffff);h.material=M.line;scene.add(h);
- const w=new T.Mesh(new T.PlaneGeometry(1.6,.72),M.water);w.rotation.x=-PI/2;w.position.set(.18,WY,0);scene.add(w)}
-
-/* ---------- the cycle ---------- */
-const STAGES=[[0,8,'1 · REST','Motors off. One slow breath now and then. The wall is clear.'],
- [8,30,'2 · PRINT','The arm prints the newborn folded in the gel and sets the kit inside. The motors warm, the breath quickens, the wall mists.'],
- [30,40,'3 · FILL','Air goes into the newborn. The belly rises by the same volume and the body tips nose up.'],
- [40,50,'4 · “BIRTH”','The lip ring lets its air go and the mouth opens. The stretched belly presses the newborn out.'],
- [50,60,'5 · RECOVER','The ring fills and the mouth closes. Motors off, the breath slows, the wall clears.']];
-const LOOP=60;let t=+(qs.get('t')||0),playing=!qs.has('t'),last=performance.now();
-
-// heat, from first principles (lumped): C dT/dt = P - G (T - Twater), G = passive + breath
-// each breath moves about 15 mL of tank water past the motors and picks up about a quarter of the possible heat
-const TW=22,CAP=600,G0=.25,GB=.26;                                   // °C, J/K, W/K, W/K per breath per minute
-const POW=[5,20,14,14,5],RATE=[30,245,30,18,120];                    // W per stage; simulated seconds per second of picture
-const bpmOf=T=>clamp(4+2*(T-28),4,24);
-const N=3000,TAB={T:new Float32Array(N+1),ph:new Float32Array(N+1),W:new Float32Array(N+1)};
-{let Tm=26,ph=0;for(let pass=0;pass<3;pass++){ph=0;for(let i=0;i<=N;i++){const tt=i/N*LOOP,s=STAGES.findIndex(q=>tt>=q[0]&&tt<q[1]),k=s<0?4:s;
-   const f=bpmOf(Tm),dt=LOOP/N;TAB.T[i]=Tm;TAB.ph[i]=ph;TAB.W[i]=POW[k];
-   const sub=20,h=dt*RATE[k]/sub;for(let j=0;j<sub;j++)Tm+=h*(POW[k]-(G0+GB*bpmOf(Tm))*(Tm-TW))/CAP;
-   ph+=dt*f/12*2*PI}}}
-const tab=(a,t)=>{const x=clamp(t/LOOP)*N,i=Math.min(N-1,Math.floor(x));return lerp(a[i],a[i+1],x-i)};
-
-const ring=(c,rx,rz,y,a)=>V(c.x+rx*Math.cos(a),y,c.z+rz*Math.sin(a));
-function tipAt(t){ // tool tip in robot coordinates
-  const PARK=V(-.07,-.01,0),UPK=V(-.15,.0,.09),UPN=V(.1,.02,0),NC=V(N0.x,N0.y+.012,0);
-  const pr=(a,b,y0,y1)=>{const u=clamp((t-a)/(b-a));return ring(N0,.058,.036,lerp(y0,y1,u),u*2*PI*11)};
-  if(t<6)return PARK;
-  if(t<8)return PARK.clone().lerp(pr(8,17,-.132,-.095),seg(t,6,8));
-  if(t<17)return pr(8,17,-.132,-.095);
-  if(t<18.2)return pr(17,17,-.095,-.095).lerp(UPK,seg(t,17,18.2));
-  if(t<18.8)return UPK.clone().lerp(KIT0.clone().setY(KIT0.y+.008),seg(t,18.2,18.8));
-  if(t<19.4)return KIT0.clone().setY(KIT0.y+.008).lerp(UPK,seg(t,18.8,19.4));
-  if(t<20.3)return UPK.clone().lerp(UPN,seg(t,19.4,20.3));
-  if(t<20.9)return UPN.clone().lerp(NC,seg(t,20.3,20.9));
-  if(t<21.5)return NC.clone().lerp(pr(21.5,30,-.085,-.04),seg(t,20.9,21.5));
-  if(t<30)return pr(21.5,30,-.085,-.04);
-  const VALVE=V(N0.x,N0.y+.05,0);
-  if(t<31)return pr(30,30,-.04,-.04).lerp(VALVE,seg(t,30,31));
-  if(t<40)return VALVE.clone().setY(VALVE.y+.03*seg(t,31,40));
-  if(t<42.5)return VALVE.clone().setY(VALVE.y+.03).lerp(PARK,seg(t,40,42.5));
-  return PARK}
-
-let lookFrost=0;
-function update(t){
-  const st=STAGES.find(s=>t>=s[0]&&t<s[1])||STAGES[0];
-  const Tm=tab(TAB.T,t),bpm=bpmOf(Tm),ph=tab(TAB.ph,t),W=tab(TAB.W,t);
-  const pulse=Math.max(0,Math.sin(ph))**3;                              // quick squeeze, slow release
-  const fog=clamp((Tm-26.3)/3.2);
-  const swell=seg(t,31,40)*(1-seg(t,43,48.5));
-  const open=seg(t,40,43)*(1-seg(t,51,55));
-  const pitch=.045*swell;
-
-  // body: belly, breath bell, fog, posture
-  fillSkin(shellG,swell,0);fillSkin(gelG,swell*.2,.006);
-  fillSkin(bellG,0,-.014-.018*(1-pulse),u=>1);
-  M.fog.opacity=(lookFrost?.08:0)+fog*.17;
-  robot.rotation.z=pitch;robot.position.set(0,.02*Math.sin(pitch)*8,0);robot.updateMatrixWorld(true);
-  gelClip.set(V(0,-1,0),GELY+.002*seg(t,8,30)).applyMatrix4(robot.matrixWorld);
-  motors.forEach(m=>m.material.emissiveIntensity=clamp((Tm-24)/9)*.16);
-  beads.forEach((b,i)=>{const s=(((ph/(2*PI))*.35+i/beads.length)%1+1)%1;b.position.copy(coilC.getPointAt(s))});
-  setLip(open);
-
-  // arm
-  setArm(tipAt(t));
-  // kit: on the shelf, carried on the tip, then inside the newborn
-  const tipW=V(0,0,0);needle.getWorldPosition(tipW);tipW.y-=TOOL/2;
-  // newborn: printed bottom up, filled, pressed out, unfolded in the water
-  const printed=t<8?0:t<17?.42*clamp((t-8)/9):t<21.5?.42:lerp(.42,1,clamp((t-21.5)/8.5));
-  const fold=t<30?0:t<40?.4*seg(t,30,40):lerp(.4,1,seg(t,43,53));        // 0 folded, 1 open
-  const grow=1+.12*seg(t,30,40)+.5*seg(t,45,56);
-  const pathL=[N0,V(.24,.0,0),V(X1+.03,LIFT,0)].map(p=>robot.localToWorld(p.clone()));
-  const pathW=[...pathL,V(.56,.0,0),V(.8,-.03,0)];
-  const u=seg(t,42,52);const n=pathW.length-1,k=Math.min(n-1,Math.floor(u*n)),f=u*n-k;
-  newborn.position.copy(pathW[k]).lerp(pathW[k+1],f);
-  const mouthW=robot.localToWorld(V(X1,LIFT,0));const sq=1-.5*Math.exp(-(((newborn.position.x-mouthW.x)/.075)**2))*(t>40?1:0);
-  newborn.geometry=NBG[Math.round(fold*16)];newborn.scale.set(grow/Math.sqrt(sq),grow*sq,grow*sq);
-  newborn.rotation.z=t<42?pitch:lerp(pitch,0,seg(t,44,50));
-  newborn.visible=printed>0;M.skin.opacity=.62*(1-seg(t,58,60));
-  const y0=-.145,y1=-.02;printClip.set(V(0,-1,0),t<30?lerp(y0,y1,printed):10);if(t<30)printClip.applyMatrix4(robot.matrixWorld);
-  if(t<18.8)kit.position.copy(KIT0);
-  else if(t<20.9){kit.position.copy(robot.worldToLocal(tipW.clone()));kit.position.y-=.008}
-  else kit.position.copy(robot.worldToLocal(newborn.position.clone())).setY(robot.worldToLocal(newborn.position.clone()).y-.02*(t<40?1:0));
-  kit.visible=t<57;
-
-  // states for the list
-  const S=(id,s,act)=>{P[id].state=s;P[id].act=!!act};
-  S('motors',Tm.toFixed(1)+' °C · '+W.toFixed(0)+' W',W>6);
-  S('arm',t>=8&&t<30?(t>=17&&t<21.5?'sets the kit':'prints'):t>=30&&t<40?'gives air':'parked',t>=8&&t<40);
-  S('breath',bpm.toFixed(1)+' per min',bpm>4.5);
-  S('fog',Math.round(fog*100)+' %',fog>.05);
-  S('belly','+'+(swell*2.4).toFixed(1)+' L',swell>.02);
-  S('lip',open<.02?'shut':Math.round(open*132)+' mm open',open>.02);
-  S('posture',(pitch*180/PI).toFixed(1)+'° nose up',pitch>.002);
-  S('gel',t>=8&&t<30?'holds the print':'still',t>=8&&t<30);
-  S('newborn',t<8?'not yet':t<30?Math.round(printed*100)+' % printed':t<40?'filling':t<52?'leaving':'unfolded',t>=30&&t<56);
-  return st;
+/* ================================================================ log */
+let CLOCK = 0;
+function log(msg, cls = "") {
+  const el = $("#info"), d = document.createElement("div");
+  d.innerHTML = `<span class="t">${hms(CLOCK)}</span><span class="${cls}">${esc(msg)}</span>`;
+  el.appendChild(d); while (el.children.length > 160) el.firstChild.remove(); el.scrollTop = el.scrollHeight;
 }
 
-/* ---------- interface ---------- */
-const list=document.getElementById('parts');let sel=null;
-ORDER.forEach(id=>{const p=P[id],d=document.createElement('div');d.className='part';d.innerHTML='<b>'+p.name+'<i></i></b><span>'+p.fn+'</span>';
-  d.onclick=()=>{sel=sel===id?null:id;document.querySelectorAll('.part').forEach(e=>e.classList.toggle('on',e===d&&sel===id));
-    Object.values(P).forEach(q=>q.meshes.forEach(m=>m.material=(sel===q.id)?M.hi:m.userData.mat))};p.el=d;list.appendChild(d)});
-const tl=document.getElementById('tl'),headEl=tl.querySelector('.head');
-STAGES.forEach(s=>{const e=document.createElement('div');e.className='seg';e.style.left=(s[0]/LOOP*100)+'%';e.style.width=((s[1]-s[0])/LOOP*100)+'%';e.textContent=s[2];tl.appendChild(e);s.el=e});
-tl.onclick=e=>{const r=tl.getBoundingClientRect();t=clamp((e.clientX-r.left)/r.width)*LOOP};
-document.getElementById('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'Pause':'Play'};
-function setLook(f){lookFrost=f;document.getElementById('look').textContent='Look: '+(f?'frosted':'clear');
-  M.shell.opacity=f?.2:.10;M.shell.roughness=f?.75:.06;M.plate.opacity=f?.3:.16;M.plate.roughness=f?.7:.04;M.plate.clearcoat=M.shell.clearcoat=f?0:1;M.mantle.roughness=f?.6:.12}
-document.getElementById('look').onclick=()=>setLook(lookFrost?0:1);
-document.getElementById('txt').onclick=e=>{const off=document.body.classList.toggle('notext');e.target.textContent='Text: '+(off?'off':'on')};
-if(qs.get('look')==='frosted')setLook(1);if(qs.has('notext'))document.body.classList.add('notext');
-if(qs.has('cam')){const c=qs.get('cam').split(',').map(Number);cam.position.set(c[0],c[1],c[2]);if(c.length>5)ctl.target.set(c[3],c[4],c[5])}
-const stageEl=document.getElementById('stage');
-function size(){const w=view.clientWidth,h=view.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
-new ResizeObserver(size).observe(view);size();
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing)t=(t+dt)%LOOP;
-  const st=update(t);stageEl.innerHTML=st[2]+'<small>'+st[3]+'</small>';headEl.style.left=(t/LOOP*100)+'%';
-  STAGES.forEach(s=>s.el.classList.toggle('cur',s===st));
-  ORDER.forEach(id=>{const p=P[id],i=p.el.querySelector('i');i.textContent=p.state;i.classList.toggle('act',p.act)});
-  ctl.update();R.render(scene,cam);requestAnimationFrame(frame)}
-requestAnimationFrame(frame);
-window.setT=v=>{t=v;playing=false};
+const UW = { uTime: { value: 0 }, uWL: { value: -0.13 } };
+/* the gallery: one square glass tank on a dark plinth, one spotlight straight above. CU holds what every shader needs to know about the light, the tank and the inner lights. */
+const TANK = { x0: -0.493, x1: 1.227, y0: -0.285, y1: 0.285, zf: -0.003, zt: 0.582, th: 0.015, zr: -0.95, lamp: [0.367, 0, 2.6] };   /* made to order, inner size; the lamp straight above the middle of the tank (round 15) */
+const LAMP_ANG = 0.56;
+/* the tank as drawn is made to order: no stock aquarium found is wide enough. Clear acrylic 1190 kg/m3; the volume is the water up to the waterline, the weight is that water plus the four walls. */
+const TANKF = () => { const T = TANK, W = T.x1 - T.x0, D = T.y1 - T.y0, dep = J.WL - T.zf, V = W * D * dep, walls = (2 * (W + 2 * T.th) + 2 * D) * T.th * (T.zt - T.zf) * 1190; return { W, D, dep, L: V * 1000, kg: V * 1000 + walls }; };
+const CU = { uLP: { value: new THREE.Vector3(...TANK.lamp) }, uLD: { value: new THREE.Vector3(0, 0, -1) }, uLC: { value: new THREE.Vector2(Math.cos(LAMP_ANG), Math.cos(LAMP_ANG * 0.19)) }, uLI: { value: 17 },
+  uTank: { value: new THREE.Vector4(TANK.x0, TANK.y0, TANK.x1, TANK.y1) }, uTankZ: { value: TANK.zf }, uCaus: { value: 1 }, uLineK: { value: 0.05 },
+  uIL: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uILc: { value: new THREE.Color(1.0, 0.62, 0.34) } };
+const GLSL_CINE = `
+uniform vec3 uLP; uniform vec3 uLD; uniform vec2 uLC; uniform float uLI; uniform vec4 uTank; uniform float uTankZ; uniform float uCaus; uniform float uLineK; uniform vec4 uIL[4]; uniform vec3 uILc;
+float spotK(vec3 p) { vec3 d = p - uLP; float r2 = dot(d, d); float c = dot(d, uLD) * inversesqrt(r2); return smoothstep(uLC.x, uLC.y, c) / max(r2, 0.3); }
+float inTank(vec3 p) { return step(uTank.x, p.x) * step(p.x, uTank.z) * step(uTank.y, p.y) * step(p.y, uTank.w) * step(uTankZ - 0.03, p.z); }
+/* caustics: seven slow ripples on the surface bend the light; the brightness on a plane below is one over the determinant of the map from the surface to that plane */
+float causW(vec2 p, float t, float g) {
+  g *= 0.22; t *= 0.45;   // nearly still water: faint, slow light
+  p *= 0.8; p += 0.035 * sin(p.yx * vec2(5.3, 4.7) + t * vec2(0.31, -0.27));
+  float sxx = 0.0, syy = 0.0, sxy = 0.0;
+  for (int i = 0; i < 7; i++) { float fi = float(i); float th = 0.3 + 1.63 * fi + 0.11 * fi * fi; float k = 9.0 + 2.2 * fi + 0.45 * fi * fi; float s = 0.42 - 0.026 * fi;
+    vec2 d = vec2(cos(th), sin(th)); float a = g * s * sin(k * dot(d, p) - 0.33 * sqrt(9.81 * k) * t + 1.7 * fi);
+    sxx += a * d.x * d.x; syy += a * d.y * d.y; sxy += a * d.x * d.y; }
+  float det = (1.0 + sxx) * (1.0 + syy) - sxy * sxy;
+  return min(1.0 / ((abs(det) + 0.16) * (0.55 + 0.85 * g)), 3.4);
+}
+float shaftW(vec2 p, float t) { float a = sin(7.0 * p.x + 3.1 * p.y - 0.7 * t) + sin(-4.3 * p.x + 8.2 * p.y + 0.5 * t) + sin(11.0 * p.x - 9.0 * p.y - 0.9 * t + 1.3); return smoothstep(-1.2, 2.6, a); }
+vec3 ripN(vec3 p, float t) { vec3 g = vec3(0.0);
+  for (int i = 0; i < 4; i++) { float fi = float(i); vec3 k = vec3(sin(1.7 * fi + 0.4), cos(2.3 * fi), sin(0.9 * fi + 1.1)) * (22.0 + 13.0 * fi); g += k * cos(dot(k, p) - (0.9 + 0.35 * fi) * t) / (22.0 + 13.0 * fi); }
+  return g * 0.07; }
+vec3 innerGlow(vec3 p) { vec3 s = vec3(0.0); for (int i = 0; i < 4; i++) { vec3 d = p - uIL[i].xyz; s += uILc * uIL[i].w / (dot(d, d) + 0.006); } return s; }
+vec3 innerLit(vec3 p, vec3 nV) { vec3 s = vec3(0.0); for (int i = 0; i < 4; i++) { vec3 d = uIL[i].xyz - p; vec3 dv = normalize((viewMatrix * vec4(d, 0.0)).xyz); s += uILc * uIL[i].w / (dot(d, d) + 0.006) * (0.25 + 0.75 * abs(dot(nV, dv))); } return s; }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7)), dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7)), dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+float fbm(vec2 p) { return 0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03 + 7.1) + 0.125 * vnoise(p * 4.1 + 3.3) + 0.0625 * vnoise(p * 8.3 + 1.7); }
+`;
+const WAVES = [[0.0018, 0.62, 0.1, 2.46, 0.0], [0.0007, 2.4, 1.1, 4.8, 1.3]];
+const GLSL_ETA = "uniform float uTime; uniform float uWL;\nfloat etaB(vec2 p){ return 0.0018 * sin(0.62 * p.x + 0.1 * p.y - 2.46 * uTime) + 0.0007 * sin(2.4 * p.x + 1.1 * p.y - 4.8 * uTime + 1.3); }\n";
+function addWater(sh, opt) {
+  Object.assign(sh.uniforms, UW, CU); sh.uniforms.uLine = { value: opt.line ?? 0.9 }; sh.uniforms.uSub = { value: opt.sub ?? 0 }; sh.uniforms.uSSS = { value: opt.sss ?? 0.08 }; sh.uniforms.uSSSi = { value: opt.sssi ?? 0.1 }; sh.uniforms.uGrain = { value: opt.grain ?? 0.16 };
+  sh.vertexShader = "varying vec3 vWPw; varying vec3 vOPw;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvWPw = (modelMatrix * vec4(transformed, 1.0)).xyz; vOPw = transformed;");
+  // under water the direct light is redistributed by the caustics; thin translucent parts also pass some light to the side turned away from the lamp, and glow a little round the inner lights
+  const light = `#include <lights_fragment_end>
+  { float dWc = vWPw.z - uWL; float und = smoothstep(0.004, -0.02, dWc) * inTank(vWPw); float dep = clamp(-dWc / 0.4, 0.0, 1.0);
+    float cm = mix(1.0, causW(vWPw.xy, uTime, 0.75 + 0.8 * dep), und * uCaus);
+    reflectedLight.directDiffuse *= cm; reflectedLight.directSpecular *= cm;
+    vec3 Lv = normalize((viewMatrix * vec4(normalize(uLP - vWPw), 0.0)).xyz);
+    float back = clamp(0.4 - 0.6 * dot(normal, Lv), 0.0, 1.0);
+    reflectedLight.directDiffuse += diffuseColor.rgb * RECIPROCAL_PI * (uSSS * back * spotK(vWPw) * uLI * cm + uSSSi * innerLit(vWPw, normal)); }\n`;
+  const grain = "#include <color_fragment>\n if (uGrain > 0.0) { float gn = fbm(vOPw.xy * 3.1 + vOPw.z * 2.3) * 0.6 + fbm(vOPw.xy * 37.0 + vOPw.z * 29.0) * 0.4; diffuseColor.rgb *= 1.0 + uGrain * (gn - 0.47) * 2.0; }\n";
+  const tail = "{ float dW = vWPw.z - (uWL + etaB(vWPw.xy)); float fwW = max(fwidth(dW), 1e-5);\n float lineW = (1.0 - smoothstep(0.7, 1.9, abs(dW) / fwW)) * inTank(vWPw); float belowW = smoothstep(0.0, 0.006, -dW) * inTank(vWPw);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(0.62, 0.76, 0.84), belowW * uSub);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.80, 0.92, 1.0) * (0.02 + uLineK * spotK(vWPw) * uLI), lineW * uLine); gl_FragColor.a = max(gl_FragColor.a, lineW * uLine * 0.85); }\n";
+  let fs = sh.fragmentShader;
+  if (opt.rip) fs = fs.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n normal = normalize(normal + " + opt.rip.toFixed(3) + " * (viewMatrix * vec4(ripN(vWPw, uTime), 0.0)).xyz);\n");
+  fs = fs.replace("#include <color_fragment>", grain).replace("#include <lights_fragment_end>", light).replace("#include <output_fragment>", "#include <output_fragment>\n" + (opt.pre || "") + tail);
+  sh.fragmentShader = "varying vec3 vWPw; varying vec3 vOPw; uniform float uLine; uniform float uSub; uniform float uSSS; uniform float uSSSi; uniform float uGrain;\n" + GLSL_ETA + GLSL_CINE + fs;
+}
+const SECT = new THREE.Plane(new THREE.Vector3(0, 1, 0), 100);      // section view: hides the near half (y < 0) when the constant is 0
+const PRINTCLIP = new THREE.Plane(new THREE.Vector3(0, 0, -1), 100);
+function clayMat(hex, o = {}) {      // white clay as a physically based material: rough, with a little light passing through
+  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex).convertSRGBToLinear(), roughness: o.rough ?? 0.6, metalness: 0, side: o.side || THREE.FrontSide, flatShading: !!o.flat });
+  if (o.opacity !== undefined && o.opacity < 1) { m.transparent = true; m.opacity = o.opacity; m.depthWrite = !!o.depthWrite; }
+  if (o.clip) m.clippingPlanes = o.clip;
+  m.onBeforeCompile = (sh) => addWater(sh, o); m.customProgramCacheKey = () => "clay" + (o.line ?? 0.9) + (o.sub ?? 0) + (o.sss ?? "") + (o.sssi ?? "") + (o.grain ?? "") + (o.rip ?? "");
+  return m;
+}
+const FOGU = { value: 0 };
+function shellMat(a0, a1, clip, fogK = 1) {    // the clear shell: a thin wall, so what passes is the scene behind, less the Fresnel reflection; the highlights, the rim and the ripple shimmer are added on top
+  const m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0xe6ecee).convertSRGBToLinear(), roughness: 0.13, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  if (clip) m.clippingPlanes = clip;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uA0 = { value: a0 }; sh.uniforms.uA1 = { value: a1 }; sh.uniforms.uFog = FOGU; sh.uniforms.uFogK = { value: fogK };
+    sh.fragmentShader = "uniform float uA0; uniform float uA1; uniform float uFog; uniform float uFogK;\n" + sh.fragmentShader;
+    addWater(sh, { line: 1.0, sub: 0.5, sss: 0.3, sssi: 0.0, rip: 0.11, pre: `{ float fr = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.6); float aS = clamp(uA0 * 0.55 + uA1 * 0.75 * fr, 0.0, 1.0); aS = clamp(aS + uFog * uFogK * (0.3 + 0.7 * smoothstep(uWL + 0.035, uWL - 0.01, vWPw.z)), 0.0, 1.0);
+      float litS = spotK(vWPw) * uLI; float shS = causW(vWPw.xy * 1.3 + vWPw.z * vec2(0.9, 0.5), uTime, 0.95);
+      vec3 milkS = totalDiffuse * (0.04 + 0.4 * aS) * (0.55 + 0.45 * shS);
+      vec3 rimS = vec3(0.92, 0.96, 1.0) * litS * (0.016 * fr + 0.004 * max(shS - 0.8, 0.0));
+      vec3 glowS = innerGlow(vWPw) * (0.012 + 0.05 * fr);
+      gl_FragColor = vec4(milkS + totalSpecular + rimS + glowS, aS); }\n` });
+  };
+  m.customProgramCacheKey = () => "shell" + a0 + a1 + "f" + fogK;
+  return m;
+}
+function litLine(mat, gain = 1, glow = 0.02) {     // crease and bead lines are lit by the lamp and fade into the dark instead of drawing at one brightness
+  mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, UW, CU);
+    sh.vertexShader = "varying vec3 vWPw;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvWPw = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.fragmentShader = "varying vec3 vWPw;\n" + GLSL_ETA + GLSL_CINE + sh.fragmentShader.replace("#include <output_fragment>", "#include <output_fragment>\n gl_FragColor.rgb = gl_FragColor.rgb * " + gain.toFixed(3) + " * (0.012 + 0.2 * spotK(vWPw) * uLI) + innerGlow(vWPw) * " + glow.toFixed(3) + ";\n"); };
+  mat.customProgramCacheKey = () => "litline" + gain + "_" + glow; return mat;
+}
+function edgeLines(mesh, ang = 35, op = 0.22, hex = 0xdfe3ea, clip) {
+  const mat = litLine(new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: op, depthWrite: false })); if (clip) mat.clippingPlanes = clip;
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, ang), mat); e.raycast = () => {}; e.renderOrder = mesh.renderOrder + 1; mesh.add(e); return e;
+}
+function jetPlume(r0, len) {
+  const pos = []; const n = 14; for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, b = r0 * 0.8; pos.push(0, b * Math.cos(a), b * Math.sin(a), -len, 2.6 * b * Math.cos(a + 0.3), 2.6 * b * Math.sin(a + 0.3)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  return new THREE.LineSegments(g, litLine(new THREE.LineBasicMaterial({ color: 0xcfe6fa, transparent: true, opacity: 0, depthWrite: false }), 2.2));
+}
+function setJet(j, k, t) { j.material.opacity = 0.45 * k * (0.75 + 0.25 * Math.sin(t * 23 + j.id)); j.scale.set(Math.max(0.05, k), 1, 1); j.visible = k > 0.01; }
+function torusAt(c, n, R, r, mat, parent) {     // thin rim on a circle (center c, normal n, radius R, tube radius r)
+  const g = new THREE.TorusGeometry(R, r, 8, 96), m = new THREE.Mesh(g, mat); const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...n).normalize());
+  m.quaternion.copy(q); m.position.set(...c); parent.add(m); return m;
+}
+let WATER = null;
+const WMASK = { uMB: { value: new Array(64).fill(-1) }, uTB: { value: new Array(64).fill(-1) }, uMF: { value: new THREE.Vector4(0, 0, 0, 1) }, uTF: { value: new THREE.Vector4(0, 0, 0, 1) } };
+function buildWater() {      // the water fills the tank to the waterline; the surface keeps the two waterplane cut outs and the drawn swell, and gets ripples, Fresnel and the mirror image of what stands above
+  const WL = J.WL, T = TANK, W = T.x1 - T.x0, Hh = T.y1 - T.y0;
+  const m0 = J.scene.wp_womb, t0 = J.scene.wp_tail; WMASK.uMB.value = m0.b.slice(); WMASK.uTB.value = t0.b.slice(); WMASK.uMF.value.set(0, 0, m0.x0, m0.dx); WMASK.uTF.value.set(0, 0, t0.x0, t0.dx);
+  const g = new THREE.PlaneGeometry(W, Hh, 200, 200); g.translate((T.x0 + T.x1) / 2, (T.y0 + T.y1) / 2, 0);
+  const m = new THREE.ShaderMaterial({ uniforms: Object.assign({ tRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } }, UW, CU, WMASK), transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: "varying vec2 vXY; varying vec3 vW; varying vec4 vRf; uniform mat4 uReflM;\n" + GLSL_ETA + "void main() { vec3 p = vec3(position.xy, uWL + etaB(position.xy)); vXY = position.xy; vW = p; vRf = uReflM * vec4(p.xy, uWL, 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }",
+    fragmentShader: "uniform float uMB[64]; uniform float uTB[64]; uniform vec4 uMF; uniform vec4 uTF; uniform sampler2D tRefl; uniform float uReflOn; varying vec2 vXY; varying vec3 vW; varying vec4 vRf;\n" + GLSL_ETA + GLSL_CINE + `
+float hbM(float x) { float u = (x - uMF.z) / uMF.w; if (u < 0.0 || u > 63.0) return -1.0; int i = int(floor(u)); return mix(uMB[i], uMB[min(i + 1, 63)], u - float(i)); }
+float hbT(float x) { float u = (x - uTF.z) / uTF.w; if (u < 0.0 || u > 63.0) return -1.0; int i = int(floor(u)); return mix(uTB[i], uTB[min(i + 1, 63)], u - float(i)); }
+void main() {
+  float eM = abs(vXY.y - uMF.y) - (hbM(vXY.x - uMF.x) - 0.002), eT = abs(vXY.y - uTF.y) - (hbT(vXY.x - uTF.x) - 0.002);
+  if (eM < 0.0) discard; if (eT < 0.0) discard;
+  vec2 gr = vec2(0.0);
+  for (int i = 0; i < 6; i++) { float fi = float(i); float th = 0.3 + 1.63 * fi + 0.11 * fi * fi; float k = 9.0 + 2.2 * fi + 0.45 * fi * fi; vec2 d = vec2(cos(th), sin(th)); gr += d * cos(k * dot(d, vXY) - 0.33 * sqrt(9.81 * k) * uTime + 1.7 * fi) * (0.026 - 0.002 * fi); }
+  gr += 0.008 * vec2(cos(61.0 * vXY.x + 23.0 * vXY.y - 2.1 * uTime), cos(-37.0 * vXY.x + 53.0 * vXY.y + 1.7 * uTime));
+  vec3 V = normalize(cameraPosition - vW); float sg = V.z < 0.0 ? -1.0 : 1.0; vec3 N = normalize(vec3(-gr, 1.0)) * sg;
+  float ndv = clamp(dot(N, V), 0.0, 1.0), F = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+  float lit = spotK(vW) * uLI; vec3 H = normalize(normalize(uLP - vW) + V);
+  float spec = pow(max(dot(N, H), 0.0), 700.0) * lit * 5.0;
+  vec2 ru = vRf.xy / vRf.w + N.xy * 0.04; vec2 rb = vec2(0.0018, 0.0026);
+  vec3 refl = (texture2D(tRefl, ru + rb).rgb + texture2D(tRefl, ru - rb).rgb + texture2D(tRefl, ru + vec2(rb.x, -rb.y)).rgb + texture2D(tRefl, ru - vec2(rb.x, -rb.y)).rgb) * 0.25 * uReflOn * (sg > 0.0 ? 1.0 : 0.0);
+  float men = (1.0 - smoothstep(0.0, 0.012, min(eM, eT))) + (1.0 - smoothstep(0.0, 0.014, min(min(vXY.x - uTank.x, uTank.z - vXY.x), min(vXY.y - uTank.y, uTank.w - vXY.y))));   // meniscus at the hull and at the glass
+  float sl = length(gr);
+  vec3 col = F * refl + vec3(spec) + vec3(0.75, 0.9, 1.0) * lit * (0.0016 + 0.02 * sl * sl * 30.0 * (1.0 - ndv) + 0.012 * men);
+  gl_FragColor = vec4(col, clamp(F + 0.015 + 0.35 * sl + 0.1 * men, 0.0, 0.96));
+}` });
+  const surf = new THREE.Mesh(g, m); surf.renderOrder = 9; surf.frustumCulled = false; R3.scene.add(surf);
+  WATER = { surf };
+}
+
+const GAL = { walls: [], figures: [] };
+const INNER = { on: false, mix: 0, lights: [], glows: [] };
+function buildGallery() {
+  const T = TANK, sc = R3.scene, cx = (T.x0 + T.x1) / 2, cy = (T.y0 + T.y1) / 2, W = T.x1 - T.x0, D = T.y1 - T.y0, th = T.th;
+  const std = (hex, rough, o = {}) => clayMat(hex, Object.assign({ rough, sss: 0, sssi: 0.05, line: 0 }, o));
+  // room floor: dark polished concrete, so the lamp leaves a soft pool of light round the plinth
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), std(0x98989b, 0.62, { grain: 0.5 })); floor.position.set(cx, cy, T.zr); floor.receiveShadow = true; sc.add(floor);
+  const pl = new THREE.Mesh(new THREE.BoxGeometry(W + 2 * th - 0.06, D + 2 * th - 0.06, T.zf - th - T.zr), std(0x3c3c3f, 0.55, { grain: 0.35 })); pl.position.set(cx, cy, (T.zf - th + T.zr) / 2); pl.castShadow = true; pl.receiveShadow = true; sc.add(pl);
+  const tf = new THREE.Mesh(new THREE.BoxGeometry(W + 2 * th, D + 2 * th, th), std(0x212225, 0.8, { grain: 0.4 })); tf.position.set(cx, cy, T.zf - th / 2); tf.castShadow = true; tf.receiveShadow = true; sc.add(tf); GAL.floor = tf;
+  // glass walls with real thickness: Fresnel, a faint smear of dust, caustics below the waterline, and edges that carry the light
+  const glass = new THREE.ShaderMaterial({ uniforms: Object.assign({}, UW, CU), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: "attribute vec3 hs; varying vec3 vW; varying vec3 vN; varying vec3 vL; varying vec3 vH; void main() { vL = position; vH = hs; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: "varying vec3 vW; varying vec3 vN; varying vec3 vL; varying vec3 vH;\n" + GLSL_ETA + GLSL_CINE + `
+void main() {
+  vec3 V = normalize(cameraPosition - vW); vec3 N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
+  float ndv = dot(N, V), F = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
+  vec3 q = vH - abs(vL); float e = q.x + q.y + q.z - min(q.x, min(q.y, q.z)) - max(q.x, max(q.y, q.z));    // distance to the nearest edge of the pane
+  float edge = 1.0 - smoothstep(0.0, 0.012, e), hair = 1.0 - smoothstep(0.0, 0.002, e);
+  float lit = spotK(vW) * uLI; vec3 H = normalize(normalize(uLP - vW) + V);
+  float spec = pow(max(dot(N, H), 0.0), 400.0) * lit * 2.0;
+  float along = abs(N.x) > 0.5 ? vW.y : vW.x;
+  float und = step(vW.z, uWL) * step(uTankZ, vW.z);
+  float cau = causW(vec2(along, vW.z * 0.42 + 3.0), uTime, 1.15) * und;
+  float dust = fbm(vec2(along, vW.z) * 2.3) * 0.6 + fbm(vec2(along * 31.0, vW.z * 7.0)) * 0.4;
+  float dW = vW.z - uWL; float line = 1.0 - smoothstep(0.0, 0.006, abs(dW));
+  vec3 col = vec3(0.74, 1.0, 0.93) * lit * (0.07 * edge + 0.12 * hair) * (0.7 + 0.6 * dust) + vec3(spec) + vec3(0.8, 0.95, 1.0) * lit * (0.0045 * cau + 0.0022 * dust + 0.03 * line) + innerGlow(vW) * 0.004;
+  gl_FragColor = vec4(col, clamp(0.5 * F + 0.012 + 0.3 * edge + 0.02 * und, 0.0, 0.9));
+}` });
+  const wall = (sx, sy, x, y) => { const sz = T.zt - T.zf + th, g = new THREE.BoxGeometry(sx, sy, sz); const n = g.attributes.position.count, hs = new Float32Array(n * 3); for (let i = 0; i < n; i++) hs.set([sx / 2, sy / 2, sz / 2], i * 3); g.setAttribute("hs", new THREE.BufferAttribute(hs, 3));
+    const m = new THREE.Mesh(g, glass); m.position.set(x, y, (T.zt + T.zf - th) / 2); sc.add(m); GAL.walls.push(m); };
+  wall(W + 2 * th, th, cx, T.y0 - th / 2); wall(W + 2 * th, th, cx, T.y1 + th / 2); wall(th, D, T.x0 - th / 2, cy); wall(th, D, T.x1 + th / 2, cy);
+  // the lamp
+  const L = T.lamp, can = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.22, 24).rotateX(Math.PI / 2), std(0x0a0a0a, 0.5)); can.position.set(L[0], L[1], L[2] + 0.12); sc.add(can);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.05, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(60, 56, 50), side: THREE.DoubleSide })); lens.position.set(L[0], L[1], L[2] + 0.008); sc.add(lens);
+  // people watching, dark against the pool of light
+  const prof = [[0.13, 0], [0.16, 0.04], [0.175, 0.5], [0.185, 0.95], [0.2, 1.22], [0.205, 1.34], [0.17, 1.42], [0.075, 1.47], [0.058, 1.5], [0.062, 1.54], [0.092, 1.59], [0.104, 1.66], [0.098, 1.73], [0.066, 1.785], [0, 1.8]].map((p) => new THREE.Vector2(p[0], p[1]));
+  const fg = new THREE.LatheGeometry(new THREE.SplineCurve(prof).getPoints(64), 56).rotateX(Math.PI / 2), fm = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, toneMapped: false, opacity: 0, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.ZeroFactor });
+  for (const [x, y, h, yaw] of [[cx - 1.11, T.y1 + 1.3, 1.0, 0.2], [cx - 0.65, T.y1 + 1.45, 0.94, -0.3], [cx + 0.55, T.y1 + 1.2, 1.03, 0.1], [cx + 1.15, T.y1 + 1.5, 0.97, 0.5], [cx - 1.5, T.y1 + 2.2, 0.9, 0.35], [cx + 1.6, T.y1 + 2.3, 0.86, -0.4]]) {
+    const f = new THREE.Mesh(fg, fm); f.scale.set(0.92, 0.56, h); f.rotation.z = yaw; f.position.set(x, y, T.zr); f.castShadow = true; f.receiveShadow = true; sc.add(f); GAL.figures.push(f); }
+  GAL.front = []; for (const [x, y, h, yaw] of [[cx - 0.95, T.y0 - 0.3, 0.93, 2.9], [cx - 1.3, T.y0 + 0.1, 0.92, 3.3], [cx + 0.95, T.y0 - 0.4, 0.91, 3.4], [cx + 1.3, T.y0 + 0.15, 0.9, 2.8]]) { const f = new THREE.Mesh(fg, fm); f.scale.set(0.92, 0.56, h); f.rotation.z = yaw; f.position.set(x, y, T.zr); f.castShadow = false; f.receiveShadow = true; sc.add(f); GAL.front.push(f); }
+  // particles: fine matter suspended in the water, dust in the light above
+  const NP = 2600, pos = new Float32Array(NP * 3), seed = new Float32Array(NP * 2); let s = 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let i = 0; i < NP; i++) { const air = i >= 2100, r = Math.sqrt(rnd()) * (air ? 1.1 : 1.0), a = rnd() * 2 * Math.PI;
+    pos[3 * i] = clamp(L[0] + r * Math.cos(a), T.x0 + 0.05, T.x1 - 0.05); pos[3 * i + 1] = clamp(L[1] + r * Math.sin(a), T.y0 + 0.05, T.y1 - 0.05); pos[3 * i + 2] = air ? J.WL + 0.05 + rnd() * 1.4 : T.zf + 0.02 + rnd() * (J.WL - T.zf - 0.04);
+    seed[2 * i] = rnd(); seed[2 * i + 1] = air ? 1 : 0; }
+  const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(pos, 3)); pg.setAttribute("seed", new THREE.BufferAttribute(seed, 2));
+  const pm = new THREE.ShaderMaterial({ uniforms: Object.assign({ uPx: { value: 800 }, uFocus: { value: 2 }, uCoc: { value: 0 } }, UW, CU), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "attribute vec2 seed; uniform float uPx; uniform float uFocus; uniform float uCoc; varying float vB; varying float vS;\n" + GLSL_ETA + GLSL_CINE + `
+void main() { float s = seed.x * 6.2831; vec3 p = position + vec3(sin(uTime * 0.11 + s * 3.0), cos(uTime * 0.09 + s * 5.0), sin(uTime * 0.07 + s * 7.0)) * (seed.y > 0.5 ? 0.06 : 0.02);
+  if (seed.y < 0.5) p.z = min(p.z, uWL - 0.012);
+  vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z; gl_Position = projectionMatrix * mv;
+  float base = (seed.y > 0.5 ? 0.0008 : 0.0011) * (0.5 + seed.x) * uPx / d; float coc = uCoc * abs(d - uFocus) / (d * uFocus);
+  float sz = max(base, 1.1) + coc; gl_PointSize = min(sz, 40.0);
+  float tw = 0.55 + 0.45 * sin(uTime * (0.6 + seed.x) + s * 11.0);
+  float cz = seed.y > 0.5 ? 1.0 : 0.6 + 0.5 * causW(p.xy, uTime, 1.0);
+  vB = spotK(p) * uLI * tw * cz * (seed.y > 0.5 ? 0.012 : 0.03) * (base * base) / (sz * sz) * min(1.0, base * base / 1.2); vS = sz; }`,
+    fragmentShader: "varying float vB; varying float vS; void main() { vec2 c = gl_PointCoord - 0.5; float r = length(c) * 2.0; float a = vS > 4.0 ? smoothstep(1.0, 0.82, r) * (0.75 + 0.25 * r) : exp(-r * r * 3.0); gl_FragColor = vec4(vec3(0.9, 0.97, 1.0) * vB * a * 4.0, 1.0); }" });
+  GAL.pts = new THREE.Points(pg, pm); GAL.pts.frustumCulled = false; GAL.pts.renderOrder = 11; sc.add(GAL.pts);
+  // inner lights: three in the parent body and one in the newborn, off unless the toggle is on
+  const tex = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "rgba(255,255,255,0.42)"); gr.addColorStop(0.3, "rgba(255,255,255,0.2)"); gr.addColorStop(0.65, "rgba(255,255,255,0.05)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+  const mk = (parent, p, base, period, size) => { const l = new THREE.PointLight(0xffb070, 0, 2.2, 2); l.position.set(...p); parent.add(l);
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xffb070, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 })); gl.scale.setScalar(size); gl.renderOrder = 6; l.add(gl);
+    INNER.lights.push({ l, gl, base, period, ph: INNER.lights.length * 1.9 }); };
+  mk(R3.chamber, [0.14, 0, 0.2], 0.03, 8.0, 0.22); mk(R3.chamber, [0.17, 0, 0.05], 0.02, 7.2, 0.14); mk(R3.tail, [-0.17, 0, 0.2], 0.025, 9.1, 0.2); mk(R3.baby, [0.07, 0, 0], 0.03, 6.6, 0.16);
+}
+const CINE = { q: 2, lock: false, ft: 0, n: 0, rt: null, w: 0, h: 0, focus: 2.5, on: true };
+const QUAL = [{ pr: 1, msaa: 0, dof: false, bdiv: 4, hazeN: 8, sh: 1024, refl: false }, { pr: 1.25, msaa: 4, dof: false, bdiv: 4, hazeN: 12, sh: 2048, refl: true }, { pr: 2, msaa: 4, dof: true, bdiv: 2, hazeN: 22, sh: 2048, refl: true }];
+const FSV = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+function fsMat(fs, uniforms, extra = {}) { return new THREE.ShaderMaterial(Object.assign({ vertexShader: FSV, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false }, extra)); }
+function cineInit() {
+  const r = R3.renderer, C = CINE;
+  try { const q = new URLSearchParams(location.search).get("q"); if (q) { C.q = { low: 0, mid: 1, high: 2 }[q] ?? 2; C.lock = true; } } catch (e) { /* default quality */ }
+  r.physicallyCorrectLights = true; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NoToneMapping;    // ACES is applied in the last pass, after the bloom
+  C.half = r.capabilities.isWebGL2 || r.extensions.has("OES_texture_half_float") ? THREE.HalfFloatType : THREE.UnsignedByteType;
+  C.fs = { scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mesh: new THREE.Mesh(new THREE.PlaneGeometry(2, 2)) }; C.fs.mesh.frustumCulled = false; C.fs.scene.add(C.fs.mesh);
+  C.depthMat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, clippingPlanes: [SECT] });
+  C.vcam = new THREE.PerspectiveCamera(); C.reflM = new THREE.Matrix4();
+  C.haze = fsMat("uniform sampler2D tDepth; uniform mat4 uPI; uniform mat4 uCW; uniform vec3 uCam; uniform int uN; uniform float uAir; uniform float uWat; uniform float uRoomZ; varying vec2 vUv;\n" + GLSL_ETA + GLSL_CINE + `
+vec2 boxT(vec3 ro, vec3 rd, vec3 a, vec3 b) { vec3 t0 = (a - ro) / rd, t1 = (b - ro) / rd; vec3 mn = min(t0, t1), mx = max(t0, t1); return vec2(max(max(mn.x, mn.y), mn.z), min(min(mx.x, mx.y), mx.z)); }
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+void main() {
+  float d = texture2D(tDepth, vUv).x; vec4 v = uPI * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; vec3 wp = (uCW * vec4(v.xyz, 1.0)).xyz; vec3 rd = wp - uCam; float tS = length(rd); rd /= tS; if (d > 0.999995) tS = 60.0;
+  rd += vec3(1e-5); float j = ign(gl_FragCoord.xy); vec3 acc = vec3(0.0);
+  vec2 tw = boxT(uCam, rd, vec3(uTank.xy, uTankZ), vec3(uTank.zw, uWL)); tw.x = max(tw.x, 0.0); tw.y = min(tw.y, tS);
+  if (tw.y > tw.x) { float dt = (tw.y - tw.x) / float(uN);
+    for (int i = 0; i < 24; i++) { if (i >= uN) break; vec3 p = uCam + rd * (tw.x + (float(i) + j) * dt); float sh = shaftW(p.xy, uTime); acc += vec3(0.6, 0.88, 1.0) * (spotK(p) * uLI * (0.3 + 1.5 * sh * sh) * exp(-(uWL - p.z) * 0.8) * dt * uWat); } }
+  vec2 ta = boxT(uCam, rd, vec3(uLP.xy - 3.0, uRoomZ), vec3(uLP.xy + 3.0, uLP.z - 0.02)); ta.x = max(ta.x, 0.0); ta.y = min(ta.y, tS);
+  if (ta.y > ta.x) { float dt = (ta.y - ta.x) / float(uN);
+    for (int i = 0; i < 24; i++) { if (i >= uN) break; vec3 p = uCam + rd * (ta.x + (float(i) + j) * dt); float w = 1.0 - step(p.z, uWL) * inTank(p); float dn = 0.75 + 0.5 * vnoise(p.xy * 1.7 + vec2(p.z * 1.3 - uTime * 0.03, uTime * 0.02)); acc += vec3(1.0, 0.96, 0.9) * (spotK(p) * uLI * w * dn * dt * uAir * (0.1 + 0.9 * smoothstep(0.3, 1.6, p.z))); } }
+  gl_FragColor = vec4(acc, 1.0);
+}`, Object.assign({ tDepth: { value: null }, uPI: { value: new THREE.Matrix4() }, uCW: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uN: { value: 22 }, uAir: { value: 0.03 }, uWat: { value: 0.012 }, uRoomZ: { value: TANK.zr } }, UW, CU));
+  C.dof = fsMat(`uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 uPx; uniform float uFocus; uniform float uAp; uniform float uMaxR; uniform float uNear; uniform float uFar; varying vec2 vUv;
+float dist(vec2 uv) { float d = texture2D(tDepth, uv).x; return (uNear * uFar) / (uFar - d * (uFar - uNear)); }
+float coc(float z) { return clamp(uAp * abs(z - uFocus) / (z * uFocus), 0.0, 1.0) * uMaxR; }
+vec4 texC(sampler2D s, vec2 u) { return min(texture2D(s, u), vec4(64.0)); }
+void main() { float zc = dist(vUv), cc = coc(zc); vec3 acc = texC(tColor, vUv).rgb; float tot = 1.0;
+  float a0 = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831;
+  for (int i = 1; i <= 44; i++) { float fi = float(i); float r = sqrt(fi / 44.0) * uMaxR; float an = fi * 2.39996 + a0; vec2 uv = vUv + vec2(cos(an), sin(an)) * r * uPx;
+    float zs = dist(uv); float cs = coc(zs); if (zs > zc) cs = min(cs, cc * 2.0);
+    float m = smoothstep(r - 0.5, r + 0.5, cs); acc += mix(acc / tot, texC(tColor, uv).rgb, m); tot += 1.0; }
+  gl_FragColor = vec4(acc / tot, 1.0); }`, { tColor: { value: null }, tDepth: { value: null }, uPx: { value: new THREE.Vector2() }, uFocus: { value: 2 }, uAp: { value: 0.22 }, uMaxR: { value: 4 }, uNear: { value: 0.01 }, uFar: { value: 60 } });
+  C.pre = fsMat("uniform sampler2D tColor; uniform sampler2D tHaze; uniform sampler2D tMask; uniform float uExp; varying vec2 vUv; void main() { vec3 c = min((texture2D(tColor, vUv).rgb + texture2D(tHaze, vUv).rgb * texture2D(tMask, vUv).a) * uExp, vec3(24.0)); float br = max(c.r, max(c.g, c.b)); float w = clamp(br - 0.85, 0.0, 0.7); w = w * w / 1.4; gl_FragColor = vec4(c * max(w, br - 1.2) / max(br, 1e-4), 1.0); }", { tColor: { value: null }, tHaze: { value: null }, tMask: { value: null }, uExp: { value: 1 } });
+  C.down = fsMat("uniform sampler2D t; uniform vec2 hp; varying vec2 vUv; void main() { vec3 s = texture2D(t, vUv).rgb * 4.0 + texture2D(t, vUv - hp).rgb + texture2D(t, vUv + hp).rgb + texture2D(t, vUv + vec2(hp.x, -hp.y)).rgb + texture2D(t, vUv - vec2(hp.x, -hp.y)).rgb; gl_FragColor = vec4(s / 8.0, 1.0); }", { t: { value: null }, hp: { value: new THREE.Vector2() } });
+  C.up = fsMat("uniform sampler2D t; uniform vec2 hp; uniform float k; varying vec2 vUv; void main() { vec3 s = texture2D(t, vUv + vec2(-hp.x * 2.0, 0.0)).rgb + texture2D(t, vUv + vec2(-hp.x, hp.y)).rgb * 2.0 + texture2D(t, vUv + vec2(0.0, hp.y * 2.0)).rgb + texture2D(t, vUv + hp).rgb * 2.0 + texture2D(t, vUv + vec2(hp.x * 2.0, 0.0)).rgb + texture2D(t, vUv + vec2(hp.x, -hp.y)).rgb * 2.0 + texture2D(t, vUv + vec2(0.0, -hp.y * 2.0)).rgb + texture2D(t, vUv - hp).rgb * 2.0; gl_FragColor = vec4(s / 12.0 * k, 1.0); }", { t: { value: null }, hp: { value: new THREE.Vector2() }, k: { value: 1 } }, { blending: THREE.AdditiveBlending, transparent: true });
+  C.fin = fsMat(`uniform sampler2D tColor; uniform sampler2D tHaze; uniform sampler2D tMask; uniform sampler2D tBloom; uniform float uExp; uniform float uBloom; uniform float uVig; uniform float uGrainK; uniform float uT; uniform vec2 uRes; varying vec2 vUv;
+vec3 fit(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
+vec3 aces(vec3 c) { c *= 1.0 / 0.6; c = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * c; c = fit(c); c = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * c; return clamp(c, 0.0, 1.0); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec4 texC(sampler2D s, vec2 u) { return min(texture2D(s, u), vec4(64.0)); }
+void main() { vec2 cu = vUv - 0.5; float r2 = dot(cu * vec2(1.0, uRes.y / uRes.x * 1.25), cu * vec2(1.0, uRes.y / uRes.x * 1.25));
+  vec2 ca = cu * r2 * 0.012;                                             // a trace of lens color fringe toward the corners
+  vec3 c = vec3(texC(tColor, vUv - ca).r, texC(tColor, vUv).g, texC(tColor, vUv + ca).b);
+  vec2 ht = 1.0 / uRes; vec3 hz = (texture2D(tHaze, vUv + ht).rgb + texture2D(tHaze, vUv - ht).rgb + texture2D(tHaze, vUv + vec2(ht.x, -ht.y)).rgb + texture2D(tHaze, vUv + vec2(-ht.x, ht.y)).rgb) * 0.25;
+  c = (c + hz * texture2D(tMask, vUv).a) * uExp + texture2D(tBloom, vUv).rgb * uBloom;
+  c *= 1.0 - uVig * smoothstep(0.08, 0.62, r2);
+  c = aces(c);
+  c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  float g = (h21(gl_FragCoord.xy + floor(uT * 24.0) * 37.0) + h21(gl_FragCoord.xy * 0.5 + floor(uT * 24.0) * 11.0) - 1.0);
+  c += g * uGrainK * (0.35 + 0.65 * (1.0 - dot(c, vec3(0.33))));
+  gl_FragColor = vec4(c, 1.0); }`, { tColor: { value: null }, tHaze: { value: null }, tMask: { value: null }, tBloom: { value: null }, uExp: { value: 0.62 }, uBloom: { value: 0.11 }, uVig: { value: 0.55 }, uGrainK: { value: 0.03 }, uT: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } });
+  document.addEventListener("visibilitychange", () => { C.n = 0; });
+  cineQuality(C.q);
+}
+function cineQuality(q) {
+  const C = CINE, Q = QUAL[q], r = R3.renderer; C.q = q; C.Q = Q;
+  r.setPixelRatio(Math.min(Q.pr, window.devicePixelRatio || 1));
+  if (R3.spot) { const s = R3.spot.shadow; if (s.mapSize.x !== Q.sh) { s.mapSize.set(Q.sh, Q.sh); if (s.map) { s.map.dispose(); s.map = null; } } }
+  C.haze.uniforms.uN.value = Q.hazeN; if (GAL.pts) GAL.pts.geometry.setDrawRange(0, q ? 2600 : 1200);
+  C.w = 0; resize();
+}
+function cineTargets(w, h) {
+  const C = CINE, Q = C.Q, mk = (ww, hh, o = {}) => new THREE.WebGLRenderTarget(Math.max(2, Math.round(ww)), Math.max(2, Math.round(hh)), Object.assign({ type: C.half, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }, o));
+  if (C.rt) for (const t of [C.rt.scene, C.rt.dof, C.rt.haze, C.rt.refl, ...C.rt.bloom]) if (t) { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); }
+  const dt = new THREE.DepthTexture(w, h); dt.type = THREE.UnsignedIntType; dt.minFilter = dt.magFilter = THREE.NearestFilter;
+  const rt = { scene: mk(w, h, { depthBuffer: true, depthTexture: dt, samples: R3.renderer.capabilities.isWebGL2 ? Q.msaa : 0 }), dof: Q.dof ? mk(w, h) : null, haze: mk(w / 2, h / 2), refl: Q.refl ? mk(w / 2, h / 2, { depthBuffer: true }) : null, bloom: [] };
+  for (let i = 0, bw = w / Q.bdiv, bh = h / Q.bdiv; i < 6 && bw > 8 && bh > 8; i++, bw /= 2, bh /= 2) rt.bloom.push(mk(bw, bh));
+  C.rt = rt; C.w = w; C.h = h;
+}
+const _rp = new THREE.Vector3(), _rt = new THREE.Vector3(), _pl = new THREE.Plane(), _cp = new THREE.Vector4(), _q4 = new THREE.Vector4();
+function cineMirror() {      // the scene above the water, seen from the camera's mirror image below the surface
+  const C = CINE, cam = R3.camera, v = C.vcam, WL = J.WL, r = R3.renderer, wu = WATER.surf.material.uniforms;
+  if (!C.rt.refl || cam.position.z <= WL + 0.01) { wu.uReflOn.value = 0; return; }
+  _rp.copy(cam.position); _rp.z = 2 * WL - _rp.z; cam.getWorldDirection(_rt); _rt.z = -_rt.z; _rt.add(_rp);
+  v.position.copy(_rp); v.up.set(0, 0, -1); v.lookAt(_rt); v.fov = cam.fov; v.aspect = cam.aspect; v.near = cam.near; v.far = cam.far; v.updateProjectionMatrix(); v.updateMatrixWorld(true); v.matrixWorldInverse.copy(v.matrixWorld).invert();
+  wu.uReflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
+  _pl.set(new THREE.Vector3(0, 0, 1), -WL - 0.004).applyMatrix4(v.matrixWorldInverse); _cp.set(_pl.normal.x, _pl.normal.y, _pl.normal.z, _pl.constant);
+  const pe = v.projectionMatrix.elements; _q4.set((Math.sign(_cp.x) + pe[8]) / pe[0], (Math.sign(_cp.y) + pe[9]) / pe[5], -1, (1 + pe[10]) / pe[14]); _cp.multiplyScalar(2 / _cp.dot(_q4));
+  pe[2] = _cp.x; pe[6] = _cp.y; pe[10] = _cp.z + 1; pe[14] = _cp.w;
+  WATER.surf.visible = false; GAL.pts.visible = false; r.setRenderTarget(C.rt.refl); r.render(R3.scene, v); WATER.surf.visible = true; GAL.pts.visible = true;
+  wu.tRefl.value = C.rt.refl.texture; wu.uReflOn.value = 1;
+}
+function cineRender(now, dt) {
+  const C = CINE, r = R3.renderer, cam = R3.camera, sc = R3.scene, rt = C.rt, Q = C.Q; if (!rt) return;
+  // focus on what the camera looks at; the nearer the camera, the shallower the field
+  const fd = cam.position.distanceTo(R3.controls.target); C.focus += (fd - C.focus) * (1 - Math.exp(-dt * 3));
+  for (const m of GAL.walls) { const o = m.position, far = Math.abs(o.x - TANK.x0) < 0.1 ? cam.position.x > o.x : Math.abs(o.x - TANK.x1) < 0.1 ? cam.position.x < o.x : o.y < 0 ? cam.position.y > o.y : cam.position.y < o.y; m.renderOrder = far ? 2 : 14; }
+  const pu = GAL.pts.material.uniforms; pu.uPx.value = C.h / (2 * Math.tan(cam.fov * D2R / 2)); pu.uFocus.value = C.focus; pu.uCoc.value = Q.dof ? 0.012 * C.h : 0;
+  r.shadowMap.needsUpdate = true;
+  cineMirror();
+  r.setRenderTarget(rt.scene); r.render(sc, cam);
+  // the clear shell writes depth after the picture is drawn, so the focus and the light in the air take the shell as a surface
+  r.autoClear = false; cam.layers.set(1); sc.overrideMaterial = C.depthMat; const bg = sc.background; sc.background = null; r.render(sc, cam); sc.background = bg; sc.overrideMaterial = null; cam.layers.set(0); r.autoClear = true;
+  const hz = C.haze.uniforms; hz.tDepth.value = rt.scene.depthTexture; hz.uPI.value.copy(cam.projectionMatrixInverse); hz.uCW.value.copy(cam.matrixWorld); hz.uCam.value.copy(cam.position);
+  cinePass(C.haze, rt.haze);
+  let src = rt.scene;
+  if (Q.dof && rt.dof) { const u = C.dof.uniforms; u.tColor.value = rt.scene.texture; u.tDepth.value = rt.scene.depthTexture; u.uPx.value.set(1 / C.w, 1 / C.h); u.uFocus.value = C.focus; u.uMaxR.value = 0.012 * C.h; u.uNear.value = cam.near; u.uFar.value = cam.far; cinePass(C.dof, rt.dof); src = rt.dof; }
+  const B = rt.bloom, exp = C.fin.uniforms.uExp.value;
+  C.pre.uniforms.tColor.value = src.texture; C.pre.uniforms.tHaze.value = rt.haze.texture; C.pre.uniforms.tMask.value = rt.scene.texture; C.pre.uniforms.uExp.value = exp; cinePass(C.pre, B[0]);
+  for (let i = 1; i < B.length; i++) { C.down.uniforms.t.value = B[i - 1].texture; C.down.uniforms.hp.value.set(0.5 / B[i - 1].width, 0.5 / B[i - 1].height); cinePass(C.down, B[i]); }
+  r.autoClear = false; for (let i = B.length - 2; i >= 0; i--) { C.up.uniforms.t.value = B[i + 1].texture; C.up.uniforms.hp.value.set(0.5 / B[i + 1].width, 0.5 / B[i + 1].height); C.up.uniforms.k.value = 1.0; cinePass(C.up, B[i]); } r.autoClear = true;
+  const f = C.fin.uniforms; f.tColor.value = src.texture; f.tHaze.value = rt.haze.texture; f.tMask.value = rt.scene.texture; f.tBloom.value = B[0].texture; f.uT.value = now; f.uRes.value.set(C.w, C.h);
+  cinePass(C.fin, null);
+  // quality fallback: if the frames come slowly, drop the depth of field and halve the bloom, then drop further
+  if (!C.lock && C.q > 0 && !document.hidden) { const tn = performance.now() / 1000; C.n++;
+    if (C.n === 12) C.t0 = tn;                                   // the first frames compile shaders and do not count
+    else if (C.n > 12 && (C.n >= 100 || tn - C.t0 > 5) && C.n >= 16) { C.ft = (tn - C.t0) / (C.n - 12); if (C.ft > 0.036) { cineQuality(C.q - 1); log("frame time " + f0(C.ft * 1000) + " ms: picture quality set to " + ["low", "medium"][C.q], "w"); } C.n = 0; } }
+}
+function cinePass(mat, target) { const C = CINE; C.fs.mesh.material = mat; R3.renderer.setRenderTarget(target); R3.renderer.render(C.fs.scene, C.fs.cam); }
+
+/* ================================================================ app: simplified Born, Not Made (data: simple.json, arm.json, simple_print.gcode) */
+let R3 = null, STATE = null, GCL = [];
+const ARMD = {}, PARTS = {}, BB = { mesh: null, key: "", u: [], L: 0.15, rb: 0.045 };
+function b64f32(s) { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Float32Array(a.buffer); }
+function b64u32(s) { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Uint32Array(a.buffer); }
+function meshOf(v, t, mat) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setIndex(Array.from(t)); g.computeVertexNormals(); return new THREE.Mesh(g, mat); }
+function initThree() {
+  const host = $("#vp");
+  const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.outputEncoding = THREE.LinearEncoding; renderer.localClippingEnabled = true;
+  host.prepend(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 60); camera.up.set(0, 0, 1);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.1;
+  controls.addEventListener("start", () => { if (AUTO) setAuto(false); CAMMOVE = false; });
+  const spot = new THREE.SpotLight(0xfff2e0, CU.uLI.value, 0, LAMP_ANG, 0.81, 2); spot.position.set(...TANK.lamp); spot.target.position.set(TANK.lamp[0], TANK.lamp[1], -1); scene.add(spot); scene.add(spot.target);
+  spot.castShadow = true; spot.shadow.mapSize.set(2048, 2048); spot.shadow.camera.near = 0.8; spot.shadow.camera.far = 6; spot.shadow.bias = -0.0005; spot.shadow.normalBias = 0.003;
+  const bounce = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); bounce.color.setRGB(0.035, 0.036, 0.04); bounce.groundColor.setRGB(0.27, 0.29, 0.32); bounce.position.set(0, 0, 1); scene.add(bounce);
+  const chamber = new THREE.Group(); scene.add(chamber);
+  const tail = new THREE.Group(); scene.add(tail);
+  const arm = new THREE.Group(); tail.add(arm);
+  const baby = new THREE.Group(); baby.matrixAutoUpdate = false; scene.add(baby);
+  R3 = { renderer, scene, camera, controls, chamber, tail, arm, baby, host, spot, bounce, womb: chamber };
+  cineInit(); new ResizeObserver(resize).observe(host); resize();
+}
+function resize() {
+  const { renderer, camera, host } = R3; const w = host.clientWidth, h = host.clientHeight;
+  if (FILM.on) { renderer.setPixelRatio(1); renderer.setSize(1920, 1080, false); camera.aspect = 16 / 9; camera.fov = 30; camera.updateProjectionMatrix(); }          // round 20: film mode renders true 1080p, the canvas is scaled by CSS (object-fit contain)
+  else { if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 520 ? 40 : 30; camera.updateProjectionMatrix(); }
+  if (CINE.Q) { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); if (s.x !== CINE.w || s.y !== CINE.h) cineTargets(s.x, s.y); }
+}
+/* ---------------------------------------------------------------- the parent body: two clear shells, thin rims, rack, shelf, seat, tail equipment */
+function loopTube(flat, r, mat, parent) { const pts = []; for (let i = 0; i < flat.length; i += 3) pts.push(new THREE.Vector3(flat[i], flat[i + 1], flat[i + 2])); const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), pts.length * 2, r, 8, true), mat); parent.add(m); return m; }
+function capless(v, t, xd) { const o = []; for (let i = 0; i < t.length; i += 3) { let n = 0; for (let j = 0; j < 3; j++) if (Math.abs(v[3 * t[i + j]] - xd) < 0.0006) n++; if (n < 3) o.push(t[i], t[i + 1], t[i + 2]); } return o; }          // round 17: drops the faces that lie in the docking plane (the end faces of the two shells)
+function smoothNormals(gs, rad) {          // round 17: each normal becomes the mean of the normals (pointing the same way) of all shell points within rad, over both shells together
+  const P = [], N = [], c = 1 / rad, H = new Map(), k = (x, y, z) => x + "_" + y + "_" + z;
+  gs.forEach((g, gi) => { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { if (!(n.getX(i) || n.getY(i) || n.getZ(i))) continue; const id = P.length / 3; P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i));
+    const kk = k(Math.floor(p.getX(i) * c), Math.floor(p.getY(i) * c), Math.floor(p.getZ(i) * c)); if (!H.has(kk)) H.set(kk, []); H.get(kk).push(id); } });
+  const r2 = rad * rad, out = new Float32Array(N.length);
+  for (let id = 0; id < P.length / 3; id++) { const x = P[3 * id], y = P[3 * id + 1], z = P[3 * id + 2], gx = Math.floor(x * c), gy = Math.floor(y * c), gz = Math.floor(z * c); let sx = 0, sy = 0, sz = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let d = -1; d <= 1; d++) { const L = H.get(k(gx + a, gy + b, gz + d)); if (!L) continue;
+      for (const j of L) { const dx = P[3 * j] - x, dy = P[3 * j + 1] - y, dz = P[3 * j + 2] - z, dd = dx * dx + dy * dy + dz * dz; if (dd > r2) continue; const dot = N[3 * j] * N[3 * id] + N[3 * j + 1] * N[3 * id + 1] + N[3 * j + 2] * N[3 * id + 2]; if (dot < 0.5) continue; const w = 1 - dd / r2; sx += w * N[3 * j]; sy += w * N[3 * j + 1]; sz += w * N[3 * j + 2]; } }
+    const l = Math.hypot(sx, sy, sz) || 1; out[3 * id] = sx / l; out[3 * id + 1] = sy / l; out[3 * id + 2] = sz / l; }
+  let id = 0; gs.forEach((g) => { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) { if (!(n.getX(i) || n.getY(i) || n.getZ(i))) continue; n.setXYZ(i, out[3 * id], out[3 * id + 1], out[3 * id + 2]); id++; } n.needsUpdate = true; }); }
+function boxMesh(b, mat, parent) { const m = new THREE.Mesh(new THREE.BoxGeometry(2 * b.h[0], 2 * b.h[1], 2 * b.h[2]), mat); m.position.set(...b.c); m.rotation.z = b.yaw; parent.add(m); return m; }
+function buildBody() {
+  const H = J.hull, clip = [SECT];
+  for (const [k, grp] of [["tail", R3.tail], ["chamber", R3.chamber]]) {
+    const m = meshOf(H[k].v, capless(H[k].v, H[k].t, J.read.dock_x), shellMat(0.105, 0.62, clip)); m.renderOrder = 7; m.layers.enable(1); grp.add(m); PARTS[k] = m;
+    const mb = new THREE.Mesh(m.geometry, shellMat(0.105, 0.62, clip)); mb.material.side = THREE.BackSide; mb.renderOrder = 6.95; grp.add(mb);          // round 17: the far walls of both shells first, then the near walls, so the two shells blend in one order and the seam does not show          // round 17: no end faces at the docking plane, so the two shells read as one surface
+  }
+  const rimM = clayMat(0xe6e4dd, { sub: 0.5 });
+  PARTS.rim = loopTube(H.rim, J.read.rim_r || 0.0015, rimM, R3.chamber);          // round 14: the rolled edge of the mouth, radius from the code if (H.cut) loopTube(H.cut, 0.0012, rimM, R3.chamber);
+  const dk = H.dock.slice(), dk2 = H.dock.slice(), XD = J.read.dock_x; for (let i = 0; i < dk.length; i += 3) { dk[i] = XD + 0.002; dk2[i] = XD - 0.002; }
+  PARTS.dockRings = [loopTube(dk, 0.002, rimM, R3.chamber), loopTube(dk2, 0.002, rimM, R3.tail)]; for (const r of PARTS.dockRings) r.visible = CAM === "section" || CAM === "tailcam";          // round 17: the seam is drawn only in the Section and Tail views
+  for (const mg of J.magnets) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.0032, 20).rotateZ(Math.PI / 2), clayMat(0x9aa0a8, { rough: 0.3 })); a.position.set(mg.c[0] - 0.0036, mg.c[1], mg.c[2]); R3.tail.add(a);
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.002, 20).rotateZ(Math.PI / 2), clayMat(0xc9ccd0, { rough: 0.35 })); s.position.set(mg.c[0] + 0.003, mg.c[1], mg.c[2]); R3.chamber.add(s);
+    a.visible = s.visible = false; PARTS.dockRings.push(a, s); }          // round 17: the docking magnets and their steel discs are drawn with the seam, in the Section and Tail views only
+  smoothNormals([PARTS.tail.geometry, PARTS.chamber.geometry], 0.012);          // round 17: one smooth shading across the docking plane and over the floor ridge (the points of the shell slide along the section there, which tilted the face normals and drew rings on the shell)
+  const white = clayMat(0xe9e7e1, { sub: 0.4, clip }), soft = clayMat(0xe4e9ee, { opacity: 0.5, sub: 0.4, clip, side: THREE.DoubleSide });
+  // rack forks and kit store: printed with the tail; kit seat bumps: printed with the gel chamber
+  const steelM = clayMat(0x8f959c, { rough: 0.35, clip });
+  for (const b of J.boxes) { const m = boxMesh(b, /steel/.test(b.name) ? steelM : white, (b.grp === "seat" || b.grp === "bowl") ? R3.chamber : R3.tail); edgeLines(m, 30, 0.3, 0xdfe3ea, clip); }
+  // the two pockets: swellings of the side walls of the tail, with the parts of the tail inside
+  // drawn like the shell: clear printed wall that swells inward; the parts inside are light, a little translucent, at real size
+  for (const p of J.pods) { const m = meshOf(p.v, p.t, shellMat(0.16, 0.75, clip)); m.renderOrder = 6.5; R3.tail.add(m); const mi = meshOf(p.v, p.t, clayMat(0xf2f3f0, { opacity: 0.1, side: THREE.DoubleSide, sub: 0.3, clip, rough: 0.4 })); mi.renderOrder = 6.2; R3.tail.add(mi); }
+  const softM = (hex, op = 0.78) => clayMat(hex, { opacity: op, depthWrite: true, sub: 0.3, sss: 0.4, clip, rough: 0.45 });
+  const rbox = (sx, sy, sz, r) => { const sh = new THREE.Shape(), w = sx / 2 - r, h = sz / 2 - r; sh.absarc(w, h, r, 0, Math.PI / 2); sh.absarc(-w, h, r, Math.PI / 2, Math.PI); sh.absarc(-w, -h, r, Math.PI, 1.5 * Math.PI); sh.absarc(w, -h, r, 1.5 * Math.PI, 2 * Math.PI);
+    return new THREE.ExtrudeGeometry(sh, { depth: sy - 2 * r * 0.5, bevelEnabled: true, bevelThickness: r * 0.5, bevelSize: r * 0.5, bevelSegments: 3, curveSegments: 8 }).translate(0, 0, -(sy - r) / 2).rotateX(Math.PI / 2); };
+  for (const e of J.equip) { let g, mat = softM(0xe9ebe8);
+    if (/inflator/.test(e.name)) { g = rbox(e.size[1], e.size[0], e.size[2], 0.008).rotateZ(Math.PI / 2); mat = softM(0xc9ccd0, 0.8); }
+    else if (/Raspberry/.test(e.name)) { g = new THREE.BoxGeometry(0.0016, e.size[1], e.size[2]); mat = softM(0x9fc7b4, 0.85); }
+    else if (e.kind === "box") g = rbox(e.size[0], e.size[1], e.size[2], 0.003);
+    else { g = new THREE.CylinderGeometry(e.size[0], e.size[0], e.size[1], 24); if (e.axis === "x") g.rotateZ(Math.PI / 2); else if (e.axis === "z") g.rotateX(Math.PI / 2); if (/Battery/.test(e.name)) mat = softM(0xbfdcd2, 0.8); else if (/Silicone/.test(e.name)) mat = softM(0xf4f4f0, 0.55); }
+    const m = new THREE.Mesh(g, mat); m.position.set(...e.c); m.renderOrder = 6.3; R3.tail.add(m); edgeLines(m, 40, 0.25, 0xaab0b8, clip);
+    if (/Raspberry/.test(e.name)) for (const [dx, dz, w, h] of [[-0.02, 0.008, 0.016, 0.016], [0.012, -0.006, 0.012, 0.012], [0.034, 0.012, 0.014, 0.02]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.004, w, h), softM(0xd9dadd, 0.9)); c.position.set(e.c[0] - 0.003, e.c[1] + dx, e.c[2] + dz); R3.tail.add(c); } }
+  // parked modules at the two forks, in the tail
+  PARTS.parkP = moduleGroup("cup"); PARTS.parkN = moduleGroup("needle");
+  for (const [g, s] of [[PARTS.parkP, J.slots.P], [PARTS.parkN, J.slots.N]]) { g.position.set(...s.o); g.rotation.z = s.yaw; R3.tail.add(g); }
+  // gel: the lower lobe of the gel chamber up to the level, with the level as a surface
+  const G_ = H.gel, nx = G_.x.length; const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(nx * 2 * 3), 3)); const idx = []; for (let i = 0; i < nx - 1; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); gg.setIndex(idx);
+  PARTS.gelTop = new THREE.Mesh(gg, clayMat(0xdfeaf0, { opacity: 0.42, side: THREE.DoubleSide, sub: 0.2, rough: 0.25, clip })); PARTS.gelTop.renderOrder = 6; R3.chamber.add(PARTS.gelTop);
+  GELCLIP.constant = 0; PARTS.gelBody = meshOf(H.chamber.v, H.chamber.t, clayMat(0xd5e3ec, { opacity: 0.2, side: THREE.DoubleSide, sub: 0.2, clip: [GELCLIP, SECT] })); PARTS.gelBody.renderOrder = 4; PARTS.gelBody.scale.set(1, 0.985, 1); R3.chamber.add(PARTS.gelBody);
+  // the two open gel faces at the docking plane, seen while the parts are apart: the gel stands level with the water there
+  { const ih = G_.x.findIndex((x) => x >= J.read.dock_x), zs = G_.z, pos = [], ix = []; for (let k = 0; k < zs.length; k++) { const w = G_.hw[k][Math.max(ih, 0)] * 0.985; pos.push(0, -w, zs[k], 0, w, zs[k]); if (k) ix.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k); }
+    const fg = new THREE.BufferGeometry(); fg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); fg.setIndex(ix); fg.computeVertexNormals(); PARTS.gelFaces = [];
+    for (const [grp, dx] of [[R3.chamber, 0.0004], [R3.tail, -0.0004]]) { const m = new THREE.Mesh(fg, clayMat(0xd5e3ec, { opacity: 0.34, side: THREE.DoubleSide, sub: 0.2, clip: [GELCLIP, SECT] })); m.position.x = J.read.dock_x + dx; m.renderOrder = 4.1; grp.add(m); PARTS.gelFaces.push(m); } }
+  // gel channels in the front of the tail: the neck of the kit store and one narrow well for each hanging tool, printed walls up to the rim, gel inside
+  PARTS.chanGel = []; const wallM = clayMat(0xeef0ee, { opacity: 0.22, side: THREE.DoubleSide, sub: 0.4, clip }), gelM = clayMat(0xd5e3ec, { opacity: 0.32, sub: 0.2, clip }), R_ = J.read, XD_ = R_.bowl_x;
+  const trough = (cx, cy, len, wid, ang, zf) => { const w = new THREE.Mesh(new THREE.BoxGeometry(len + 0.004, wid + 0.004, R_.sill_z - zf + 0.002), wallM); w.position.set(cx, cy, (R_.sill_z + zf - 0.002) / 2); w.rotation.z = ang; w.renderOrder = 4.5; R3.chamber.add(w); edgeLines(w, 30, 0.35, 0xdfe3ea, clip);
+    const g = new THREE.Mesh(new THREE.BoxGeometry(len, wid, 1), gelM); g.position.set(cx, cy, zf); g.rotation.z = ang; g.renderOrder = 4.2; R3.chamber.add(g); PARTS.chanGel.push({ g, zf }); };
+  trough((R_.neck[0] + XD_) / 2, 0, XD_ - R_.neck[0], 2 * R_.neck[1], 0, 0.001);
+  for (const c of J.chan) for (let i = 0; i < c.pts.length - 1; i++) { const a = c.pts[i], b = c.pts[i + 1]; let bx = b[0], by = b[1]; if (bx > XD_) { const t = (XD_ - a[0]) / (bx - a[0]); bx = XD_; by = a[1] + t * (by - a[1]); } const len = Math.hypot(bx - a[0], by - a[1]); if (len > 0.004) trough((a[0] + bx) / 2, (a[1] + by) / 2, len + 2 * c.w * 0.6, 2 * c.w, Math.atan2(by - a[1], bx - a[0]), c.zf); }
+}
+const GELCLIP = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+function setGel(z, dock = 0) {
+  const G_ = J.hull.gel, p = PARTS.gelTop.geometry.attributes.position, zs = G_.z, XD = J.read.dock_x, apart = dock < -0.001; let k = 0; while (k < zs.length - 2 && zs[k + 1] < z) k++; const f = clamp((z - zs[k]) / (zs[k + 1] - zs[k]), 0, 1);
+  const ih = G_.x.findIndex((x) => x >= XD);
+  for (let i = 0; i < G_.x.length; i++) { const t = G_.x[i] < XD; let w = lerp(G_.hw[k][i], G_.hw[k + 1][i], f) * 0.985; if (apart && (i === ih || i === ih - 1)) w = 0; p.setXYZ(2 * i, G_.x[i] + (t ? dock : 0), w, z); p.setXYZ(2 * i + 1, G_.x[i] + (t ? dock : 0), -w, z); }
+  if (PARTS.gelFaces) for (const m of PARTS.gelFaces) m.visible = apart;
+  p.needsUpdate = true; PARTS.gelTop.geometry.computeVertexNormals(); PARTS.gelTop.visible = z > 0.004; PARTS.gelBody.visible = z > 0.004; for (const c of PARTS.chanGel) { const h = z - c.zf; c.g.visible = h > 0.002; if (h > 0.002) { c.g.scale.z = h; c.g.position.z = c.zf + h / 2; } } GELCLIP.constant = z;
+}
+/* ---------------------------------------------------------------- the arm: Stage 2 link meshes on a fixed base, tool modules on the front of the end effector */
+const M4 = () => new THREE.Matrix4(), Tm = (v) => M4().makeTranslation(v[0], v[1], v[2]);
+const about = (p, a) => Tm(p).multiply(M4().makeRotationX(a)).multiply(Tm([-p[0], -p[1], -p[2]]));
+const rxv = (v, t) => { const c = Math.cos(t), s = Math.sin(t); return [v[0], c * v[1] - s * v[2], s * v[1] + c * v[2]]; };
+function moduleGroup(kind) {      // origin at the head underside on the stem axis, x forward
+  const A = J.arm, Ls = A.tools[kind], g = new THREE.Group(), m = clayMat(kind === "cup" ? 0xdfe4ea : 0xe2e0da, { sub: 0.5 }), dark = clayMat(0x8d9097, { sub: 0.5 });
+  const head = new THREE.Mesh(new THREE.BoxGeometry(A.HEAD.f, A.HEAD.w, A.HEAD.h).translate(0, 0, A.HEAD.h / 2), m); g.add(head); edgeLines(head, 30, 0.3);
+  if (kind === "cup") {      // the holder: a ball inflation needle on the stem, and a 20 mm electromagnet on a bracket behind the needle
+    const M = A.MAG;
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, Ls - 0.03, 12).rotateX(Math.PI / 2).translate(0, 0, -(Ls - 0.03) / 2), m));
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.001, 0.001, 0.03, 8).rotateX(Math.PI / 2).translate(0, 0, -Ls + 0.015), clayMat(0xc9ccd0, { rough: 0.25 })));
+    const mag = new THREE.Mesh(new THREE.CylinderGeometry(M.r, M.r, M.h, 24).rotateX(Math.PI / 2).translate(-M.off, 0, -Ls + M.P + M.h / 2), clayMat(0xb9bcc2, { rough: 0.3, sub: 0.4 })); g.add(mag); edgeLines(mag, 30, 0.4, 0x6c7680);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(M.off, 0.008, 0.003).translate(-M.off / 2, 0, -Ls + M.P + M.h + 0.0015), m));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.008, Ls - M.P - M.h).translate(-M.off, 0, -(Ls - M.P - M.h) / 2), m));
+  } else {
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, Ls - 0.025, 12).rotateX(Math.PI / 2).translate(0, 0, -(Ls - 0.025) / 2), m));
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0009, 0.025, 8).rotateX(Math.PI / 2).translate(0, 0, -Ls + 0.0125), dark));
+  }
+  return g;
+}
+const ORG = {}, SKIN = { on: true, p: 260, puff: 0, vol: 0, last: 0, NS: 60, NR: 30 };
+function buildOrgans() {      // what stays of the arm: three joint motors with reducer and encoder, and the board (motor frame size is an estimate: NEMA 17 class)
+  const clip = [SECT], dark = clayMat(0x4a4d52, { rough: 0.4, clip }), steel = clayMat(0xc4c8cc, { rough: 0.25, clip }), brd = clayMat(0x5a605c, { rough: 0.6, clip });
+  ORG.base = new THREE.Group(); ORG.yaw = new THREE.Group(); for (const g of [ORG.base, ORG.yaw]) { g.matrixAutoUpdate = false; R3.arm.add(g); }
+  const add = (g, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.renderOrder = 6.4; g.add(m); edgeLines(m, 30, 0.45, 0xdfe3ea, clip); return m; };
+  const A = J.arm, S = A.S;
+  add(ORG.base, new THREE.BoxGeometry(0.042, 0.042, 0.04), dark, 0, -0.004, 0.036);                                   // base motor, shaft up
+  add(ORG.base, new THREE.CylinderGeometry(0.025, 0.025, 0.014, 28).rotateX(Math.PI / 2), steel, 0, -0.004, 0.064);  // base reducer
+  add(ORG.base, new THREE.CylinderGeometry(0.011, 0.011, 0.003, 20).rotateX(Math.PI / 2), brd, 0, -0.004, 0.075);    // base encoder board
+  add(ORG.base, new THREE.BoxGeometry(0.094, 0.05, 0.0018), brd, 0, 0.036, 0.012);                                    // the board, in the rear of the base
+  for (const sg of [-1, 1]) {      // the two arm motors sit in the turret, left and right of the shoulder
+    add(ORG.yaw, new THREE.BoxGeometry(0.038, 0.042, 0.042), dark, sg * 0.062, S[1], S[2]);
+    add(ORG.yaw, new THREE.CylinderGeometry(0.024, 0.024, 0.014, 28).rotateZ(Math.PI / 2), steel, sg * 0.034, S[1], S[2]);
+    add(ORG.yaw, new THREE.CylinderGeometry(0.011, 0.011, 0.003, 20).rotateZ(Math.PI / 2), brd, sg * 0.0835, S[1], S[2]);
+  }
+  // the skin: one tube of rings from the tail floor to the wrist, rebuilt for every pose
+  const { NS, NR } = SKIN, g = new THREE.BufferGeometry(), idx = []; g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((NS + 1) * (NR + 1) * 3), 3));
+  for (let i = 0; i < NS; i++) for (let j = 0; j < NR; j++) { const a = i * (NR + 1) + j, b = a + NR + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); } g.setIndex(idx);
+  SKIN.mesh = new THREE.Mesh(g, shellMat(0.34, 1.0, clip, 0.5)); SKIN.mesh.matrixAutoUpdate = false; SKIN.mesh.frustumCulled = false; SKIN.mesh.renderOrder = 6.8; R3.arm.add(SKIN.mesh);
+}
+function skinUpdate(q, S, E2, W2, yb, now) {
+  // sections in the frame of the link meshes (x across, the links move in the y, z plane, forward is minus y): center, half width across, half width in the plane, corner exponent, share of the base yaw undone
+  const A = J.arm, sub = (a, b) => [a[1] - b[1], a[2] - b[2]], nrm = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+  const u1 = nrm(sub(E2, S)), n1 = [u1[1], -u1[0]], u2 = nrm(sub(W2, E2)), n2 = [u2[1], -u2[0]], L1 = A.L1, L2 = A.L2;
+  const P = (o, u, t, n, d) => [o[1] + u[0] * t + n[0] * d, o[2] + u[1] * t + n[1] * d];
+  const sec = [      // [y, z], ax, ap, e, fix, pleat
+    [[-0.008, -0.004], 0.090, 0.082, 3.2, 1, 0], [[-0.006, 0.016], 0.076, 0.079, 3.6, 1, 0], [[-0.005, 0.07], 0.069, 0.077, 4, 1, 0], [[-0.006, 0.096], 0.074, 0.07, 3.4, 0.6, 1],
+    [[-0.0105, 0.128], 0.096, 0.053, 2.6, 0, 0], [[-0.011, 0.16], 0.09, 0.05, 2.4, 0, 0.6],
+    [P(S, u1, 0.07, n1, 0.012), 0.036, 0.044, 2, 0, 1], [P(S, u1, 0.6 * L1, n1, 0.012), 0.032, 0.04, 2, 0, 0],
+    [P(E2, u1, 0.012, n1, 0.004), 0.033, 0.046, 2, 0, 1], [P(E2, u2, 0.32 * L2, n2, 0.018), 0.03, 0.044, 2, 0, 0.5], [P(E2, u2, 0.7 * L2, n2, 0.018), 0.029, 0.042, 2, 0, 0], [P(W2, u2, -0.012, n2, 0.012), 0.027, 0.036, 2, 0, 0]];
+  const n = sec.length, curve = new THREE.CatmullRomCurve3(sec.map((c) => new THREE.Vector3(0, c[0][0], c[0][1])), false, "catmullrom", 0.5);
+  const { NS, NR, mesh } = SKIN, pos = mesh.geometry.attributes.position, k = 1 + 0.05 * SKIN.puff, sp = (v, e) => Math.sign(v) * Math.abs(v) ** (2 / e), cq = Math.cos(-q[0]), sq = Math.sin(-q[0]);
+  let vol = 0, prev = null, w = 0;
+  for (let i = 0; i <= NS; i++) { const t = i / NS, f = t * (n - 1), a = Math.min(n - 2, Math.floor(f)), g = f - a, h = g * g * (3 - 2 * g), mix = (j) => sec[a][j] + (sec[a + 1][j] - sec[a][j]) * h;
+    const c = curve.getPoint(t), tg = curve.getTangent(t), ny = tg.z, nz = -tg.y, pl = 1 + 0.035 * mix(5) * Math.sin(f * 2 * Math.PI * 5) * (0.6 + 0.4 * SKIN.puff);
+    const grow = a < 4 ? 1 + (k - 1) * 0.3 : k, ax = mix(1) * grow * pl, ap = mix(2) * grow * pl, e = mix(3), fix = mix(4);
+    if (prev) vol += Math.PI * ax * ap * c.distanceTo(prev); prev = c;
+    for (let j = 0; j <= NR; j++) { const ph = j / NR * 2 * Math.PI, X = ax * sp(Math.cos(ph), e), D = ap * sp(Math.sin(ph), e); let x = X, y = c.y + D * ny, z = c.z + D * nz;
+      if (fix > 0) { const xr = x * cq - y * sq, yr = x * sq + y * cq; x += (xr - x) * fix; y += (yr - y) * fix; }      // near the floor the skin does not turn with the base
+      pos.setXYZ(w++, x, y, z); } }
+  pos.needsUpdate = true; mesh.geometry.computeVertexNormals(); mesh.matrix.copy(yb); mesh.matrixWorldNeedsUpdate = true; mesh.visible = SKIN.on; SKIN.vol = vol;
+  // the air under the skin: a slow leak at the wrist collar, faster while the arm moves; a pressure switch tops up between 200 and 300 Pa; a folded arm leaves less room
+  const dt = Math.min(0.1, Math.max(0, now - SKIN.last)); SKIN.last = now; const mv = STATE && SIG.mv ? SIG.mv[STATE.i] : 0;
+  if (SKIN.fillT > 0) { SKIN.fillT -= dt; SKIN.p = Math.min(300, SKIN.p + dt * 170); } else { SKIN.p -= dt * (3.2 + 9 * mv); if (SKIN.p < 200) SKIN.fillT = 0.6; }
+  const fold = clamp((q[2] - q[1] + 0.4) / 1.6, 0, 1); SKIN.pNow = SKIN.p + 40 * fold; SKIN.puff = clamp((SKIN.pNow - 200) / 140, 0, 1);
+}
+function buildArm() {
+  const mat = clayMat(0xeef2f4, { opacity: 0.13, side: THREE.DoubleSide, sub: 0.3, rough: 0.18, clip: [SECT] });
+  for (const n in ARMD.parts) { const p = ARMD.parts[n]; const m = meshOf(b64f32(p.p), b64u32(p.i), mat); m.matrixAutoUpdate = false; m.renderOrder = 6.5; R3.arm.add(m); PARTS["A_" + n] = m; (SKIN.edges = SKIN.edges || []).push(edgeLines(m, 38, 0.2, 0xdfe3ea, [SECT])); }
+  buildOrgans();
+  PARTS.toolG = new THREE.Group(); R3.arm.add(PARTS.toolG); PARTS.toolCup = moduleGroup("cup"); PARTS.toolNeedle = moduleGroup("needle"); PARTS.toolG.add(PARTS.toolCup); PARTS.toolG.add(PARTS.toolNeedle);
+  PARTS.lineMat = [clayMat(0xe9eef0, { opacity: 0.55 }), clayMat(0xe9eef0, { opacity: 0.4 })]; PARTS.lines = [null, null];
+  PARTS.stopcock = new THREE.Group(); PARTS.stopcock.matrixAutoUpdate = false; R3.arm.add(PARTS.stopcock); { const cm = clayMat(0xe6f0f4, { opacity: 0.8, sub: 0.3 }); const b = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, 0.012), cm); PARTS.stopcock.add(b); edgeLines(b, 30, 0.5, 0x7a828c); PARTS.stopcock.add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.022, 10).rotateX(Math.PI / 2).translate(0, 0, 0.01), cm)); PARTS.stopcock.add(new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.02, 0.004).translate(0, 0.004, 0.022), clayMat(0x3f8fa8, { sub: 0.3 }))); }   // the three way luer stopcock on the forearm, set by hand
+  PARTS.dots = []; for (let i = 0; i < 5; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.0038, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.9, 2.0) })); R3.arm.add(d); PARTS.dots.push(d); }
+}
+const ARM = { joints: [], tip: [0, 0, 0], wrist: [0, 0, 0] };
+function poseArm(q, tool, S, now) {
+  const A = J.arm, a = q[1] - A.A_REST, b = q[2] - A.B_REST, Sv = A.S, E = A.E, W = A.W;
+  const e2 = rxv([E[0] - Sv[0], E[1] - Sv[1], E[2] - Sv[2]], a), E2 = [Sv[0] + e2[0], Sv[1] + e2[1], Sv[2] + e2[2]];
+  const w2 = rxv([W[0] - E[0], W[1] - E[1], W[2] - E[2]], b), W2 = [E2[0] + w2[0], E2[1] + w2[1], E2[2] + w2[2]];
+  const Lp = [0, 1, 2].map((i) => A.O1[i] - (E[i] - Sv[i])), dE = [E2[0] - E[0], E2[1] - E[1], E2[2] - E[2]];
+  const mats = { B_Fix: M4(), B_Rot: M4(), In_1: about(Sv, a), Join: Tm(dE), In_2: Tm(dE).multiply(about(E, b)), EE: Tm([W2[0] - W[0], W2[1] - W[1], W2[2] - W[2]]), Out_1: about(Lp, a), Out_2: Tm(dE).multiply(about(A.O2, b)) };
+  const base = Tm(J.base).multiply(M4().makeRotationZ(Math.PI / 2)), yb = base.clone().multiply(M4().makeRotationZ(q[0]));
+  for (const n in mats) { const o = PARTS["A_" + n]; if (o) o.matrix.copy(n === "B_Fix" ? base : yb.clone().multiply(mats[n])); }
+  PARTS.stopcock.matrix.copy(yb).multiply(mats.In_2).multiply(Tm([0.024, -0.1, 0.262])); PARTS.stopcock.matrixWorldNeedsUpdate = true;
+  const rw = A.SF + A.L1 * Math.sin(q[1]) + A.L2 * Math.cos(q[2]), zw = A.SZ + A.L1 * Math.cos(q[1]) - A.L2 * Math.sin(q[2]), c = Math.cos(q[0]), s = Math.sin(q[0]);
+  const r = rw + A.STEM_F, o = [J.base[0] + r * c, J.base[1] + r * s, J.base[2] + zw + A.HEAD_BOT];
+  PARTS.toolG.position.set(...o); PARTS.toolG.rotation.z = q[0]; PARTS.toolCup.visible = tool === 1; PARTS.toolNeedle.visible = tool === 2;
+  const Ls = tool === 1 ? A.tools.cup : tool === 2 ? A.tools.needle : 0; ARM.tip = [o[0], o[1], o[2] - Ls]; ARM.wrist = [J.base[0] + rw * c, J.base[1] + rw * s, J.base[2] + zw];
+  ARM.joints = [Sv, E2, W2].map((p) => new THREE.Vector3(...p).applyMatrix4(yb));
+  ORG.base.matrix.copy(base); ORG.yaw.matrix.copy(yb); ORG.base.matrixWorldNeedsUpdate = ORG.yaw.matrixWorldNeedsUpdate = true; skinUpdate(q, Sv, E2, W2, yb, now); for (const n of ["B_Fix", "B_Rot", "Join"]) PARTS["A_" + n].visible = !SKIN.on; for (const e of SKIN.edges) e.visible = !SKIN.on;
+  // the lines along the arm, under the skin: air and gel, from the tail equipment to the head
+  const [js, je, jw] = ARM.joints, head = new THREE.Vector3(o[0], o[1], o[2] + A.HEAD.h + 0.006), side = new THREE.Vector3(-s, c, 0);
+  for (let k = 0; k < 2; k++) { if (PARTS.lines[k]) { R3.arm.remove(PARTS.lines[k]); PARTS.lines[k].geometry.dispose(); }
+    const off = side.clone().multiplyScalar(k ? -0.012 : 0.012), src = k ? new THREE.Vector3(-0.212, 0.0, 0.116) : new THREE.Vector3(-0.192, -0.02, 0.238);
+    const pts = [src, new THREE.Vector3(J.base[0] - 0.085, k ? 0.03 : -0.03, 0.2), js.clone().add(off).add(new THREE.Vector3(-0.02 * c, -0.02 * s, 0.03)), je.clone().add(off).add(new THREE.Vector3(0, 0, 0.03)), jw.clone().add(off).add(new THREE.Vector3(0, 0, 0.038)), k ? jw.clone().add(off).add(new THREE.Vector3(0.03 * c, 0.03 * s, -0.012)) : head];
+    const curve = new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.3); const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, k ? 0.004 : 0.0028, 6, false), PARTS.lineMat[k]); R3.arm.add(m); PARTS.lines[k] = m;
+    if (k === 0) PARTS.dots.forEach((d, i) => { const on = S.air > 0.5; d.visible = on; if (on) { const u = (now * 0.5 + i / 5) % 1; d.position.copy(curve.getPointAt(u)); } });
+  }
+}
+/* ---------------------------------------------------------------- the newborn: Kresling stories with star pleats, unfolded then stretched (same function as the Python script), with a soft droop where the body leaves the opening */
+const CRZ_G = 3.5, CRZ_MAX = 0.13;
+function stl(l) { const LD = J.body.params.LAM_D; return l <= LD ? [l / LD, 0] : [1, (l - LD) / (1 - LD)]; }
+function babyGeo(lam, bend, ub) {
+  const P = J.body.params, n = P.NSEG, M = 2 * P.NP; lam = lam.map((l) => clamp(l, 0, P.LAM_MAX || 1));
+  const rl = [lam[0]]; for (let k = 1; k < n; k++) rl.push(Math.max(lam[k - 1], lam[k])); rl.push(lam[n - 1]); rl[P.BAND] = rl[P.BAND + 1] = lam[P.BAND];
+  const hseg = (k) => { const [a, b] = stl(lam[k]); return P.hf[k] + a * (P.hd[k] - P.hf[k]) + b * (P.hF[k] - P.hd[k]); };
+  const tw = (k) => { const [a] = stl(lam[k]); return P.chir[k] * (P.tw_f[k] + a * (P.tw_d[k] - P.tw_f[k])); };
+  const capl = (l) => { const [a, b] = stl(l); return P.cap_f + a * (P.cap_d - P.cap_f) + b * (P.cap_F - P.cap_d); };
+  const u = [capl(lam[0])], th = [0]; for (let k = 0; k < n; k++) { u.push(u[k] + hseg(k)); th.push(th[k] + tw(k)); }
+  const V = [], T = [];
+  const crz = (a, b0, k0) => { const b = clamp(b0 * (1 - P.LAM_D) / ((P.LAM_MAX || 1) - P.LAM_D), 0, 1); return Math.min(k0 * (1 - b) ** (2 - a) * (1 + CRZ_G * a * (1 - b)), CRZ_MAX); };          // round 18: the pleats fade over the whole growth up to the grown (stretched) size, so mid swim still shows them          // round 17, page only and inward only: the pleats of the partly filled newborn read deeper (the exit at 60 percent gas is clearly wrinkled) and flatten to nothing at full; the checks keep the fuller body
+  const radii = (k, l) => { const [a, b] = stl(l), s_ = 1 + b * (P.STRETCH - 1); let ri = P.Ri[k] + a * (P.Rd[k] - P.Ri[k]); if (P.Ri[k] < P.Rd[k] - 1e-9) ri = Math.min(ri, P.Rd[k] * (1 - crz(a, b, P.KC))); return [(P.Ro[k] + a * (P.Rd[k] - P.Ro[k])) * s_, ri * s_]; };
+  const ring = (uk, thk, ro, ri, saddle) => { for (let i = 0; i < M; i++) { const ang = thk + 2 * Math.PI * i / M; let r = i % 2 === 0 ? ro : ri; if (saddle && Math.cos(ang + Math.PI / 2) > Math.cos(Math.PI / 4)) r = ro; V.push([uk, r * Math.cos(ang), r * Math.sin(ang)]); } };
+  let nr = 0;
+  for (let k = 0; k <= n; k++) {
+    ring(u[k], th[k], ...radii(k, rl[k]), k === P.BAND || k === P.BAND + 1); nr++;
+    if (k < n && k !== P.BAND) { const [a, b] = stl(lam[k]), f = Math.min(P.MID + a * (1 - P.MID), 1 - crz(a, b, P.KF)) * (1 + (P.BULGE[k] - 1) * a), r0 = radii(k, lam[k]), r1 = radii(k + 1, lam[k]), Z = P.ZF;
+      for (let j = 1; j < 2 * Z; j++) { const w = j / (2 * Z); let rm = [(1 - w) * r0[0] + w * r1[0], (1 - w) * r0[1] + w * r1[1]]; if (j % 2 === 1) rm = rm.map((x) => x * f); ring((1 - w) * u[k] + w * u[k + 1], (1 - w) * th[k] + w * th[k + 1], rm[0], rm[1], false); nr++; } }
+  }
+  // round 12: rounded caps that follow the outline, round at the pole and tangent to the body (same as the Python script)
+  const L = u[n] + capl(lam[n - 1]), cap0 = u[0], nd = P.NDOME, dome = (m, s) => Math.pow(s, 0.5 + (m - 0.5) * s), tailR = [], noseR = [], last0 = (nr - 1) * M;
+  for (let j = 1; j < nd; j++) { const s = j / nd, d = dome(P.m_t, s); for (let i = 0; i < M; i++) tailR.push([cap0 * s, V[i][1] * d, V[i][2] * d]); }
+  for (let j = nd - 1; j > 0; j--) { const s = j / nd, d = dome(P.m_n, s); for (let i = 0; i < M; i++) noseR.push([L - (L - u[n]) * s, V[last0 + i][1] * d, V[last0 + i][2] * d]); }
+  V.unshift(...tailR); V.push(...noseR); nr += 2 * (nd - 1);
+  for (let k = 0; k < nr - 1; k++) for (let i = 0; i < M; i++) { const b0 = k * M + i, b1 = k * M + (i + 1) % M, t0 = (k + 1) * M + i, t1 = (k + 1) * M + (i + 1) % M; T.push([b0, b1, t0], [b1, t1, t0]); }
+  const tb = V.length; V.push([0, 0, 0]); for (let i = 0; i < M; i++) T.push([tb, (i + 1) % M, i]);
+  const nt = V.length, last = (nr - 1) * M; V.push([L, 0, 0]); for (let i = 0; i < M; i++) T.push([last + i, last + (i + 1) % M, nt]);
+  // round 14, page only and inward only: where open stories meet folded ones (in the mouth, during the release) the ring radius may grow by at most ENV_G per unit of length,
+  // so the step reads as a soft shoulder of a half filled body, not as a dome on a stem; the checks use the fuller body, so no overlap is hidden by this
+  { const ENV_G = 1.1, rr = [], uu = []; for (let k = 0; k < nr; k++) { let m = 0; for (let i = 0; i < M; i++) { const v = V[k * M + i]; m = Math.max(m, Math.hypot(v[1], v[2])); } rr.push(m); uu.push(V[k * M][0]); }
+    const env = rr.slice(); for (let k = 1; k < nr; k++) env[k] = Math.min(env[k], env[k - 1] + ENV_G * Math.abs(uu[k] - uu[k - 1])); for (let k = nr - 2; k >= 0; k--) env[k] = Math.min(env[k], env[k + 1] + ENV_G * Math.abs(uu[k + 1] - uu[k]));
+    for (let pass = 0; pass < 3; pass++) { const e0 = env.slice(); for (let k = 1; k < nr - 1; k++) env[k] = Math.min(rr[k], 0.25 * e0[k - 1] + 0.5 * e0[k] + 0.25 * e0[k + 1]); }          // round off the kinks of the envelope
+    for (let k = 0; k < nr; k++) if (env[k] < rr[k] - 1e-6) { const f = env[k] / rr[k]; for (let i = 0; i < M; i++) { const v = V[k * M + i]; v[1] *= f; v[2] *= f; } } }
+  // round 14: the fish cues, after the unfolding (same function as geo.shape_xf): narrower sideways toward the tail end, a higher forehead, a flatter belly in front
+  { const S = P.SHAPE, w = clamp(lam.reduce((x, y) => x + y, 0) / lam.length / P.LAM_D, 0, 1), sst = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    // page only, inward only (the checks keep the fuller body): a slight sag of the upper half while the body is partly filled
+    const bm = clamp((lam.reduce((x, y) => x + y, 0) / lam.length - P.LAM_D) / (1 - P.LAM_D), 0, 1), sag = 0.06 * w * (1 - bm);
+    if (w > 0) for (const v of V) { const un = 1 - clamp(v[0] / L, 0, 1), sy = 1 - (1 - S.sy1) * sst((un - S.sy0) / (1 - S.sy0)), up = 1 + S.fh * (1 - sst((un - S.fh0) / (S.fh1 - S.fh0))), dn = 1 - S.fb * (1 - sst((un - S.fb0) / (S.fb1 - S.fb0)));
+      v[1] *= 1 - w * (1 - sy); v[2] *= v[2] > 0 ? (1 + w * (up - 1)) * (1 - sag) : 1 + w * (dn - 1); } }
+  const rb = radii(P.BAND, rl[P.BAND])[0], r0 = radii(0, rl[0])[0], cap = capl(lam[0]), uv = J.body.valve.s * cap, rv = r0 * dome(P.m_t, J.body.valve.s);          // the valve sits flush on the rounded tail end
+  if (bend) { const N = 96, w = 0.03, u0 = -1e-6, u1 = L + 1e-6, us = [], ph = [], cx = [u0], cz = [0]; for (let i = 0; i < N; i++) { const uu = u0 + (u1 - u0) * i / (N - 1), t = clamp((uu - (ub - w)) / (2 * w), 0, 1); us.push(uu); ph.push(bend * t * t * (3 - 2 * t)); }
+    for (let i = 1; i < N; i++) { const d = us[i] - us[i - 1]; cx.push(cx[i - 1] + 0.5 * (Math.cos(ph[i]) + Math.cos(ph[i - 1])) * d); cz.push(cz[i - 1] - 0.5 * (Math.sin(ph[i]) + Math.sin(ph[i - 1])) * d); }
+    const ip = (arr, x) => { const f = clamp((x - u0) / (u1 - u0), 0, 1) * (N - 1), i = Math.min(N - 2, Math.floor(f)); return arr[i] + (arr[i + 1] - arr[i]) * (f - i); };
+    for (const v of V) { const p = ip(ph, v[0]), X = ip(cx, v[0]) + v[2] * Math.sin(p), Z = ip(cz, v[0]) + v[2] * Math.cos(p); v[0] = X; v[2] = Z; }
+    BB.nose = [ip(cx, L), ip(cz, L), ip(ph, L)];
+  } else BB.nose = [L, 0, 0];
+  return { V, T, u, L, rb, r0, cap, uv, rv };
+}
+// round 18, page only: the pleats read as soft rounded folds, not zigzag facets: the ring grid is resampled with Catmull-Rom splines around each ring (periodic) and along the axis
+function smoothGrid(V, M, SC, SA) {
+  const nr = (V.length - 2) / M, cr = (p0, p1, p2, p3, t) => { const t2 = t * t, t3 = t2 * t; return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3); };
+  const M2 = M * SC, R1 = [];
+  for (let k = 0; k < nr; k++) { const ring = []; for (let i = 0; i < M; i++) { const g = (j) => V[k * M + ((j % M) + M) % M]; for (let s = 0; s < SC; s++) { const t = s / SC, a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2); ring.push([0, 1, 2].map((q) => cr(a[q], b[q], c[q], d[q], t))); } } R1.push(ring); }
+  const R2 = []; for (let k = 0; k < nr - 1; k++) for (let s = 0; s < SA; s++) { const t = s / SA, a = R1[Math.max(k - 1, 0)], b = R1[k], c = R1[k + 1], d = R1[Math.min(k + 2, nr - 1)]; R2.push(b.map((_, i) => [0, 1, 2].map((q) => cr(a[i][q], b[i][q], c[i][q], d[i][q], t)))); }
+  R2.push(R1[nr - 1]); const n2 = R2.length, W = [], T = []; for (const r of R2) for (const v of r) W.push(v);
+  for (let k = 0; k < n2 - 1; k++) for (let i = 0; i < M2; i++) { const b0 = k * M2 + i, b1 = k * M2 + (i + 1) % M2, t0 = (k + 1) * M2 + i, t1 = (k + 1) * M2 + (i + 1) % M2; T.push([b0, b1, t0], [b1, t1, t0]); }
+  const tb = W.length; W.push(V[V.length - 2]); for (let i = 0; i < M2; i++) T.push([tb, (i + 1) % M2, i]);
+  const nt = W.length, last = (n2 - 1) * M2; W.push(V[V.length - 1]); for (let i = 0; i < M2; i++) T.push([last + i, last + (i + 1) % M2, nt]);
+  return { V: W, T };
+}
+function babyMeshUpdate(lam, bend, ub) {
+  const key = lam.map((l) => l.toFixed(3)).join(",") + "|" + bend.toFixed(3) + "|" + ub.toFixed(3); if (key === BB.key) return; BB.key = key;
+  let { V, T, u, L, rb, r0, cap, uv, rv } = babyGeo(lam, bend, ub); const lm0 = lam.reduce((x, y) => x + y, 0) / lam.length; if (lm0 > 0.5 * J.body.params.LAM_D) ({ V, T } = smoothGrid(V, 2 * J.body.params.NP, 3, 3)); BB.u = u; BB.L = L; BB.rb = rb; BB.rmax = Math.max(...V.map((v) => Math.hypot(v[1], v[2])));
+  // round 14: one shared vertex per ring point, so the normals are averaged across the creases: the pleats read as soft folds, not facets
+  const pos = new Float32Array(V.length * 3); V.forEach((v, i) => { pos[3 * i] = v[0]; pos[3 * i + 1] = v[1]; pos[3 * i + 2] = v[2]; });
+  const g = BB.mesh.geometry; g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setIndex(T.flat()); if (g.getAttribute("normal") && g.getAttribute("normal").count !== V.length) g.deleteAttribute("normal"); g.computeVertexNormals();          /* round 18: the vertex count changes with the smoothing */ g.computeBoundingSphere();
+  const lm = lam.reduce((x, y) => x + y, 0) / lam.length, bS = stl(lm)[1], ef = Math.max(1 - clamp((lm - 0.35) / (J.body.params.LAM_D - 0.35), 0, 1), lm > J.body.params.LAM_D ? clamp((1 - bS) / 0.75, 0, 1) : 0);          // the crease lines fade as the body fills (round 17: they stay on while the pleats are still open, after the exit, and go only when the body is full)
+  const eg = new THREE.EdgesGeometry(g, 25 + 30 * (1 - ef)); BB.edges.geometry.dispose(); BB.edges.geometry = eg; BB.edges.material.opacity = 0.42 * (0.15 + 0.85 * ef); BB.edges.visible = lm0 <= 0.5 * J.body.params.LAM_D;          // round 18: no crease line overlay once the body is unfolding (the rounded shaded grooves carry the pleats)
+  BB.valve.position.set(uv, 0, rv - 0.001); BB.vent.position.set(BB.nose[0], 0, BB.nose[1]); BB.vent.rotation.y = BB.nose[2];
+}
+function buildBaby() {
+  const clip = [PRINTCLIP];
+  const skin = (side, dw) => { const mat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0xf4f6f4).convertSRGBToLinear(), roughness: 0.34, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.2, side, transparent: true, opacity: 1, depthWrite: dw, clippingPlanes: clip });
+    mat.onBeforeCompile = (sh) => addWater(sh, { line: 1.0, sub: 0.7, sss: 0.75, sssi: 0.8, grain: 0.05, pre: `{ float frB = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 1.7);
+      float aB = clamp(${side === THREE.BackSide ? "0.16 + 0.5" : "0.2 + 0.62"} * frB, 0.0, 0.92);
+      gl_FragColor.rgb = gl_FragColor.rgb * (0.8 + 0.5 * frB) + vec3(0.86, 0.93, 0.96) * spotK(vWPw) * uLI * 0.006 * (0.3 + frB) + innerGlow(vWPw) * 0.03; gl_FragColor.a = aB; }\n` });
+    mat.customProgramCacheKey = () => "babyskin" + side; return mat; };
+
+  BB.back = new THREE.Mesh(new THREE.BufferGeometry(), skin(THREE.BackSide, false)); BB.back.renderOrder = 9.4; R3.baby.add(BB.back);
+  BB.mesh = new THREE.Mesh(BB.back.geometry, skin(THREE.FrontSide, true)); BB.mesh.renderOrder = 9.6; R3.baby.add(BB.mesh);
+  BB.edges = new THREE.LineSegments(new THREE.BufferGeometry(), litLine(new THREE.LineBasicMaterial({ color: 0xcfd6dc, transparent: true, opacity: 0.42, depthWrite: false, clippingPlanes: clip }), 0.8, 0.1)); BB.edges.renderOrder = 9.7; BB.mesh.add(BB.edges);
+  BB.jets = []; { const j = jetPlume(0.0045, 0.2); BB.mesh.add(j); BB.jets.push(j); }
+  const g = new THREE.Group(); g.matrixAutoUpdate = false; R3.scene.add(g); BB.kitG = g; const K = J.kit, kp = (id) => K.parts.find((q) => q.id === id), at = (r) => new THREE.Vector3(-r[0], -r[1], r[2] - K.z);
+  const part = (geo, hex, pos, o = {}) => { const m = new THREE.Mesh(geo, clayMat(hex, Object.assign({ sub: 0.3, sss: 0.25, sssi: 0.5, grain: 0.04 }, o))); m.position.copy(pos); g.add(m); return m; };
+  const tube = (pts, r, hex, o) => part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), 20, r, 8, false), hex, new THREE.Vector3(), o);
+    // CodeCell C6 Drive, 22.5 x 18.5 x 9.4 mm: board, radio can, sensor, two bridge chips, the antenna pointing up
+  const cc = kp("codecell"), cp = at(cc.rel), cs = cc.size, bz = cp.z - cs[2] / 2;
+  edgeLines(part(new THREE.BoxGeometry(cs[0], cs[1], 0.0016), 0x1c5a43, new THREE.Vector3(cp.x, cp.y, bz + 0.0008)), 25, 0.6, 0xd6b25e);
+  part(new THREE.BoxGeometry(0.009, 0.0075, 0.0026), 0xc9ccd0, new THREE.Vector3(cp.x + 0.004, cp.y, bz + 0.0029), { rough: 0.3 });
+  for (const sy of [1, -1]) part(new THREE.BoxGeometry(0.004, 0.003, 0.0012), 0x18191b, new THREE.Vector3(cp.x - 0.006, cp.y + sy * 0.005, bz + 0.0022));
+  part(new THREE.BoxGeometry(0.003, 0.003, 0.001), 0x2b2c30, new THREE.Vector3(cp.x - 0.001, cp.y + 0.006, bz + 0.0021));
+  part(new THREE.BoxGeometry(0.0012, 0.008, 0.0052), 0xd6b25e, new THREE.Vector3(cp.x + 0.0085, cp.y, bz + cs[2] - 0.0026 + 0.0052 / 2 + 0.0026));
+  // LiPo 500 mAh, 36 x 29 x 4.75 mm: foil pouch, tape at the tab end, lead to the board
+  const lp = kp("lipo"), lpp = at(lp.rel);
+  edgeLines(part(new THREE.BoxGeometry(...lp.size), 0xb9c0c8, lpp, { rough: 0.35 }), 25, 0.45, 0x6c7680);
+  part(new THREE.BoxGeometry(0.005, lp.size[1] + 0.0004, lp.size[2] + 0.0004), 0xd9a441, new THREE.Vector3(lpp.x - lp.size[0] / 2 + 0.0025, lpp.y, lpp.z));
+  // the pump the artist owns: AITIAO 3 to 5 V micro submersible pump, 42.6 x 23.9 x 22.7 mm; one intake under the belly, one jet aft
+  { const pu = kp("pump"), c = at(pu.rel), r = pu.size[2] / 2; BB.jetEnd = [];
+    edgeLines(part(new THREE.CylinderGeometry(r, r, 0.031, 22).rotateZ(Math.PI / 2), 0xf1f1ee, new THREE.Vector3(c.x + 0.002, c.y, c.z), { rough: 0.4 }), 30, 0.5, 0x7a828c);
+    part(new THREE.CylinderGeometry(r * 0.94, r * 0.94, 0.006, 22).rotateZ(Math.PI / 2), 0x34363b, new THREE.Vector3(c.x + 0.0183, c.y, c.z));
+    part(new THREE.CylinderGeometry(r * 0.8, r * 0.62, 0.006, 22).rotateZ(Math.PI / 2), 0xd9dbd8, new THREE.Vector3(c.x - 0.0165, c.y, c.z));
+    part(new THREE.CylinderGeometry(0.0038, 0.0038, 0.008, 12), 0xf1f1ee, new THREE.Vector3(c.x - 0.008, c.y + r + 0.003, c.z));
+    const zs = -K.size[2] / 2 - 0.004, je = [-0.034, c.y, zs - 0.004];
+    tube([[c.x - 0.008, c.y + r + 0.006, c.z], [c.x - 0.016, c.y + r + 0.004, c.z - 0.008], [-0.026, c.y, zs + 0.003], je], 0.0034, 0xdfe6e8, { opacity: 0.8, depthWrite: true });
+    part(new THREE.CylinderGeometry(0.0026, 0.0034, 0.007, 12).rotateZ(Math.PI / 2), 0x8d9097, new THREE.Vector3(je[0] - 0.002, je[1], je[2]));
+    tube([[c.x - 0.019, c.y, c.z], [c.x - 0.022, c.y, c.z - 0.006], [c.x - 0.022, c.y, zs - 0.006]], 0.0035, 0xdfe6e8, { opacity: 0.8, depthWrite: true });
+    BB.jetEnd.push(je);
+    tube([[cp.x - 0.006, cp.y, bz + 0.002], [cp.x - 0.012, c.y * 0.5, c.z + r * 0.6], [c.x + 0.017, c.y, c.z + r * 0.6]], 0.0009, 0xd9862f, { rough: 0.4 }); }
+  // round 19: the air pump in the pocket on top of the kit, under the steel disk; a short snorkel tube up from it
+  { const ap = kp("airpump"); if (ap) { const c = at(ap.rel); edgeLines(part(new THREE.BoxGeometry(ap.size[0], ap.size[1], ap.size[2]), 0xf1f1ee, c, { rough: 0.5 }), 30, 0.4, 0x7a828c);
+    part(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 14).rotateX(Math.PI / 2), 0x34363b, new THREE.Vector3(c.x + 0.008, c.y, c.z + ap.size[2] / 2 + 0.002)); } }
+  // cell lead: red and black from the tab end up to the board
+  for (const [dy, hex] of [[0.0012, 0xb3261e], [-0.0012, 0x1b1c1f]]) tube([[lpp.x - lp.size[0] / 2, dy * 3, lpp.z], [lpp.x - lp.size[0] / 2 - 0.004, dy * 2, lpp.z + 0.004], [cp.x - cs[0] / 2 - 0.002, dy, bz + 0.004], [cp.x - cs[0] / 2 + 0.002, dy, bz + 0.002]], 0.0007, hex);
+  // the cast saddle: clear silicone round the kit, the belly of the newborn over the kit, on three feet
+  if (K.saddle) { const R = Math.max(...J.body.params.Ro) - 0.0005, sadGeo = (r) => { const a = Math.asin(Math.min(1, R * Math.SQRT1_2 / r)); return new THREE.CylinderGeometry(r, r, 0.05, 24, 1, true, Math.PI - a, 2 * a).rotateZ(Math.PI / 2); }, sg = sadGeo(R);
+    BB.sadFit = (rb) => { const r = rb - 0.0005; if (Math.abs(r - BB.sadR) < 0.0005) return; BB.sadR = r; BB.saddle.geometry.dispose(); BB.saddle.geometry = sadGeo(r); BB.saddle.position.z = r - R - K.z; }; BB.sadR = R;      // the saddle keeps the same width and follows the belly as the body opens
+    const sad = new THREE.Mesh(sg, clayMat(0xeef1ee, { sub: 0.4, side: THREE.DoubleSide, opacity: 0.3, sss: 0.6, sssi: 0.6 })); sad.position.z = -K.z; sad.renderOrder = 9.2; g.add(sad); BB.saddle = sad; 
+    for (const [fx, fy] of [[-0.018, 0.012], [-0.018, -0.012], [0.018, 0]]) part(new THREE.CylinderGeometry(0.002, 0.002, 0.006, 10).rotateX(Math.PI / 2), 0xeef1ee, new THREE.Vector3(fx, fy, -R - 0.002 - K.z)); }
+
+  // the valve boss on the tail cap (the nozzle enters from above) and the duckbill vent in the nose
+  const vm = (geo, hex, o) => new THREE.Mesh(geo, clayMat(hex, Object.assign({ sub: 0.3, sss: 0.3, sssi: 0.5, clip }, o)));
+  BB.valve = new THREE.Group(); R3.baby.add(BB.valve); const boss = vm(new THREE.CylinderGeometry(0.007, 0.009, J.body.valve.h + 0.001, 20).rotateX(Math.PI / 2).translate(0, 0, (J.body.valve.h + 0.001) / 2), 0xe6eae8, { opacity: 0.85, depthWrite: true }); BB.valve.add(boss); edgeLines(boss, 30, 0.5, 0x7a828c);
+  BB.valve.add(vm(new THREE.CylinderGeometry(0.005, 0.0055, 0.004, 16).rotateX(Math.PI / 2).translate(0, 0, J.body.valve.h - 0.0015), 0x121214));   // the black rubber ball valve core
+  BB.vent = new THREE.Group(); R3.baby.add(BB.vent); const dv = vm(new THREE.CylinderGeometry(0.0022, 0.005, 0.012, 14).rotateZ(-Math.PI / 2), 0x3f8fa8); dv.position.x = 0.004; dv.scale.y = 0.55; BB.vent.add(dv);
+  babyMeshUpdate(new Array(J.body.params.NSEG).fill(0), 0, 0);
+}
+/* ---------------------------------------------------------------- timeline and state */
+const TL = { T: 0, total: 1, stages: [], playing: true, speed: 1, lastStage: -1 };
+function buildStages() { let a = 0, r = 0; TL.stages = J.stages.map((s, i) => { const o = Object.assign({ k: s.key, n: i + 1 }, s); o.d0 = a; o.r0 = r; a += s.disp; r += s.real; return o; }); TL.total = a; TL.realTotal = r; }
+function stageAt(T) { let i = TL.stages.findIndex((s) => T < s.d0 + s.disp); if (i < 0) i = TL.stages.length - 1; const s = TL.stages[i]; const f = clamp((T - s.d0) / s.disp, 0, 1); return { i, s, f, tau: f * s.real }; }
+function renderTrack() {
+  const el = $("#track"); el.innerHTML = TL.stages.map((s, i) => `<div class="seg" data-i="${i}" title="${esc(s.n + ". " + s.name)}"><div class="fill"></div><span>${esc(s.name)}</span></div>`).join("") + `<div class="head" id="head"></div>`;
+  const segs = el.querySelectorAll(".seg"); TL.stages.forEach((s, i) => { segs[i].style.flex = `${s.disp} 1 0`; });
+}
+function updateTrack(st) {
+  const segs = $("#track").querySelectorAll(".seg");
+  segs.forEach((el, i) => { el.classList.toggle("on", i === st.i); el.querySelector(".fill").style.width = i < st.i ? "100%" : i === st.i ? (st.f * 100).toFixed(1) + "%" : "0"; });
+  const seg = segs[st.i], tr = $("#track").getBoundingClientRect(), r = seg.getBoundingClientRect();
+  $("#head").style.left = (r.left - tr.left + st.f * r.width - 1) + "px"; $("#track").setAttribute("aria-valuenow", String(Math.round(TL.T / TL.total * 100)));
+}
+function scrubTo(clientX) {
+  const segs = $("#track").querySelectorAll(".seg"); for (let i = 0; i < segs.length; i++) { const r = segs[i].getBoundingClientRect(); if (clientX <= r.right || i === segs.length - 1) { const f = clamp((clientX - r.left) / r.width, 0, 0.999); TL.T = TL.stages[i].d0 + f * TL.stages[i].disp; break; } }
+}
+const NUM = ["mdy", "q0", "q1", "q2", "kx", "ky", "kz", "kyaw", "gel", "dock", "pr", "pz", "tx", "ty", "tz", "th", "bend", "ub", "yaw", "roll", "drain", "fill", "jets", "ballast", "v", "F", "Fz", "pen", "gf"], DIS = ["tool", "pP", "pN", "kit", "vac", "air", "nv", "note"];
+const SIG = {};
+function buildSigns() {      // lumped heat in the closed tail: controller 4 W, motors 1.5 W holding and about 5.5 W moving while the arm works, the inflator about 8 W while it runs; 1.4 W per K to the tank and the room at 22 °C
+  const F = J.fr, N = F.q0.length, Ta = new Float32Array(N), Pw = new Float32Array(N), mv = new Float32Array(N), Tm = new Float32Array(N); let T = 22 + 4 / 1.4;
+  for (let pass = 0; pass < 2; pass++) for (const s of J.stages) { const dt = s.real / Math.max(1, s.i1 - s.i0), on = !["dock", "float", "swim", "grow"].includes(s.key);
+    for (let i = s.i0; i < s.i1; i++) { const j = Math.min(i + 1, s.i1 - 1), d = Math.abs(F.q0[j] - F.q0[i]) + Math.abs(F.q1[j] - F.q1[i]) + Math.abs(F.q2[j] - F.q2[i]);
+      mv[i] = s.key === "print" ? 1 : d > 2e-4 ? 1 : 0; const pm = on ? 1.5 + 4 * mv[i] : 0, P = 4 + pm + (F.air[i] ? 8 : 0);
+      Ta[i] = T; Pw[i] = P; Tm[i] = T + (pm / 3) / 0.08; const n = Math.max(1, Math.ceil(dt / 20)); for (let k = 0; k < n; k++) T += (dt / n) * (P - 1.4 * (T - 22)) / 1800; } }
+  for (let i = N - 2; i > 0; i--) mv[i] = Math.max(mv[i], 0.92 * mv[i + 1] * 0 + 0);      // kept as is: one frame resolution
+  Object.assign(SIG, { Ta, Pw, mv, Tm });
+}
+function evalState(T) {
+  const st = stageAt(T), s = st.s, F = J.fr, x = s.i0 + st.f * (s.i1 - 1 - s.i0), i = Math.min(s.i1 - 1, Math.floor(x)), j = Math.min(s.i1 - 1, i + 1), f = x - i, S = { st, k: s.key, i };
+  for (const n of NUM) S[n] = lerp(F[n][i], F[n][j], f); for (const n of DIS) S[n] = F[n][i];
+  const ns = J.body.params.NSEG; S.lam = []; for (let k = 0; k < ns; k++) S.lam.push(lerp(F.lam[i * ns + k], F.lam[j * ns + k], f));
+  if (F.nv[i] !== F.nv[j]) { for (const n of ["tx", "ty", "tz", "th", "pz"]) S[n] = F[n][j]; }
+  S.clock = s.r0 + st.f * s.real; return S;
+}
+const kitM = M4();
+function applyState(S, now) {
+  CLOCK = S.clock; R3.tail.position.x = S.dock; const wl = J.read.wl[S.i]; UW.uWL.value = wl; J.WL = Math.max(wl, 0.002); WATER.surf.visible = wl > 0.003;
+  poseArm([S.q0, S.q1, S.q2], S.tool, S, now);
+  PARTS.parkP.visible = !!S.pP; PARTS.parkN.visible = !!S.pN; setGel(S.gel, S.dock);
+  const nb = S.nv > 0.5; R3.baby.visible = nb;
+  if (nb) { babyMeshUpdate(S.lam, S.bend, S.ub); R3.baby.matrix.copy(Tm([S.tx, S.ty, S.tz])).multiply(M4().makeRotationZ(S.yaw)).multiply(M4().makeRotationY(-S.th)).multiply(M4().makeRotationX(S.roll)); R3.baby.matrixWorldNeedsUpdate = true;
+    PRINTCLIP.constant = S.k === "print" ? S.pz + 0.0008 : 100; }
+  const K = J.kit;
+  if (nb && S.k !== "print") { const ub0 = BB.u[J.body.params.BAND], ub1 = BB.u[J.body.params.BAND + 1], uc = 0.5 * (ub0 + ub1) + J.read.kit_df * (ub1 - ub0) / 0.07, kz = -BB.rb + 0.0065 + K.size[2] / 2; BB.kitG.matrix.copy(R3.baby.matrix).multiply(Tm([uc, 0, kz])); if (BB.sadFit) BB.sadFit(BB.rb);
+    BB.jets.forEach((j, i) => { j.position.set(uc + BB.jetEnd[i][0] - 0.004, BB.jetEnd[i][1], kz + BB.jetEnd[i][2]); setJet(j, S.jets > 0.005 ? Math.min(1, 0.35 + S.jets) : S.jets, now); }); }          // round 18: the slow jet at a low duty stays visible (drawn only; the readout shows the duty)
+  else { BB.kitG.matrix.copy(Tm([S.kx + (S.kit === 0 ? S.dock : 0), S.ky, S.kz + 0.003])).multiply(M4().makeRotationZ(S.kyaw)); if (BB.jets) BB.jets.forEach((j) => { j.visible = false; }); }
+  BB.kitG.matrixWorldNeedsUpdate = true;
+  // the two spare kits in the magazine, in the tail (the starboard kit slides to the pick pocket in the reload)
+  if (!BB.spares && J.mag) BB.spares = J.mag.map(() => { const c = BB.kitG.clone(); c.matrixAutoUpdate = true; R3.tail.add(c); return c; });
+  if (BB.spares) BB.spares.forEach((c, k) => { const m = J.mag[k].c; c.position.set(m[0], m[1] + (k === 0 ? S.mdy || 0 : 0), m[2] + 0.003); c.rotation.set(0, 0, 0); });
+  UW.uTime.value = now; STATE = S;
+  S.Ta = SIG.Ta[S.i]; S.fog = clamp((S.Ta - 22 - 1.5) / 4.5, 0, 1); FOGU.value += (S.fog * 0.2 - FOGU.value) * 0.08;
+}
+/* ---------------------------------------------------------------- labels */
+const LABELS = [], ws = new THREE.Vector3();
+function buildLabels() {
+  const mk = (txt, cls, fn) => { const d = document.createElement("div"); d.className = "lab " + cls; d.textContent = txt; $("#vp").appendChild(d); LABELS.push({ d, fn }); };
+  const inS = (...ks) => ks.includes(STATE.k);
+  mk("Tail", "", () => [-0.16 + STATE.dock, 0, 0.36]);
+  mk("One skin from the tail floor to the wrist; the motors are the only arm parts kept", "", () => inS("gel", "print", "cure") && ARM.joints[1] ? [ARM.joints[1].x + STATE.dock, ARM.joints[1].y, ARM.joints[1].z + 0.07] : null); mk("Head, the gel chamber", "", () => [0.22, 0, 0.36]);
+  mk("Docking from behind, in the water, gel face to gel face: three magnets, the seam on a cord", "", () => inS("dock") ? [J.read.dock_x, 0, 0.3] : null);
+  mk("Open gel face, level with the water", "w", () => inS("dock") && STATE.dock < -0.01 ? [J.read.dock_x + 0.004, -0.06, STATE.gel - 0.02] : null);
+  mk("Mouth", "", () => inS("dock", "gel", "push", "fill") ? [J.mouth.top[0] + 0.02, 0, J.mouth.top[2] + 0.02] : null);
+  mk("Gel, in from the first frame, held by the shell", "w", () => inS("gel", "kit", "print") ? [0.12, -0.05, STATE.gel + 0.005] : null);
+  mk("Lower lip", "", () => inS("gel", "push", "fill") ? [J.read.x_s + 0.03, -0.09, J.mouth.lip[1] - 0.025] : null);
+  mk("In the tail: holder, magnet and ball needle", "", () => inS("kit") ? [J.slots.P.o[0], J.slots.P.o[1], J.slots.P.o[2] + 0.07] : null);
+  mk("In the tail: print needle", "", () => inS("change", "cure") ? [J.slots.N.o[0], J.slots.N.o[1], J.slots.N.o[2] + 0.07] : null);
+  mk(`Kit magazine in the tail: ${J.store.n_kits} kits`, "", () => inS("gel", "dock") ? [J.kit.store[0] + STATE.dock, J.kit.store[1], J.kit.store[2] + 0.05] : null);
+  mk("Reload: the holder slides the next kit into the pick pocket", "k", () => inS("swim") && STATE.mdy > 0.001 && STATE.mdy < 0.0499 ? [J.mag[0].c[0], J.mag[0].c[1] + STATE.mdy, J.mag[0].c[2] + 0.06] : null);
+  mk("Electronics kit", "k", () => inS("kit", "change") ? new THREE.Vector3().setFromMatrixPosition(BB.kitG.matrix).add(new THREE.Vector3(0, 0, 0.04)).toArray() : null);
+  mk("Waterline", "w", () => J.read.wl[STATE.i] > 0.01 ? [0.75, -0.26, J.read.wl[STATE.i]] : null);
+  mk(`Store for ${J.store.n} birth${J.store.n === 1 ? "" : "s"}, behind the arm`, "", () => inS("gel") ? [-0.23 + STATE.dock, 0, 0.29] : null);
+  mk("Newborn", "", () => inS("fill", "lower", "float", "swim", "grow") ? new THREE.Vector3(BB.L * 0.5, 0, BB.rmax + 0.03).applyMatrix4(R3.baby.matrix).toArray() : null);
+}
+function updateLabels() {
+  const w = R3.host.clientWidth, h = R3.host.clientHeight, ov = $(".ov").getBoundingClientRect(), hr = R3.host.getBoundingClientRect(), ox1 = ov.right - hr.left, oy1 = ov.bottom - hr.top + 14;
+  const far = R3.camera.position.distanceTo(R3.controls.target) > 2.4, SHOWN = [];
+  for (const L of LABELS) { const p = STATE && !far ? L.fn() : null; if (!p) { L.d.style.display = "none"; continue; } ws.set(...p).project(R3.camera); const px = (ws.x + 1) / 2 * w, py = (1 - ws.y) / 2 * h; const on = ws.z < 1 && Math.abs(ws.x) < 0.96 && Math.abs(ws.y) < 0.96 && !(px < ox1 + 40 && py < oy1); L.d.style.display = on ? "" : "none"; if (on) { L.d.style.transform = `translate(${px.toFixed(0)}px, ${py.toFixed(0)}px) translate(-50%, -130%)`; const r = L.d.getBoundingClientRect(); if (SHOWN.some((q) => r.left < q.right + 4 && r.right > q.left - 4 && r.top < q.bottom + 2 && r.bottom > q.top - 2)) L.d.style.display = "none"; else SHOWN.push(r); } }          // round 16: a label that would overlap one already shown is hidden (narrow screens)
+}
+/* round 15: the shell is one uniform clear material on the tail and the head (no axial gradient, no dimming of the parts inside the tail) */
+/* ---------------------------------------------------------------- cameras: from the port side, tail on the left */
+let AUTO = true, CAM = "overview", camGoal = null, CAMMOVE = false, CAMSNAP = false;
+const nbPos = () => R3.baby.visible ? new THREE.Vector3(BB.L / 2, 0, 0).applyMatrix4(R3.baby.matrix) : new THREE.Vector3(0.18, 0, 0.06);
+const CAMS = {
+  wide: () => { const cx = (TANK.x0 + TANK.x1) / 2; return { p: [cx + 0.02, -4.3, 1.15], t: [cx, 0, 0.08] }; },          // round 15: centered on the tank, the lamp and the plinth
+  overview: () => ({ p: [-0.02, -1.7, 0.3], t: [-0.02, 0, 0.15] }),
+  section: () => ({ p: [-0.03, -1.55, 0.2], t: [-0.03, 0, 0.16] }),
+  rack: () => ({ p: [-0.14, -0.62, 0.72], t: [-0.07, 0, 0.09] }),
+  print: () => ({ p: [0.24, -0.62, 0.2], t: [0.17, 0, 0.075] }),
+  push: () => ({ p: [0.42, -0.95, 0.28], t: [0.26, 0, 0.14] }),
+  opening: () => ({ p: [1.0, -0.7, 0.4], t: [0.3, 0, 0.16] }),
+  birthcam: () => ({ p: [0.72, -1.15, 0.36], t: [0.4, 0, 0.14] }),
+  growcam: () => { const g = J.grow.cam; return { p: [g[0] + 0.1, g[1] - 1.05, g[2] + 0.42], t: [g[0], g[1], g[2]] }; },          // fixed camera on the place where the newborn grows: the three moments of the growth can be compared
+  swimcam: () => { const b = nbPos(); return { p: [0.45 + 0.55 * b.x, -1.9, 0.62], t: [0.25 + 0.55 * b.x, 0.02, 0.1] }; },
+  newborn: () => { const b = nbPos(), d = 0.42 + 2.2 * (BB.rmax || 0.05); return { p: [b.x - 0.2 * d, b.y - d, b.z + 0.35 * d], t: [b.x, b.y, b.z] }; },
+  tailcam: () => ({ p: [-0.62, -0.78, 0.46], t: [-0.2, 0, 0.13] }),
+  sidecam: () => ({ p: [-0.03, -1.55, 0.17], t: [-0.03, 0, 0.16] }),
+  dockcam: () => ({ p: [-0.03, -1.4, 0.28], t: [-0.03, 0, 0.15] }),
+  plancam: () => ({ p: [-0.03, -0.03, 2.0], t: [-0.03, 0, 0.1] }),
+  mouthcam: () => ({ p: [0.8, -0.55, 0.33], t: [0.27, 0, 0.16] }),
+  fullcam: () => { const b = nbPos(); return { p: [b.x * 0.5 + 0.3, -2.2, 0.75], t: [b.x * 0.5 + 0.15, 0, 0.12] }; },
+  magazine: () => ({ p: [0.42, -0.05, 0.42], t: [-0.004, 0, 0.05] }),
+  kit: () => { const b = new THREE.Vector3().setFromMatrixPosition(BB.kitG.matrix); return { p: [b.x - 0.05, b.y - 0.34, b.z + 0.12], t: [b.x, b.y, b.z] }; },
+};
+function setCam(name, snap = false) { CAM = name; if (PARTS.dockRings) for (const r of PARTS.dockRings) r.visible = name === "section" || name === "tailcam"; camGoal = CAMS[name](); SECT.constant = name === "section" ? 0 : 100; document.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === name)); if (snap) CAMSNAP = true; }
+function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
+function autoCam(S) { const want = { dock: S.st.f < 0.45 ? "wide" : "overview", gel: "overview", kit: "rack", change: "rack", print: "print", cure: "rack", drain: "push", push: "push", fill: "birthcam", lower: "birthcam", float: "birthcam", swim: "swimcam", grow: "growcam" }[S.k]; if (want !== CAM) setCam(want); }
+const CAMV = { p: new THREE.Vector3(), t: new THREE.Vector3(), gp: new THREE.Vector3(), gt: new THREE.Vector3(), d: new THREE.Vector3() };
+function damp(cur, goal, vel, tau, dt) {      // critically damped: the camera eases off and arrives without a stop
+  for (const a of ["x", "y", "z"]) { const om = 2 / (a === "z" ? tau * 1.35 : tau), x = om * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = cur[a] - goal[a], tmp = (vel[a] + om * ch) * dt; vel[a] = (vel[a] - om * tmp) * ex; cur[a] = goal[a] + (ch + tmp) * ex; }
+}
+
+function stepCam(dt, S) {
+  if (!camGoal) return; const c = R3.camera, tg = R3.controls.target, V = CAMV; if (!(AUTO || CAMMOVE || CAMSNAP)) return;
+  camGoal = CAMS[CAM](); const k = R3.host.clientWidth < 520 ? 1.5 : 1; V.gt.set(...camGoal.t); V.gp.set(camGoal.t[0] + (camGoal.p[0] - camGoal.t[0]) * k, camGoal.t[1] + (camGoal.p[1] - camGoal.t[1]) * k, camGoal.t[2] + (camGoal.p[2] - camGoal.t[2]) * k);
+  if (AUTO && CAM !== "wide") { const u = S.st.f - 0.5; V.d.subVectors(V.gt, V.gp); const len = V.d.length(); V.gp.addScaledVector(V.d, 0.08 * u); V.gp.x += 0.04 * len * u; V.gp.z += 0.03 * len * u; }
+  if (CAMSNAP) { c.position.copy(V.gp); tg.copy(V.gt); V.p.set(0, 0, 0); V.t.set(0, 0, 0); CAMSNAP = false; CINE.focus = c.position.distanceTo(tg); return; }
+  damp(c.position, V.gp, V.p, 1.4, dt); damp(tg, V.gt, V.t, 1.1, dt);
+  if (CAMMOVE && !AUTO && c.position.distanceTo(V.gp) < 0.003 && V.p.length() < 0.003) CAMMOVE = false;
+}
+/* ---------------------------------------------------------------- inner lights (off by default): three in the parent body, one in the newborn, slow breathing */
+function stepInner(S, now, dt) {
+  INNER.mix += ((INNER.on ? 1 : 0) - INNER.mix) * (1 - Math.exp(-dt * 1.6)); const boost = S.k === "push" ? 1 + 1.5 * S.st.f : S.k === "fill" ? 2.6 : S.k === "float" ? 2.2 - 0.8 * S.st.f : S.k === "swim" ? 1.4 : 1, lamm = S.lam.reduce((a, b) => a + b, 0) / S.lam.length;
+  INNER.lights.forEach((o, i) => { const br = 0.5 - 0.5 * Math.cos(2 * Math.PI * now / o.period + o.ph); let I = o.base * (0.45 + 0.55 * br) * INNER.mix;
+    if (i === 3) { I *= S.nv > 0.5 && S.k !== "print" ? (0.35 + 0.65 * lamm) * boost : 0; o.l.position.x = (BB.L || 0.15) / 2; o.gl.scale.setScalar(0.1 + 0.2 * lamm); } else I *= 0.6 + 0.4 * boost;
+    o.l.intensity = I; o.gl.material.opacity = Math.min(1, I * 3.2); o.gl.visible = I > 1e-4; o.l.getWorldPosition(wv); CU.uIL.value[i].set(wv.x, wv.y, wv.z, I); });
+}
+const wv = new THREE.Vector3();
+function setInner(v, save = true) { INNER.on = !!v; document.querySelectorAll("[data-inner]").forEach((b) => { const on = (b.dataset.inner === "on") === INNER.on; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  if (save) { try { localStorage.setItem("bnm.sim.innerLight", INNER.on ? "on" : "off"); } catch (e) { /* storage may be blocked */ } } }
+
+function setShadows() {
+  for (const g of [R3.tail, R3.chamber]) g.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) { o.receiveShadow = true; o.castShadow = !o.material.transparent || o.material.opacity > 0.7; } });
+  BB.mesh.castShadow = true; BB.mesh.receiveShadow = true; BB.back.receiveShadow = true; BB.kitG.traverse((o) => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = false; } });
+  for (const k of ["tail", "chamber"]) PARTS[k].castShadow = false;
+}
+/* ---------------------------------------------------------------- readouts, panels */
+const rr = (l, v, u, hot) => `<div class="rr${hot ? " hot" : ""}"><span>${l}</span><span>${v}${u ? `<em>${u}</em>` : ""}</span></div>`;
+const bar = (f, warn) => `<div class="bar${warn ? " w" : ""}"><i style="width:${(clamp(f, 0, 1) * 100).toFixed(0)}%"></i></div>`;
+const TOOLN = ["none (bare quick release)", "holder: electromagnet and ball needle", "print needle"], KITN = ["in the kit magazine in the tail", "held by the magnet", "on the seat in the gel", "in the newborn"];
+function renderReadouts(S) {
+  const R = J.read, D = 180 / Math.PI, mm = (x) => f0(x * 1000); let h = "";
+  h += `<div class="rg"><h4>Body signs, from the machine</h4>${rr("Motors and board, now", f1(SIG.Pw[S.i]), "W", SIG.mv[S.i] > 0)}${rr("Air in the tail", f1(S.Ta), "°C")}${rr("Motor in its clear housing, estimate", f0(SIG.Tm[S.i]), "°C", SIG.Tm[S.i] > 48)}${rr("Mist on the cooled wall", f0(S.fog * 100), "%")}${bar(S.fog)}${rr("Air under the skin", f0(SKIN.pNow || 0), "Pa", SKIN.fillT > 0)}${rr("Skin, volume", f2(SKIN.vol * 1000), "L")}${rr("Gel, tide against the start", (S.gel - J.fr.gel[0] >= 0 ? "+" : "") + f1((S.gel - J.fr.gel[0]) * 1000), "mm")}</div>`;
+  h += `<div class="rg"><h4>Arm, fixed base</h4>${rr("Base, J1, J2", `${f1(S.q0 * D)}, ${f1(S.q1 * D)}, ${f1(S.q2 * D)}`, "deg")}${rr("Tool tip x, y, z", `${mm(ARM.tip[0])}, ${mm(ARM.tip[1])}, ${mm(ARM.tip[2])}`, "mm")}${rr("Tool", TOOLN[S.tool])}`;
+  if (S.vac) h += rr("Magnet lifts", f2(R.suction_N), "N", true) + rr("Kit weight, margin", `${f2(R.kit_N)} N, ${f1(R.suction_N / R.kit_N)} x`) ;
+  if (["drain", "push", "fill"].includes(S.k)) h += rr("Force on the valve", f2(S.F), "N", true) + bar(S.F / R.payload_N, S.F > R.payload_N) + rr("Limit (payload 500 g)", f2(R.payload_N), "N");
+  h += `</div><div class="rg"><h4>Gel chamber</h4>${rr("Gel level", mm(S.gel), "mm")}${rr("Gel volume", f2(R.gel_L * gelFrac(S.gel)), "L of " + f2(R.gel_L))}${rr("Lip above the gel, the water", `${mm(R.lip_z - S.gel)}, ${mm(R.lip_z - R.wlz)}`, "mm")}${rr("Kit", KITN[S.nv > 0.5 && S.k !== "print" ? 3 : S.kit])}</div>`;
+  if (S.k === "print") h += `<div class="rg"><h4>Print</h4>${rr("Progress", f0(S.pr * 100), "%", true)}${bar(S.pr)}${rr("Layer height z", f1(S.pz * 1000), "mm")}${rr("Bead, silicone", `${f0(R.bead_m)} m, ${f2(R.sil_L)} L`)}</div>`;
+  if (S.nv > 0.5 && S.k !== "print") { const full = S.fill > 0, p = S.k === "drain" ? 450 : (S.k === "grow" || (S.k === "swim" && S.gf > 0)) ? lerp(R.p_exit, R.p_grown, clamp((S.gf - J.grow.F_exit_g) / (1 - J.grow.F_exit_g), 0, 1)) : ["lower", "float", "swim"].includes(S.k) ? R.p_exit : full ? lerp(R.p_unfold, R.p_exit, S.fill) : (S.air ? R.p_unfold : 0);
+    h += `<div class="rg"><h4>Newborn</h4>${rr("Length, diameter", `${mm(BB.L)}, ${mm(2 * BB.rmax)}`, "mm", true)}${rr("Of the gel chamber (length, width)", `${f0(BB.L / R.ch_L * 100)} %, ${f0(2 * BB.rmax / R.ch_W * 100)} %`)}${rr("Pressure", f0(p), "Pa")}${rr("Pitch, droop", `${f1(S.th * D)}, ${f1(S.bend * D)}`, "deg")}`;
+    if (["float", "swim", "grow"].includes(S.k)) h += rr("Speed", f0(Math.abs(S.v) * 1000), "mm/s") + rr("Jet", f0(S.jets * 100), "% duty");
+    if (S.gf > 0) h += rr("Gas, of the grown volume", f0(S.gf * 100), "%", S.k === "grow" || S.k === "swim") + bar(S.gf);
+    h += `</div>`; }
+  h += `<div class="rg"><h4>Penetration test, this frame</h4>${rr("Deepest overlap of any pair", f2(S.pen * 1000), "mm", S.pen > 0.001)}${rr("Worst over the whole timeline", f2(R.pen_max * 1000), "mm")}</div>`;
+  $("#ro").innerHTML = h; $("#tlClock").textContent = hms(S.clock) + " of " + hms(TL.realTotal);
+}
+function gelFrac(z) { return clamp(z / J.read.gel_z, 0, 1) ** 1.25; }
+function renderOverlay(S) {
+  $("#ovStage").textContent = S.st.s.n + ". " + S.st.s.name; $("#ovStep").textContent = J.notes[S.note] || S.st.s.text; $("#ovClock").innerHTML = hms(S.clock) + " <span>process time</span>";
+}
+let TAB = "checks";
+function renderProps() {
+  const el = $("#props");
+  if (TAB === "checks") { const groups = [...new Set(J.checks.map((c) => c.group))];
+    el.innerHTML = groups.map((g) => `<div class="pnl"><h3>${esc(g)}</h3>${J.checks.filter((c) => c.group === g).map((c) => `<div class="chk ${c.ok ? "" : "no"}"><i>${c.ok ? "ok" : "no"}</i><span>${esc(c.name)}${c.value ? " (" + esc(c.value) + ")" : ""}</span></div>`).join("")}</div>`).join("") +
+      `<div class="pnl"><h3>Penetration, every pair, every frame</h3><dl class="kv">${J.pairs.map((p) => `<dt>${esc(p.name)}</dt><dd>${f2(p.mm)} mm</dd>`).join("")}</dl><p>${J.fr.pen.length} frames tested. Limit 1 mm.</p></div>`; }
+  else if (TAB === "birth") { el.innerHTML = `<div class="pnl"><h3>Force of the nozzle on the valve</h3><canvas id="chart" width="700" height="200"></canvas><div class="leg"><span><i style="background:#9cc8ec"></i>force, N</span><span><i style="background:#e3b36a"></i>limit, payload 500 g</span></div><p>${esc(J.read.birth_text)}</p></div>`; drawChart(); }
+  else if (TAB === "growth") { const G = J.grow, S = STATE, f1_ = (x) => f1(x), live = S && S.gf > 0;
+    el.innerHTML = `<div class="pnl"><h3>Growth outside, by an air pump</h3><p>The newborn leaves the parent body partly filled and grows while it swims. The newborn floats at the surface; a small diaphragm air pump in the kit takes in air above the waterline through a short snorkel at the top of the body and pumps the body up. The jet that moves the newborn comes from the separate small water pump.</p>
+      <dl class="kv"><dt>Live: air, of the grown volume</dt><dd>${live ? f0(S.gf * 100) + " %" : "not out yet"}</dd><dt>Live: length, diameter</dt><dd>${live ? f0(BB.L * 1000) + ", " + f0(2 * BB.rmax * 1000) + " mm" : "-"}</dd>
+      <dt>At the exit</dt><dd>${f0(G.L_exit * 1000)} x ${f0(G.D_exit * 1000)} mm, ${f1_(G.V_exit_L)} L</dd><dt>Grown</dt><dd>${f0(G.L_grown * 1000)} x ${f0(G.D_grown * 1000)} mm, ${f1_(G.V_grown_L)} L</dd><dt>Growth, length and diameter</dt><dd>${f0((G.L_grown / G.L_exit - 1) * 100)} %, ${f0((G.D_grown / G.D_exit - 1) * 100)} %</dd>
+      <dt>Air needed, exit to grown</dt><dd>${f2(G.V_gas_L)} L at ${f0(G.T - 273.15)} C and the body pressure (${f2(G.V_free_L)} L of free air)</dd><dt>Body pressure, exit to grown</dt><dd>${f0(G.p_exit)} to ${f0(G.p_grown)} Pa over the water</dd>
+      <dt>Air pump (assumed catalogue class, not a cited product)</dt><dd>small diaphragm pump, about ${f0(G.pump_size[0] * 1000)} x ${f0(G.pump_size[1] * 1000)} x ${f0(G.pump_size[2] * 1000)} mm, ${f0(G.pump_g)} g</dd><dt>Free flow (assumed)</dt><dd>${f1_(G.pump_L_min)} L per minute</dd><dt>Pressure capability (assumed)</dt><dd>about ${f0(G.pump_kPa)} kPa, well above the body pressure</dd>
+      <dt>Fill time</dt><dd>${f0(G.t_s / 60)} min</dd><dt>Electrical energy (pump power assumed ${f1_(G.pump_W)} W)</dt><dd>${f0(G.E_J)} J, ${f2(G.E_J / 3600)} Wh, ${f0(G.E_frac * 100)} % of the kit battery (${f2(G.batt_Wh)} Wh)</dd>
+      <dt>Skin stretch, exit to grown</dt><dd>${f2(G.st_exit)} to ${f2(G.st_grown)} of the printed size</dd></dl>
+      <p>The intake must stay above the waterline: a check valve at the snorkel closes when a wave covers it.</p>
+      <p>${esc(G.case_text)}</p></div>
+      <div class="pnl"><h3>Open questions</h3><ul class="lim"><li>Pressure relief: a vent or a weak point that opens before the skin is overstretched if the pump runs too long.</li><li>Keeping the snorkel up: the newborn must float with the top of the body above the water while it swims.</li></ul></div>
+      <div class="pnl"><h3>Precedent</h3><ul class="lim"><li><a href="https://selfassemblylab.mit.edu/liquid-printed-pneumatics" style="color:inherit">MIT Self-Assembly Lab, Liquid Printed Pneumatics</a>: with the BMW Design Department, &ldquo;the first example of a fully printed inflatable that can be customized to any size or shape&rdquo;, a silicone printed object.</li><li><a href="https://selfassemblylab.mit.edu/liquid-to-air" style="color:inherit">MIT Self-Assembly Lab, Liquid to Air</a>: a robot draws an object with a liquid material inside a tank of gel suspension; the printed object is removed from the tank, washed and inflated.</li></ul>
+      <p>Safety: room air at about ${f1_(G.p_grown / 1000)} kPa over the water, a few liters.</p></div>`; }
+  else if (TAB === "masses") { const M = J.masses; el.innerHTML = M.map((g) => `<div class="pnl"><h3>${esc(g.name)}</h3><dl class="kv">${g.rows.map((r) => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl>${g.note ? `<p>${esc(g.note)}</p>` : ""}</div>`).join(""); }
+  else { const K = J.kit; el.innerHTML = `<div class="pnl"><h3>${esc(K.name)}, ${f0(K.mass * 1000)} g</h3><dl class="kv">${K.parts.map((p) => `<dt>${p.url ? `<a href="${esc(p.url)}" style="color:inherit">${esc(p.name)}</a>` : esc(p.name)}</dt><dd>${f1(p.mass * 1000)} g</dd>`).join("")}</dl><p>Picked by the electromagnet on the steel disk, placed in the gel before printing, then printed around. The ball needle of the holder hangs clear in front of the kit while the magnet holds. The parts stay visible through the clear skin. One AITIAO micro submersible pump for the jet and one small air pump for growth, which takes the place of the earlier growth cell within the same pocket, so the kit envelope and mass are unchanged. The magazine in the tail holds three kits, one for each birth; after a birth a module leaving its saddle slides the next kit along two rails into the pick pocket. The air valve of the newborn is a black rubber ball inflation valve core, which closes when the needle leaves.</p></div><div class="pnl"><h3>Parts in the tail: the store sits in the rear print</h3><dl class="kv">${[...new Map(J.equip.map((e) => [e.grp, e])).values()].map((e) => `<dt>${esc(e.name)}${e.est ? " (estimate)" : ""}<br><span style="color:var(--dim);font-size:11px">${esc(e.src)}</span></dt><dd>${f0(1000 * J.equip.filter((q) => q.grp === e.grp).reduce((a, q) => a + q.kg, 0))} g</dd>`).join("")}</dl></div>`; }
+}
+function drawChart() {
+  const c = $("#chart"); if (!c) return; const g = c.getContext("2d"), W = c.width, H = c.height, F = J.fr.F, i0 = J.read.force_i0, i1 = J.read.force_i1, mx = Math.max(J.read.payload_N * 1.15, ...F.slice(i0, i1));
+  g.clearRect(0, 0, W, H); g.strokeStyle = "#e3b36a"; g.setLineDash([6, 5]); g.beginPath(); const yl = H - 10 - (H - 20) * J.read.payload_N / mx; g.moveTo(0, yl); g.lineTo(W, yl); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = "#9cc8ec"; g.lineWidth = 2; g.beginPath(); for (let i = i0; i < i1; i++) { const x = (i - i0) / (i1 - 1 - i0) * W, y = H - 10 - (H - 20) * F[i] / mx; i === i0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke();
+  if (STATE && STATE.i >= i0 && STATE.i < i1) { const x = (STATE.i - i0) / (i1 - 1 - i0) * W; g.strokeStyle = "#ecebe6"; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+}
+function renderCode(S) {
+  if (!GCL.length) return; const cur = S.k === "print" ? Math.min(GCL.length - 1, Math.floor(S.pr * (GCL.length - 1))) : S.pr >= 1 ? GCL.length - 1 : 0, a = Math.max(0, cur - 4);
+  $("#code").innerHTML = GCL.slice(a, a + 10).map((l, i) => `<div class="${a + i === cur ? "cur" : ""}"><span class="ln">${a + i + 1}</span><span class="${l[0] === ";" ? "cm" : l.startsWith("G0") ? "g0" : l.startsWith("G1") ? "g1" : "mc"}">${esc(l)}</span></div>`).join(""); $("#gcPos").textContent = `line ${cur + 1} / ${GCL.length}`;
+}
+function renderDoc() {
+  $("#verdict").innerHTML = "<tr><th>Point of the sketch</th><th>Holds</th><th>Numbers</th></tr>" + J.verdict.map((v) => `<tr><td>${esc(v.point)}</td><td>${esc(v.ok)}</td><td>${esc(v.why)}</td></tr>`).join("");
+  $("#deriv").innerHTML = J.deriv.map((d) => `<li><b>${esc(d.name)}: ${esc(d.value)}.</b> ${esc(d.why)}</li>`).join("");
+  $("#sources").innerHTML = Object.values(J.sources).map((s) => `<li><a href="${esc(s.u)}">${esc(s.t)}</a>${s.note ? " " + esc(s.note) : ""}</li>`).join("");
+  $("#tankp").textContent = J.read.tank_text; $("#limits").innerHTML = J.limits.map((l) => `<li>${esc(l)}</li>`).join("");
+  // side section from the same numbers
+  const P = J.hull.prof, sx = (x) => 8 + (x + 0.275) * 595, sy = (z) => 222 - z * 595, pth = (xs, zs) => xs.map((x, i) => (i ? "L" : "M") + sx(x).toFixed(1) + " " + sy(zs[i]).toFixed(1)).join(" ");
+  const m = J.mouth, G_ = J.read; let s = `<rect x="0" y="0" width="400" height="230" fill="#f3f2ef"/>`;
+  s += `<rect x="0" y="${sy(G_.wlz)}" width="400" height="${sy(-0.003) - sy(G_.wlz)}" fill="#cfe2ee"/>`;
+  const gi = P.x.map((x, i) => [x, P.zb[i]]).filter((p) => p[0] > G_.sill_x && p[1] < G_.gel_z); s += `<path d="M${sx(gi[0][0])} ${sy(G_.gel_z)} ${gi.map((p) => "L" + sx(p[0]).toFixed(1) + " " + sy(p[1]).toFixed(1)).join(" ")} L${sx(gi[gi.length - 1][0])} ${sy(G_.gel_z)} Z" fill="#ead9a0"/>`;
+  s += `<path d="${pth(P.x, P.zb)}" fill="none" stroke="#222" stroke-width="1.4"/><path d="${pth(P.x, P.zt)}" fill="none" stroke="#222" stroke-width="1.4"/>`;
+  s += `<line x1="${sx(G_.dock_x)}" y1="${sy(0)}" x2="${sx(G_.dock_x)}" y2="${sy(0.33)}" stroke="#3a9a3a" stroke-width="2"/>`;
+  s += `<line x1="${sx(m.lip[0])}" y1="${sy(m.lip[1])}" x2="${sx(m.top[0])}" y2="${sy(m.top[2])}" stroke="#d2452f" stroke-width="2" stroke-dasharray="4 3"/>`;
+  s += `<ellipse cx="${sx(G_.print_x + 0.075)}" cy="${sy(G_.axis_z)}" rx="${0.075 * 595}" ry="${0.045 * 595}" fill="#e9d6d2" stroke="#8a3a5a"/>`;
+  s += `<rect x="${sx(J.base[0] - 0.077)}" y="${sy(J.base[2] + 0.314)}" width="${0.174 * 595}" height="${0.314 * 595}" fill="none" stroke="#555" stroke-dasharray="3 3"/>`;
+  s += `<g font-family="Inter,sans-serif" font-size="8" fill="#333"><text x="${sx(-0.2)}" y="12">tail</text><text x="${sx(0.07)}" y="12">head, the gel chamber</text><text x="${sx(J.base[0] - 0.07)}" y="${sy(0.17)}">DexArm, folded</text><text x="${sx(0.3)}" y="${sy(G_.wlz) + 9}">water</text><text x="${sx(0.12)}" y="${sy(0.012)}">gel</text><text x="${sx(m.top[0]) + 4}" y="${sy(m.top[2]) - 3}" fill="#d2452f">opening</text></g>`;
+  $("#secSvg").innerHTML = s;
+}
+/* ---------------------------------------------------------------- load, loop, UI */
+async function loadAll() {
+  const [j, a, g] = await Promise.all([getJSON("../simple/simple.json"), getJSON("../simple/arm.json"), fetch("../simple/simple_print.gcode").then((r) => r.ok ? r.text() : "").catch(() => "")]);
+  if (!j || !a) { $("#ovStage").textContent = "The data files did not load"; throw new Error("data"); }
+  J = j; J.read.wlz = J.WL; UW.uWL.value = J.WL; Object.assign(ARMD, a); GCL = g.split("\n").filter((l) => l.length);
+  buildSigns(); buildWater(); buildBody(); buildArm(); buildBaby(); buildGallery(); setShadows(); buildLabels(); renderDoc();
+  log("simple.json: " + J.fr.q0.length + " frames, " + J.checks.length + " checks", "a"); const bad = J.checks.filter((c) => !c.ok); for (const c of bad) log("fails: " + c.name, "w");
+  log("penetration test: worst pair " + f2(J.read.pen_max * 1000) + " mm over " + J.fr.pen.length + " frames", J.read.pen_max > 0.001 ? "w" : "a");
+}
+let lastNow = 0, lastRO = 0, DRAG = false;
+function frame() {
+  requestAnimationFrame(frame);
+  const now = performance.now() / 1000, dt = Math.min(0.1, now - lastNow); lastNow = now;
+  if (FILM.on) filmTick(); else if (TL.playing && !DRAG) { TL.T += dt * TL.speed; if (TL.T >= TL.total) TL.T = 0; }
+  const S = evalState(TL.T);
+  if (S.st.i !== TL.lastStage) { TL.lastStage = S.st.i; log("stage " + S.st.s.n + ": " + S.st.s.name, "a"); }
+  applyState(S, now); if (FILM.on) filmCam(S, dt); else { if (AUTO) autoCam(S); stepCam(dt, S); }
+  R3.controls.update(); stepInner(S, now, dt); stepAudience(); cineRender(now, dt); updateLabels();
+  if (now - lastRO > 0.12) { lastRO = now; renderReadouts(S); renderOverlay(S); renderCode(S); updateTrack(S.st); if (TAB === "birth") drawChart(); if (TAB === "growth" && S.gf > 0) renderProps(); }
+}
+// round 16: Text and Audience toggles (?text=1 shows the text on load, round 18: off by default; ?audience=0)
+let SHOWTXT = false, SHOWAUD = true; const _qs = new URLSearchParams(location.search);
+function setText(v) { SHOWTXT = v; $("#vp").classList.toggle("notext", !v); const b = $("#txtTgl"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); }
+function setAudience(v) { SHOWAUD = v; const b = $("#audTgl"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); }
+function stepAudience() { if (!GAL.front) return; const c = R3.camera.position, wide = c.distanceTo(R3.controls.target) > 2.6; for (const f of GAL.figures) f.visible = SHOWAUD && wide; const on = SHOWAUD && wide && c.y < TANK.y0 - 2.7; for (const f of GAL.front) f.visible = on; }          // the audience shows only in the wide views
+function wireUI() {
+  $("#txtTgl").addEventListener("click", () => setText(!SHOWTXT)); $("#audTgl").addEventListener("click", () => setAudience(!SHOWAUD)); const setArmLook = (v) => { SKIN.on = v; const b = $("#skinTgl"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); b.textContent = v ? "Arm: organic" : "Arm: acrylic"; }; $("#skinTgl").addEventListener("click", () => setArmLook(!SKIN.on)); setArmLook(_qs.get("arm") !== "acrylic");
+  setText(_qs.get("text") === "1"); setAudience(_qs.get("audience") !== "0");          // round 18: text off by default, ?text=1 shows it on load
+  document.querySelectorAll("[data-cam]").forEach((b) => b.addEventListener("click", () => { setAuto(false); setCam(b.dataset.cam); CAMMOVE = true; }));
+  document.querySelectorAll("[data-inner]").forEach((b) => b.addEventListener("click", () => setInner(b.dataset.inner === "on")));
+  let inner0 = false; try { inner0 = localStorage.getItem("bnm.sim.innerLight") === "on"; } catch (e) { /* storage may be blocked */ }
+  setInner(inner0, false); INNER.mix = inner0 ? 1 : 0;
+  $("#autoCam").addEventListener("click", () => setAuto(!AUTO));
+  $("#play").addEventListener("click", () => { TL.playing = !TL.playing; $("#play").textContent = TL.playing ? "Pause" : "Play"; $("#play").setAttribute("aria-pressed", String(TL.playing)); });
+  document.querySelectorAll("[data-speed]").forEach((b) => b.addEventListener("click", () => { TL.speed = +b.dataset.speed; document.querySelectorAll("[data-speed]").forEach((x) => x.classList.toggle("on", x === b)); }));
+  const tr = $("#track");
+  tr.addEventListener("pointerdown", (e) => { DRAG = true; tr.setPointerCapture(e.pointerId); scrubTo(e.clientX); });
+  tr.addEventListener("pointermove", (e) => { if (DRAG) scrubTo(e.clientX); });
+  tr.addEventListener("pointerup", () => { DRAG = false; });
+  tr.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") TL.T = Math.min(TL.total - 0.01, TL.T + 1); else if (e.key === "ArrowLeft") TL.T = Math.max(0, TL.T - 1); else return; e.preventDefault(); });
+  document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { TAB = b.dataset.tab; document.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b))); renderProps(); }));
+}
+
+/* ---------------------------------------------------------------- round 20: film mode (?film=1, ?speed=N, ?rec=1, ?audience=0): only the picture, 1920 x 1080, one pass through the cycle on a film camera path, optional recording in the browser */
+const FILM = { on: _qs0("film") === "1", rec: false, speed: 3, w: -1, t0: 0, dur: 1, pull0: 0, shot: -1, P0: null, T0: null, rv: { p: null, t: null }, mr: null, chunks: [] };
+FILM.rec = FILM.on && _qs0("rec") === "1";
+function _qs0(k) { try { return new URLSearchParams(location.search).get(k); } catch (e) { return null; } }
+const FILM_WAIT = 1.5, FILM_PULL = 3.0, FILM_HOLD = 3.5, FILM_TAIL = 1.0;          // seconds of screen time: first frame, pull back to the wide view, wide hold, recording after the hold
+const FST = { state: "idle", progress: 0, blobUrl: null, fileName: null, mime: null, bytes: 0 };
+function filmSetup() {
+  document.body.classList.add("film"); setText(false); TL.playing = false; TL.T = 0;
+  const g = TL.stages.find((s) => s.k === "grow"); FILM.pull0 = FILM_WAIT + (g ? g.d0 : TL.total) / FILM.speed;
+  FILM.dur = Math.max(FILM_WAIT + TL.total / FILM.speed, FILM.pull0 + FILM_PULL + FILM_HOLD);
+}
+function filmStart() {
+  if (!FILM.on) return; FILM.w = 0; FILM.t0 = performance.now() / 1000; FILM.shot = -1; TL.T = 0; FST.progress = 0;
+  if (FST.blobUrl) { try { URL.revokeObjectURL(FST.blobUrl); } catch (e) { /* ignore */ } FST.blobUrl = null; FST.bytes = 0; }
+  if (FILM.mr && FILM.mr.state !== "inactive") { FILM.mr.onstop = null; FILM.mr.stop(); }
+  FST.state = "playing";
+  if (FILM.rec && window.MediaRecorder && R3.renderer.domElement.captureStream) {
+    const types = ["video/mp4;codecs=avc1.640028", "video/webm;codecs=vp9", "video/webm"], mime = types.find((t) => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } }) || "";
+    const stream = R3.renderer.domElement.captureStream(30); FILM.chunks = [];
+    const mr = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 16000000 } : { videoBitsPerSecond: 16000000 });
+    mr.ondataavailable = (e) => { if (e.data && e.data.size) FILM.chunks.push(e.data); };
+    mr.onstop = () => { const type = (mr.mimeType || mime || "video/webm").split(";")[0], blob = new Blob(FILM.chunks, { type }); FST.mime = mr.mimeType || mime || type; FST.bytes = blob.size; FST.fileName = "born_not_made_simple_1080p." + (type === "video/mp4" ? "mp4" : "webm"); FST.blobUrl = URL.createObjectURL(blob); FST.state = "done";
+      const a = document.createElement("a"); a.href = FST.blobUrl; a.download = FST.fileName; a.style.display = "none"; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000); };
+    mr.start(1000); FILM.mr = mr; FST.mime = mr.mimeType || mime; FST.state = "recording";
+  }
+}
+function filmTick() {
+  if (FILM.w < 0) { TL.T = 0; return; }
+  FILM.w = FILM.freeze != null ? FILM.freeze : performance.now() / 1000 - FILM.t0; TL.T = clamp((FILM.w - FILM_WAIT) * FILM.speed, 0, TL.total - 1e-4); FST.progress = clamp(FILM.w / FILM.dur, 0, 1);
+  if (FILM.w >= FILM.dur && FST.state === "playing") FST.state = "done";
+  if (FILM.w >= FILM.dur + FILM_TAIL && FILM.mr && FILM.mr.state === "recording") FILM.mr.stop();
+}
+const ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+const lerp3 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
+function filmShot(S) {          // the shot (index, camera p, target t) for the film time; cuts only where the index changes, at stage boundaries
+  const T = FILM.w < FILM_WAIT ? 0 : (FILM.w - FILM_WAIT) * FILM.speed, st = (k) => TL.stages.find((s) => s.k === k), cx = (TANK.x0 + TANK.x1) / 2;
+  const span = (k0, k1) => { const a = st(k0), b = st(k1); return clamp((T - a.d0) / (b.d0 + b.disp - a.d0), 0, 1); };
+  const k = S.k, W = { p: [cx + 0.02, -4.5, 1.2], t: [cx, 0, 0.1] };
+  if (FILM.w >= FILM.pull0) {          // grown: a slow pull back from the tracking shot to the wide view with the audience, then a hold with a slight drift
+    const u = ease((FILM.w - FILM.pull0) / FILM_PULL), h = clamp((FILM.w - FILM.pull0 - FILM_PULL) / FILM_HOLD, 0, 1), P = FILM.P0 || W.p, Tg = FILM.T0 || W.t;
+    return { i: 7, p: lerp3(P, [W.p[0] - 0.08 * h, W.p[1] - 0.06 * h, W.p[2] + 0.02 * h], u), t: lerp3(Tg, W.t, u), keep: true };
+  }
+  if (k === "dock" || k === "gel") { const u = ease(span("dock", "gel")); return { i: 0, p: lerp3(W.p, [cx - 0.12, -3.25, 0.82], u), t: lerp3(W.t, [cx - 0.1, 0, 0.14], u) }; }          // the wide lamp and audience view, slow push in
+  if (k === "kit" || k === "change") { const u = ease(span("kit", "change")); return { i: 1, p: lerp3([-0.38, -0.7, 0.5], [-0.02, -0.74, 0.44], u), t: lerp3([-0.12, 0, 0.1], [-0.05, 0, 0.1], u) }; }          // the tail: kit and tool change, slow drift along
+  if (k === "print") { const u = ease(span("print", "print")), az = lerp(-2.15, -1.15, u), r = 0.52, c = [0.17, 0, 0.08]; return { i: 2, p: [c[0] + r * Math.cos(az), c[1] + r * Math.sin(az), lerp(0.12, 0.19, u)], t: c }; }          // low three quarter through the clear head, slow orbit round the needle
+  if (k === "cure" || k === "drain") { const u = ease(span("cure", "drain")); return { i: 3, p: lerp3([0.95, -1.2, 0.5], [0.62, -1.3, 0.36], u), t: lerp3([0.06, 0, 0.12], [0.12, 0, 0.12], u) }; }          // the whole body, slow drift
+  if (k === "push" || k === "fill") { const u = ease(span("push", "fill")); return { i: 4, p: lerp3([0.8, -0.8, 0.32], [0.66, -0.66, 0.24], u), t: lerp3([0.28, 0, 0.15], [0.33, 0, 0.14], u) }; }          // close at the mouth
+  if (k === "lower" || k === "float") { const u = ease(span("lower", "float")); return { i: 5, p: lerp3([1.02, -0.64, 0.16], [0.92, -0.72, 0.14], u), t: lerp3([0.42, 0, 0.12], [0.5, 0, 0.11], u) }; }          // front quarter, low near the waterline, for the release over the lip
+  const b = nbPos(), d = 0.45 + 1.3 * (BB.L || 0.37);          // swim: side tracking shot with the newborn, a little further out as the body grows
+  return { i: 6, p: [b.x - 0.1 * d, -d, Math.max(0.1, b.z) + 0.22 * d], t: [b.x + 0.02, 0, Math.max(0.06, b.z)], track: true };
+}
+
+function filmCam(S, dt) {
+  const c = R3.camera, tg = R3.controls.target;
+  if (_qs0("cam") !== "move") { const cx = (TANK.x0 + TANK.x1) / 2; c.position.set(cx + 0.02 - 0.08, -4.5 - 0.06, 1.2 + 0.02); tg.set(cx, 0, 0.1); if (FILM.shot !== 99) { FILM.shot = 99; CINE.focus = c.position.distanceTo(tg); } return; }          // the artist's choice: one fixed camera for the whole film, the wide front view of the end of the moving path (?cam=move keeps the path)
+  const sh = filmShot(S);
+  if (sh.i !== FILM.shot) { const cut = !(sh.i === 7 && FILM.shot === 6); if (sh.i === 7) { FILM.P0 = c.position.toArray(); FILM.T0 = tg.toArray(); }
+    FILM.shot = sh.i; if (cut) { c.position.set(...sh.p); tg.set(...sh.t); FILM.rv.p = new THREE.Vector3(); FILM.rv.t = new THREE.Vector3(); CINE.focus = c.position.distanceTo(tg); return; } }
+  if (!FILM.rv.p) { FILM.rv.p = new THREE.Vector3(); FILM.rv.t = new THREE.Vector3(); }
+  if (sh.track) { damp(c.position, CAMV.gp.set(...sh.p), FILM.rv.p, 0.5, dt); damp(tg, CAMV.gt.set(...sh.t), FILM.rv.t, 0.5, dt); }          // smooths the bob of the newborn
+  else { c.position.set(...sh.p); tg.set(...sh.t); }
+}
+window.BNM = { go(k, f = 0.5) { const s = TL.stages.find((x) => x.k === k); if (s) { TL.T = s.d0 + s.disp * f; TL.playing = false; $("#play").textContent = "Play"; } }, stages: () => TL.stages.map((s) => s.k), state: () => STATE, setAuto, setCam, setInner, setText, setAudience, settle: () => { CAMSNAP = true; }, look(p, t) { setAuto(false); CAMS._look = () => ({ p, t }); setCam("_look", true); }, quality: () => CINE.q, film: FST, filmStart, filmSeek(w, hold = false) { if (FILM.w >= 0) { FILM.t0 = performance.now() / 1000 - w; FILM.freeze = hold ? w : null; FILM.shot = -1; } }, filmLength: () => FILM.dur };
+(async function main() {
+  try { if (FILM.on) { const sp = parseFloat(_qs0("speed")); FILM.speed = sp > 0 ? sp : 3; if (!_qs0("q")) { CINE.q = 2; CINE.lock = true; } }          // round 20: film mode keeps the full picture quality (no fallback)
+    initThree(); await loadAll(); wireUI(); buildStages(); renderTrack(); STATE = evalState(0); applyState(STATE, 0); setCam("wide", true); renderProps();
+    if (FILM.on) { filmSetup(); let n = 0; const warm = () => { if (++n < 45) requestAnimationFrame(warm); else filmStart(); }; requestAnimationFrame(warm); }          // the first frames compile the shaders
+    else { const sp = parseFloat(_qs0("speed")); if (sp > 0) { TL.speed = sp; document.querySelectorAll("[data-speed]").forEach((x) => x.classList.toggle("on", +x.dataset.speed === sp)); } }
+    requestAnimationFrame(frame); }
+  catch (e) { console.error(e); $("#ovStage").textContent = "The simulator did not start"; $("#ovStep").textContent = String(e.message || e); }
 })();
-</script></body></html>
+
+</script>
+</body></html>
