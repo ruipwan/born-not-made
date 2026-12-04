@@ -1,4 +1,4 @@
-/* Born, Not Made. Breath version, design F (revision F2).
+/* Born, Not Made. Breath version, design F (revision F3).
    One physics module, the single source of truth: every number on the page, in the 3D picture and in the diagrams comes from here.
    Runs in the browser (window.BreathModel) and in node (module.exports).
    Tags on inputs: (S) opened primary source, (A) assumed, (D) design choice, (M) model, not a source.
@@ -18,10 +18,11 @@
     /* mouth: the depth of the channel mouth under the water when the body is grown; the skin is cast for that depth */
     Z_M: 0.095,            // (D) puts the mouth in the middle of the workable groove range (7 to 20 mm)
     /* pod, microcontroller version (main) */
-    R_pod: 0.038, H_pod: 0.076, wall: 0.002, rho_shell: 1270,   // (D) cylinder 76 x 76 mm; (A) PETG 2 mm
+    R_pod: 0.038, H_pod: 0.080, wall: 0.002, rho_shell: 1270,   // (D) cylinder 76 mm across, 80 mm tall (room for barbs, bends and wiring); (A) PETG 2 mm
     r_bore: 0.005, t_chan: 0.0015, x_ch: 0.027,                  // (D) channel 10 mm bore, 27 mm off the axis
     a_neck: 0.035, h_boss: 0.008, t_boss: 0.003,                 // (D) neck boss ring 70 mm across, 8 mm tall
-    w_groove: 0.010, groove_min: 0.007,                          // (D) groove 10 mm wide; at least 7 mm deep to clear the 4 mm tip leg
+    w_groove: 0.010, groove_min: 0.007, groove_max: 0.025,       // (D) groove 10 mm wide; at least 7 mm deep to clear the 4 mm tip leg; at most 25 mm
+    fit_min: 0.003,        // (D) free height wanted in the pod stack for barbs, tube bends and wiring
     W_pod: 1.5,            // (D) weight of the pod in water, including the boss; sets the birth size
     rho_lead: 11340,
     parts: [               // (A) masses and boxes, microcontroller version
@@ -51,13 +52,16 @@
     t_grow: 30, t_cord: 20, t_rest: 70,                          // (D) the program every body runs
     t_start: 300,          // (D) after switching on, the controller waits this long before the first phase
     t_on: -60,             // (D) a person switches the pack on about a minute before setting the pack on the tip (time 0 is the start of the parent body's cord phase)
-    drift_d: 0.10, drift_tau: 150,   // (A) drawn drift after birth, not computed: about 100 mm over a few minutes, from the bubble plume at the tip
+    t_top: 6,              // (D) after the growth time, each grow phase shrinks to a short top up of this many seconds
+    grow_spare: 1,         // (D) full grow phases added to the count the timer needs for an unaided newborn
+    day_h: 8,              // (A) one exhibition day, hours
+    drift_d: 0,            // no drift is drawn: the surface flow from a bubbling tip is not measured
     E_micro: 12, P_micro: 0.15, E_pi: 22, P_pi: 3.5, eta_conv: 0.85,   // (A)
     /* folding and motion */
     pack_factor: 0.5,      // (A) folded skin volume over silicone volume
     n_folds: 12,            // (M) number of soft folds drawn around the gathered skin
     Cd_cap: 1.1, Cd_pod: 1.0, Ca: 0.5,                           // (A) drag and added mass coefficients
-    capture: [0, 0.5],     // (A) share of the tip's bubbles caught by the mouth after the up leg leaves
+    capture: [0, 0.5, 1],  // (A) share of the tip's bubbles caught by the mouth over the tip after the up leg leaves: none, the main case, all
     /* water depth: candidates and the rule that picks one */
     depths: [0.220, 0.260, 0.300, 0.340, 0.360, 0.380, 0.400, 0.420, 0.440, 0.460],
     clear_top: 0.050,      // (D) the air must stay this far under the surface at lift off, for the heavy pod
@@ -123,7 +127,7 @@
       const stack = t_lead + 0.019 + 0.028 + 0.012 + c.gaps;   // lead, cell, pump, valve layer (module and driver beside the valve), clearances
       // flat placement: the 65 mm cell and the 52 mm pump lie across the pod, beside the channel
       const cellFit = Math.sqrt(ri * ri - 0.0325 ** 2), pumpFit = Math.sqrt(ri * ri - 0.026 ** 2);
-      return { Vd, Vout, Vbore, Vgroove, Vboss, shell, m, lead, t_lead, parts: parts_m, inner, stack, fits: stack <= inner, cellFit, pumpFit, chanWall: c.x_ch - c.r_bore - c.t_chan, Lg };
+      return { Vd, Vout, Vbore, Vgroove, Vboss, shell, m, lead, t_lead, parts: parts_m, inner, stack, free: inner - stack, fits: stack <= inner, cellFit, pumpFit, chanWall: c.x_ch - c.r_bore - c.t_chan, Lg };
     }
     function podPi(gd) {
       const p = c.pi, Ap = p.L * p.B - (4 - Math.PI) * p.rc ** 2, per = 2 * (p.L + p.B) - 8 * p.rc + 2 * Math.PI * p.rc;
@@ -176,9 +180,8 @@
     const gd = G.podTop + H - c.Z_M;                   // groove depth that puts the mouth at Z_M
     R.grown = { V: V_grown, R: G.s.R, D: 2 * G.s.R, lam: c.lam_g, neckDepth: G.zw - 0, lidDepth: G.podTop, podBot: G.podBot, mouth: c.Z_M,
       top: G.fb, inlet: G.inlet, height: G.s.h + c.h_boss + H + c.stem, centerAbove: G.s.zc - G.zw, p: G.s.p_el, iface: G.iface };
-    R.groove = { depth: gd, ok: gd >= c.groove_min && gd <= 0.020 };
+    R.groove = { depth: gd, ok: gd >= c.groove_min && gd <= c.groove_max, margin: Math.min(gd - c.groove_min, c.groove_max - gd) };
     R.pod = podMicro(gd); R.podPi = podPi(gd);
-    R.podPi.energy_h = c.E_pi * c.eta_conv / (c.P_pi + c.P_pump * (c.t_grow + c.t_cord) / (c.t_grow + c.t_cord + c.t_rest) + c.P_valve * c.t_grow / (c.t_grow + c.t_cord + c.t_rest));
 
     /* ---------- 4. the seal, heel, size lever, stability ---------- */
     const d_mc = G.s.zc + c.h_boss + H - gd;          // mouth below the sphere center
@@ -231,9 +234,9 @@
       return V;
     }
     R.stalkWater = stalkWater;
-    function birth(D, Wl, eta) {
-      Wl = Wl === undefined ? W_lift : Wl; eta = eta || 0;
-      const V0 = Wl / (rho * g), cf = cordFlow(D);
+    function birth(D, Wl, eta, qs) {
+      Wl = Wl === undefined ? W_lift : Wl; eta = eta || 0; qs = qs || 1;
+      const V0 = Wl / (rho * g), cf = Object.assign({}, cordFlow(D)); cf.Q *= qs;
       const st0 = standHeights(V0);
       const zLift = D - (st0.rimY + st0.s.h / 2);      // depth of the middle of the air at lift off
       const Qd = (z) => cf.Q * patm / (patm + rho * g * Math.max(z, 0));
@@ -264,9 +267,11 @@
         return { a: floor && F < 0 ? 0 : F / m, V, topY, Vsub };
       };
       const feed = (t, y) => t < T_c ? (y < c.h_tip_in ? 1 : eta) * cf.Q * patm : 0;
+      let feedLeg = 0;
       for (let i = 0; i < 40000; i++) {
         const k1 = acc(y, v, n), f1 = feed(t, y);
         const y2 = y + v * dt / 2, v2 = v + k1.a * dt / 2, n2 = n + f1 * dt / 2, k2 = acc(y2, v2, n2), f2 = feed(t + dt / 2, y2);
+        if (y < c.h_tip_in && t < T_c) feedLeg += f2 * dt;
         y += v2 * dt; v += k2.a * dt; n += f2 * dt; t += dt; if (y < 0) { y = 0; v = Math.max(v, 0); }
         if (yLeave === null && y >= c.h_tip_in) yLeave = t;
         if (i % 10 === 0) { out.t.push(t); out.y.push(y); out.V.push(k2.V); out.v.push(v); out.top.push(k2.topY); }
@@ -274,8 +279,9 @@
         if (tArr !== null && t > tArr + 6) break;
       }
       // floating small: equilibrium at the surface with the air the newborn carries (no feed after arrival in this bracket)
-      const Vs = n / patm, F0 = floatAt(Vs, Wl - W_nb);
-      return { D, V0, Wl, cf, Qd: Qd(zLift), zLift, t_ch, uSlug, jg, t_standStart, t_stood, t_lift, tLeave: yLeave, tArr, vArr, VArr, rise: out, st0,
+      const Vs = VArr || n / patm, F0 = floatAt(Vs, Wl - W_nb);
+      const nLift = V0 * (patm + rho * g * zLift), fedLeg = (feedLeg / patm);
+      return { D, eta, qs, fedLeg, boyle: nLift / patm, V0, Wl, cf, Qd: Qd(zLift), zLift, t_ch, uSlug, jg, t_standStart, t_stood, t_lift, tLeave: yLeave, tArr, vArr, VArr, rise: out, st0,
         topLift: st0.topY, underAtLift: D - st0.topY, standTop: st0.topY, hang: F0 ? F0.podTop : NaN, float: F0, podRise: F0 ? D - F0.podBot : NaN, packTop: H + c.h_boss + packH + c.stem };
     }
     R.birth = birth;
@@ -290,10 +296,15 @@
     const pick = R.depthTable.find((r) => r.ok);
     const D_w = pick ? pick.D : c.depths[c.depths.length - 1];
     R.D_w = D_w;
-    const B = birth(D_w), Bh = birth(D_w, W_nb + 0.5), Bl = birth(D_w, W_nb - 0.5), Bc = birth(D_w, W_nb, c.capture[1]);
-    R.B = B; R.Bh = Bh; R.Bl = Bl; R.Bc = Bc;
-    R.arrival = { V: B.VArr, fb: B.float ? B.float.fb : NaN, inlet: B.float ? B.float.inlet : NaN, fbC: Bc.float ? Bc.float.fb : NaN, inletC: Bc.float ? Bc.float.inlet : NaN,
-      dome: B.float ? 2 * Math.sqrt(Math.max(0, B.float.fb * (2 * r0 - B.float.fb))) : NaN, capW: 2 * B.float.s.rim, hangTop: B.hang, hangBot: B.float.podBot, rise_t: B.tArr - B.t_lift, v: B.vArr };
+    const capMain = c.capture[1];
+    const B = birth(D_w, W_nb, capMain), B0 = birth(D_w), B0w = birth(D_w, W_nb, 0, 0.8), Bh = birth(D_w, W_nb + 0.5, capMain), Bl = birth(D_w, W_nb - 0.5, capMain), Bc = birth(D_w, W_nb, c.capture[2]);
+    R.B = B; R.B0 = B0; R.B0w = B0w; R.Bh = Bh; R.Bl = Bl; R.Bc = Bc; R.capMain = capMain;
+    const dome = (F) => F ? 2 * Math.sqrt(Math.max(0, F.fb * (2 * r0 - F.fb))) : NaN;
+    R.arrival = { V: B.VArr, fb: B.float.fb, inlet: B.float.inlet, dome: dome(B.float),
+      V0c: B0.VArr, fb0: B0.float ? B0.float.fb : NaN, inlet0: B0.float ? B0.float.inlet : NaN, dome0: dome(B0.float),
+      fb0w: B0w.float ? B0w.float.fb : NaN, inlet0w: B0w.float ? B0w.float.inlet : NaN, fed0: B0.fedLeg, fed0w: B0w.fedLeg, boyle0: B0.boyle,
+      noFeed: floatAt(B0.boyle), fbC: Bc.float ? Bc.float.fb : NaN, inletC: Bc.float ? Bc.float.inlet : NaN,
+      capW: 2 * B.float.s.rim, hangTop: B.hang, hangBot: B.float.podBot, rise_t: B.tArr - B.t_lift, v: B.vArr };
     R.tank = { L: c.tank_L, B: c.tank_B, H: D_w + c.tank_free, D: D_w };
     // the newborn surfaces straight above the tip; the pack must sit this far from the parent body's axis
     R.keepOut = R.grown.R + B.float.s.rim + 0.03;
@@ -301,12 +312,13 @@
 
     /* ---------- 8. growth by the newborn's own pump ---------- */
     // back pressure: the skin port sits on the lid; slack: water over the port; taut: the air pressure
-    const growSteps = []; { let V = B.VArr, tp = 0; const dV = (V_grown - V) / 400;
+    const growSteps = []; { let V = B0.VArr, tp = 0; const dV = (V_grown - V) / 400;
       while (V < V_grown - 1e-9) { const F = floatAt(V); const back = Math.max(F ? F.p_air : 0, rho * g * (F ? F.podTop : 0)); const Q = Qline(back); growSteps.push({ V, tp, back, Q, F }); tp += Math.min(dV, V_grown - V) / Q; V += dV; }
       growSteps.push({ V: V_grown, tp, back: p_seal, Q: Qline(p_seal), F: G }); }
     const tPump = growSteps[growSteps.length - 1].tp;
     const cyc = c.t_grow + c.t_cord + c.t_rest;
-    R.growth = { steps: growSteps, tPump, phases: Math.ceil(tPump / c.t_grow), tWall: Math.ceil(tPump / c.t_grow) * cyc, Qgrown: Qline(p_seal + 0), ratio: V_grown / B.VArr };
+    const nFull = Math.ceil(tPump / c.t_grow) + c.grow_spare;
+    R.growth = { steps: growSteps, tPump, phases: Math.ceil(tPump / c.t_grow), nFull, tWall: Math.ceil(tPump / c.t_grow) * cyc, Qgrown: Qline(p_seal + 0), ratio: V_grown / B.VArr };
     // pump time to reach V (used by the picture)
     R.pumpTimeAt = (V) => { for (let i = 1; i < growSteps.length; i++) if (growSteps[i].V >= V) { const A = growSteps[i - 1], Bq = growSteps[i]; return A.tp + (V - A.V) / (Bq.V - A.V) * (Bq.tp - A.tp); } return tPump; };
     R.volAtPump = (tp) => { if (tp <= 0) return growSteps[0].V; for (let i = 1; i < growSteps.length; i++) if (growSteps[i].tp >= tp) { const A = growSteps[i - 1], Bq = growSteps[i]; return A.V + (tp - A.tp) / (Bq.tp - A.tp) * (Bq.V - A.V); } return V_grown; };
@@ -314,13 +326,18 @@
     /* ---------- 9. one cycle of a grown body: air in and air out ---------- */
     const cfG = cordFlow(D_w - 0);
     const Qg = Qline(p_seal);
-    R.cycle = { period: cyc, grow: { t: c.t_grow, in: Qg * c.t_grow, out: Qg * c.t_grow, Q: Qg }, cord: { t: c.t_cord, in: cfG.Q * c.t_cord, out: cfG.Q * c.t_cord, Q: cfG.Q, back: cfG.back }, rest: { t: c.t_rest } };
+    R.cycle = { period: cyc, grow: { t: c.t_top, in: Qg * c.t_top, out: Qg * c.t_top, Q: Qg }, full: { t: c.t_grow, in: Qg * c.t_grow, out: Qg * c.t_grow }, cord: { t: c.t_cord, in: cfG.Q * c.t_cord, out: cfG.Q * c.t_cord, Q: cfG.Q, back: cfG.back }, rest: { t: c.t_rest } };
     R.cord = cfG;
     R.flooded = { v: v_cord, t: v_cord / cfG.Q };
 
     /* ---------- 10. energy ---------- */
-    const Pavg = (Pc) => Pc + c.P_pump * (c.t_grow + c.t_cord) / cyc + c.P_valve * c.t_grow / cyc;
-    R.energy = { micro: { P: Pavg(c.P_micro), h: c.E_micro * c.eta_conv / Pavg(c.P_micro), ideal: c.E_micro / Pavg(c.P_micro) }, pi: { P: Pavg(c.P_pi), h: c.E_pi * c.eta_conv / Pavg(c.P_pi), ideal: c.E_pi / Pavg(c.P_pi) } };
+    const Pold = (Pc) => Pc + c.P_pump * (c.t_grow + c.t_cord) / cyc + c.P_valve * c.t_grow / cyc;
+    const Ptop = (Pc) => Pc + c.P_pump * (c.t_top + c.t_cord) / cyc + c.P_valve * c.t_top / cyc;
+    const extraWh = nFull * (c.t_grow - c.t_top) * (c.P_pump + c.P_valve) / 3600;   // the full grow phases at the start
+    const run = (E, Pc) => (E * c.eta_conv - extraWh) / Ptop(Pc);
+    R.energy = { micro: { P: Ptop(c.P_micro), h: run(c.E_micro, c.P_micro), old: c.E_micro * c.eta_conv / Pold(c.P_micro), Pold: Pold(c.P_micro) },
+      pi: { P: Ptop(c.P_pi), h: run(c.E_pi, c.P_pi), old: c.E_pi * c.eta_conv / Pold(c.P_pi) }, extraWh, growShare: (c.P_pump + c.P_valve) * c.t_grow / cyc / Pold(c.P_micro) };
+    R.podPi.energy_h = R.energy.pi.h;
 
     /* ---------- 11. what F gives up: motion ---------- */
     const A_nz = Math.PI * c.d_nozzle ** 2 / 4;
@@ -334,56 +351,73 @@
 
     /* ---------- 11b. real time: the program of each body, the newborn's air volume ---------- */
     // program order: grow, cord, rest. A program whose first grow phase starts at t0.
-    const phaseAt = (t, t0) => { if (t < t0) return { ph: "off", u: 0 }; const m = (t - t0) % cyc;
-      if (m < c.t_grow) return { ph: "grow", u: m / c.t_grow, k: Math.floor((t - t0) / cyc) }; if (m < c.t_grow + c.t_cord) return { ph: "cord", u: (m - c.t_grow) / c.t_cord, k: Math.floor((t - t0) / cyc) }; return { ph: "rest", u: (m - c.t_grow - c.t_cord) / c.t_rest, k: Math.floor((t - t0) / cyc) }; };
-    const pumpTime = (t, t0) => { if (t <= t0) return 0; const n = Math.floor((t - t0) / cyc), m = (t - t0) - n * cyc; return n * c.t_grow + Math.min(m, c.t_grow); };
+    // the grow slot of cycle k runs the pump for the full slot while k < nF, then only for the top up
+    const growLen = (k, nF) => k < nF ? c.t_grow : c.t_top;
+    const phaseAt = (t, t0, nF) => { if (nF === undefined) nF = nFull; if (t < t0) return { ph: "off", u: 0 }; const k = Math.floor((t - t0) / cyc), m = (t - t0) - k * cyc, gl = growLen(k, nF);
+      if (m < gl) return { ph: "grow", u: m / gl, k, top: k >= nF }; if (m < c.t_grow) return { ph: "rest", u: 0, k }; if (m < c.t_grow + c.t_cord) return { ph: "cord", u: (m - c.t_grow) / c.t_cord, k }; return { ph: "rest", u: (m - c.t_grow - c.t_cord) / c.t_rest, k }; };
+    const pumpTime = (t, t0, nF) => { if (nF === undefined) nF = nFull; if (t <= t0) return 0; let s = 0; const kmax = Math.floor((t - t0) / cyc); for (let k = 0; k <= kmax; k++) { const st = t0 + k * cyc; s += Math.max(0, Math.min(t - st, growLen(k, nF))); } return s; };
     const t0Parent = -c.t_grow;                         // the parent body's cord phase starts at time 0
     const t0New = c.t_on + c.t_start;                   // the newborn's first grow phase
-    // real time at which the newborn is grown
-    let tGrown = t0New; { const need = tPump; let n = Math.floor(need / c.t_grow); if (need - n * c.t_grow < 1e-9 && n > 0) n -= 1; tGrown = t0New + n * cyc + (need - n * c.t_grow); }
-    R.prog = { cyc, t0Parent, t0New, tGrown, phaseAt, pumpTime };
-    // the newborn's air volume at real time t after arrival (no feed after arrival in the main picture)
-    R.newbornV = (t) => t <= t0New ? B.VArr : R.volAtPump(pumpTime(t, t0New));
-    // the next grow phase of the newborn after the newborn is grown (spill), and the cord phase after that (next birth)
-    { const k = Math.ceil((tGrown - t0New) / cyc); R.prog.spillStart = t0New + k * cyc; R.prog.nextCord = R.prog.spillStart + c.t_grow; }
+    // the newborn's air after arrival: the newborn's own pump in grow phases, plus the share of the parent body's breath caught by the mouth
+    // while the newborn floats over the parent body's tip (no drift is assumed); air beyond the grown size spills
+    const tl = { t: [], V: [] }; let tGrown = null;
+    { let V = B.VArr, t = B.tArr; const dt = 0.25, tEnd = t0New + (nFull + 3) * cyc;
+      while (t < tEnd) { tl.t.push(t); tl.V.push(V);
+        const own = phaseAt(t, t0New).ph === "grow", par = phaseAt(t, t0Parent, 0).ph === "cord";
+        let dV = 0; if (own) { const F = floatAt(V); dV += Qline(Math.max(F ? F.p_air : 0, rho * g * (F ? F.podTop : 0))) * dt; } if (par) dV += capMain * cfG.Q * dt;
+        V = Math.min(V_grown, V + dV); if (tGrown === null && V >= V_grown - 1e-9) tGrown = t; t += dt; } }
+    R.prog = { cyc, t0Parent, t0New, tGrown, phaseAt, pumpTime, nFull };
+    R.newbornV = (t) => { if (t <= tl.t[0]) return tl.V[0]; const i = Math.min(tl.t.length - 1, Math.floor((t - tl.t[0]) / 0.25)); return tl.V[i]; };
+    // the first full grow phase after the newborn is grown (spill), and the cord phase after that (next birth)
+    { const k = Math.ceil((tGrown - t0New) / cyc); R.prog.spillStart = t0New + k * cyc; R.prog.spillFull = k < nFull; R.prog.nextCord = R.prog.spillStart + c.t_grow; R.prog.parentFeed = capMain * cfG.Q * c.t_cord; }
     // the rise, sampled: pod bottom above the floor and the air volume at real time t
     R.riseAt = (t) => { const r = B.rise; if (t <= B.t_lift) return { y: 0, V: B.V0 }; const n = r.t.length; if (t >= r.t[n - 1]) return { y: r.y[n - 1], V: r.V[n - 1] };
       let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.t[m] < t) lo = m; else hi = m; } const u = (t - r.t[lo]) / (r.t[hi] - r.t[lo]); return { y: r.y[lo] + u * (r.y[hi] - r.y[lo]), V: r.V[lo] + u * (r.V[hi] - r.V[lo]) }; };
     // air in the pack before lift off (at the depth of the air)
     R.fillAt = (t) => t <= B.t_ch ? 0 : Math.min(B.V0, (t - B.t_ch) * B.Qd);
     R.standAt = (t) => { if (t <= B.t_standStart) return 0; if (t >= B.t_stood) return 1; const u = (t - B.t_standStart) / (B.t_stood - B.t_standStart); return u * u * (3 - 2 * u); };
+    /* the drawn profile of the skin: a smooth inverted teardrop with the same height and the same edge of the air as the numbers
+       (the numbers use a cap of the cast skin over a straight gathered skin, which is wider at the top: conservative for the freeboard and for the depth) */
+    const ss = (x) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
+    R.profile = (V) => {
+      const s = shape(Math.max(V, 1e-9));
+      if (!s.slack) { const zc = s.zc, Rb = s.R; return { slack: false, Ytot: zc + Rb, yI: 0, s, r: (y) => Math.sqrt(Math.max(0, Rb * Rb - (y - zc) ** 2)) }; }
+      const Lv = s.Lv, h = s.h, rm = Math.max(a, Math.sqrt(3 * V / (2 * Math.PI * Math.max(h, 1e-4)))), q = ss((V - 0.75 * V_taut) / (0.25 * V_taut));
+      const tear = (y) => y <= Lv ? a + (rm - a) * ss(y / Math.max(Lv, 1e-6)) : rm * Math.sqrt(Math.max(0, 1 - ((y - Lv) / h) ** 2));
+      const sph = (y) => Math.sqrt(Math.max(0, r0 * r0 - (y - c0) ** 2));
+      return { slack: true, Ytot: Lv + h, yI: Lv, s, rm, r: (y) => q > 0 ? (1 - q) * tear(y) + q * sph(Math.min(y, c0 + r0)) : tear(y) };
+    };
     /* pod layout, pod frame: origin at the bottom center, y up, x toward the channel, z across; meters. Boxes: [x, y, z] center and [dx, dy, dz] size */
     { const w = c.wall, y1 = w + R.pod.t_lead, gap = c.gaps / 6;
       const yc = y1 + gap, yp = yc + 0.019 + gap, yv = yp + 0.028 + gap;
       R.layout = { R: c.R_pod, H, wall: w, gd, x_ch: c.x_ch, r_bore: c.r_bore, t_chan: c.t_chan, w_groove: c.w_groove,
         lead: { y0: w, y1 }, boxes: [
           { n: "lead plate", lead: true },
-          { n: "battery cell with boost", c: [-0.004, yc + 0.0095, 0], s: [0.019, 0.019, 0.065] },
-          { n: "boost board", c: [0.0125, y1 + 0.003, 0], s: [0.012, 0.004, 0.020] },
-          { n: "pump", c: [-0.004, yp + 0.014, 0], s: [0.027, 0.028, 0.052] },
-          { n: "3 way valve", c: [-0.012, yv + 0.006, -0.004], s: [0.012, 0.012, 0.030] },
-          { n: "controller", c: [0.006, yv + 0.002, -0.006], s: [0.018, 0.004, 0.025] },
-          { n: "driver", c: [0.006, yv + 0.0075, 0.012], s: [0.015, 0.005, 0.020] }],
+          { n: "electronics stack", stack: true, y0: yc, y1: yv + 0.012, layers: [yp, yv], x0: -0.030, x1: c.x_ch - c.r_bore - c.t_chan - 0.001 }],
         topFree: H - w - (yv + 0.012), ports: { skin: [-0.016, 0], inlet: [0, 0.010], barb: [-c.R_pod, 0.006], charge: [0, 0.050] } };
     }
     /* ---------- 12. checks, computed ---------- */
-    const chk = (ok, name, val) => ({ ok, name, val });
+    // three states: pass, marginal (inside the margin), fail
+    const chk = (st, name, val) => ({ st, ok: st === "pass", name, val });
+    const lvl = (x, need, marg) => x >= need + marg ? "pass" : x >= need ? "marginal" : "fail";
+    const dayRun = R.energy.micro.h;
     R.checks = [
-      chk(R.skin.margin >= 1.4, "Grown skin well below the limit point", `limit ${f0(p_lim)} Pa against the seal ${f0(p_seal)} Pa: margin ${f2(R.skin.margin)} (want at least 1.40)`),
-      chk(R.size[0].margin >= 1.2, "A skin 0.2 mm too thin still has margin", `0.8 mm skin: margin ${f2(R.size[0].margin)}, grown ${f2(R.size[0].V * 1000)} L (want margin at least 1.20)`),
-      chk(R.groove.ok, "The mouth sits at the chosen depth inside a real groove", `groove ${f1(gd * 1000)} mm deep (at least ${f0(c.groove_min * 1000)} mm for the 4 mm tip leg)`),
-      chk(R.pod.fits, "The pod holds the parts", `stack ${f1(R.pod.stack * 1000)} mm inside ${f1(R.pod.inner * 1000)} mm; the cell fits within ${f1(R.pod.cellFit * 1000)} mm of the center line, the channel wall starts at ${f1(R.pod.chanWall * 1000)} mm`),
-      chk(R.tip.ratio >= 3, "The tip stays on the floor when the cord is full of air", `tip ${f2(W_tip)} N in water against ${f3(R.tip.lift_air)} N of lift: ${f1(R.tip.ratio)} times`),
-      chk(Bh.t_lift < c.t_cord, "The heavy pack (0.5 N more) is born within one cord phase", `lift off after ${f1(Bh.t_lift)} s of a ${f0(c.t_cord)} s cord phase`),
-      chk(Bh.underAtLift >= c.clear_top, "The air stays under water until the pod leaves the floor (heavy pack)", `${f0(Bh.underAtLift * 1000)} mm under the surface at lift off (want ${f0(c.clear_top * 1000)} mm)`),
-      chk(B.float && B.float.podBot < D_w - 0.02, "The small newborn floats clear of the floor", `pod bottom ${f0(B.float.podBot * 1000)} mm deep in ${f0(D_w * 1000)} mm of water`),
-      chk(R.arrival.inlet >= 0.015, "The inlet is out of the water on arrival (no bubbles caught)", `inlet ${f0(R.arrival.inlet * 1000)} mm above water, skin top ${f0(R.arrival.fb * 1000)} mm`),
-      chk(R.growth.tWall < R.energy.micro.h * 3600, "Growth ends well inside one battery charge", `${f1(R.growth.tWall / 60)} min of program against ${f1(R.energy.micro.h)} h`),
-      chk(R.heel[1].frac < 0.2, "A 30 degree heel spills less than a fifth of the air", `spills ${f1(R.heel[1].frac * 100)} %, refilled at the next grow phase`),
-      chk(false, "The size is capped if the mouth is blocked", `no: with the mouth blocked the pump (${f0(c.P_stall / 1000)} kPa) can push the skin past ${f0(p_lim)} Pa and burst the skin; the groove and a body that never rests on the floor are the only guard`),
-      chk(false, "How the folded skin unfolds has been seen in a test", `not yet: the standing skin is computed from a cap of the cast skin and a straight gathered skin below the cap; only a test with a real 1 mm silicone skin decides`),
-      chk(false, "The newborn cannot come up under the parent body", `not guaranteed: the parent body drifts on a ${f0(c.L_cord * 1000)} mm cord; the pack must be set ${f0(R.keepOut * 1000)} mm from the parent body's axis, and the bodies may still meet; two round bodies slide apart`),
-      chk(false, "F propels the body", `no: after birth the body drifts; see What F gives up`),
+      chk(lvl(R.skin.margin, 1.4, 0.1), "Grown skin well below the limit point", `limit ${f0(p_lim)} Pa against the seal ${f0(p_seal)} Pa: margin ${f2(R.skin.margin)} (want at least 1.40)`),
+      chk(lvl(R.size[0].margin, 1.2, 0.03), "A skin 0.2 mm too thin still has margin", `0.8 mm skin: margin ${f2(R.size[0].margin)}, grown ${f2(R.size[0].V * 1000)} L (want at least 1.20)`),
+      chk(R.groove.margin >= 0.002 ? "pass" : R.groove.ok ? "marginal" : "fail", "The mouth sits at the chosen depth inside a real groove", `groove ${f1(gd * 1000)} mm deep (${f0(c.groove_min * 1000)} to ${f0(c.groove_max * 1000)} mm workable)`),
+      chk(lvl(R.pod.free, 0, c.fit_min), "The pod holds the parts with room for barbs and wiring", `stack ${f1(R.pod.stack * 1000)} mm inside ${f1(R.pod.inner * 1000)} mm: ${f1(R.pod.free * 1000)} mm free (want ${f0(c.fit_min * 1000)} mm); the cell fits within ${f1(R.pod.cellFit * 1000)} mm of the center line, the channel wall starts at ${f1(R.pod.chanWall * 1000)} mm`),
+      chk(lvl(R.tip.ratio, 3, 0.5), "The tip stays on the floor when the cord is full of air", `tip ${f2(W_tip)} N in water against ${f3(R.tip.lift_air)} N of lift: ${f1(R.tip.ratio)} times`),
+      chk(lvl(c.t_cord - Bh.t_lift, 0, 3), "The heavy pack (0.5 N more) is born within one cord phase", `lift off after ${f1(Bh.t_lift)} s of a ${f0(c.t_cord)} s cord phase`),
+      chk(lvl(Bh.underAtLift, c.clear_top, 0.02), "The air stays under water until the pod leaves the floor (heavy pack)", `${f0(Bh.underAtLift * 1000)} mm under the surface at lift off (want ${f0(c.clear_top * 1000)} mm)`),
+      chk(lvl(D_w - 0.02 - B0.float.podBot, 0, 0.02), "The small newborn floats clear of the floor", `pod bottom ${f0(B0.float.podBot * 1000)} mm deep in ${f0(D_w * 1000)} mm of water`),
+      chk(lvl(Math.min(R.arrival.inlet0, R.arrival.inlet0w || 0), 0.015, 0.005), "The inlet is out of the water on arrival, with no bubbles caught after the up leg leaves", `inlet ${f0(R.arrival.inlet0 * 1000)} mm above water; with the pump 20 % weaker ${f0((R.arrival.inlet0w || 0) * 1000)} mm. The margin rests on about ${f0(B0.fedLeg * 1e6)} mL fed while the up leg is still in the channel (the first ${f0(c.h_tip_in * 1000)} mm of rise; ${f0(B0w.fedLeg * 1e6)} mL with the weaker pump); with Boyle expansion alone the top would not clear the water`),
+      chk(lvl(dayRun, c.day_h, 2), "One charge lasts an exhibition day", `${f1(dayRun)} h with the top up program (${f1(R.energy.micro.old)} h if every grow phase stayed full) against a ${f0(c.day_h)} h day`),
+      chk(lvl(0.2 - R.heel[1].frac, 0, 0.03), "A 30 degree heel spills less than a fifth of the air", `spills ${f1(R.heel[1].frac * 100)} %, refilled by the next top up`),
+      chk("fail", "The size is capped if the mouth is blocked", `no: with the mouth blocked the pump (${f0(c.P_stall / 1000)} kPa) can push the skin past ${f0(p_lim)} Pa and burst the skin; the groove and a body that never rests on the floor are the only guard`),
+      chk("fail", "How the folded skin unfolds has been seen in a test", `not yet: the standing skin is drawn as a smooth teardrop; the numbers use a cap of the cast skin over a straight gathered skin, which is conservative; only a test with a real 1 mm silicone skin decides`),
+      chk("fail", "The newborn cannot come up under the parent body", `not guaranteed: the parent body drifts on a ${f0(c.L_cord * 1000)} mm cord; the pack must be set ${f0(R.keepOut * 1000)} mm from the parent body's axis, and the bodies may still meet; two round bodies slide apart`),
+      chk("fail", "Charging leaves the body in place", `no: a person lifts the body out to charge; the open mouth empties the skin at once and the cord tip is dragged off the floor spot; the body regrows in about ${f0(R.growth.tWall / 60)} min and the tip must be set back by hand`),
+      chk("fail", "This design propels the body", `no: after birth the body only drifts; see What this design gives up`),
     ];
 
     /* ---------- 13. numbers table ---------- */
@@ -391,7 +425,7 @@
     R.table = [
       ["Water depth (chosen from the birth sequence)", mm(D_w), "D"],
       ["Tank", `${mm(c.tank_L)} x ${mm(c.tank_B)}, ${mm(R.tank.H)} tall`, "D"],
-      ["Pod (microcontroller)", `cylinder ${mm(2 * c.R_pod)} across, ${mm(H)} tall, ${g0(R.pod.m)}`, "D"],
+      ["Pod (microcontroller)", `cylinder ${mm(2 * c.R_pod)} across, ${mm(H)} tall, ${g0(R.pod.m)}; ${f1(R.pod.free * 1000)} mm free in the stack`, "D"],
       ["Pod weight in water", f2(c.W_pod) + " N", "D"],
       ["Lead plate (ballast)", `${g0(R.pod.lead)}, ${f1(R.pod.t_lead * 1000)} mm thick, centered`, "D"],
       ["Pod (Pi 5 class, alternative)", `box ${mm(c.pi.L)} x ${mm(c.pi.B)} x ${mm(H)}, ${g0(R.podPi.m)}, lead ${g0(R.podPi.lead)}`, "D"],
@@ -407,14 +441,16 @@
       ["Pod leaves the floor", `${L(B.V0)} after ${f1(B.t_lift)} s (${L(Bl.V0)} to ${L(Bh.V0)} for a pod 0.5 N lighter or heavier)`, "M"],
       ["Air top at lift off", `${mm(B.topLift)} above the floor, ${mm(B.underAtLift)} under the surface`, "M"],
       ["Rise", `${f1(R.arrival.rise_t)} s, ${mm(B.podRise)} of pod travel, ${f0(B.vArr * 1000)} mm/s at arrival`, "M"],
-      ["On arrival", `${f2(B.VArr * 1000)} L of air; a dome ${mm(R.arrival.dome)} across, ${f1(R.arrival.fb * 1000)} mm above water; inlet ${mm(R.arrival.inlet)} above`, "M"],
-      ["Pod hangs under the air", `lid ${mm(B.hang)} deep, pod bottom ${mm(B.float.podBot)} deep`, "M"],
-      ["Growth by the newborn's own pump", `${f0(tPump)} s of pumping, ${R.growth.phases} grow phases, about ${f0(R.growth.tWall / 60)} min`, "M"],
-      ["Spill per grow phase at the limit", `${f2(Qg * c.t_grow * 1000)} L leaves the mouth as bubbles`, "M"],
+      ["On arrival, no bubbles caught after the up leg leaves", `${f2(B0.VArr * 1000)} L of air (${f0(B0.fedLeg * 1e6)} mL of that fed in the first ${f0(c.h_tip_in * 1000)} mm of rise); top ${f1(R.arrival.fb0 * 1000)} mm above water, inlet ${mm(R.arrival.inlet0)}; pump 20 % weaker: inlet ${mm(R.arrival.inlet0w)}`, "M"],
+      ["On arrival, half the tip's bubbles caught (the picture)", `${f2(B.VArr * 1000)} L; top ${f1(R.arrival.fb * 1000)} mm above water, inlet ${mm(R.arrival.inlet)}; lid ${mm(B.hang)} deep`, "M"],
+      ["Program", `grow ${f0(c.t_grow)} s, cord ${f0(c.t_cord)} s, rest ${f0(c.t_rest)} s; after ${nFull} full grow phases each grow phase is a ${f0(c.t_top)} s top up`, "D"],
+      ["Growth by the newborn's own pump alone", `${f0(tPump)} s of pumping, ${R.growth.phases} grow phases, about ${f0(R.growth.tWall / 60)} min`, "M"],
+      ["Grown in the picture (own pump plus caught breath)", `${f1((tGrown - B.tArr) / 60)} min after arrival`, "M"],
+      ["Spill at the limit", `${f2(Qg * c.t_grow * 1000)} L in a full grow phase, ${f2(Qg * c.t_top * 1000)} L in a top up`, "M"],
       ["Heel 10 / 30 degrees (pivot at the sphere center)", `spills ${f1(R.heel[0].frac * 100)} % / ${f1(R.heel[1].frac * 100)} %`, "M"],
       ["Cord", `${mm(c.L_cord)}, back pressure at the floor ${f0(cfG.back)} Pa, ${f2(cfG.Q * 60000)} L/min`, "M"],
       ["Tip", `${g0(c.m_tip)} brass, ${f2(W_tip)} N in water`, "M"],
-      ["Battery, microcontroller / Pi 5 class", `${f1(R.energy.micro.h)} h / ${f1(R.energy.pi.h)} h (85 % converter)`, "M"],
+      ["Battery, microcontroller / Pi 5 class", `${f1(R.energy.micro.h)} h / ${f1(R.energy.pi.h)} h with the top up program (${f1(R.energy.micro.old)} h / ${f1(R.energy.pi.old)} h if every grow phase stayed full; 85 % converter)`, "M"],
       ["Keep the pack this far from the parent body's axis", mm(R.keepOut), "M"],
     ];
     return R;

@@ -24,7 +24,11 @@ header.top a { font-size: 12px; color: var(--muted); text-decoration: none; } he
 .ov em { display: block; font: 11px var(--mono); font-style: normal; color: #b9c6d2; margin-top: 5px; }
 .lab { position: absolute; left: 0; top: 0; pointer-events: none; color: rgb(255 255 255 / 80%); font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 0 5px #000, 0 0 2px #000; padding: 0 0 11px; white-space: nowrap; transform: translate(-50%, -100%); display: none; }
 .lab::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 1px; height: 8px; background: rgb(255 255 255 / 45%); }
+.lab.side { transform: translate(0, -50%); padding: 0 0 0 13px; }
+.lab.side::after { left: 0; bottom: 50%; width: 10px; height: 1px; }
 .view.text .ov, .view.text .lab.vis { display: block; }
+.capn { display: none; margin: 0; padding: 6px 12px 8px; color: #c9c8c2; font-size: 12.5px; border-top: 1px solid #18181a; }
+@media (max-width: 620px) { .ov span { display: none; } .view.text + .capn { display: block; } }
 .meter { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 12px 6px; border-top: 1px solid #18181a; font: 11px var(--mono); color: var(--muted); }
 .meter .bar0 { position: relative; height: 10px; border: 1px solid #2c2c2f; }
 .meter .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #d8d7d2; width: 0; }
@@ -64,6 +68,7 @@ ul.checks li { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 1
 ul.checks li b { font: 500 11px var(--mono); letter-spacing: .08em; }
 ul.checks li.fail b { color: #fff; text-decoration: underline; }
 ul.checks li.pass b { color: var(--muted); }
+ul.checks li.marginal b { color: #e8e2c8; }
 ul.checks li span i { display: block; font-style: normal; color: var(--muted); font-size: 12px; }
 ul.plain, ol.plain { margin: 8px 0 0; padding-left: 20px; color: #c9c8c2; max-width: 80ch; } ul.plain li, ol.plain li { margin: 0 0 6px; }
 .note { color: var(--muted); font-size: 12px; }
@@ -77,7 +82,7 @@ html.bnm-embed header.top { display: none; }
 </style></head>
 <body>
 <header class="top"><h1>Breath version</h1><p id="hdr">No arm. The parent body breathes down a cord into a folded newborn on the tank floor; the newborn leaves the floor when the body can float.</p><span class="links"><a href="../">Simulator</a><a href="../../">Home</a></span></header>
-<div class="view" id="view"><canvas id="c"></canvas><div class="ov" id="ov"><i id="ovn"></i><b id="ovt"></b><span id="ovd"></span><em id="ovc"></em></div><div id="labs"></div></div>
+<div class="view" id="view"><canvas id="c"></canvas><div class="ov" id="ov"><i id="ovn"></i><b id="ovt"></b><span id="ovd"></span><em id="ovc"></em></div><div id="labs"></div></div><p class="capn" id="capn"></p>
 <div class="meter" id="meter"><span id="mlab">Lift</span><div class="bar0"><div class="band" id="mband"></div><div class="fill" id="mfill"></div><div class="mark" id="mmark"></div></div><span class="st" id="mst">loading</span></div>
 <div class="bar">
   <button id="play" class="on">Pause</button>
@@ -98,10 +103,14 @@ html.bnm-embed header.top { display: none; }
   <div class="fig" id="f4"><h3>4 · The birth, step by step</h3><p class="say">True depths: the skin stands up first, then the pod leaves the floor and hangs under a small dome of air.</p><svg class="wideonly" id="d4w" role="img" aria-label="Birth in eight steps"></svg><svg class="narrowonly" id="d4n" role="img" aria-label="Birth in eight steps"></svg><p class="under" id="d4p"></p></div>
   <div class="fig" id="f5"><h3>5 · Air in, air out, one cycle</h3><p class="say">A grown body takes air in only while the pump runs, and lets the same air out at the mouth or at the cord tip.</p><svg class="wideonly" id="d5w" role="img" aria-label="Air in and out over one cycle"></svg><svg class="narrowonly" id="d5n" role="img" aria-label="Air in and out over one cycle"></svg><p class="under" id="d5p"></p></div>
 
-  <h2>What F gives up</h2>
+  <h2>Running the bodies</h2>
+  <p id="run1"></p>
+  <p id="run2"></p>
+
+  <h2>What this design gives up</h2>
   <p id="gu1"></p>
   <p id="gu2"></p>
-  <div class="fig" id="f6"><h3>6 · The one option that would move the body</h3><p class="say">A water outlet on the pod, fed by the same pump, pushes the body; F leaves the outlet out.</p><svg class="wideonly" id="d6w" role="img" aria-label="Jet option"></svg><svg class="narrowonly" id="d6n" role="img" aria-label="Jet option"></svg><p class="under" id="d6p"></p></div>
+  <div class="fig" id="f6"><h3>6 · The one option that would move the body</h3><p class="say">A water outlet on the pod, fed by the same pump, would push the body; this design leaves the outlet out.</p><svg class="wideonly" id="d6w" role="img" aria-label="Jet option"></svg><svg class="narrowonly" id="d6n" role="img" aria-label="Jet option"></svg><p class="under" id="d6p"></p></div>
   <p id="gu3"></p>
 
   <h2>Numbers</h2>
@@ -179,15 +188,15 @@ const mk = {
 function bodyMats() {
   return {
     skin: new THREE.MeshStandardMaterial({ color: 0xeeedea, transparent: true, opacity: 0.58, roughness: 0.72, metalness: 0, side: THREE.DoubleSide, depthWrite: false, emissive: 0xffffff, emissiveIntensity: 0.03 }),
-    stalkW: new THREE.MeshBasicMaterial({ color: 0x4f86b8, transparent: true, opacity: 0.0, side: THREE.BackSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }),
-    pod: new THREE.MeshStandardMaterial({ color: 0xd2d1cc, roughness: 0.5, metalness: 0.05, transparent: true, opacity: 1, side: THREE.DoubleSide }),
-    boss: new THREE.MeshStandardMaterial({ color: 0xbdbcb7, roughness: 0.5, side: THREE.DoubleSide }),
+    stalkW: new THREE.MeshBasicMaterial({ color: 0x3b5a78, transparent: true, opacity: 0.0, side: THREE.BackSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }),
+    pod: new THREE.MeshStandardMaterial({ color: 0x333336, roughness: 0.92, metalness: 0, transparent: false, opacity: 1, side: THREE.DoubleSide }),
+    boss: new THREE.MeshStandardMaterial({ color: 0x3c3c40, roughness: 0.9, side: THREE.DoubleSide }),
     dark: new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.8 }),
     chan: new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false }),
-    inner: new THREE.MeshStandardMaterial({ color: 0x8c8b86, roughness: 0.6, side: THREE.DoubleSide }),
+    inner: new THREE.MeshStandardMaterial({ color: 0x77767a, roughness: 0.8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }),
     lead: new THREE.MeshStandardMaterial({ color: 0x55565a, roughness: 0.55, metalness: 0.4, side: THREE.DoubleSide }),
     fit: new THREE.MeshStandardMaterial({ color: 0xdadad6, roughness: 0.45 }),
-    col: mk.colW.clone(), iface: new THREE.MeshBasicMaterial({ color: 0xb9cde0, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }),
+    col: mk.colW.clone(), iface: new THREE.MeshBasicMaterial({ color: 0x3b5a78, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }),
     tube: new THREE.LineBasicMaterial({ color: 0xd0d0d0, transparent: true, opacity: 0.0 }),
   };
 }
@@ -202,16 +211,16 @@ const NB_BARB0 = v2(PACK.x - c.R_pod * dirP.x, PACK.z - c.R_pod * dirP.z);    //
 const TIP2 = v2(-0.20, -0.10);                 // the newborn's own tip, laid on the floor with the coiled cord
 const dir2 = nrm(v2(NB_BARB0.x - TIP2.x, NB_BARB0.z - TIP2.z));
 const PACK2 = v2(TIP2.x - c.x_ch * dir2.x, TIP2.z - c.x_ch * dir2.z);       // the next pack, set on the newborn's own tip
-const DRIFT = v2(-0.43, 0.90);                 // drawn drift direction after birth, away from the tip (size c.drift_d, not computed)
 const TIP3 = v2(-0.33, -0.06);                 // the next pack's own tip, with the next pack's coiled cord
 
 /* ---------- tank ---------- */
 const TL = c.tank_L, TB = c.tank_B, TH = R.tank.H;
+let tankEdges = null, plinth = null;
 {
   const tb = new THREE.BoxGeometry(TL + 0.012, TH, TB + 0.012), tm = new THREE.Mesh(tb, mk.glass); tm.position.set(0, TH / 2 - 0.006, 0); S.add(tm);
-  const te = new THREE.LineSegments(new THREE.EdgesGeometry(tb), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 })); te.position.copy(tm.position); S.add(te);
+  tankEdges = new THREE.LineSegments(new THREE.EdgesGeometry(tb), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 })); tankEdges.position.copy(tm.position); S.add(tankEdges);
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(TL, TB), mk.floor); fl.rotation.x = -Math.PI / 2; fl.position.y = -0.0005; S.add(fl);
-  const pl = new THREE.Mesh(new THREE.BoxGeometry(TL + 0.06, 0.7, TB + 0.06), new THREE.MeshLambertMaterial({ color: 0x0c0c0c })); pl.position.set(0, -0.006 - 0.35, 0); S.add(pl);
+  plinth = new THREE.Mesh(new THREE.BoxGeometry(TL + 0.06, 0.7, TB + 0.06), new THREE.MeshLambertMaterial({ color: 0x0c0c0c })); plinth.position.set(0, -0.006 - 0.35, 0); S.add(plinth);
   const room = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ color: 0x000000 })); room.rotation.x = -Math.PI / 2; room.position.y = -0.706; S.add(room);
   const wb = new THREE.Mesh(new THREE.BoxGeometry(TL, DW, TB), mk.water); wb.position.set(0, DW / 2, 0); wb.renderOrder = 1; S.add(wb);
 }
@@ -230,7 +239,7 @@ function makeBody(own) {
   const m = bodyMats(), g = new THREE.Group(); S.add(g);
   const L = R.layout;
   const pod = new THREE.Mesh(new THREE.CylinderGeometry(L.R, L.R, H, 64, 1), m.pod); pod.position.y = H / 2; g.add(pod);
-  const boss = new THREE.Mesh(new THREE.CylinderGeometry(A_NECK, A_NECK, HB, 64, 1, false), m.boss); boss.position.y = H + HB / 2; g.add(boss);
+  const boss = new THREE.Mesh(new THREE.CylinderGeometry(A_NECK, A_NECK, HB, 64, 1, true), m.boss); boss.position.y = H + HB / 2; g.add(boss);
   const grooveLen = L.R - (L.x_ch - L.r_bore) + 0.0006;
   const groove = new THREE.Mesh(new THREE.BoxGeometry(grooveLen, GD, L.w_groove), m.dark); groove.position.set(L.R + 0.0003 - grooveLen / 2, GD / 2 - 0.0003, 0); g.add(groove);
   const mouth = new THREE.Mesh(new THREE.CircleGeometry(L.r_bore, 24), m.dark); mouth.rotation.x = Math.PI / 2; mouth.position.set(L.x_ch, GD - 0.0002, 0); g.add(mouth);
@@ -239,63 +248,61 @@ function makeBody(own) {
   const chan = new THREE.Mesh(new THREE.CylinderGeometry(L.r_bore + L.t_chan, L.r_bore + L.t_chan, H - GD, 28, 1, true), m.chan); chan.position.set(L.x_ch, GD + (H - GD) / 2, 0); ins.add(chan);
   const col = new THREE.Mesh(new THREE.CylinderGeometry(L.r_bore * 0.96, L.r_bore * 0.96, 1, 24, 1), m.col); col.position.set(L.x_ch, 0, 0); col.renderOrder = 10; ins.add(col);
   const lead = new THREE.Mesh(new THREE.ExtrudeGeometry(leadShape(), { depth: L.lead.y1 - L.lead.y0, bevelEnabled: false }), m.lead); lead.rotation.x = -Math.PI / 2; lead.position.y = L.lead.y0; ins.add(lead);
-  for (const b of L.boxes) if (!b.lead) { const bx = new THREE.Mesh(new THREE.BoxGeometry(b.s[0], b.s[1], b.s[2]), m.inner); bx.position.set(b.c[0], b.c[1], b.c[2]); ins.add(bx); }
+  for (const b of L.boxes) if (b.stack) {   // the electronics as one sealed block with its layer lines (cell, pump, valve and controller)
+    const w = b.x1 - b.x0, dz = 0.050, bx = new THREE.Mesh(new THREE.BoxGeometry(w, b.y1 - b.y0, dz), m.inner); bx.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0); ins.add(bx);
+    for (const ly of b.layers) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, 0.0001, dz)), new THREE.LineBasicMaterial({ color: 0x9a9a96 })); e.position.set((b.x0 + b.x1) / 2, ly, 0); ins.add(e); } }
   ins.visible = false;
   // skin, the water in the gathered skin, the interface disk, the inner inlet tube
   const sg = makeSkinGeom(), skin = new THREE.Mesh(sg, m.skin); skin.frustumCulled = false; skin.renderOrder = 6; g.add(skin);
   const sg2 = new THREE.BufferGeometry(); sg2.setAttribute("position", sg.attributes.position); sg2.setIndex(sg.index);
   const stalkW = new THREE.Mesh(sg2, m.stalkW); stalkW.frustumCulled = false; stalkW.renderOrder = 5; stalkW.scale.set(0.985, 1, 0.985); g.add(stalkW);
   const iface = new THREE.Mesh(new THREE.CircleGeometry(1, 48), m.iface); iface.rotation.x = -Math.PI / 2; iface.renderOrder = 7; g.add(iface);
+  const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 64 }, (_, i) => new THREE.Vector3(Math.cos(i / 64 * 2 * Math.PI), 0, Math.sin(i / 64 * 2 * Math.PI)))), new THREE.LineBasicMaterial({ color: 0xd9ecff, transparent: true, opacity: 0 })); ring.renderOrder = 11; g.add(ring);
   const tubeL = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 40 }, () => new THREE.Vector3())), m.tube); tubeL.frustumCulled = false; g.add(tubeL);
   const fit = new THREE.Group(); { const st = new THREE.Mesh(new THREE.CylinderGeometry(c.r_stem * 0.7, c.r_stem * 0.7, c.stem, 14), m.fit); st.position.y = c.stem / 2; const fl = new THREE.Mesh(new THREE.CylinderGeometry(c.r_stem * 1.6, c.r_stem * 1.9, 0.003, 20), m.fit); fl.position.y = 0.0015; fit.add(st, fl); } g.add(fit);
   const barb = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0028, 0.008, 12), m.fit); barb.rotation.z = Math.PI / 2; barb.position.set(-L.R - 0.003, L.ports.barb[1], 0); g.add(barb);
   const all = Object.values(m);
-  return { g, m, pod, ins, skin, stalkW, iface, tubeL, fit, col, sg, sg2, all, own, state: null };
+  return { g, m, pod, ins, skin, stalkW, iface, ring, tubeL, fit, col, sg, sg2, all, own, state: null };
 }
-const parent = makeBody(false), newborn = makeBody(true), next = makeBody(true);
+const parentBody = makeBody(false), newborn = makeBody(true), next = makeBody(true);
 
 /* ---------- the skin's shape: folded pack, standing slack skin, or taut sphere; soft folds where the skin is gathered ---------- */
 const NF = c.n_folds;
-const packDome = (() => { const h = R.newborn.packH, Rd = (A_NECK * A_NECK + h * h) / (2 * h); return { h, Rd, psi: Math.asin(Math.min(1, A_NECK / Rd)) }; })();
+const packDome = (() => { const h = R.newborn.packH, Rd = (A_NECK * A_NECK + h * h) / (2 * h); return { h, Rd, psi: Math.atan2(A_NECK, Rd - h) }; })();
 const rowCache = new Float64Array(NU + 1);
+const profCache = new Map();
+function profOf(V) { const key = Math.round(V * 1e7); let p = profCache.get(key); if (!p) { p = R.profile(V); const N = 160, ys = [], rs = [], ln = [0]; for (let i = 0; i <= N; i++) { const y = p.Ytot * i / N; ys.push(y); rs.push(i === N ? 0 : p.r(y)); if (i) ln.push(ln[i - 1] + Math.hypot(ys[i] - ys[i - 1], rs[i] - rs[i - 1])); } p.ys = ys; p.rs = rs; p.ln = ln; if (profCache.size > 3000) profCache.clear(); profCache.set(key, p); } return p; }
 function skinUpdate(B, st) {
-  // st: { f: 0 folded .. 1 standing, V: air volume, seed }
-  const sh = shapeOf(Math.max(st.V, R.newborn.V_stand * 0.5));
-  const p = B.sg.attributes.position.array, sTop = sh.slack ? R0 * Math.acos(clamp(1 - sh.h / R0, -1, 1)) : 0;
-  const phiMaxC = SMER / R0, phiMaxT = Math.PI - Math.asin(A_NECK / sh.R);
+  // st: { f: 0 folded .. 1 standing, V: air volume }. The standing skin follows the smooth profile of model.js; soft folds where the skin is gathered.
+  const V = Math.max(st.V, R.newborn.V_stand * 0.5), pr = profOf(V), sh = pr.s;
+  const p = B.sg.attributes.position.array, tot = pr.ln[pr.ln.length - 1];
+  let j = 0;
   for (let k = 0; k <= NU; k++) {
-    const u = k / NU, su = u * SMER;
-    // standing or taut profile
-    let rs, ys, fold = 0, ri = 0;
-    if (sh.slack) {
-      if (su <= sh.sRest && sh.sRest > 1e-6) { const q = su / sh.sRest, Ro = A_NECK + (sh.rim - A_NECK) * q, rNat = R0 * Math.sin(Math.min((SMER - su) / R0, Math.PI));
-        const sa = R.starArea(Ro, Math.max(rNat, 1e-4), NF); rs = Ro; ri = sa.ri; fold = Ro - ri; ys = sh.Lv * q; }
-      else { const phi = Math.max(0, (SMER - su) / R0); rs = R0 * Math.sin(phi); ys = sh.Lv + sh.h - R0 * (1 - Math.cos(phi)); }
-    } else { const phi = (SMER - su) / R0 * phiMaxT / phiMaxC; rs = sh.R * Math.sin(phi); ys = sh.zc + sh.R * Math.cos(phi); }
+    const u = k / NU, target = u * tot; while (j < pr.ln.length - 2 && pr.ln[j + 1] < target) j++;
+    const w = (target - pr.ln[j]) / Math.max(1e-9, pr.ln[j + 1] - pr.ln[j]), rs = lerp(pr.rs[j], pr.rs[j + 1], w), ys = lerp(pr.ys[j], pr.ys[j + 1], w);
+    let fold = 0;
+    if (pr.slack) { const rNat = R0 * Math.sin(Math.min((SMER - u * SMER) / R0, Math.PI)); if (rs > 1e-4 && rNat > rs) { const sa = R.starArea(rs, rNat, NF); fold = (rs - sa.ri) * (ys < pr.yI ? 1 : 0.25 * (1 - sm(pr.yI, pr.Ytot, ys))); } }
     // folded pack
     const psi = (1 - u) * packDome.psi, rp = packDome.Rd * Math.sin(psi), yp = packDome.h - packDome.Rd * (1 - Math.cos(psi));
-    const wP = Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.15)), 0.8), ring = 0.0032 * Math.sin(u * Math.PI * 5.5);
+    const wP = Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.15)), 0.8), ringP = 0.0032 * Math.sin(u * Math.PI * 5.5);
     for (let i = 0; i < NT; i++) {
       const th = i / NT * 2 * Math.PI, cs = Math.cos(th), sn = Math.sin(th);
       const wv = 0.5 - 0.5 * Math.cos(NF * th + 0.35 * Math.sin(2 * th));       // 0 on a ridge, 1 in a valley
       const rS = rs - fold * Math.pow(wv, 0.75);
-      const rP = rp * (1 - 0.16 * wP * Math.pow(wv, 1.2)) + ring * wP * 0.4, yP = yp + ring * wP + 0.0025 * wP * Math.cos(NF * th + 1.7 * u);
+      const rP = rp * (1 - 0.16 * wP * Math.pow(wv, 1.2)) + ringP * wP * 0.4, yP = Math.max(0, yp + ringP * wP + 0.0025 * wP * Math.cos(NF * th + 1.7 * u));
       const r = lerp(rP, rS, st.f), y = lerp(yP, ys, st.f), o = 3 * (k * NT + i);
       p[o] = r * cs; p[o + 1] = H + HB + y; p[o + 2] = -r * sn;
     }
-    rowCache[k] = su <= (sh.slack ? sh.sRest : 0) ? 1 : 0;
+    rowCache[k] = pr.slack && ys < pr.yI ? 1 : 0;
   }
   B.sg.attributes.position.needsUpdate = true; B.sg.computeVertexNormals(); B.sg.computeBoundingSphere(); if (!B.sg2.attributes.normal) B.sg2.setAttribute("normal", B.sg.attributes.normal);
-  // top of the skin and the inlet
-  const topY = H + HB + lerp(packDome.h, sh.slack ? sh.Lv + sh.h : sh.zc + sh.R, st.f);
+  const topY = H + HB + lerp(packDome.h, pr.Ytot, st.f);
   B.fit.position.set(0, topY - 0.001, 0);
-  // the water in the gathered skin (drawn in the Section view): rows of the gathered part only
   let kr = 0; while (kr < NU && rowCache[kr]) kr++;
   B.sg2.setDrawRange(0, Math.max(0, kr) * NT * 6);
-  B.sh = sh; B.topY = topY; B.f = st.f;
-  // inner inlet tube: from the pump inlet on the lid to the inlet fitting, longer than the straight path, so the tube lies in soft curves
+  B.sh = sh; B.pr = pr; B.topY = topY; B.f = st.f;
   const pts = B.tubeL.geometry.attributes.position.array, y0 = H + 0.001, y1 = topY - 0.004, span = y1 - y0, slack = Math.max(0, c.L_itube - span);
-  for (let j = 0; j < 40; j++) { const u = j / 39, amp = Math.min(0.02, slack * 0.11) * Math.sin(Math.PI * u); pts[3 * j] = amp * Math.sin(u * Math.PI * 3); pts[3 * j + 1] = y0 + span * u; pts[3 * j + 2] = amp * 0.6 * Math.cos(u * Math.PI * 3); }
+  for (let q = 0; q < 40; q++) { const uu = q / 39, amp = Math.min(0.02, slack * 0.11) * Math.sin(Math.PI * uu); pts[3 * q] = amp * Math.sin(uu * Math.PI * 3); pts[3 * q + 1] = y0 + span * uu; pts[3 * q + 2] = amp * 0.6 * Math.cos(uu * Math.PI * 3); }
   B.tubeL.geometry.attributes.position.needsUpdate = true;
 }
 const shapeCache = new Map();
@@ -357,137 +364,134 @@ const STG = [];
   const sp = P.spillStart, nc = P.nextCord;
   add("Pack set on the tip", -5, 0, 1, () => `A folded pack waits on the floor, ${mm(DW)} down, placed by a person on the parent body's cord tip and switched on a minute before. The up leg of the tip stands ${mm(c.h_tip_in)} inside the open channel. Nothing holds the pack except the pack's own weight in water, ${f2(R.newborn.W)} N.`);
   add("Breath", 0, Bn.t_lift, 1, () => `The parent body's valve turns to the cord. Air runs down the cord and bubbles up the channel into the folded skin, carrying some water up with the air. After ${f0(R.newborn.V_stand * 1e6)} mL the air carries the skin: the skin stands up within ${f1(Bn.t_stood)} s, and the air gathers at the top. The pod stays on the floor. Real time.`);
-  add("Leaves the floor", Bn.t_lift, Bn.tLeave + 0.3, 1 / 3, () => `At ${L2(Bn.V0)} of air, ${f1(Bn.t_lift)} s after the breath began, the newborn weighs nothing in water and the pod lifts. The tip stays on the floor; after ${mm(c.h_tip_in)} of rise the up leg is out of the channel. Nothing holds and nothing lets go. Shown three times slower than real.`);
-  add("Rise and arrival", Bn.tLeave + 0.3, Bn.tArr + 3, 0.5, () => `The pod rises ${mm(Bn.podRise)} in ${f1(Bn.tArr - Bn.t_lift)} s and hangs ${mm(Bn.hang)} under a small dome of air: ${f1(R.arrival.fb * 1000)} mm of skin above water, the inlet ${mm(R.arrival.inlet)} above. The tip keeps bubbling until the parent body's cord phase ends at ${f0(c.t_cord)} s. Shown at half speed.`);
-  add("Grows", Bn.tArr + 3, sp - 4, (sp - 4 - Bn.tArr - 3) / 22, () => `${f0(c.t_start / 60)} min after being switched on, the newborn's own program starts: grow ${f0(c.t_grow)} s, cord ${f0(c.t_cord)} s, rest ${f0(c.t_rest)} s. The pump draws air at the inlet and lets the air in at the lid; the hanging skin shortens, the pod rises, the folds open. ${R.growth.phases} grow phases, ${f0(R.growth.tPump)} s of pumping. The newborn drifts slowly; the drift is drawn, not computed. Time about ${f0((sp - 4 - Bn.tArr - 3) / 22)} times faster.`);
-  add("Spill", sp - 4, sp + c.t_grow - 4, (c.t_grow) / 10, () => `Grown: ${L2(R.grown.V)}, ${mm(R.grown.D)} across. In this grow phase the air in the skin reaches the water's pressure at the mouth, ${f0(R.skin.p_seal)} Pa, and the extra air leaves the mouth through the groove and rises along the pod and the skin: ${L2(R.cycle.grow.out)} per phase. The size cannot grow past this. Time three times faster.`);
-  add("Next", sp + c.t_grow - 4, nc + 9, 1, () => `The newborn's own cord tip lies on the floor where the newborn was born. A person sets a new pack on that tip. At the newborn's next cord phase the newborn breathes into the new pack, and the new skin stands up: the newborn is now a parent body. Nothing is added or removed. Real time.`);
+  add("Leaves the floor", Bn.t_lift, Bn.tLeave + 0.3, 1 / 3, () => `At ${L2(Bn.V0)} of air, ${f1(Bn.t_lift)} s after the breath began, the newborn weighs nothing in water and the pod lifts. The tip stays on the floor; while the up leg is still in the channel (the first ${mm(c.h_tip_in)}) about ${f0(R.B0.fedLeg * 1e6)} mL more goes in, and that air is what lifts the top out of the water later. Nothing holds and nothing lets go. Three times slower than real.`);
+  add("Rise and arrival", Bn.tLeave + 0.3, Bn.tArr + 3, 0.5, () => `The pod rises ${mm(Bn.podRise)} in ${f1(Bn.tArr - Bn.t_lift)} s and hangs ${mm(Bn.hang)} under a small dome of air. The tip keeps bubbling until the parent body's cord phase ends at ${f0(c.t_cord)} s; the mouth right above catches part of the column (drawn: half), the rest slides off the pod. Half speed.`);
+  add("Grows", Bn.tArr + 3, sp - 4, (sp - 4 - Bn.tArr - 3) / 22, () => `${f0(c.t_start / 60)} min after being switched on, the newborn's own program starts: grow ${f0(c.t_grow)} s, cord ${f0(c.t_cord)} s, rest ${f0(c.t_rest)} s. Air in at the lid gathers at the top, the hanging skin shortens, the pod rises, the folds open. While the newborn floats over the parent body's tip, the parent body's cord phases add air too. No drift is drawn: the surface flow is not measured. About ${f0((sp - 4 - Bn.tArr - 3) / 22)} times faster.`);
+  add("Spill", sp - 4, sp + c.t_grow - 4, (c.t_grow) / 10, () => `Grown: ${L2(R.grown.V)}, ${mm(R.grown.D)} across. In this grow phase the air reaches the water's pressure at the mouth, ${f0(R.skin.p_seal)} Pa, and the extra air leaves through the groove and rises along the pod and the skin: ${L2(R.cycle.grow.out)} in a full phase. After ${R.prog.nFull} full grow phases the timer cuts each grow phase to a ${f0(c.t_top)} s top up. Three times faster.`);
+  add("Next", sp + c.t_grow - 4, nc + Bn.tArr + 1.5, 1, () => `The newborn's own cord tip lies on the floor near where the newborn was born. A person sets a new pack on that tip. At the newborn's next cord phase the newborn breathes into the new pack; the new skin stands up and the new pack leaves the floor at ${f1(Bn.t_lift)} s: the newborn is now a parent body. Nothing is added or removed. Real time.`);
 }
 const DUR = STG[STG.length - 1].t1;
 const stageAt = (T) => { for (let i = 0; i < STG.length; i++) if (T < STG[i].t1) return i; return STG.length - 1; };
 const realAt = (T) => { const i = stageAt(T), s = STG[i]; return s.r0 + (clamp(T, s.t0, s.t1) - s.t0) * s.k; };
 const PACK2_IN = P.spillStart + c.t_grow - 3;      // real time the next pack is set (drawn as a fade)
 
-/* the state of every body at real time t */
-function driftAt(t) { if (t <= Bn.tArr) return 0; return c.drift_d * (1 - Math.exp(-(t - Bn.tArr) / c.drift_tau)); }
+/* the state of every body at real time t. No drift is drawn: the surface flow from a bubbling tip is not measured. */
+function packState(tt) {   // a pack whose parent's cord phase began tt seconds ago
+  if (tt < Bn.t_lift) { const V = Math.max(R.fillAt(tt), 1e-7); return { mode: "floor", y0: 0, V, f: R.standAt(tt), lift: M.g * M.rho * V }; }
+  const r = R.riseAt(tt); return { mode: "rise", y0: r.y, V: r.V, f: 1, lift: R.newborn.W };
+}
 function stateAt(t) {
   const st = { t };
-  st.ph = P.phaseAt(t, P.t0Parent); st.phN = P.phaseAt(t, P.t0New);
-  // newborn
-  if (t < Bn.t_lift) { const V = R.fillAt(t); st.nb = { mode: "floor", y0: 0, V: Math.max(V, 1e-7), f: R.standAt(t), x: PACK.x, z: PACK.z, lift: M.g * M.rho * V }; }
-  else if (t < Bn.tArr + 6) { const r = R.riseAt(t); st.nb = { mode: "rise", y0: r.y, V: r.V, f: 1, x: PACK.x, z: PACK.z, lift: R.newborn.W }; }
-  else { const V = R.newbornV(t), F = floatOf(V); st.nb = { mode: "float", y0: DW - F.podBot, V, f: 1, F, x: PACK.x, z: PACK.z, lift: R.newborn.W }; }
-  // blend the end of the rise into the float equilibrium
-  if (st.nb.mode === "rise" && t > Bn.tArr + 3) { const F = floatOf(R.newbornV(t)), u = sm(Bn.tArr + 3, Bn.tArr + 6, t); st.nb.y0 = lerp(st.nb.y0, DW - F.podBot, u); }
-  const d = driftAt(t), du = nrm(DRIFT); st.nb.x += du.x * d; st.nb.z += du.z * d;
+  st.ph = P.phaseAt(t, P.t0Parent, 0); st.phN = P.phaseAt(t, P.t0New);
+  if (t < Bn.tArr + 6) { st.nb = packState(t); if (t > Bn.tArr + 3) { const F = floatOf(R.newbornV(t)), u = sm(Bn.tArr + 3, Bn.tArr + 6, t); st.nb.y0 = lerp(st.nb.y0, DW - F.podBot, u); } }
+  else { const V = R.newbornV(t), F = floatOf(V); st.nb = { mode: "float", y0: DW - F.podBot, V, f: 1, F, lift: R.newborn.W }; }
+  st.nb.x = PACK.x; st.nb.z = PACK.z;
   st.nb.F = st.nb.F || floatOf(Math.max(st.nb.V, R.newborn.V0 * 1.001));
   st.nbGrown = st.nb.mode === "float" && st.nb.V >= R.grown.V * 0.999;
-  st.nbIface = st.nb.mode === "float" ? st.nb.F.iface : null;
-  // the next pack
-  st.nx = { on: t >= PACK2_IN, a: sm(PACK2_IN, PACK2_IN + 1.2, t), V: 1e-7, f: 0 };
-  if (st.nx.on && t >= P.nextCord) { const tt = t - P.nextCord; st.nx.V = Math.max(1e-7, R.fillAt(tt)); st.nx.f = R.standAt(tt); }
+  st.nx = { on: t >= PACK2_IN, a: sm(PACK2_IN, PACK2_IN + 1.2, t), mode: "floor", y0: 0, V: 1e-7, f: 0 };
+  if (st.nx.on && t >= P.nextCord) Object.assign(st.nx, packState(t - P.nextCord));
   return st;
 }
 
 /* ================= drawing a state ================= */
 const tmpV = new THREE.Vector3();
 function placeBody(B, x, z, y0, dir) { B.g.position.set(x, y0, z); B.g.rotation.y = Math.atan2(-dir.z, dir.x); }
-function setInterior(B, show, colTopY, ifaceY, ifaceR, stalkWater) {
-  B.ins.visible = show;
-  const yb = B.g.position.y, top = clamp(colTopY - yb, GD, H), hcol = Math.max(0.0005, top - GD);
+// insides: the water column in the channel up to the interface, the water in the gathered skin, and a bright waterline at the edge of the air
+function setInterior(B, show, ifaceDepth) {
+  B.ins.visible = show; B.tubeL.visible = show;
+  const yb = B.g.position.y, pr = B.pr, yN = yb + H + HB;
+  let colTop = yb + H, ifY = null, ifR = 0;
+  if (B.f < 0.5) colTop = yb + H;                                         // folded: channel and folds full of water
+  else if (pr.slack) { ifY = yN + pr.yI; ifR = pr.r(pr.yI); colTop = yb + H; }
+  else { const y = DW - ifaceDepth; if (y > yN) { ifY = y; ifR = pr.r(y - yN); colTop = yb + H; } else colTop = Math.max(y, yb + GD); }
+  const top = clamp(colTop - yb, GD, H), hcol = Math.max(0.0005, top - GD);
   B.col.scale.y = hcol; B.col.position.y = GD + hcol / 2;
-  B.tubeL.visible = show; B.m.col.opacity = show ? 0.9 : 0; B.m.iface.opacity = show && ifaceR > 0 ? 0.75 : 0; B.m.tube.opacity = show ? 0.7 : 0; B.m.stalkW.opacity = show && stalkWater ? (view === "section" ? 0.7 : 0.35) : 0;
-  if (ifaceR > 0) { B.iface.position.y = ifaceY - yb; B.iface.scale.set(ifaceR, ifaceR, 1); }
+  const sec = view === "section";
+  B.m.col.opacity = show ? 0.9 : 0; B.m.tube.opacity = show ? 0.7 : 0;
+  B.m.stalkW.opacity = show && pr.slack && B.f > 0.6 ? (sec ? 0.75 : 0.4) : 0;
+  B.m.iface.opacity = show && ifR > 0 ? (sec ? 0.75 : 0.45) : 0; B.ring.material.opacity = show && ifR > 0 ? 1 : 0;
+  if (ifR > 0) { B.iface.position.y = ifY - yb; B.iface.scale.set(ifR * 0.97, ifR * 0.97, 1); B.ring.position.y = ifY - yb + 0.0005; B.ring.scale.set(ifR * 0.985, 1, ifR * 0.985); }
 }
-let showText = false, view = "auto", curT = 0, lastReal = null;
+let showText = false, view = "auto", curT = 0, lastReal = null, narrowView = false;
 const SEE = () => showText || view === "channel" || view === "section";
 function drawState(st, dt) {
   const see = SEE();
-  // parent body: grown, level, still
   const Gp = floatOf(R.grown.V);
-  placeBody(parent, PAR.x, PAR.z, DW - Gp.podBot, v2(1, 0));
-  skinUpdate(parent, { V: R.grown.V, f: 1 });
-  setInterior(parent, see && view !== "section", DW - Gp.iface, DW - Gp.iface, 0, false);
-  // newborn
-  const nb = st.nb, dirN = dirP;
-  placeBody(newborn, nb.x, nb.z, nb.y0, dirN);
+  placeBody(parentBody, PAR.x, PAR.z, DW - Gp.podBot, v2(1, 0));
+  skinUpdate(parentBody, { V: R.grown.V, f: 1 });
+  setInterior(parentBody, see && view !== "section", Gp.iface);
+  const nb = st.nb;
+  placeBody(newborn, nb.x, nb.z, nb.y0, dirP);
   skinUpdate(newborn, { V: nb.V, f: nb.f });
-  { const yb = nb.y0, sh = newborn.sh;
-    let colTop, ifY, ifR = 0;
-    if (nb.mode === "float") { ifY = DW - nb.F.iface; colTop = ifY; if (sh.slack) { ifR = sh.rim * 0.97; } else if (nb.F.iface < nb.F.podTop) { ifR = Math.sqrt(Math.max(0, sh.R * sh.R - (ifY - (yb + H + HB + sh.zc)) ** 2)) * 0.97; } }
-    else { colTop = yb + H + 0.05; ifY = yb + H + HB + sh.Lv; ifR = nb.f > 0.5 ? sh.rim * 0.97 * sm(0.5, 1, nb.f) : 0; }
-    setInterior(newborn, see, colTop, ifY, ifR, sh.slack && nb.f > 0.6); }
-  // next pack
-  next.g.visible = st.nx.on; tipX.g.visible = st.nx.on; for (const m of [next.m.boss, next.m.dark, next.m.fit]) { m.transparent = true; m.opacity = st.nx.a; } 
-  if (st.nx.on) { placeBody(next, PACK2.x, PACK2.z, 0, dir2); skinUpdate(next, { V: st.nx.V, f: st.nx.f }); const sh = next.sh; setInterior(next, see, H + 0.05, H + HB + sh.Lv, st.nx.f > 0.5 ? sh.rim * 0.97 : 0, st.nx.f > 0.6); }
-  // pods: clean cylinders, or see through
-  for (const B of [parent, newborn, next]) { const cut = view === "section" && B !== parent; B.m.pod.color.setHex(cut ? 0x5a5a5e : 0xd2d1cc); B.m.skin.opacity = (cut ? 0.28 : 0.58) * (B === next ? st.nx.a : 1); const tr = see && !cut; if (B.m.pod.transparent !== (tr || B === next)) { B.m.pod.transparent = tr || B === next; B.m.pod.needsUpdate = true; } B.m.pod.opacity = (tr ? 0.2 : 1) * (B === next ? st.nx.a : 1); B.m.pod.depthWrite = !tr; }
-  // cords
+  setInterior(newborn, see, nb.F ? nb.F.iface : 0);
+  next.g.visible = st.nx.on; tipX.g.visible = st.nx.on; for (const m of [next.m.boss, next.m.dark, next.m.fit]) { m.transparent = true; m.opacity = st.nx.a; }
+  if (st.nx.on) { placeBody(next, PACK2.x, PACK2.z, st.nx.y0, dir2); skinUpdate(next, { V: st.nx.V, f: st.nx.f }); setInterior(next, see, 0); }
+  for (const B of [parentBody, newborn, next]) { const cut = view === "section" && B !== parentBody; B.m.pod.color.setHex(cut ? 0x5a5a5e : 0x333336); B.m.skin.opacity = (cut ? 0.28 : 0.58) * (B === next ? st.nx.a : 1); const tr = see && !cut; if (B.m.pod.transparent !== (tr || B === next)) { B.m.pod.transparent = tr || B === next; B.m.pod.needsUpdate = true; } B.m.pod.opacity = (tr ? 0.25 : 1) * (B === next ? st.nx.a : 1); B.m.pod.depthWrite = !tr; }
   const barbW = (B, dir) => { const L = R.layout; return new THREE.Vector3(B.g.position.x - (L.R + 0.006) * dir.x, B.g.position.y + L.ports.barb[1], B.g.position.z - (L.R + 0.006) * dir.z); };
-  setCord(cordP, cordPoints(barbW(parent, v2(1, 0)), cordEndP, c.L_cord, 1));
-  setCord(cordN, cordPoints(barbW(newborn, dirN), cordEndN, c.L_cord, -1));
+  setCord(cordP, cordPoints(barbW(parentBody, v2(1, 0)), cordEndP, c.L_cord, 1));
+  setCord(cordN, cordPoints(barbW(newborn, dirP), cordEndN, c.L_cord, -1));
   cordX.m.visible = st.nx.on; if (st.nx.on) setCord(cordX, cordPoints(barbW(next, dir2), cordEndX, c.L_cord, 1));
+  tankEdges.visible = view !== "section"; plinth.visible = !narrowView || FILM;
   stepBubbles(st, dt);
 }
 
-/* ---------- bubble emitters and motion ---------- */
+/* ---------- bubble emitters and motion: bubbles only rise; under a pod they enter the mouth (the share caught) or slide out along the bottom ---------- */
 let emitAcc = {};
 function emit(key, rate, dt, fn) { emitAcc[key] = (emitAcc[key] || 0) + rate * dt; while (emitAcc[key] >= 1) { emitAcc[key] -= 1; if (bubs.length < NB) bubs.push(fn()); } }
 function worldOf(B, lx, ly, lz) { tmpV.set(lx, ly, lz); return B.g.localToWorld(tmpV.clone()); }
-function obstacles() {   // [x, z, y0, y1, r(y)] for each body in the water
-  const out = [];
-  for (const B of [parent, newborn, next]) { if (!B.g.visible) continue; const x = B.g.position.x, z = B.g.position.z, yb = B.g.position.y, sh = B.sh;
-    out.push({ x, z, y0: yb - 0.003, y1: yb + H + HB, r: () => c.R_pod + 0.0035 });
-    if (B.f > 0.9) { if (sh.slack) { out.push({ x, z, y0: yb + H + HB, y1: yb + H + HB + sh.Lv, r: (y) => lerp(A_NECK, sh.rim, (y - yb - H - HB) / Math.max(sh.Lv, 1e-6)) + 0.003 });
-        const cy = yb + H + HB + sh.Lv + sh.zc; out.push({ x, z, y0: yb + H + HB + sh.Lv, y1: cy + R0, r: (y) => Math.sqrt(Math.max(0, R0 * R0 - (y - cy) ** 2)) + 0.003 }); }
-      else { const cy = yb + H + HB + sh.zc; out.push({ x, z, y0: yb + H + HB - 0.002, y1: cy + sh.R, r: (y) => Math.sqrt(Math.max(0, sh.R * sh.R - (y - cy) ** 2)) + 0.003 }); } }
-    else out.push({ x, z, y0: yb + H, y1: yb + H + HB + packDome.h + 0.005, r: () => A_NECK + 0.006 }); }
-  return out;
-}
+const intoSkin = (B, from) => ({ k: "path", B, p: [from, [c.x_ch, H + 0.002], [c.x_ch * 0.4, H + HB + 0.008], [0, H + HB + Math.max(0.012, B.f > 0.5 && B.pr.slack ? B.pr.yI + 0.004 : 0.02)]], s: 0, sp: 0.3 + 0.08 * rnd(), r: 0.0016 + 0.0012 * rnd(), j: rnd() * 6 });
+const spillBubble = (B) => { const w = worldOf(B, c.R_pod + 0.004, GD * 0.7, (rnd() - 0.5) * c.w_groove * 0.8); return { k: "free", x: w.x, y: w.y, z: w.z, vy: 0.18 + 0.07 * rnd(), r: 0.0018 + 0.0022 * rnd(), j: rnd() * 6, done: true }; };
+function bodiesInWater() { return [parentBody, newborn, next].filter((B) => B.g.visible); }
 function stepBubbles(st, dt) {
-  const t = st.t, i = stageAt(curT);
+  const t = st.t;
   if (lastReal !== null && (t < lastReal - 0.5 || t > lastReal + 120)) { bubs = []; slugs = []; }
   lastReal = t;
   const vis = Math.min(dt, 0.05);
-  // 1. the parent body's cord phase: slugs down the parent's cord, then out of the up leg
   const pCord = st.ph.ph === "cord", nCord = st.phN.ph === "cord";
-  if (pCord) { if (rnd() < 7 * vis) slugs.push({ C: cordP, s: 0, sp: 0.8 + 0.3 * rnd() }); }
-  if (nCord) { if (rnd() < 7 * vis) slugs.push({ C: cordN, s: 0, sp: 0.8 + 0.3 * rnd() }); }
+  if (pCord && rnd() < 8 * vis) slugs.push({ C: cordP, s: 0, sp: 1.8 });
+  if (nCord && rnd() < 8 * vis) slugs.push({ C: cordN, s: 0, sp: 1.8 });
   const upTop = (at) => new THREE.Vector3(at.x, c.tip_leg_od / 2 + upLen, at.z);
-  // at the parent's tip: into the pack's channel while the up leg is inside, free column afterwards
-  if (pCord) {
-    const legIn = st.nb.mode === "floor" || (st.nb.mode === "rise" && st.nb.y0 < c.h_tip_in);
-    if (legIn) emit("pch", 22, vis, () => { const a = upTop(TIP), yb = newborn.g.position.y, top = newborn.topY - (newborn.f > 0.5 ? newborn.sh.h * 0.6 : 0.012); return { k: "path", B: newborn, p: [[c.x_ch, a.y - yb], [c.x_ch, H + 0.002], [c.x_ch * 0.4, H + HB + 0.008], [0, Math.max(H + HB + 0.012, top)]], s: 0, sp: 0.3 + 0.08 * rnd(), r: 0.0016 + 0.0012 * rnd(), j: rnd() * 6 }; });
-    else emit("pfree", 24, vis, () => { const a = upTop(TIP); return { k: "free", x: a.x + (rnd() - 0.5) * 0.002, y: a.y, z: a.z + (rnd() - 0.5) * 0.002, vy: 0.2 + 0.06 * rnd(), r: 0.0014 + 0.0016 * rnd(), j: rnd() * 6 }; });
-  }
-  // at the newborn's own tip: free until the next pack sits on the tip
-  if (nCord) {
-    if (st.nx.on && st.nx.a > 0.9) emit("nch", 22, vis, () => { const a = upTop(TIP2), top = next.topY - (next.f > 0.5 ? next.sh.h * 0.6 : 0.012); return { k: "path", B: next, p: [[c.x_ch, a.y], [c.x_ch, H + 0.002], [c.x_ch * 0.4, H + HB + 0.008], [0, Math.max(H + HB + 0.012, top)]], s: 0, sp: 0.3 + 0.08 * rnd(), r: 0.0016 + 0.0012 * rnd(), j: rnd() * 6 }; });
-    else emit("nfree", 24, vis, () => { const a = upTop(TIP2); return { k: "free", x: a.x, y: a.y, z: a.z, vy: 0.2 + 0.06 * rnd(), r: 0.0014 + 0.0016 * rnd(), j: rnd() * 6 }; });
-  }
-  // spill: a grown body in a grow phase lets the extra air out of the mouth; the air leaves the groove at the pod's rim and rises
-  const spill = (B, key) => emit(key, 26, vis, () => { const w = worldOf(B, c.R_pod + 0.004, GD * 0.7, (rnd() - 0.5) * c.w_groove * 0.8); return { k: "free", x: w.x, y: w.y, z: w.z, vy: 0.18 + 0.07 * rnd(), r: 0.0018 + 0.0022 * rnd(), j: rnd() * 6 }; });
-  if (st.ph.ph === "grow") spill(parent, "sp");
-  if (st.phN.ph === "grow" && st.nbGrown) spill(newborn, "sn");
-  // the newborn growing while the skin is slack: air enters at the lid and rises inside the gathered skin to the dome
-  if (st.phN.ph === "grow" && !st.nbGrown && st.nb.mode === "float" && newborn.sh.slack) emit("ng", 16, vis, () => ({ k: "path", B: newborn, p: [[R.layout.ports.skin[0], H + HB * 0.5], [R.layout.ports.skin[0] * 0.5, H + HB + newborn.sh.Lv * 0.5], [0, H + HB + newborn.sh.Lv + 0.006]], s: 0, sp: 0.22 + 0.06 * rnd(), r: 0.0018 + 0.001 * rnd(), j: rnd() * 6 }));
-  // motion
-  const obs = obstacles();
+  const column = (at, key) => emit(key, 24, vis, () => { const a = upTop(at); return { k: "free", x: a.x + (rnd() - 0.5) * 0.003, y: a.y, z: a.z + (rnd() - 0.5) * 0.003, vy: 0.2 + 0.06 * rnd(), r: 0.0014 + 0.0016 * rnd(), j: rnd() * 6, cap: rnd() < R.capMain }; });
+  // the parent body's tip: into the pack's channel while the up leg is inside; afterwards a column that rises straight up under the newborn
+  if (pCord) { if (st.nb.mode === "floor" || (st.nb.mode === "rise" && st.nb.y0 < c.h_tip_in)) emit("pch", 22, vis, () => intoSkin(newborn, [c.x_ch, upTop(TIP).y - newborn.g.position.y])); else column(TIP, "pfree"); }
+  // the newborn's own tip: the same for the next pack
+  if (nCord) { if (st.nx.on && st.nx.a > 0.9 && (st.nx.mode === "floor" || st.nx.y0 < c.h_tip_in)) emit("nch", 22, vis, () => intoSkin(next, [c.x_ch, upTop(TIP2).y - next.g.position.y])); else column(TIP2, "nfree"); }
+  // spill in a grow phase of a grown body (a full phase or a short top up)
+  if (st.ph.ph === "grow") emit("sp", 26, vis, () => spillBubble(parentBody));
+  if (st.phN.ph === "grow" && st.nbGrown) emit("sn", 26, vis, () => spillBubble(newborn));
+  // the newborn's own pump while the skin is slack: air in at the lid rises inside the gathered skin to the air
+  if (st.phN.ph === "grow" && !st.nbGrown && st.nb.mode === "float" && newborn.pr.slack) emit("ng", 16, vis, () => ({ k: "path", B: newborn, p: [[R.layout.ports.skin[0], H + HB * 0.5], [R.layout.ports.skin[0] * 0.5, H + HB + newborn.pr.yI * 0.5], [0, H + HB + newborn.pr.yI + 0.004]], s: 0, sp: 0.22 + 0.06 * rnd(), r: 0.0018 + 0.001 * rnd(), j: rnd() * 6 }));
+  const bodies = bodiesInWater(), fresh = [];
   for (const b of bubs) {
     if (b.k === "free") {
-      b.y += b.vy * vis; b.j += vis * 9; b.x += Math.sin(b.j) * 0.0006 * vis * 30 * 0.05; b.z += Math.cos(b.j * 1.3) * 0.0006 * vis * 30 * 0.05;
-      for (const o of obs) if (b.y > o.y0 && b.y < o.y1) { const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz), rr = o.r(b.y) + b.r; if (d < rr) { const ux = d > 1e-6 ? dx / d : Math.cos(b.j), uz = d > 1e-6 ? dz / d : Math.sin(b.j); b.x = o.x + ux * rr; b.z = o.z + uz * rr; } }
+      let held = false;
+      for (const B of bodies) {
+        const bx = B.g.position.x, bz = B.g.position.z, yb = B.g.position.y, dx = b.x - bx, dz = b.z - bz, d = Math.hypot(dx, dz);
+        const ux = d > 1e-6 ? dx / d : Math.cos(b.j), uz = d > 1e-6 ? dz / d : Math.sin(b.j);
+        // under the pod: the mouth above takes the bubble (the caught share), or the bubble slides out along the bottom
+        if (d < c.R_pod + b.r && b.y > yb - b.r - 0.004 && b.y < yb + 0.002) {
+          if (b.cap && !b.done) { b.dead = true; if (B.f > 0.5 && B.pr.slack) fresh.push(intoSkin(B, [c.x_ch, GD])); else fresh.push(spillBubble(B)); held = true; break; }
+          b.y = yb - b.r; b.x += ux * 0.15 * vis; b.z += uz * 0.15 * vis; held = true; break; }
+        // beside the skin: slide up and out along the underside
+        const yl = b.y - (yb + H + HB);
+        if (B.f > 0.9 && yl > 0 && yl < B.pr.Ytot) { const rr = B.pr.r(yl) + b.r + 0.002; if (d < rr) { b.x = bx + ux * Math.min(rr, d + 0.2 * vis); b.z = bz + uz * Math.min(rr, d + 0.2 * vis); if (d + 0.2 * vis < rr) { held = true; } } }
+        else if (B.f <= 0.9 && yl > 0 && yl < packDome.h + 0.004 && d < A_NECK + b.r) { b.x = bx + ux * Math.min(A_NECK + b.r, d + 0.2 * vis); b.z = bz + uz * Math.min(A_NECK + b.r, d + 0.2 * vis); held = true; }
+        // beside the pod wall
+        if (b.y >= yb && b.y < yb + H + HB && d < c.R_pod + b.r) { b.x = bx + ux * (c.R_pod + b.r); b.z = bz + uz * (c.R_pod + b.r); }
+      }
+      if (!held) b.y += b.vy * vis;
+      b.j += vis * 9;
       if (b.y > DW - b.r * 0.5) b.dead = true;
     } else {
-      b.s += b.sp * vis; let s = b.s, done = true, pos = null;
-      for (let q = 1; q < b.p.length; q++) { const a = b.p[q - 1], e = b.p[q], l = Math.hypot(e[0] - a[0], e[1] - a[1]); if (s <= l) { const u = s / l; pos = [lerp(a[0], e[0], u), lerp(a[1], e[1], u)]; done = false; break; } s -= l; }
+      b.s += b.sp * vis; let s2 = b.s, done = true, pos = null;
+      for (let q = 1; q < b.p.length; q++) { const a = b.p[q - 1], e = b.p[q], l = Math.hypot(e[0] - a[0], e[1] - a[1]); if (s2 <= l) { const u = s2 / l; pos = [lerp(a[0], e[0], u), lerp(a[1], e[1], u)]; done = false; break; } s2 -= l; }
       if (done || !b.B.g.visible) { b.dead = true; continue; }
       const w = worldOf(b.B, pos[0] + Math.sin(b.j + b.s * 40) * 0.0012, pos[1], Math.cos(b.j + b.s * 33) * 0.0012); b.x = w.x; b.y = w.y; b.z = w.z;
     }
   }
-  bubs = bubs.filter((b) => !b.dead);
-  for (const s of slugs) { s.s += s.sp * vis / Math.max(0.1, c.L_cord); if (s.s >= 1) s.dead = true; }
-  slugs = slugs.filter((s) => !s.dead && s.C.curve);
+  bubs = bubs.filter((b) => !b.dead).concat(fresh).slice(0, NB);
+  for (const s2 of slugs) { s2.s += s2.sp * vis / Math.max(0.1, c.L_cord); if (s2.s >= 1) s2.dead = true; }
+  slugs = slugs.filter((s2) => !s2.dead && s2.C.curve);
   for (let k = 0; k < NB; k++) { if (k < bubs.length) { const b = bubs[k]; dummy.position.set(b.x, b.y, b.z); dummy.scale.setScalar(b.r); } else dummy.scale.setScalar(0); dummy.updateMatrix(); bubM.setMatrixAt(k, dummy.matrix); }
   bubM.instanceMatrix.needsUpdate = true;
   for (let k = 0; k < NSL; k++) { if (k < slugs.length) { const s = slugs[k], p = s.C.curve.getPointAt(Math.min(1, s.s)); dummy.position.copy(p); dummy.scale.setScalar(c.id_cord * 0.48); } else dummy.scale.setScalar(0); dummy.updateMatrix(); slugM.setMatrixAt(k, dummy.matrix); }
@@ -513,17 +517,24 @@ function setView(k) {
 vb.onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) setView(b.dataset.v); };
 function camFor(T, st) {
   const i = stageAt(T), nb = st.nb, aspect = cam === camO ? 1 : camP.aspect, narrow = (FILM ? 16 / 9 : (cv.clientWidth / Math.max(1, cv.clientHeight))) < 1;
-  const k = narrow ? 1.3 : 1;
-  if (view === "side") return { ortho: true, p: new THREE.Vector3(0, DW * 0.5 + 0.07, 2.0), t: new THREE.Vector3(0, DW * 0.5 + 0.07, 0), h: narrow ? 0.66 : 0.32 };
+  const k = narrow ? 1.15 : 1;
+  if (view === "side") return narrow ? { ortho: true, p: new THREE.Vector3(0.06, DW * 0.5 + 0.07, 2.0), t: new THREE.Vector3(0.06, DW * 0.5 + 0.07, 0), h: 0.34 } : { ortho: true, p: new THREE.Vector3(0, DW * 0.5 + 0.07, 2.0), t: new THREE.Vector3(0, DW * 0.5 + 0.07, 0), h: 0.32 };
   const fb = focus(i, st), B = fb.B, bx = B.g.position.x, bz = B.g.position.z, by = B.g.position.y;
   const nrmv = new THREE.Vector3(-fb.dir.z, 0, -fb.dir.x).normalize();   // horizontal, at right angles to the channel direction
   if (nrmv.z < 0) nrmv.multiplyScalar(-1);
   if (view === "section") { const top = i >= 6 ? 0.25 : B.topY + by + 0.03, bot = by - 0.02, cy = (top + bot) / 2, h = (top - bot) / 2 * 1.12;
     clipPlane.normal.copy(nrmv).multiplyScalar(-1); clipPlane.constant = nrmv.x * bx + nrmv.z * bz;
-    return { ortho: true, p: new THREE.Vector3(bx, cy, bz).addScaledVector(nrmv, 1.5), t: new THREE.Vector3(bx, cy, bz), h: Math.max(h, 0.10) * (narrow ? 1.7 : 1) }; }
+    return { ortho: true, p: new THREE.Vector3(bx, cy, bz).addScaledVector(nrmv, 1.5), t: new THREE.Vector3(bx, cy, bz), h: Math.max(h, 0.10) * (narrow ? 1.3 : 1) }; }
   if (view === "channel") { const t = new THREE.Vector3(bx + fb.dir.x * c.x_ch, by + GD + 0.01, bz + fb.dir.z * c.x_ch); return { p: t.clone().addScaledVector(nrmv, 0.26 * k).add(new THREE.Vector3(0, 0.05, 0)), t }; }
-  // auto
-  const W = [
+  // auto: on a phone the camera frames the bodies, not the whole tank
+  const W = narrow ? [
+    { p: [0.06, 0.30, 0.98], t: [0.06, 0.20, 0] },
+    { p: [PACK.x + 0.08, 0.20, 0.58], t: [PACK.x, 0.14, PACK.z] },
+    { p: [PACK.x + 0.08, 0.22, 0.60], t: [PACK.x, 0.16, PACK.z] },
+    { p: [PACK.x + 0.08, 0.28, 0.66], t: [PACK.x, 0.22, PACK.z] },
+    { p: [0.06, 0.36, 0.98], t: [0.06, 0.27, 0] },
+    { p: [PACK.x + 0.10, 0.36, 0.76], t: [PACK.x + 0.06, 0.30, 0] },
+    { p: [-0.12, 0.32, 0.88], t: [-0.12, 0.22, -0.06] }][i] : [
     { p: [0.05, 0.40, 1.30], t: [0.02, 0.17, 0] },
     { p: [PACK.x + 0.12, 0.20, 0.60], t: [PACK.x, 0.13, PACK.z] },
     { p: [PACK.x + 0.14, 0.22, 0.66], t: [PACK.x, 0.16, PACK.z] },
@@ -531,7 +542,7 @@ function camFor(T, st) {
     { p: [0.02, 0.44, 1.25], t: [0.0, 0.27, 0.02] },
     { p: [nb.x + 0.16, 0.42, 1.00], t: [nb.x + 0.10, 0.30, nb.z] },
     { p: [-0.40, 0.44, 1.05], t: [-0.12, 0.24, -0.03] }][i];
-  return { p: new THREE.Vector3(W.p[0], W.p[1], W.p[2] * k + (k - 1) * 0.3), t: new THREE.Vector3(...W.t) };
+  return { p: new THREE.Vector3(...W.p), t: new THREE.Vector3(...W.t) };
 }
 function stepCam(T, st, dt) {
   const v = FILM ? { p: new THREE.Vector3(0.02, 0.36, 1.32), t: new THREE.Vector3(0.0, 0.18, 0) } : camFor(T, st);
@@ -548,25 +559,33 @@ function setText(v) { showText = v; viewEl.classList.toggle("text", v); tText.cl
 tText.onclick = () => setText(!showText); setText(false);
 const ovn = document.getElementById("ovn"), ovt = document.getElementById("ovt"), ovd = document.getElementById("ovd"), ovc = document.getElementById("ovc");
 let lastStage = -1;
-function stepOverlay(i, st) { if (i !== lastStage) { lastStage = i; ovn.textContent = "Stage " + (i + 1) + " of " + STG.length; ovt.textContent = STG[i].n; ovd.textContent = STG[i].txt(); }
+function stepOverlay(i, st) { if (i !== lastStage) { lastStage = i; ovn.textContent = "Stage " + (i + 1) + " of " + STG.length; ovt.textContent = STG[i].n; ovd.textContent = STG[i].txt(); document.getElementById("capn").textContent = STG[i].txt(); }
   const ph = (p) => p.ph === "off" ? "waiting" : p.ph;
-  ovc.textContent = `t = ${clockStr(st.t)} after the parent body's breath began · parent body: ${ph(st.ph)} · newborn: ${ph(st.phN)}`; }
-const LABS = [
-  ["parent body", () => new THREE.Vector3(PAR.x, DW + R.grown.top + 0.02, PAR.z), () => true],
-  ["newborn", () => new THREE.Vector3(newborn.g.position.x, newborn.g.position.y + newborn.topY + 0.012, newborn.g.position.z), () => true],
-  ["pod", () => new THREE.Vector3(newborn.g.position.x - c.R_pod, newborn.g.position.y + H * 0.6, newborn.g.position.z), () => view !== "side"],
-  ["channel", () => worldOf(newborn, c.x_ch, H * 0.55, 0), () => view === "channel" || view === "section"],
-  ["mouth", () => worldOf(newborn, c.x_ch, GD, 0), () => view === "channel"],
-  ["cord", () => cordP.curve ? cordP.curve.getPointAt(0.25) : new THREE.Vector3(), () => view !== "channel" && view !== "section"],
-  ["cord tip", () => tipP.block.position.clone(), () => view !== "section"],
-  ["inlet", () => new THREE.Vector3(PAR.x, DW + R.grown.inlet + 0.004, PAR.z), () => view === "auto" || view === "side"],
-  ["water surface", () => new THREE.Vector3(TL / 2 - 0.08, DW, -TB / 2 + 0.02), () => view === "auto" || view === "side"],
-  ["next pack", () => new THREE.Vector3(PACK2.x, next.topY + 0.01, PACK2.z), () => next.g.visible],
+  ovc.textContent = narrowView ? `t = ${clockStr(st.t)}` : `t = ${clockStr(st.t)} after the parent body's breath began · parent body: ${ph(st.ph)} · newborn: ${ph(st.phN)}`; }
+const LABS = [   // [text, anchor, when, side]: side labels sit to the right of the anchor with a short leader
+  ["parent body", () => new THREE.Vector3(PAR.x - R.grown.R * 0.7, DW + R.grown.top * 0.75, PAR.z), () => true, true],
+  ["inlet", () => new THREE.Vector3(PAR.x, DW + R.grown.inlet + 0.004, PAR.z), () => view === "auto" || view === "side", true],
+  ["newborn", () => new THREE.Vector3(newborn.g.position.x, newborn.g.position.y + newborn.topY + 0.012, newborn.g.position.z), () => true, false],
+  ["pod", () => new THREE.Vector3(newborn.g.position.x - c.R_pod, newborn.g.position.y + H * 0.6, newborn.g.position.z), () => view !== "side", false],
+  ["channel", () => worldOf(newborn, c.x_ch, H * 0.55, 0), () => view === "channel" || view === "section", true],
+  ["mouth", () => worldOf(newborn, c.x_ch, GD, 0), () => view === "channel", true],
+  ["air", () => worldOf(newborn, 0, H + HB + (newborn.pr ? (newborn.pr.yI + newborn.pr.Ytot) / 2 : 0.1), 0), () => view === "section" && newborn.pr && newborn.pr.slack && newborn.f > 0.6, true],
+  ["water", () => worldOf(newborn, 0, H + HB + (newborn.pr ? newborn.pr.yI * 0.4 : 0.05), 0), () => view === "section" && newborn.pr && newborn.pr.slack && newborn.f > 0.6, true],
+  ["cord", () => cordP.curve ? cordP.curve.getPointAt(0.25) : new THREE.Vector3(), () => view !== "channel" && view !== "section", true],
+  ["cord tip", () => tipP.block.position.clone(), () => view !== "section", false],
+  ["water surface", () => new THREE.Vector3(-TL / 2 + 0.10, DW, TB / 2 - 0.04), () => view === "auto" || view === "side", true],
+  ["next pack", () => new THREE.Vector3(PACK2.x, next.topY + 0.01, PACK2.z), () => next.g.visible, false],
 ];
-const labsEl = document.getElementById("labs"); labsEl.innerHTML = LABS.map((l) => `<div class="lab">${l[0]}</div>`).join(""); const labEls = [...labsEl.children];
-function stepLabels() { if (!showText || FILM) return; const w = cv.clientWidth, h = cv.clientHeight;
-  LABS.forEach((l, k) => { const el = labEls[k]; if (!l[2]()) { el.classList.remove("vis"); return; } const p = l[1]().project(cam); const on = p.z < 1 && Math.abs(p.x) < 0.94 && p.y < 0.9 && p.y > -0.95;
-    el.classList.toggle("vis", on); if (on) { el.style.left = ((p.x + 1) / 2 * w) + "px"; el.style.top = ((1 - p.y) / 2 * h) + "px"; } }); }
+const labsEl = document.getElementById("labs"); labsEl.innerHTML = LABS.map((l) => `<div class="lab${l[3] ? " side" : ""}">${l[0]}</div>`).join(""); const labEls = [...labsEl.children];
+const ovEl = document.getElementById("ov");
+function stepLabels() { if (!showText || FILM) return; const w = cv.clientWidth, h = cv.clientHeight, vr = viewEl.getBoundingClientRect(), orc = ovEl.getBoundingClientRect();
+  const taken = [{ l: orc.left - vr.left - 4, t: orc.top - vr.top - 4, r: orc.right - vr.left + 4, b: orc.bottom - vr.top + 4 }];
+  const hit = (a) => taken.some((q) => a.l < q.r && a.r > q.l && a.t < q.b && a.b > q.t);
+  LABS.forEach((l, k) => { const el = labEls[k]; if (!l[2]()) { el.classList.remove("vis"); return; } const p = l[1]().project(cam); if (!(p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1)) { el.classList.remove("vis"); return; }
+    el.classList.add("vis"); const bw = el.offsetWidth, bh = el.offsetHeight; let x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h;
+    let box = l[3] ? { l: x, t: y - bh / 2, r: x + bw, b: y + bh / 2 } : { l: x - bw / 2, t: y - bh, r: x + bw / 2, b: y };
+    if (box.l < 4 || box.r > w - 4 || box.t < 2 || box.b > h - 2 || hit(box)) { el.classList.remove("vis"); return; }
+    taken.push(box); el.style.left = x + "px"; el.style.top = y + "px"; }); }
 const mlab = document.getElementById("mlab"), mfill = document.getElementById("mfill"), mband = document.getElementById("mband"), mmark = document.getElementById("mmark"), mst = document.getElementById("mst");
 function stepMeter(st, i) {
   if (i <= 3) { const top = 2.5, W = R.newborn.W, lift = st.nb.mode === "floor" ? st.nb.lift : W;
@@ -585,7 +604,9 @@ playB.onclick = () => { playing = !playing; playB.textContent = playing ? "Pause
 scrub.oninput = () => { T = scrub.value / 1000 * DUR; };
 document.getElementById("stages").innerHTML = STG.map((s, i) => `<button data-s="${i}"><i>${i + 1}</i>${s.n}</button>`).join("");
 document.getElementById("stages").onclick = (e) => { const b = e.target.closest("[data-s]"); if (b) T = STG[+b.dataset.s].t0 + 0.01; };
-function resize() { if (FILM) { RND.setSize(1920, 1080, false); camP.aspect = 16 / 9; } else { const w = cv.clientWidth, h = cv.clientHeight; RND.setSize(w, h, false); camP.aspect = w / h; camP.fov = w / h < 1 ? 52 : 34; } camP.updateProjectionMatrix(); }
+const EMB = window.self !== window.top;
+function sizeView() { if (!EMB || FILM) return; let th = 800; try { th = window.top.innerHeight; } catch (e) { th = 800; } viewEl.style.height = Math.round(clamp(th * (innerWidth <= 820 ? 0.6 : 0.74), 340, 780)) + "px"; }
+function resize() { sizeView(); narrowView = !FILM && cv.clientWidth / Math.max(1, cv.clientHeight) < 1; if (FILM) { RND.setSize(1920, 1080, false); camP.aspect = 16 / 9; } else { const w = cv.clientWidth, h = cv.clientHeight; RND.setSize(w, h, false); camP.aspect = w / h; camP.fov = w / h < 1 ? 52 : 34; } camP.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize();
 const film = { state: "idle", progress: 0, bytes: 0, fileName: "", mime: "", blobUrl: "" };
 let rec = null, last = performance.now();
@@ -604,14 +625,15 @@ function render(dt) {
   const i = stageAt(T), st = stateAt(realAt(T)); curState = st;
   drawState(st, dt); stepWater(T); stepCam(T, st, dt); stepMeter(st, i); stepOverlay(i, st); stepLabels();
   document.querySelectorAll("#stages button").forEach((b, k) => b.classList.toggle("on", k === i));
-  fadeM.opacity = FILM ? 1 - sm(0, 1.2, T) : 0;
+  fadeM.opacity = 0;   // no fade: the tank and the water are visible from the first frame
   RND.render(S, cam);
 }
 if (Q.get("view") && VIEWS[Q.get("view")]) setView(Q.get("view"));
 if (FILM) { T = 0; film.state = "playing"; if (REC) startRec(); }
-window.BNM = { film, R, S, seek: (t) => { T = t; }, view: (v) => setView(v), text: setText, stages: () => STG.map((s) => [s.n, s.t0, s.t1, s.r0, s.r1]), dur: () => DUR, play: (p) => { playing = p; }, step: (n) => { for (let k = 0; k < (n || 1); k++) render(1 / 30); }, ready: true };
+window.BNM = { film, R, S, st: () => ({ nx: curState.nx && { mode: curState.nx.mode, y0: curState.nx.y0, on: curState.nx.on }, nb: { mode: curState.nb.mode, y0: curState.nb.y0, V: curState.nb.V }, t: curState.t }),
+  skinBase: () => { const a = newborn.sg.attributes.position.array; let mn = 9; for (let i = 1; i < a.length; i += 3) mn = Math.min(mn, a[i]); return mn - (H + HB); }, seek: (t) => { T = t; }, view: (v) => setView(v), text: setText, stages: () => STG.map((s) => [s.n, s.t0, s.t1, s.r0, s.r1]), dur: () => DUR, play: (p) => { playing = p; }, step: (n) => { for (let k = 0; k < (n || 1); k++) render(1 / 30); }, ready: true };
 requestAnimationFrame(frame);
-if (window.self !== window.top) { const post = () => { try { const mn = document.querySelector("main"); parent.postMessage({ bnm: "breath-height", height: Math.ceil(mn.getBoundingClientRect().bottom + scrollY + 24) }, location.origin); } catch (e) {} }; addEventListener("load", post); addEventListener("resize", post); setInterval(post, 2000); }
+if (window.self !== window.top) { const post = () => { const mn = document.querySelector("main"); window.parent.postMessage({ bnm: "breath-height", height: Math.ceil(mn.getBoundingClientRect().bottom + scrollY + 24) }, location.origin); }; addEventListener("load", post); addEventListener("resize", post); setInterval(post, 2000); }
 </script>
 <script>
 /* Born, Not Made, Breath version F: diagrams and text, drawn from model.js. No number below is typed by hand. */
@@ -641,113 +663,91 @@ if (window.self !== window.top) { const post = () => { try { const mn = document
 
   /* ---------- one body in section, through the axis and the channel (channel to the right). x0: axis in px, yb: pod bottom in px, k: px per m ---------- */
   function body(x0, yb, k, o) {
-    // o: { kind: "grown" | "slack" | "pack", V, f, iface (depth of the interface below the surface, m) or null, surfY (px) or null, inner: bool, bubbles: "birth" | "spill" | null, labels: [] }
+    // o: { kind: "grown" | "slack" | "pack", V, iface (depth of the interface below the surface, m) or null, surfY (px) or null, inner: bool }
     const X = (x) => x0 + x * k, Y = (y) => yb - y * k, out = [], pts = {};
-    const sh = o.kind === "pack" ? null : R.floatShape(o.V);
     const yN = H + HB;                                       // neck plane above the pod bottom
-    // skin outline and the air region
     let skin = "", airD = "", waterIn = "";
-    if (o.kind === "grown" || (sh && !sh.slack)) {
-      const Rb = sh.R, cy = yN + sh.zc, a0 = Math.asin(A / Rb);
-      skin = `M${X(-A)},${Y(yN)} A${Rb * k},${Rb * k} 0 1 1 ${X(A)},${Y(yN)}`;
-      airD = skin + " Z";
-      pts.top = [X(0), Y(cy + Rb)]; pts.skin = [X(-Rb * 0.71), Y(cy + Rb * 0.71)]; pts.air = [X(-Rb * 0.25), Y(cy + Rb * 0.2)]; void a0;
+    if (o.kind === "grown") {
+      const sh = R.floatShape(o.V), Rb = sh.R, cy = yN + sh.zc;
+      skin = `M${X(-A)},${Y(yN)} A${Rb * k},${Rb * k} 0 1 1 ${X(A)},${Y(yN)}`; airD = skin + " Z";
+      pts.top = [X(0), Y(cy + Rb)]; pts.skin = [X(-Rb * 0.71), Y(cy + Rb * 0.71)]; pts.air = [X(-Rb * 0.25), Y(cy + Rb * 0.2)];
     } else if (o.kind === "slack") {
-      const yr = yN + sh.Lv, rr = sh.rim;
-      const big = sh.h > R0 ? 1 : 0;
-      airD = `M${X(-rr)},${Y(yr)} A${R0 * k},${R0 * k} 0 ${big} 1 ${X(rr)},${Y(yr)} Z`;
-      skin = `M${X(-A)},${Y(yN)} L${X(-rr)},${Y(yr)} A${R0 * k},${R0 * k} 0 ${big} 1 ${X(rr)},${Y(yr)} L${X(A)},${Y(yN)}`;
-      waterIn = `M${X(-A)},${Y(yN)} L${X(-rr)},${Y(yr)} L${X(rr)},${Y(yr)} L${X(A)},${Y(yN)} Z`;
-      pts.top = [X(0), Y(yr + sh.h)]; pts.skin = [X(-(A + rr) / 2), Y(yN + sh.Lv / 2)]; pts.air = [X(0), Y(yr + sh.h * 0.45)]; pts.rim = [X(rr), Y(yr)];
+      // the smooth teardrop drawn from model.js (the numbers use a wider cap, which is conservative)
+      const pr = R.profile(o.V), N = 60, L = [], Rt = [];
+      for (let i = 0; i <= N; i++) { const y = pr.Ytot * i / N, r = i === N ? 0 : pr.r(y); L.push([X(-r), Y(yN + y)]); Rt.push([X(r), Y(yN + y)]); }
+      const path = (a) => a.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" ");
+      skin = path(L.concat(Rt.slice().reverse()));
+      const iI = Math.round(pr.yI / pr.Ytot * N);
+      airD = path(L.slice(iI).concat(Rt.slice(iI).reverse())) + " Z";
+      waterIn = path(L.slice(0, iI + 1).concat(Rt.slice(0, iI + 1).reverse())) + " Z";
+      const rI = pr.r(pr.yI);
+      pts.top = [X(0), Y(yN + pr.Ytot)]; pts.skin = [X(-(A + rI) / 2), Y(yN + pr.yI * 0.55)]; pts.air = [X(0), Y(yN + (pr.yI + pr.Ytot) / 2)]; pts.iface = [X(rI), Y(yN + pr.yI)];
+      out.push(Pth(airD, { f: AIR, s: "none" }), Pth(waterIn, { f: WATER, s: "none" }));
+      for (const u of [-0.55, -0.2, 0.2, 0.55]) out.push(Pth(`M${X(A * u)},${Y(yN + 0.003)} Q${X(rI * u * 0.9)},${Y(yN + pr.yI * 0.5)} ${X(rI * u * 0.95)},${Y(yN + pr.yI - 0.003)}`, { s: DIM, w: 0.6 }));
+      out.push(Ln(X(-rI), Y(yN + pr.yI), X(rI), Y(yN + pr.yI), { s: "#d9ecff", w: 1.3 }));
     } else {
-      const h = R.newborn.packH, Rd = (A * A + h * h) / (2 * h);
-      let d = `M${X(-A)},${Y(yN)}`; for (let i = 1; i <= 40; i++) { const u = i / 40, x = -A + 2 * A * u, yy = Math.sqrt(Math.max(0, Rd * Rd - x * x)) - (Rd - h) + 0.0028 * Math.sin(u * Math.PI * 9); d += ` L${X(x)},${Y(yN + Math.max(0, yy))}`; }
-      skin = d; waterIn = d + " Z"; pts.top = [X(0), Y(yN + h)]; pts.skin = [X(-A * 0.55), Y(yN + h * 0.75)];
+      const h = R.newborn.packH, Rd = (A * A + h * h) / (2 * h), pm = Math.atan2(A, Rd - h); let d = "";
+      for (let i = 0; i <= 48; i++) { const ps = -pm + 2 * pm * i / 48, x = Rd * Math.sin(ps), y = h - Rd * (1 - Math.cos(ps)) + 0.0022 * Math.sin(i / 48 * Math.PI * 9) * Math.sin(i / 48 * Math.PI); d += (i ? " L" : "M") + X(x).toFixed(1) + "," + Y(yN + Math.max(0, y)).toFixed(1); }
+      skin = d; waterIn = d + " Z"; pts.top = [X(0), Y(yN + h)]; pts.skin = [X(-A * 0.6), Y(yN + h * 0.7)];
     }
-    if (airD) out.push(Pth(airD, { f: AIR, s: "none" }));
-    if (waterIn) out.push(Pth(waterIn, { f: WATER, s: "none" }));
-    // folds of the gathered skin
-    if (o.kind === "slack" && sh.Lv > 0.005) { const yr = yN + sh.Lv; for (const u of [-0.6, -0.25, 0.15, 0.5]) out.push(Ln(X(A * u), Y(yN + 0.003), X(sh.rim * u * 1.05), Y(yr - 0.004), { s: DIM, w: 0.6 })); }
+    if (o.kind !== "slack") { if (airD) out.push(Pth(airD, { f: AIR, s: "none" })); if (waterIn) out.push(Pth(waterIn, { f: WATER, s: "none" })); }
     if (o.kind === "pack") for (const u of [-0.5, 0, 0.5]) out.push(Pth(`M${X(A * u - 0.008)},${Y(yN + 0.006)} q${0.008 * k},${-0.012 * k} ${0.016 * k},0`, { s: DIM, w: 0.6 }));
     out.push(Pth(skin, { s: LINE, w: 1.3 }));
-    // interface inside the skin
-    if (o.kind === "slack") out.push(Ln(X(-sh.rim), Y(yN + sh.Lv), X(sh.rim), Y(yN + sh.Lv), { s: WLINE, w: 1 }));
     // inlet fitting
     out.push(Rc(pts.top[0] - 2.2, pts.top[1] - c.stem * k, 4.4, c.stem * k, { s: LINE, f: "#000" })); pts.inlet = [pts.top[0], pts.top[1] - c.stem * k];
-    // pod with the groove notch (on the channel side)
-    const xg = c.x_ch - c.r_bore;
-    out.push(Pth(`M${X(-c.R_pod)},${Y(0)} L${X(xg)},${Y(0)} L${X(xg)},${Y(GD)} L${X(c.R_pod)},${Y(GD)} L${X(c.R_pod)},${Y(H)} L${X(-c.R_pod)},${Y(H)} Z`, { f: "#0c0c0d", s: LINE, w: 1.2 }));
-    out.push(Rc(X(-A), Y(yN), 2 * A * k, HB * k, { f: "#0c0c0d", s: LINE }));
-    // channel: water up to the interface
-    const cx1 = X(c.x_ch - c.r_bore), cx2 = X(c.x_ch + c.r_bore);
-    const surfY = o.surfY, ifY = o.iface === null || o.iface === undefined ? null : surfY + o.iface * k;
-    const top = Y(yN), bot = Y(GD);
+    // pod: one sealed shell with the groove notch on the channel side; the channel runs inside, from the groove's roof up through the lid
+    const xg = c.x_ch - c.r_bore, Ly = R.layout;
+    out.push(Pth(`M${X(-c.R_pod)},${Y(0)} L${X(xg)},${Y(0)} L${X(xg)},${Y(GD)} L${X(c.R_pod)},${Y(GD)} L${X(c.R_pod)},${Y(H)} L${X(-c.R_pod)},${Y(H)} Z`, { f: "#161618", s: LINE, w: 1.5 }));
+    // the boss: a ring; inside the ring the skin meets the lid and the channel's top
+    out.push(Rc(X(-A), Y(yN), c.t_boss * k, HB * k, { f: "#161618", s: LINE }) + Rc(X(A - c.t_boss), Y(yN), c.t_boss * k, HB * k, { f: "#161618", s: LINE }));
+    const cx1 = X(c.x_ch - c.r_bore), cx2 = X(c.x_ch + c.r_bore), top = Y(H), bot = Y(GD);
+    const ifY = o.iface === null || o.iface === undefined ? null : o.surfY + o.iface * k;
     let wTop = top; if (ifY !== null) wTop = Math.max(top, Math.min(bot, ifY));
-    out.push(Rc(cx1, wTop, cx2 - cx1, bot - wTop, { f: WATER }));
-    if (ifY !== null && ifY > top && ifY <= bot + 0.5) out.push(Ln(cx1, wTop, cx2, wTop, { s: WLINE, w: 1.2 }));
-    out.push(Ln(cx1, top, cx1, bot) + Ln(cx2, Y(H), cx2, bot));
+    out.push(Rc(cx1, top, cx2 - cx1, bot - top, { f: AIR }), Rc(cx1, wTop, cx2 - cx1, bot - wTop, { f: WATER }));
+    if (ifY !== null && ifY > top + 0.5 && ifY <= bot + 0.5) out.push(Ln(cx1, wTop, cx2, wTop, { s: "#d9ecff", w: 1.3 }));
+    out.push(Ln(cx1, top, cx1, bot, { s: WLINE, w: 0.8 }) + Ln(cx2, top, cx2, bot, { s: WLINE, w: 0.8 }));
     pts.chan = [cx2, Y(H * 0.55)]; pts.mouth = [(cx1 + cx2) / 2, bot]; pts.groove = [X(c.R_pod) - 2, Y(GD * 0.5)]; pts.pod = [X(-c.R_pod), Y(H * 0.7)]; pts.neck = [X(-A), Y(yN - HB / 2)];
-    // insides
-    if (o.inner) { const Ly = R.layout; out.push(Rc(X(-c.R_pod + c.wall), Y(Ly.lead.y1), (xg - c.wall - (-c.R_pod + c.wall)) * k, (Ly.lead.y1 - Ly.lead.y0) * k, { f: "#3a3b3f", s: DIM, w: 0.6 }));
-      for (const b of Ly.boxes) if (!b.lead) out.push(Rc(X(b.c[0] - b.s[0] / 2), Y(b.c[1] + b.s[1] / 2), b.s[0] * k, b.s[1] * k, { s: DIM, w: 0.7 }));
-      pts.lead = [X(-c.R_pod * 0.5), Y((Ly.lead.y0 + Ly.lead.y1) / 2)]; const bx = (n) => Ly.boxes.find((q) => q.n.startsWith(n)); const pp = (b) => [X(b.c[0] - b.s[0] / 2), Y(b.c[1])];
-      pts.cell = pp(bx("battery")); pts.pump = pp(bx("pump")); pts.valve = pp(bx("3 way")); pts.ctrl = [X(bx("controller").c[0]), Y(bx("controller").c[1])];
-      // inner inlet tube
-      const yt = (pts.top[1] - Y(0)) / -k, span = yt - H; let d = `M${X(0)},${Y(H)}`; for (let i = 1; i <= 24; i++) { const u = i / 24; d += ` L${X(0.012 * Math.sin(u * Math.PI * 3) * Math.sin(u * Math.PI))},${Y(H + span * u)}`; } out.push(Pth(d, { s: DIM, w: 0.8, d: "3 2" })); pts.tube = [X(0.012 * Math.sin(0.5 * Math.PI * 3)), Y(H + span * 0.5)];
+    if (o.inner) {
+      out.push(Rc(X(-c.R_pod + c.wall), Y(Ly.lead.y1), (xg - c.wall - (-c.R_pod + c.wall)) * k, (Ly.lead.y1 - Ly.lead.y0) * k, { f: "#3a3b3f", s: DIM, w: 0.6 }));
+      const b = Ly.boxes.find((q) => q.stack); out.push(Rc(X(b.x0), Y(b.y1), (b.x1 - b.x0) * k, (b.y1 - b.y0) * k, { f: "#2a2a2e" }));
+      for (const ly of b.layers) out.push(Ln(X(b.x0), Y(ly), X(b.x1), Y(ly), { s: DIM, w: 0.5, d: "2 2" }));
+      pts.lead = [X(-c.R_pod * 0.5), Y((Ly.lead.y0 + Ly.lead.y1) / 2)]; pts.stack = [X((b.x0 + b.x1) / 2 - 0.01), Y((b.y0 + b.y1) / 2)];
+      const yt = (pts.top[1] - Y(0)) / -k, span = yt - H; let d = `M${X(0)},${Y(H)}`; for (let i = 1; i <= 24; i++) { const u = i / 24; d += ` L${X(0.012 * Math.sin(u * Math.PI * 3) * Math.sin(u * Math.PI))},${Y(H + span * u)}`; } out.push(Pth(d, { s: DIM, w: 0.8, d: "3 2" }));
     }
-    // cord barb (left)
     out.push(Ln(X(-c.R_pod), Y(0.006), X(-c.R_pod) - 6, Y(0.006), { w: 2 })); pts.barb = [X(-c.R_pod) - 6, Y(0.006)];
     return { svg: out.join(""), pts, X, Y };
   }
   const X0 = (b, x) => b.X(x);
   const bubbles = (pts, r = 2.2) => pts.map(([x, y]) => Ci(x, y, r, { s: "#fff", w: 0.9 })).join("");
 
-  /* ================= 1 · one body, grown and folded ================= */
+  /* ================= 1 · one body, grown and folded (ten labels) ================= */
   function d1(w, narrow) {
-    const k = (narrow ? 0.8 : 1.2) * 1000, bx = narrow ? 78 : 130, col = narrow ? 168 : 290, fs = 12;
+    const k = (narrow ? 0.8 : 1.2) * 1000, bx = narrow ? 78 : 130, col = narrow ? 168 : 290, fs = 12, bw = narrow ? 158 : 262;
     const Gr = R.grown, topAbove = Gr.top + c.stem;
     const surfY = 14 + topAbove * k, yb = surfY + Gr.podBot * k;
-    let s = Rc(0, surfY, narrow ? 158 : 262, yb - surfY + 34, { f: WATER }) + Ln(0, surfY, narrow ? 158 : 262, surfY, { s: WLINE });
+    let s = Rc(0, surfY, bw, yb - surfY + 34, { f: WATER }) + Ln(0, surfY, bw, surfY, { s: WLINE });
     const g = body(bx, yb, k, { kind: "grown", V: Gr.V, iface: Gr.iface, surfY, inner: true });
-    s += g.svg;
-    s += Pth(`M${g.pts.barb[0]},${g.pts.barb[1]} q-10,14 -8,36`, { s: LINE, w: 1.6 });
+    s += g.svg + Pth(`M${g.pts.barb[0]},${g.pts.barb[1]} q-10,14 -8,36`, { s: LINE, w: 1.6 });
     const p = g.pts, items = [
-      { x: p.inlet[0], y: p.inlet[1], t: `inlet, ${mm(Gr.inlet)} above water` },
-      { x: p.skin[0], y: p.skin[1], t: `skin, ${f1(c.t_skin * 1000)} mm silicone, ${mm(Gr.D)}` },
-      { x: p.air[0], y: p.air[1], t: `air, ${L2(Gr.V)} grown` },
-      { x: p.tube[0], y: p.tube[1], t: "inner tube to the pump" },
+      { x: p.inlet[0], y: p.inlet[1], t: narrow ? "inlet, above water" : `inlet, ${mm(Gr.inlet)} above water` },
+      { x: p.skin[0], y: p.skin[1], t: narrow ? `skin, ${mm(Gr.D)}` : `skin, 1 mm silicone, ${mm(Gr.D)}` },
+      { x: p.air[0], y: p.air[1], t: `air, ${L2(Gr.V)}` },
       { x: (narrow ? 150 : 250), y: surfY, t: "water surface" },
-      { x: p.neck[0], y: p.neck[1], t: "neck bonded on the boss" },
-      { x: p.ctrl[0], y: p.ctrl[1], t: "valve and controller" },
-      { x: p.pump[0], y: p.pump[1], t: "pump, air and water" },
-      { x: p.cell[0], y: p.cell[1], t: "battery" },
+      { x: p.stack[0], y: p.stack[1], t: narrow ? "pump, valve, battery" : "pump, valve, battery, controller" },
       { x: p.lead[0], y: p.lead[1], t: `lead, ${f0(R.pod.lead * 1000)} g` },
-      { x: p.chan[0], y: p.chan[1], t: "open channel, no valve" },
+      { x: p.chan[0], y: p.chan[1], t: narrow ? "open channel" : "open channel, inside the pod" },
       { x: p.mouth[0], y: p.mouth[1], t: `mouth, ${mm(c.Z_M)} deep` },
-      { x: p.groove[0], y: p.groove[1], t: `groove, ${f0(GD * 1000)} mm` },
       { x: p.barb[0], y: p.barb[1] + 20, t: "cord, to the floor" }];
-    if (narrow) items.forEach((i) => { i.t = i.t.replace(" silicone", "").replace(", air and water", ""); });
     s += callouts(items, col, 18, yb + 26, fs);
-    // the pack, same scale
-    const fy = yb + 70 + (R.newborn.packH + H + HB + c.stem) * k, pb = body(bx, fy, k, { kind: "pack", inner: false, surfY: null, iface: null });
-    s += Ln(0, fy, narrow ? 158 : 262, fy, { s: DIM }) + Rc(0, fy - (R.newborn.packH + H + HB + c.stem) * k - 16, narrow ? 158 : 262, (R.newborn.packH + H + HB + c.stem) * k + 16, { f: WATER });
-    s += pb.svg;
-    // the parent body's tip under the pack: leg in the groove, up leg in the channel, block outside
+    // the pack on the parent body's tip, same scale
+    const ph = R.newborn.packH + H + HB + c.stem, fy = yb + 70 + ph * k, pb = body(bx, fy, k, { kind: "pack", inner: false, surfY: null, iface: null });
+    s += Rc(0, fy - ph * k - 16, bw, ph * k + 16, { f: WATER }) + Ln(0, fy, bw, fy, { s: DIM }) + pb.svg;
     const X = pb.X, Y = pb.Y, up = GD - c.tip_leg_od / 2 + c.h_tip_in;
     s += Ln(X(c.x_ch), Y(c.tip_leg_od / 2), X(c.x_ch), Y(up), { w: 2.2 }) + Ln(X(c.x_ch), Y(c.tip_leg_od / 2), X(c.R_pod + 0.012), Y(c.tip_leg_od / 2), { w: 2.2 }) + Rc(X(c.R_pod + 0.012), Y(0.008), 0.024 * k, 0.008 * k, { f: "#6e675c", s: LINE });
     const cx = Math.min(0.09, (col - 22 - bx) / k - c.R_pod);
     s += Pth(`M${X(c.R_pod + 0.036)},${Y(0.004)} C${X(c.R_pod + cx * 0.78)},${Y(0.004)} ${X(c.R_pod + cx * 0.89)},${Y(0.05)} ${X(c.R_pod + cx)},${Y(0.11)}`, { w: 1.6 });
     s += Pth(`M${pb.pts.barb[0]},${pb.pts.barb[1]} q-10,${0.006 * k} -24,${0.006 * k - 2} q-14,-6 -4,-9 q12,-2 -2,-5`, { w: 1.4 });
-    const pi = [
-      { x: pb.pts.inlet[0], y: pb.pts.inlet[1], t: "inlet fitting" },
-      { x: pb.pts.skin[0], y: pb.pts.skin[1], t: "skin, folded on the lid" },
-      { x: pb.pts.pod[0], y: pb.pts.pod[1], t: `pod, ${mm(2 * c.R_pod)} by ${mm(H)}` },
-      { x: X(c.x_ch), y: Y(up * 0.8), t: "up leg inside the channel" },
-      { x: X(c.R_pod + 0.024), y: Y(0.008), t: "parent body's cord tip" },
-      { x: X(c.R_pod + cx * 0.95), y: Y(0.09), t: "parent body's cord" },
-      { x: pb.pts.barb[0] - 20, y: pb.pts.barb[1] - 4, t: "own cord, coiled" },
-      { x: (narrow ? 150 : 250), y: fy, t: `floor, ${mm(DW)} under water` }];
-    s += callouts(pi, col, fy - (R.newborn.packH + H + HB + c.stem) * k - 4, fy + 6, fs);
+    s += callouts([{ x: pb.pts.skin[0], y: pb.pts.skin[1], t: narrow ? "folded pack on a tip" : "folded pack on the parent body's cord tip" }], col, fy - ph * k * 0.6, fy, fs);
     return [s, fy + 16];
   }
 
@@ -761,14 +761,14 @@ if (window.self !== window.top) { const post = () => { try { const mn = document
       const b = body(x0, yb, k, { kind: "slack", V: F.V, iface: F.iface, surfY: sY, inner: false }); s += b.svg;
       s += T(10, 18, "Slack", { fs: 13, w: 600 }) + T(10, 36, `floating small, ${L2(F.V)} of air`, { fs: 12, fill: "#b4b3ad" });
       s += T(X0(b, c.R_pod + 0.006), b.pts.chan[1] + 4, "channel full", { fs: 12 }) + T(X0(b, c.R_pod + 0.006), b.pts.chan[1] + 19, "of water", { fs: 12 });
-      panels.push([s, ["No pressure in the slack skin:", "the channel stays full of water."]]); }
+      panels.push([s, ["No stretch: the air is at the water's", "pressure; the channel stays full."]]); }
     // b: birth on the floor
     { const st = R.floatShape(R.fillAt(5.0)), topY = H + HB + st.Lv + st.h + c.stem, fy = ph - 64, x0 = pw / 2 - 30, sY = fy - DW * k;
       let s = Rc(0, Math.max(44, sY), pw, fy - Math.max(44, sY), { f: WATER }) + Ln(0, fy, pw, fy, { s: DIM });
       const b = body(x0, fy, k, { kind: "slack", V: R.fillAt(5.0), iface: null, surfY: sY, inner: false }); s += b.svg; void topY;
       const X = b.X, Y = b.Y, up = GD - c.tip_leg_od / 2 + c.h_tip_in;
       s += Ln(X(c.x_ch), Y(0.002), X(c.x_ch), Y(up), { w: 2 }) + Ln(X(c.x_ch), Y(0.002), X(c.R_pod + 0.02), Y(0.002), { w: 2 });
-      const bp = []; for (let i = 0; i < 6; i++) bp.push([X(c.x_ch) + (i % 2 ? 1.5 : -1.5), Y(up + 0.006 + i * 0.0115)]); for (let i = 0; i < 5; i++) bp.push([X(c.x_ch * (0.7 - i * 0.16)), Y(H + HB + 0.01 + i * st.Lv / 5.5)]);
+      const bp = []; for (let i = 0; i < 6; i++) bp.push([X(c.x_ch) + (i % 2 ? 1.5 : -1.5), Y(up + 0.006 + i * 0.0115)]); const yI = R.profile(R.fillAt(5.0)).yI; for (let i = 0; i < 5; i++) bp.push([X(c.x_ch * (0.7 - i * 0.16)), Y(H + HB + 0.01 + i * yI / 5.5)]);
       s += bubbles(bp, 2.1) + arrowUp(X(c.x_ch + c.r_bore) + 7, Y(GD + 0.01), 22, WLINE) + T(X(c.x_ch + c.r_bore) + 12, Y(GD + 0.022), "water drawn up", { fs: 12 });
       s += T(10, 18, "Birth", { fs: 13, w: 600 }) + T(10, 36, `on the floor, 5 s of breath`, { fs: 12, fill: "#b4b3ad" });
       panels.push([s, ["Bubbles rise up the channel and carry", "some water up into the slack skin."]]); }
@@ -780,7 +780,7 @@ if (window.self !== window.top) { const post = () => { try { const mn = document
       for (let i = 0; i < 9; i++) { const y = GD * 0.6 + i * 0.016, Rb = Gr.R, cy = H + HB + R.floatShape(Gr.V).zc; let x = c.R_pod + 0.006; if (y > H + HB) x = Math.max(x, Math.sqrt(Math.max(0, Rb * Rb - (y - cy) ** 2)) + 0.005); if (Y(y) > sY + 4) bp.push([X(x), Y(y)]); }
       s += bubbles(bp, 2.3) + arrowUp(X(c.R_pod + 0.02), Y(0.03), 26);
       s += Ln(X(c.R_pod + 0.045), sY, X(c.R_pod + 0.045), b.pts.mouth[1], { s: WLINE, d: "3 3" }) + T(X(c.R_pod + 0.05) + 2, (sY + b.pts.mouth[1]) / 2 + 22, mm(c.Z_M), { fs: 12, fill: "#b9cde0" });
-      s += Ln(b.pts.mouth[0], b.pts.mouth[1] + 2, b.pts.mouth[0] - 10, yb + 22, { s: DIM, w: 0.7 }) + T(b.pts.mouth[0] - 12, yb + 26, "air reaches the mouth", { fs: 12, a: "end" });
+      s += Ln(b.pts.mouth[0], b.pts.mouth[1] + 2, b.pts.mouth[0] - 10, yb + 26, { s: DIM, w: 0.7 }) + T(b.pts.mouth[0] - 12, yb + 30, "air reaches the mouth", { fs: 12, a: "end" });
       s += T(10, 18, "Grown, at the limit", { fs: 13, w: 600 }) + T(10, 36, `${L2(Gr.V)}, ${f0(R.skin.p_seal)} Pa`, { fs: 12, fill: "#b4b3ad" });
       panels.push([s, ["Air reaches the mouth; extra air", "leaves and rises outside."]]); }
     let out = "";
@@ -801,23 +801,23 @@ if (window.self !== window.top) { const post = () => { try { const mn = document
     // band of a pod 0.5 N lighter or heavier
     s += Rc(x0, Y(W + 0.5), x1 - x0, Y(W - 0.5) - Y(W + 0.5), { f: "rgba(255,255,255,0.06)" }) + Ln(x0, Y(W + 0.5), x1, Y(W + 0.5), { s: DIM, d: "3 3" }) + Ln(x0, Y(W - 0.5), x1, Y(W - 0.5), { s: DIM, d: "3 3" });
     s += Ln(x0, Y(W), x1, Y(W), { s: "#fff", w: 1.3 }) + T(x1 - 4, Y(W) - 6, `weight in water, ${f2(W)} N`, { fs: 12, a: "end" });
-    if (!narrow) s += T(x1 - 4, Y(W + 0.5) - 6, "pod 0.5 N heavier", { fs: 12, a: "end", fill: "#b4b3ad" }) + T(x1 - 4, Y(W - 0.5) + 15, "pod 0.5 N lighter", { fs: 12, a: "end", fill: "#b4b3ad" });
+    if (!narrow) s += T(x0 + 8, Y(W + 0.5) - 6, "pod 0.5 N heavier", { fs: 12, fill: "#b4b3ad" }) + T(x0 + 8, Y(W - 0.5) + 15, "pod 0.5 N lighter", { fs: 12, fill: "#b4b3ad" });
     // skin weight line
     const Wsk = W - c.W_pod; s += Ln(x0, Y(Wsk), X(0.06e-3), Y(Wsk), { s: DIM, d: "2 2" });
     // lift line
-    s += Ln(X(0), Y(0), X(Vmax), Y(gr * Vmax), { s: "#b9cde0", w: 1.8 }) + T(X(0.06e-3) + 6, Y(gr * 0.06e-3) - 10, "lift of the air", { fs: 12, fill: "#b9cde0" });
+    s += Ln(X(0), Y(0), X(Vmax), Y(gr * Vmax), { s: "#b9cde0", w: 1.8 }) + T(X(0.115e-3) - 6, Y(gr * 0.115e-3) - 8, "lift of the air", { fs: 12, a: "end", fill: "#b9cde0" });
     // crossings
     const Vc = R.newborn.V0;
     s += Ci(X(Vc), Y(W), 4.5, { f: "#fff", s: "none" }) + Ln(X(Vc), Y(W), X(Vc), y0, { s: "#fff", d: "2 3" });
     s += T(X(Vc) - 8, Y(W) - 12, narrow ? "leaves the floor" : `leaves the floor: ${mL(Vc)}, ${f1(Bn.t_lift)} s`, { fs: 12, a: "end", w: 600 });
     for (const Vb of [R.newborn.Vlight, R.newborn.Vheavy]) s += Ci(X(Vb), Y(gr * Vb), 3, { s: "#fff" });
-    s += Ci(X(R.newborn.V_stand), Y(Wsk), 3, { f: "#b9cde0", s: "none" }) + T(X(R.newborn.V_stand) + 8, Y(Wsk) - 8, narrow ? "skin stands" : `skin stands: ${f0(R.newborn.V_stand * 1e6)} mL, ${f1(Bn.t_standStart)} s`, { fs: 12 });
+    s += Ci(X(R.newborn.V_stand), Y(Wsk), 3, { f: "#b9cde0", s: "none" }) + T(X(0.07e-3), Y(Wsk) - 4, narrow ? "skin stands" : `skin stands: ${f0(R.newborn.V_stand * 1e6)} mL, ${f1(Bn.t_standStart)} s`, { fs: 12 });
     return [s, h];
   }
 
   /* ================= 4 · the birth in eight steps ================= */
   function d4(narrow) {
-    const cols = narrow ? 2 : 4, pw = narrow ? 160 : 190, hh = narrow ? 96 : 108, k = (narrow ? 0.36 : 0.42) * 1000, th = DW * k, ph = hh + th + 14;
+    const cols = narrow ? 2 : 4, pw = narrow ? 160 : 190, hh = narrow ? 96 : 108, k = (narrow ? 0.36 : 0.42) * 1000, th = DW * k, ph = hh + th + 30;
     const sep = 0.26, xPack = narrow ? 34 : 44, xPar = xPack + sep * k;
     const Gp = R.grown, mid = (Bn.t_lift + Bn.tArr) / 2;
     const steps = [
@@ -828,7 +828,7 @@ if (window.self !== window.top) { const post = () => { try { const mn = document
       { n: "5 · Rising", t: `${f1(mid)} s`, kind: "slack", V: R.riseAt(mid).V, y: R.riseAt(mid).y },
       { n: "6 · Arrival", t: `${f1(Bn.tArr)} s`, kind: "slack", V: R.riseAt(Bn.tArr).V, y: R.riseAt(Bn.tArr).y },
       { n: "7 · Hangs, small", t: `lid ${mm(Bn.hang)} down`, kind: "slack", V: Bn.float.V, y: DW - Bn.float.podBot },
-      { n: "8 · Grown", t: `after ${f0(R.growth.tWall / 60)} min`, kind: "grown", V: Gp.V, y: DW - Gp.podBot }];
+      { n: "8 · Grown", t: `${f1((R.prog.tGrown - Bn.tArr) / 60)} min later`, kind: "grown", V: Gp.V, y: DW - Gp.podBot }];
     let out = "";
     steps.forEach((st, i) => {
       const ox = (i % cols) * pw, oy = Math.floor(i / cols) * (ph + 6), fy = hh + th, sY = hh;
@@ -843,9 +843,14 @@ if (window.self !== window.top) { const post = () => { try { const mn = document
       // the newborn
       const nb = st.kind === "pack" ? body(xPack, fy, k, { kind: "pack", iface: null, surfY: sY }) : body(xPack, fy - st.y * k, k, { kind: st.kind, V: st.V, iface: null, surfY: sY });
       s += nb.svg;
+      // the newborn's own cord: coiled at first, then paid out to the newborn's own tip, which stays on the floor (the next birth spot)
+      const own = xPack - 0.075 * k, bb = nb.pts.barb;
+      s += Ln(own, fy - 1, own, fy - (GD + c.h_tip_in) * k, { w: 1.6 }) + Rc(own - 0.012 * k, fy - 0.008 * k, 0.012 * k, 0.008 * k, { f: "#6e675c", s: "none" });
+      s += i === 0 ? Pth(`M${bb[0]},${bb[1]} q-6,4 -10,2 q-6,-3 -2,-5 q4,-2 ${own - bb[0] + 14},3 L${own - 0.012 * k},${fy - 2}`, { w: 1 }) : Pth(`M${bb[0]},${bb[1]} C${bb[0] - 4},${(bb[1] + fy) / 2} ${own - 2},${fy - 14} ${own - 0.012 * k},${fy - 2}`, { w: 1 });
       if (i === 1 || i === 2 || i === 3) s += bubbles([[tipX, fy - (GD + 0.02) * k], [tipX - 1, fy - (GD + 0.035) * k]], 1.6);
       if (i >= 4 && i <= 5) s += bubbles([[tipX, fy - 0.03 * k], [tipX + 1, fy - 0.07 * k], [tipX - 1, fy - 0.11 * k]], 1.6);
       s += T(6, 14, st.n, { fs: 12, w: 600 }) + T(6, 29, st.t, { fs: 12, fill: "#b4b3ad" });
+      if (i === 7) s += T(4, fy + 17, "own tip: next birth spot", { fs: 12, fill: "#b4b3ad" });
       out += `<g transform="translate(${ox},${oy})"><defs><clipPath id="c4${narrow ? "n" : "w"}${i}"><rect x="0" y="0" width="${pw - 4}" height="${ph}"/></clipPath></defs><g clip-path="url(#c4${narrow ? "n" : "w"}${i})">${s}</g>${i % cols ? Ln(0, 0, 0, ph, { s: "#2a2a2c" }) : ""}</g>`;
     });
     return [out, Math.ceil(steps.length / cols) * (ph + 6)];
@@ -854,29 +859,30 @@ if (window.self !== window.top) { const post = () => { try { const mn = document
   /* ================= 5 · air in and out over one cycle ================= */
   function d5(narrow) {
     const C = R.cycle, w = narrow ? 320 : 760, x0 = narrow ? 10 : 170, x1 = w - 14, X = (t) => x0 + t / C.period * (x1 - x0);
-    const g = c.t_grow, cd = c.t_grow + c.t_cord;
+    const g = c.t_grow, tt = c.t_top, cd = c.t_grow + c.t_cord;
     const rows = [
-      ["valve", [[0, g, "to the skin", "#3d4650"], [g, cd, "to the cord", "#3d4650"], [cd, C.period, "pump off, valve shut", "#1c1c1e"]]],
-      ["air in at the inlet", [[0, g, L2(C.grow.in), "#b9cde0"], [g, cd, L2(C.cord.in), "#b9cde0"]]],
-      ["air out at the mouth", [[0, g, `${L2(C.grow.out)} spills`, "#ffffff"]]],
+      [narrow ? "valve: skin, cord, else shut" : "valve", [[0, tt, "", "#3d4650"], [tt, g, narrow ? "" : "skin port shut", "#1c1c1e"], [g, cd, narrow ? "" : "to the cord", "#3d4650"], [cd, C.period, narrow ? "" : "pump off, skin port shut", "#1c1c1e"]]],
+      ["air in at the inlet", [[0, tt, L2(C.grow.in), "#b9cde0"], [g, cd, L2(C.cord.in), "#b9cde0"]]],
+      ["air out at the mouth", [[0, tt, `${L2(C.grow.out)} spills`, "#ffffff"]]],
       ["air out at the cord tip", [[g, cd, L2(C.cord.out), "#ffffff"]]]];
-    let s = "", y = 22; const rh = narrow ? 50 : 36;
+    let s = "", y = 30; const rh = narrow ? 50 : 36;
+    s += T(X(0), narrow ? 12 : 16, `${f0(tt)} s top up`, { fs: 12, fill: "#b4b3ad" });
     for (const [lab, segs] of rows) {
       if (narrow) s += T(x0, y, lab, { fs: 12, fill: "#b4b3ad" }); else s += T(x0 - 12, y + 15, lab, { fs: 12, a: "end", fill: "#b4b3ad" });
       const by = narrow ? y + 6 : y;
       s += Ln(x0, by + 11, x1, by + 11, { s: "#222" });
-      for (const [a, b, t, col] of segs) { const dark = col === "#1c1c1e" || col === "#3d4650"; s += Rc(X(a), by + 2, X(b) - X(a), 18, { f: col }); s += T((X(a) + X(b)) / 2, by + 15.5, t, { fs: 12, a: "middle", fill: dark ? "#ecebe6" : "#000" }); }
+      for (const [a, b, t, col] of segs) { const dark = col === "#1c1c1e" || col === "#3d4650", wid = X(b) - X(a), fits = wid > t.length * 7 + 6; s += Rc(X(a), by + 2, wid, 18, { f: col }); if (t) s += fits ? T((X(a) + X(b)) / 2, by + 15.5, t, { fs: 12, a: "middle", fill: dark ? "#ecebe6" : "#000" }) : (X(b) + 8 + t.length * 7 < w ? T(X(b) + 4, by + 15.5, t, { fs: 12, fill: "#ecebe6" }) : ""); }
       y += rh;
     }
     const by = y + (narrow ? 0 : 4);
-    for (const t of [0, g, cd, C.period]) s += Ln(X(t), 14, X(t), by, { s: "#333", d: "2 3" }) + T(X(t), by + 14, f0(t) + " s", { fs: 12, a: t === C.period ? "end" : t === 0 ? "start" : "middle", fill: "#b4b3ad" });
+    for (const t of [0, tt, g, cd, C.period]) s += Ln(X(t), 14, X(t), by, { s: "#333", d: "2 3" }) + (t === tt ? "" : T(X(t), by + 14, f0(t) + " s", { fs: 12, a: t === C.period ? "end" : t === 0 ? "start" : "middle", fill: "#b4b3ad" }));
     const note = "rest: nothing moves; the water in the channel holds the air";
     if (narrow) { s += T(x0, by + 36, "rest: nothing moves; the water in", { fs: 12 }) + T(x0, by + 52, "the channel holds the air", { fs: 12 }); return [s, by + 62]; }
     s += T(X((cd + C.period) / 2), by + 34, note, { fs: 12, a: "middle" });
     return [s, by + 44];
   }
 
-  /* ================= 6 · what F gives up: the jet option ================= */
+  /* ================= 6 · what this design gives up: the jet option ================= */
   function d6(narrow) {
     const k = (narrow ? 0.85 : 1.0) * 1000, Gr = R.grown, pw = narrow ? 320 : 380, ph = 300, mo = R.motion;
     const panel = (opt) => {
@@ -884,7 +890,7 @@ if (window.self !== window.top) { const post = () => { try { const mn = document
       let s = Rc(0, sY, pw, ph - sY - 6, { f: WATER }) + Ln(0, sY, pw, sY, { s: WLINE });
       const b = body(x0, yb, k, { kind: "grown", V: Gr.V, iface: null, surfY: sY, inner: false }); s += b.svg;
       const X = b.X, Y = b.Y;
-      s += T(10, 18, opt ? "Option: a water jet" : "F as built", { fs: 13, w: 600 });
+      s += T(10, 18, opt ? "Option: a water jet" : "As built", { fs: 13, w: 600 });
       if (!opt) { s += Pth(`M${X(0.09)},${Y(0.05)} q12,-6 24,0 q12,6 24,0`, { s: DIM, d: "3 3" }) + T(X(0.09), Y(0.05) + 18, "drifts", { fs: 12, fill: "#b4b3ad" }); return s; }
       // intake on the left, nozzle low on the right, aimed off the center
       s += Rc(X(-c.R_pod) - 3, Y(0.05), 4, 0.012 * k, { f: "#b9cde0" }) + T(X(-c.R_pod) - 8, Y(0.05) - 4, "water intake", { fs: 12, a: "end" });
@@ -918,22 +924,23 @@ if (window.self !== window.top) { const post = () => { try { const mn = document
   function text() {
     const Gr = R.grown, nb = R.newborn, mo = R.motion;
     set("idea", `Every body, parent and newborn, is the same thing: one sealed pod under one round silicone skin, with one open channel that runs down through the pod from inside the skin to a mouth facing the floor. A person sets a folded pack on the parent body's cord tip on the tank floor. The parent body breathes down the cord, the bubbles rise up the channel into the folded skin, and the skin stands up. When the air lifts as much as the newborn weighs in water, the newborn leaves the floor and the tip stays behind: nothing holds and nothing lets go. The newborn then grows with the newborn's own pump until extra air spills from the mouth, and the newborn's own cord tip, already on the floor, is ready for the next pack.`);
-    set("d1p", `True proportions. Microcontroller pod, ${mm(2 * c.R_pod)} by ${mm(H)}, ${f0(R.pod.m * 1000)} g, ${f2(c.W_pod)} N in water; the stack inside is ${f1(R.pod.stack * 1000)} mm of ${f1(R.pod.inner * 1000)} mm. A Pi 5 class version fits a box ${mm(c.pi.L)} by ${mm(c.pi.B)} by ${mm(H)} (${f0(R.podPi.m * 1000)} g, ${f0(R.podPi.lead * 1000)} g of lead, ${f1(R.energy.pi.h)} h on two cells) with the same skin and the same mouth depth; the birth does not change, because the birth depends only on the weight in water.`);
+    set("d1p", `True proportions. Microcontroller pod, ${mm(2 * c.R_pod)} by ${mm(H)}, ${f0(R.pod.m * 1000)} g, ${f2(c.W_pod)} N in water; the electronics stack is ${f1(R.pod.stack * 1000)} mm of ${f1(R.pod.inner * 1000)} mm inside, so ${f1(R.pod.free * 1000)} mm stay free for barbs and wiring. The channel runs inside the pod, from the roof of an ${f1(GD * 1000)} mm groove up through the lid. A Pi 5 class version fits a box ${mm(c.pi.L)} by ${mm(c.pi.B)} by ${mm(H)} (${f0(R.podPi.m * 1000)} g, ${f0(R.podPi.lead * 1000)} g of lead, ${f1(R.energy.pi.h)} h on two cells) with the same skin and the same mouth depth; the birth does not change, because the birth depends only on the weight in water.`);
     set("d2p", `Slack, the air in the skin is at the pressure of the water at the edge of the air, so the water in the channel has no reason to move. Grown, the stretched skin squeezes the air to ${f0(R.skin.p_seal)} Pa, exactly the water's pressure ${mm(c.Z_M)} down at the mouth: any more air goes out of the mouth, through the groove, and up past the pod and the skin. That spill is the size limit; there is no relief valve.`);
-    set("d3p", `${mL(nb.V0)} of air (${f1(Bn.t_lift)} s at ${f2(Bn.cf.Q * 60000)} L/min) for the pod as specified; ${mL(nb.Vlight)} to ${mL(nb.Vheavy)} for a pod 0.5 N lighter or heavier (${f1(R.Bl.t_lift)} to ${f1(R.Bh.t_lift)} s). The cord phase lasts ${f0(c.t_cord)} s, so every case is born within one phase. Air beyond the crossing does not matter: the tip simply keeps bubbling.`);
-    set("d4p", `Water ${mm(DW)} deep, true scale. At lift off the top of the air is ${mm(Bn.topLift)} above the floor, ${mm(Bn.underAtLift)} under the surface. The pod rises ${mm(Bn.podRise)} and hangs with the lid ${mm(Bn.hang)} under water below a dome ${mm(R.arrival.dome)} across and ${f1(R.arrival.fb * 1000)} mm high. Growth shortens the hanging skin until the pod's lid sits ${mm(Gr.lidDepth)} under water. The standing skin is computed from a cap of the cast skin over a straight gathered skin; a real test decides.`);
-    set("d5p", `Grow ${f0(c.t_grow)} s, cord ${f0(c.t_cord)} s, rest ${f0(c.t_rest)} s, every ${f0(R.cycle.period)} s, on a timer; no sensor. The valve opens the skin only while the pump runs, so the skin's air never flows back through the pump. Air out at the mouth only once the body is grown; before that the same grow phase grows the skin.`);
-    set("gu1", `F as built does not move the body. After birth the newborn drifts, held near the newborn's own cord tip by a cord of ${mm(c.L_cord)}: the brass tip lies on the floor with ${f0(R.tip.hold * 1000)} mN of grip, far more than any current in a still tank. The only motion without an added part is the outflow from a bubbling cord tip: each cord phase lifts a column of water that spreads at the surface and pushes floating bodies away from the tip. A rough scaling gives a rising plume of ${f1(mo.plume[1] * 10)} to ${f1(mo.plume[0] * 10)} cm/s; the sideways flow at the surface, which is what would move a body, has not been measured. The picture draws a slow drift of about ${mm(c.drift_d)} over a few minutes and says so.`);
+    set("d3p", `${mL(nb.V0)} of air (${f1(Bn.t_lift)} s at ${f2(Bn.cf.Q * 60000)} L/min) for the pod as specified; ${mL(nb.Vlight)} to ${mL(nb.Vheavy)} for a pod 0.5 N lighter or heavier (${f1(R.Bl.t_lift)} to ${f1(R.Bh.t_lift)} s). The cord phase lasts ${f0(c.t_cord)} s, so every case is born within one phase. The air fed just after the crossing matters: about ${f0(R.B0.fedLeg * 1e6)} mL goes in while the up leg is still in the channel (the first ${mm(c.h_tip_in)} of rise), and that air is what later lifts the top ${f1(R.arrival.fb0 * 1000)} mm out of the water. With the pump 20 % weaker the feed is ${f0(R.B0w.fedLeg * 1e6)} mL and the inlet still stands ${mm(R.arrival.inlet0w)} above water; with Boyle expansion alone the top would not clear the water.`);
+    set("d4p", `Water ${mm(DW)} deep, true scale. At lift off the top of the air is ${mm(Bn.topLift)} above the floor, ${mm(Bn.underAtLift)} under the surface. The pod rises ${mm(Bn.podRise)} and hangs with the lid ${mm(Bn.hang)} under water. Growth shortens the hanging skin until the lid sits ${mm(Gr.lidDepth)} under water. The newborn's own cord pays out to the newborn's own tip, which stays on the floor: that tip is the next birth spot. The skin is drawn as a smooth teardrop; the numbers use a cap of the cast skin over a straight gathered skin, which is wider at the top and therefore conservative for the freeboard and the depth. A real test decides.`);
+    set("d5p", `A grown body's cycle: grow slot ${f0(c.t_grow)} s, cord ${f0(c.t_cord)} s, rest ${f0(c.t_rest)} s, every ${f0(R.cycle.period)} s, on a timer, no sensor. The first ${R.prog.nFull} grow phases of a newborn run the full ${f0(c.t_grow)} s (${R.growth.phases} needed without help, one spare); after that the timer runs the pump only for a ${f0(c.t_top)} s top up, which refills small losses and spills ${L2(R.cycle.grow.out)}. The valve opens the skin port only while the pump runs, so the skin's air never flows back through the pump.`);
+    set("gu1", `This design does not move the body. After birth the newborn stays near the newborn's own cord tip, on a cord of ${mm(c.L_cord)}. The only motion without an added part is the outflow from a bubbling cord tip: each cord phase lifts a column of water, rising at roughly ${f0(mo.plume[1] * 100)} to ${f0(mo.plume[0] * 100)} cm/s on a rough plume scaling, that spreads at the surface and pushes floating bodies away from the tip. How fast that sideways flow moves a body has not been measured; with these plume speeds the push likely acts within seconds to minutes, not hours. The picture therefore draws no drift: the newborn stays over the parent body's tip, where the mouth also catches part of the parent body's breath. The dye test in the bucket test decides.`);
+    set("run1", `${f1(R.energy.micro.h)} h on one charge with the timer program (${f1(R.energy.micro.old)} h if every grow phase stayed full: the grow phases used ${f0(R.energy.growShare * 100)} % of the energy, and once a body is grown they only pump air out of the mouth). Charging is done out of the water: a person lifts the body out by the pod. The open mouth empties the skin at once, so every charge starts the body again slack; the body regrows in about ${f0(R.growth.tWall / 60)} min after being set back. Lifting the body also drags the cord tip off the floor spot, so the person must set the tip back on the birth spot.`);
+    set("run2", `Water reaches the pump and the valve: the inner tube arrives flooded (the first grow phase pumps those few milliliters into the skin, which does no harm) and water creeps back up the cord at rest. Every barb inside the pod is therefore a wet joint next to the electronics, at up to ${f1(R.cord.back / 1000)} kPa; one leaking barb floods the pod. A separate sealed wet bay for the pump head, the valve and the barbs would remove that risk; the page does not draw one.`);
     set("gu2", `One honest option exists. The pump is already rated for water, so a water intake and a nozzle on the pod would make a jet. The intake is needed because the pump's inlet draws air from above the water; air through the same nozzle would push with only ${f2(mo.F_air * 1000)} mN.`);
-    set("d6p", `On the model: ${f1(mo.F_jet * 1000)} mN from ${f1(c.Q_water * 60000)} L/min of water (assumed) through a ${mm(c.d_nozzle)} nozzle, about ${f0(mo.v_jet * 1000)} mm/s for a grown body. Aimed off the center, each pulse would push and turn the body, and the timing of the pulses would steer; untested. The cord tip's grip (${f0(mo.tipHold * 1000)} mN) is larger than the thrust, so even with a jet the body moves only within the cord's reach, about ${mm(R.cordReach.grown)} around the tip. The 3D picture shows F without the jet.`);
-    set("gu3", `The artist asked for a variant in which water filled bladders push the newborn out. In F nothing needs a push, so no water filled part is added: a breath of air lifts the newborn at the moment the body can float, and the tip stays by the tip's own weight. The one place a water filled part was found useful in the studies was a water collar that served as both seal and hold in the dock designs that were dropped; F has no dock, so the collar has no job here.`);
+    set("d6p", `On the model: ${f1(mo.F_jet * 1000)} mN from ${f1(c.Q_water * 60000)} L/min of water (assumed) through a ${mm(c.d_nozzle)} nozzle, about ${f0(mo.v_jet * 1000)} mm/s for a grown body. Aimed off the center, each pulse would push and turn the body, and the timing of the pulses would steer; untested. The cord limits the motion to about ${mm(R.cordReach.grown)} around the cord tip, jet or not. The 3D picture shows the design without the jet.`);
+    set("gu3", `The artist asked for a variant in which water filled bladders push the newborn out. In this design nothing needs a push, so no water filled part is added: a breath of air lifts the newborn at the moment the body can float, and the tip stays by the tip's own weight. The one place a water filled part was found useful in the studies was a water collar that served as both seal and hold in the dock designs that were dropped; this design has no dock, so the collar has no job here.`);
     // numbers
     set("nums", `<tr><th>Quantity</th><th>Value</th><th></th></tr>` + R.table.map((r) => `<tr><td>${esc(r[0])}</td><td class="v">${esc(r[1])}</td><td class="t">${r[2]}</td></tr>`).join(""));
     set("depthNote", `The rule: the air must stay at least ${mm(c.clear_top)} under the surface at lift off for a pod 0.5 N heavier, and the pod must rise at least ${f1(c.rise_min)} pod heights, because the rise is the event people see. The skin stands up before the pod leaves the floor, so the air reaches high early: in ${mm(c.depths[0])} of water the air would reach the surface while the pod is still on the floor.`);
-    set("depthT", `<tr><th>Water</th><th>Air under the surface at lift off</th><th>Heavy pod</th><th>Pod rises</th><th></th></tr>` + R.depthTable.filter((r, i) => i < 8).map((r) => `<tr><td class="v">${mm(r.D)}</td><td class="v">${mm(r.under)}</td><td class="v">${mm(r.underHeavy)}</td><td class="v">${mm(r.podRise)}</td><td class="t">${r.D === DW ? "chosen" : r.ok ? "passes" : "fails"}</td></tr>`).join(""));
-    set("leverNote", `For one cast skin, a mouth deeper than designed makes the body bigger and brings the skin closer to the limit point; a shallower mouth makes the body smaller. A pod built taller than drawn must keep the mouth at ${mm(c.Z_M)} by keeping the groove's roof at that depth, or the skin must be cast again for the new depth.`);
+    set("depthT", `<tr><th>Water</th><th>Air under the surface at lift off</th><th>Heavy pod</th><th>Pod rises</th><th></th></tr>` + R.depthTable.filter((r, i) => i < 8).map((r) => `<tr><td class="v">${mm(r.D)}</td><td class="v">${mm(r.under)}</td><td class="v">${mm(r.underHeavy)}</td><td class="v">${isNaN(r.podRise) ? "none" : mm(r.podRise)}</td><td class="t">${r.D === DW ? "chosen" : r.ok ? "passes" : !r.okTop ? "fails: air reaches the surface first" : "fails the rise rule only"}</td></tr>`).join("") + ``);
     set("leverT", `<tr><th>Mouth</th><th>Seal</th><th>Grown</th><th>Across</th><th>Margin</th></tr>` + R.lever.map((l) => `<tr><td class="v">${l.dz === 0 ? "as designed" : (l.dz > 0 ? "+" : "−") + f0(Math.abs(l.dz) * 1000) + " mm"}</td><td class="v">${f0(l.p)} Pa</td><td class="v">${L2(l.V)}</td><td class="v">${mm(l.D)}</td><td class="v">${f2(l.margin)}</td></tr>`).join(""));
-    set("checks", R.checks.map((k) => `<li class="${k.ok ? "pass" : "fail"}"><b>${k.ok ? "PASS" : "FAIL"}</b><span>${esc(k.name)}<i>${esc(k.val)}</i></span></li>`).join(""));
+    set("checks", R.checks.map((k) => `<li class="${k.st}"><b>${k.st.toUpperCase()}</b><span>${esc(k.name)}<i>${esc(k.val)}</i></span></li>`).join(""));
     const A = [
       `Pump line: ${f1(c.Q0 * 60000)} L/min free, ${f0(c.P_stall / 1000)} kPa stall, ${f0(c.P_pump)} W, straight line between; ${f1(c.Q_water * 60000)} L/min when moving water. Assumed.`,
       `3 way solenoid valve, ${f1(c.P_valve)} W while switched; the skin port is the shut port when the valve has no power. Assumed.`,
@@ -943,11 +950,12 @@ if (window.self !== window.top) { const post = () => { try { const mn = document
       `The skin under water is drawn and computed as a sphere; the part under water is a little flatter in reality. Not modeled.`,
       `How the folded skin stands up: a cap of the cast skin holds the air, and the rest hangs straight and gathered to the neck (${c.n_folds} folds drawn). The standing time comes from a drag estimate (drag coefficient ${f1(c.Cd_cap)}, added mass ${f1(c.Ca)}). Only a test decides.`,
       `Water carried up the channel with the bubbles during birth (the channel works as an air lift): not quantified. Inside a slack skin that water weighs nothing and leaves through the channel when the skin turns taut.`,
-      `Bubbles from the tip caught by the mouth after the up leg leaves: bracketed at ${f0(c.capture[0] * 100)} % (the picture) and ${f0(c.capture[1] * 100)} % (inlet ${mm(R.arrival.inletC)} above water); no capture after arrival.`,
+      `Bubbles from the tip caught by the mouth above after the up leg leaves: ${f0(c.capture[1] * 100)} % in the picture (inlet ${mm(R.arrival.inlet)} above water on arrival), bracketed by ${f0(c.capture[0] * 100)} % (inlet ${mm(R.arrival.inlet0)}) and ${f0(c.capture[2] * 100)} % (inlet ${mm(R.arrival.inletC)}). The share depends on how wide the bubble column has spread under the pod; not measured.`,
       `Folded skin takes ${f0(1 / c.pack_factor)} times the silicone's volume. Inlet fitting ${f0(c.m_fit * 1000)} g and ${f1(c.v_fit * 1e6)} mL, stem ${mm(c.stem)}. Tip friction on the floor ${f1(c.mu_floor)}. Assumed.`,
       `The newborn's controller waits ${f0(c.t_start / 60)} min after being switched on before the first phase, so that the pump does not run on the floor; a person switches the pack on about a minute before setting the pack down. If the birth is late, the pump moves water into the slack skin or the cord, which does no harm.`,
       `The inlet stays dry because the inlet is the highest point and the controller breathes only on the timer after arrival. A wave, a collision or a tilt can still put the inlet under water; the pump then moves water into the skin, which slows growth but does no harm. Risk, not modeled.`,
-      `Drift after birth is drawn (${mm(c.drift_d)} over a few minutes), not computed. The surface flow from a bubbling tip is not measured.`,
+      `No drift is drawn after birth: the sideways surface flow from a bubbling tip is not measured. While the newborn floats over the parent body's tip, the parent body's cord phases add air through the mouth (${L2(R.prog.parentFeed)} per cord phase at half caught); the picture includes that air.`,
+      `The grown skin's channel holds a few milliliters of air below the lid and the bore and the groove sit off the axis: about one degree of list, not modeled; trim with the lead.`,
       `Still air in the room, no ripples beyond a few millimeters, a clean mouth. A blocked mouth removes the size limit (see the checks).`,
     ];
     set("assumed", A.map((a) => `<li>${esc(a)}</li>`).join(""));
@@ -975,20 +983,20 @@ if (window.self !== window.top) { const post = () => { try { const mn = document
       `Lay the L on the floor and set the jar on the L: the leg in the notch, the up leg ${mm(c.h_tip_in)} inside the straw.`,
       `Start the pump and a stopwatch and film from the side. Predicted: the skin stands up within about ${f1(Bn.t_stood)} s; the jar leaves the floor after ${f3(nb.V0 * 1000)} / Q seconds (${f1(Bn.t_lift)} s at ${f2(Q)} L/min); the air's top is then about ${mm(Bn.topLift)} above the floor.`,
       `Predicted rise: the jar rises about ${mm(Bn.podRise)} in about ${f1(Bn.tArr - Bn.t_lift)} s and hangs with the lid about ${mm(Bn.hang)} down; the L stays on the floor and keeps bubbling.`,
-      `At the surface: predicted dome about ${f0(R.arrival.fb * 1000)} mm above water and about ${mm(R.arrival.dome)} across.`,
+      `At the surface: predicted dome about ${f0(R.arrival.fb0 * 1000)} mm above water if the jar caught none of the L's later bubbles, about ${f0(R.arrival.fb * 1000)} mm if the jar caught half.`,
       `Take out ${f0(0.5 / M.g * 1000)} g of ballast (0.5 N): predicted lift off after ${f3(nb.Vlight * 1000)} / Q seconds. Add ${f0(0.5 / M.g * 1000)} g: ${f3(nb.Vheavy * 1000)} / Q. In all three runs the jar must lift without help.`,
       `Pressure curve of the skin: stand a clear tube in the water as a gauge, connect the gauge to the skin, fill in steps and read the water height against the skin's size. Predicted for the skin as specified: ${f0(R.skin.p_seal)} Pa (${mm(c.Z_M)} of water) at about ${mm(R.grown.D)} across, and a peak near ${f0(R.skin.p_lim)} Pa (${mm(R.skin.p_lim / M.g / M.rho)} of water).`,
       `Seal at the designed depth: hold the jar so that the straw's bottom is ${mm(c.Z_M)} under the surface and pump into the skin through a second tube for 2 minutes. Extra air must leave the straw's bottom as bubbles that rise, and the skin must stop growing. Tilt the jar 30 degrees: predicted loss about ${f0(R.heel[1].frac * 100)} % of the air.`,
-      `Put a drop of food dye near the bubbling L on the floor and time the dye across the surface: this is the only motion F has, and that motion is not measured yet.`,
+      `Put a drop of food dye near the bubbling L on the floor and time the dye across the surface: this is the only motion this design has, and that motion is not measured yet.`,
       `Fold the skin badly on purpose, with the inlet fitting to the side, and watch where the air gathers.`];
     set("bucket", steps.map((s) => `<li>${esc(s)}</li>`).join(""));
-    set("sources", `<li>Smooth-On, Dragon Skin Series technical bulletin, <a href="https://www.smooth-on.com/tb/files/DRAGON_SKIN_SERIES_TB.pdf" target="_blank" rel="noopener">smooth-on.com</a>: Dragon Skin 10, specific gravity 1.07, 100 % modulus 22 psi, tensile strength 475 psi, elongation at break 1000 %, Shore 10A. The page's skin numbers rest on these values; the balloon law fitted to them is this page's model.</li><li>Every other number on this page is assumed or computed here, and marked so.</li>`);
+    set("sources", `<li>Smooth-On, Dragon Skin Series technical bulletin, <a href="https://www.smooth-on.com/tb/files/DRAGON_SKIN_SERIES_TB.pdf" target="_blank" rel="noopener">https://www.smooth-on.com/tb/files/DRAGON_SKIN_SERIES_TB.pdf</a>: Dragon Skin 10, specific gravity 1.07, 100 % modulus 22 psi, tensile strength 475 psi, elongation at break 1000 %, Shore 10A. The page's skin numbers rest on these values; the balloon law fitted to them is this page's model.</li><li>Every other number on this page is assumed or computed here, and marked so.</li>`);
     set("how", `Four study rounds, each reviewed independently by someone who had not seen the work, then this revision. The earlier candidates, and the one reason each was dropped:`);
     set("howList", [
       `A ring on lines with a buoyancy cut: the newborn would have surfaced inside the closed ring, with no way out.`,
       `A C ring with an O ring hold: the cut depended on the friction of an O ring staying inside a narrow window.`,
       `A compact body with a foot and a clamped slot: the slot jams, because the lift acts far in front of the slot.`,
-      `F, birth on the floor through an open channel: kept. The review of F moved the picture from a small dome rising through the water to a skin that stands up first, made the pod taller so that the parts fit, set the mouth depth as a design number, and deleted the float ball, the cage and the collar.`].map((s) => `<li>${esc(s)}</li>`).join(""));
+      `Birth on the floor through an open channel (study F): kept. The review of that study moved the picture from a small dome rising through the water to a skin that stands up first, made the pod taller so that the parts fit, set the mouth depth as a design number, and deleted the float ball, the cage and the collar. A second review of the page moved the pod to ${mm(H)} for a real margin, cut the grow phases to a short top up once a body is grown, and stated what charging costs.`].map((s) => `<li>${esc(s)}</li>`).join(""));
   }
   text(); draw();
 })();
