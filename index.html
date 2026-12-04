@@ -1479,6 +1479,11 @@ footer { border-top: 1px solid var(--line); padding: 26px max(16px, env(safe-are
   <div class="fullframe"><iframe data-src="simulator/" title="Printing simulator" allow="microphone"></iframe></div>
 </section>
 
+<section class="tab" id="breath">
+  <div class="tabhead"><div><p class="kicker">Simulator</p><h2>Breath version</h2><p>No arm. The parent body fills a folded newborn under water through a cord, and the cord lets go when the body can float.</p></div><a class="btn" href="simulator/breath/" target="_blank" rel="noopener">Open page</a></div>
+  <iframe id="breathFrame" data-src="simulator/breath/" title="Breath version: filled through a cord that lets go" style="display:block;width:100%;height:5600px;border:0;margin-top:20px;background:#000"></iframe>
+</section>
+
 <!-- ============================== EARLY ============================== -->
 <section class="tab" id="prototypes">
   <div class="tabhead"><div><p class="kicker">Prototypes</p><h2>Before the body printed</h2><p>The first and second versions in full, and the third as the bridge to printing: how each worked and what each taught.</p></div><a class="btn" href="early/" target="_blank" rel="noopener">Open full screen</a></div>
@@ -1590,13 +1595,14 @@ const GROUPS = [
   { g: "work", label: "The Prototype", tabs: [["work", "The Prototype"], ["exhibition", "The Exhibition", "the room, the path, the voices"]] },
   { g: "birth-in-water", label: "Birth in Water", tabs: [["birth-in-water", "Birth in Water"]] },
   { g: "artistic", label: "Artistic Version", tabs: [["artistic", "Artistic Version"]] },
-  { g: "sim", label: "Simulator", tabs: [["simulator", "Printing console", "signal, G-code, print, birth"], ["inheritance", "Inheritance", "print, distill, learn"], ["grow", "Grow", "three ways to fill the folds"], ["physics", "Physics", "birth and printing, simulated"], ["eating", "Eating parts", "robots eat electronic parts and reproduce tails"], ["society", "Society", "tailed ones talk and bear generations"]] },
+  { g: "sim", label: "Simulator", tabs: [["simulator", "Printing console", "signal, G-code, print, birth"], ["breath", "Breath version", "no arm: filled through a cord that lets go"], ["inheritance", "Inheritance", "print, distill, learn"], ["grow", "Grow", "three ways to fill the folds"], ["physics", "Physics", "birth and printing, simulated"], ["eating", "Eating parts", "robots eat electronic parts and reproduce tails"], ["society", "Society", "tailed ones talk and bear generations"]] },
   { g: "think", label: "Think", tabs: [["ideas", "Ideas", "questions the work raises"], ["culture", "Culture", "stories, screens and art"], ["machines", "Machines", "what birth has meant for machines"], ["nature", "Nature", "how other species give birth"], ["academia", "Academia Research", "labs, works and PhD paths"]] },
   { g: "make", label: "Make", tabs: [["prototypes", "Prototypes", "versions one to three"], ["build", "Build", "every part, with sources"], ["process", "Process", "how the work changed"]] },
   { g: "talk", label: "Talk", tabs: [["conversations", "Conversations", "one to one"], ["voices", "Voices", "open to everyone"]] },
   { g: "fiction", label: "Fiction", tabs: [["fiction", "Fiction", "the world, read as a novel"]] },
 ];
 window.addEventListener("message", event => {
+  const bf = document.getElementById("breathFrame"); if (bf && event.origin === location.origin && event.source === bf.contentWindow && event.data && event.data.bnm === "breath-height" && Number.isFinite(event.data.height) && event.data.height > 400) bf.style.height = Math.ceil(event.data.height) + "px";
   const frame = document.getElementById("birthWaterFrame");
   if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
   const data = event.data || {};
