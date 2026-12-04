@@ -207,5 +207,36 @@ R('mk("Docking from behind, in the water, gel face to gel face: three magnets, t
 RX(r'  <p>The lips: six oblique cuts.*?the openings are estimates\.</p>', """  <p>The body is one piece, with no seam and no docking: seen from above an almond, drawn out to a point at the tail; the head and its mouth are those of the Simple version, so the print and the “birth” stay as simulated. On the back, on one ring, lie nine lips. Each is a cut with a soft rim, set oblique to the ring: a cut that runs neither along the length nor around the girth is not pulled open by the weight of the shell and is not clamped shut by it, so a soft lip can hold it closed and a light push can open it. A lip opens when the arm is under it, pushed by the skin of the arm, and shuts when the arm has gone; the lips above the turret, the elbow and the wrist are open, the others closed, so the opening travels along the back with the arm. Open, a lip lets the warm damp air out where the motors are, and the closed ones keep the gel from drying. All lips are above the waterline. How far a lip opens is drawn from the distance to the arm, not calculated.</p>""")
 R('the Simple version with the arm rebuilt clear: only the motors stay, and one skin runs from the tail floor over the arm</span>', 'one almond body, no seam: the arm rebuilt clear with only its motors kept, and a ring of oblique lips on the back that open over the arm</span>')
 
+
+# ==== round 6: the lower lip drawn forward into a slide (the mouth itself as in the Simple version), tail a little shorter, fixes from the review
+RX(r'  const sec = \[      // \[y, z\], ax, ap, e, fix, pleat\n.*?\]\];', """  const sec = [      // [y, z], ax, ap, e, fix, pleat (round 6: floor ring level and clear of the kit magazine, links inside)
+    [[-0.012, -0.002], 0.088, 0.070, 3.2, 1, 0], [[-0.012, 0.016], 0.078, 0.068, 3.6, 1, 0], [[-0.012, 0.07], 0.07, 0.07, 4, 1, 0], [[-0.010, 0.098], 0.094, 0.066, 3.4, 0.3, 1],
+    [[-0.0105, 0.128], 0.098, 0.056, 3, 0, 0], [[-0.011, 0.16], 0.09, 0.056, 2.6, 0, 0.6],
+    [P(S, u1, 0.07, n1, 0.006), 0.032, 0.044, 3, 0, 1], [P(S, u1, 0.6 * L1, n1, 0.005), 0.030, 0.042, 3, 0, 0],
+    [P(E2, u1, 0, n1, 0.006), 0.033, 0.042, 3, 0, 1], [P(E2, u2, 0.32 * L2, n2, 0.010), 0.026, 0.042, 3, 0, 0.5], [P(E2, u2, 0.7 * L2, n2, 0.012), 0.026, 0.042, 3, 0, 0], [P(W2, u2, 0.035, n2, 0.018), 0.026, 0.040, 3, 0, 0]];""")
+R('add(ORG.base, new THREE.CylinderGeometry(0.011, 0.011, 0.003, 20).rotateX(Math.PI / 2), brd, 0, -0.004, 0.075);', 'add(ORG.base, new THREE.CylinderGeometry(0.011, 0.011, 0.003, 20).rotateX(Math.PI / 2), brd, 0, -0.004, 0.0135);')
+R('mv[i] = s.key === "print" ? 1 : d > 2e-4 ? 1 : 0;', 'mv[i] = s.key === "print" ? 1 : d > 2e-4 && dt < 2 ? 1 : 0;')
+R('which is where clear resin begins to soften. Both figures are estimates', 'so the heat deflection temperature of the chosen clear resin has to be checked against it. Both figures are estimates')
+R('The firmware feeds each motor 0.6 A and half of that when still,', 'The firmware (Marlin for DexArm, Configuration_adv.h) feeds each motor 0.6 A and half of that when still,')
+R('so its joints and motors need a seal', 'so the joints and motors need a seal')
+R('unchanged in its body, its print and its “birth”', 'with the same print and the same “birth”')
+R('const v = H.tail.v, XA = -0.12, K = 2.0,', 'const v = H.tail.v, XA = -0.12, K = 1.6,')
+R("""  J.scene.wp_tail = { x0, dx, b }; J.fr.dock = J.fr.dock.map(() => 0);""", """  J.scene.wp_tail = { x0, dx, b }; J.fr.dock = J.fr.dock.map(() => 0);
+  // the lower lip is drawn forward by D: the low part of the floor is stretched, the ramp and the lip keep their form, the roof stays; so the newborn has a slide to lie on, and the lip still stands above the water
+  { const D = 0.15, XS = 0.264, XM = 0.34, smo = (q) => { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); }, sh = (x, z) => x <= XS ? 0 : D * smo((x - XS) / (XM - XS)) * (1 - smo((z - 0.17) / 0.13));
+    const c = H.chamber.v; for (let i = 0; i < c.length; i += 3) c[i] += sh(c[i], c[i + 2]); for (let i = 0; i < H.rim.length; i += 3) H.rim[i] += sh(H.rim[i], H.rim[i + 2]); H.gel.x = H.gel.x.map((x) => x + sh(x, 0));
+    const Wm = J.scene.wp_womb, m = Wm.b.length, a0 = Wm.x0, a1 = Wm.x0 + Wm.dx * (m - 1) + D + 0.01, da = (a1 - a0) / (m - 1), bb = new Array(m).fill(0), ct = H.chamber.t;
+    for (let i = 0; i < ct.length; i += 3) for (let k = 0; k < 3; k++) { const A = 3 * ct[i + k], B = 3 * ct[i + (k + 1) % 3]; if ((c[A + 2] - WLz) * (c[B + 2] - WLz) < 0) { const f = (WLz - c[A + 2]) / (c[B + 2] - c[A + 2]), x = c[A] + f * (c[B] - c[A]), y = Math.abs(c[A + 1] + f * (c[B + 1] - c[A + 1])), j = Math.round((x - a0) / da); if (j >= 0 && j < m) bb[j] = Math.max(bb[j], y); } }
+    for (let j = 1; j < m - 1; j++) if (bb[j] === 0 && bb[j - 1] > 0 && bb[j + 1] > 0) bb[j] = 0.5 * (bb[j - 1] + bb[j + 1]); J.scene.wp_womb = { x0: a0, dx: da, b: bb };
+    J.mouth.lip[0] += D; J.read.x_s += D;
+    // the release: first the newborn slides forward by D along the longer floor, in the pose of the release; then the release of the Simple version plays, moved forward by D; the swim is shortened to stay in the tank
+    const F = J.fr, N = F.q0.length, fl = J.stages.find((q) => q.key === "float"), sw = J.stages.find((q) => q.key === "swim"), gr = J.stages.find((q) => q.key === "grow"), nf = fl.i1 - fl.i0, per = Object.keys(F).filter((k) => F[k].length === N), src = [], dxs = [];
+    for (let i = 0; i < nf; i++) { const p = i / (nf - 1); if (p < 0.35) { src.push(fl.i0); dxs.push(D * smo(p / 0.35)); } else { src.push(fl.i0 + Math.round((p - 0.35) / 0.65 * (nf - 1))); dxs.push(D); } }
+    for (const k of per) { const o = F[k].slice(fl.i0, fl.i1); for (let i = 0; i < nf; i++) F[k][fl.i0 + i] = o[src[i] - fl.i0]; } { const ns = J.body.params.NSEG, o = F.lam.slice(fl.i0 * ns, fl.i1 * ns); for (let i = 0; i < nf; i++) for (let q = 0; q < ns; q++) F.lam[(fl.i0 + i) * ns + q] = o[(src[i] - fl.i0) * ns + q]; }
+    { const o = J.read.wl.slice(fl.i0, fl.i1); for (let i = 0; i < nf; i++) J.read.wl[fl.i0 + i] = o[src[i] - fl.i0]; }
+    for (let i = 0; i < nf; i++) F.tx[fl.i0 + i] += dxs[i];
+    const t0 = F.tx[sw.i0]; for (let i = sw.i0; i < gr.i1; i++) F.tx[i] = t0 + D + (F.tx[i] - t0) * 0.25; }""")
+R('the head and its mouth are those of the Simple version, so the print and the “birth” stay as simulated.', 'the roof ends where the mouth of the Simple version ends, and the lower lip is drawn forward by 150 mm into a long slide that rises to the tip, still above the water. The mouth works as before; the newborn first slides forward along the longer floor and then leaves over the lip as in the Simple version.')
+
 (here / "index.html").write_text(s)
 print("wrote", here / "index.html", len(s))
