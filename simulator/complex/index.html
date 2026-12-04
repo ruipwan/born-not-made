@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Complex machine</title>
+<meta name="description" content="A steel body in which the shell itself is a working machine: a sensor mast, a sonar ring, feelers, gills, a ballast bellows, two thrusters, a dorsal hatch, a front iris and a jointed spine. The 4 axis arm is one tool among them. It senses, fetches a kit, takes in water, prints a folded newborn inside and gives “birth” through the iris.">
+<style>
+:root{--ink:#ecebe6;--muted:#9a9a96;--dim:#5e5e5a;--line:#2a2a2a;--mono:ui-monospace,"JetBrains Mono",Menlo,monospace;--sans:Inter,system-ui,Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:var(--sans)}
+#app{display:grid;grid-template-columns:1fr 330px;grid-template-rows:1fr auto;height:100vh}
+#view{position:relative;min-height:0}#view canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;left:18px;top:14px;pointer-events:none}
+#hud h1{font-family:Georgia,serif;font-weight:400;font-size:28px;margin:0 0 4px}
+#hud p{margin:0;font-size:13px;color:var(--muted);max-width:560px;line-height:1.45}
+#stage{position:absolute;left:18px;bottom:14px;font-family:var(--mono);font-size:13px;letter-spacing:.06em;color:var(--ink)}
+#stage small{display:block;color:var(--muted);letter-spacing:0;font-family:var(--sans);font-size:13px;margin-top:4px;max-width:620px}
+aside{border-left:1px solid var(--line);overflow:auto;padding:14px 14px 20px}
+aside h2{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:400;margin:4px 0 10px}
+.part{padding:8px 8px 9px;border-top:1px solid var(--line);cursor:pointer}
+.part:hover,.part.on{background:#111}
+.part b{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+.part b i{font-style:normal;font-family:var(--mono);font-size:11px;font-weight:400;color:var(--muted)}
+.part b i.act{color:#fff}
+.part span{display:block;font-size:12px;color:var(--muted);line-height:1.4;margin-top:3px}
+#bar{grid-column:1/3;border-top:1px solid var(--line);padding:10px 14px 12px;display:grid;grid-template-columns:auto auto 1fr;gap:14px;align-items:center}
+button{background:none;border:1px solid #444;color:var(--ink);font-family:var(--mono);font-size:12px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:#fff}
+#tl{position:relative;height:34px;cursor:pointer}
+#tl .seg{position:absolute;top:0;height:22px;border-left:1px solid #333;font-family:var(--mono);font-size:10.5px;color:var(--muted);padding:4px 0 0 6px;white-space:nowrap;overflow:hidden}
+#tl .seg.cur{color:#fff}
+#tl .track{position:absolute;left:0;right:0;top:26px;height:2px;background:#222}
+#tl .head{position:absolute;top:20px;width:2px;height:14px;background:#fff}
+@media (max-width:900px){#app{grid-template-columns:1fr;grid-template-rows:60vh auto auto}aside{border-left:0;border-top:1px solid var(--line)}#bar{grid-column:1}}
+</style></head><body>
+<div id="app">
+  <div id="view">
+    <div id="hud"><h1>Complex machine</h1><p>A steel body, not a clear shell. The skin itself works: it senses, takes in water, sinks and rises, opens and swims. The 4 axis arm is one tool inside it, not the subject. A speculative direction, drawn to explore the idea; nothing here is calculated.</p></div>
+    <div id="stage"></div>
+  </div>
+  <aside><h2>THE BODY, PART BY PART · CLICK TO FIND</h2><div id="parts"></div></aside>
+  <div id="bar"><button id="play">Pause</button><button id="cut">Cutaway: auto</button><div id="tl"><div class="track"></div><div class="head"></div></div></div>
+</div>
+<script src="../../assets/vendor/three-r147/three.min.js"></script>
+<script src="../../assets/vendor/three-r147/OrbitControls.js"></script>
+<script>
+(()=>{
+const T=THREE, PI=Math.PI, clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2, seg=(t,a,b)=>ease(clamp((t-a)/(b-a)));
+const qs=new URLSearchParams(location.search);
+
+/* ---------- renderer, scene, light ---------- */
+const view=document.getElementById('view');
+const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setPixelRatio(Math.min(2,devicePixelRatio));
+R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.localClippingEnabled=true;
+view.appendChild(R.domElement);
+const scene=new T.Scene();scene.background=new T.Color(0x000000);
+const cam=new T.PerspectiveCamera(32,1,.01,50);cam.position.set(.8,.5,1.2);
+const ctl=new T.OrbitControls(cam,R.domElement);ctl.target.set(.05,0,0);ctl.enableDamping=true;ctl.minDistance=.6;ctl.maxDistance=4;
+// a simple studio for reflections: soft panels around a dark room
+{const env=new T.Scene(),pm=new T.PMREMGenerator(R);const box=new T.Mesh(new T.BoxGeometry(10,10,10),new T.MeshBasicMaterial({color:0x111111,side:T.BackSide}));env.add(box);
+ [[0,4.8,0,6,6,PI/2,0],[4.8,1,0,3,5,0,-PI/2],[-4.8,1,1,2,4,0,PI/2],[0,1,4.8,5,2,0,PI]].forEach(([x,y,z,w,h,rx,ry])=>{const p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}));p.position.set(x,y,z);p.rotation.set(rx,ry,0);env.add(p)});
+ scene.environment=pm.fromScene(env,.04).texture;}
+scene.add(new T.HemisphereLight(0xffffff,0x111111,.35));
+const key=new T.DirectionalLight(0xffffff,1.1);key.position.set(1.5,2.5,1.8);scene.add(key);
+
+/* ---------- materials (monochrome) ---------- */
+const CUT=[new T.Plane(new T.Vector3(0,0,-1),0)]; let cutOn=0;
+const M={
+  steel:new T.MeshStandardMaterial({color:0x8c8c8a,metalness:.9,roughness:.32,side:T.DoubleSide}),
+  dark:new T.MeshStandardMaterial({color:0x2a2a2a,metalness:.8,roughness:.45,side:T.DoubleSide}),
+  black:new T.MeshStandardMaterial({color:0x050505,metalness:.2,roughness:.8,side:T.DoubleSide}),
+  brass:new T.MeshStandardMaterial({color:0xb5b5b0,metalness:1,roughness:.18}),
+  arm:new T.MeshStandardMaterial({color:0x5c5c5c,metalness:.7,roughness:.4}),
+  lens:new T.MeshStandardMaterial({color:0x000000,metalness:.2,roughness:.05,emissive:0x222222}),
+  gel:new T.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.07,roughness:.1,depthWrite:false}),
+  water:new T.MeshStandardMaterial({color:0x9aa3a8,transparent:true,opacity:.1,roughness:.15,metalness:0,depthWrite:false,side:T.DoubleSide}),
+  skin:new T.MeshStandardMaterial({color:0xf2f2ee,transparent:true,opacity:.82,roughness:.55,metalness:0}),
+  kit:new T.MeshStandardMaterial({color:0xd8d8d4,metalness:.3,roughness:.5}),
+  ping:new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.0,depthWrite:false}),
+  hi:new T.MeshStandardMaterial({color:0xffffff,emissive:0x777777,metalness:.4,roughness:.3,side:T.DoubleSide})
+};
+[M.steel,M.dark,M.black,M.brass,M.lens].forEach(m=>m.clippingPlanes=CUT);   // only the skin is cut away
+
+/* ---------- the hull: three steel segments on a jointed spine ---------- */
+// radius along the body: round rear, narrower nose, open at the nose for the iris
+const RAD=.215, rad=x=>RAD*Math.sqrt(clamp(1-(x/.5)**2,0,1))*(1-.16*x/.5);
+function shell(x0,x1,r0=0){const pts=[];for(let i=0;i<=36;i++){const x=lerp(x0,x1,i/36);pts.push(new T.Vector2(Math.max(rad(x)+r0,.0005),x))}
+  const g=new T.LatheGeometry(pts,96);g.rotateZ(-PI/2);g.computeVertexNormals();return g}
+const robot=new T.Group();scene.add(robot);
+const SEGS=[[-.5,-.19],[-.165,.135],[.16,.43]];
+const segG=SEGS.map((s,i)=>{const grp=new T.Group();robot.add(grp);
+  const m=new T.Mesh(shell(s[0],s[1]),M.steel);grp.add(m);
+  // panel seams: thin dark bands and a lip at both ends
+  for(const x of [s[0]+.012,s[1]-.012]){const r=new T.Mesh(new T.TorusGeometry(rad(x)+.0015,.0045,8,96),M.dark);r.rotation.y=PI/2;r.position.x=x;grp.add(r)}
+  for(let k=1;k<4;k++){const x=lerp(s[0],s[1],k/4);const r=new T.Mesh(new T.TorusGeometry(rad(x)+.001,.0016,6,96),M.dark);r.rotation.y=PI/2;r.position.x=x;grp.add(r)}
+  return grp});
+// joints between segments: dark collars and four pistons each
+const pistons=[];
+[[-.19,-.165],[.135,.16]].forEach(([a,b])=>{const c=new T.Mesh(shell(a-.004,b+.004,-.012),M.dark);robot.add(c);
+  for(let k=0;k<4;k++){const an=PI/4+k*PI/2,rr=rad((a+b)/2)-.004;const p=new T.Mesh(new T.CylinderGeometry(.006,.006,b-a+.03,10),M.brass);p.rotation.z=PI/2;
+    p.position.set((a+b)/2,Math.sin(an)*rr,Math.cos(an)*rr);robot.add(p);pistons.push(p)}});
+// rivets along every seam
+{const rv=new T.InstancedMesh(new T.SphereGeometry(.0032,6,4),M.brass,600);let n=0;const o=new T.Object3D();
+ SEGS.forEach(s=>[s[0]+.02,s[1]-.02].forEach(x=>{for(let k=0;k<40;k++){const a=k/40*2*PI,r=rad(x)+.002;o.position.set(x,Math.sin(a)*r,Math.cos(a)*r);o.updateMatrix();rv.setMatrixAt(n++,o.matrix)}}));
+ rv.count=n;robot.add(rv);}
+
+/* ---------- functional parts ---------- */
+const P={}; // every part keeps its meshes for highlight, a state string and a function line
+function part(id,name,fn){P[id]={id,name,fn,meshes:[],state:'rest'};return P[id]}
+const own=(id,...ms)=>{ms.forEach(m=>{P[id].meshes.push(m);m.userData.part=id;m.userData.mat=m.material})};
+
+// 1 iris at the nose: eight steel blades
+part('iris','Iris','The mouth. Eight blades open for the “birth” and close behind the newborn.');
+const IRX=.43,IRR=rad(.43);const irisG=new T.Group();irisG.position.x=IRX;robot.add(irisG);
+const blades=[];for(let k=0;k<8;k++){const piv=new T.Group();piv.rotation.x=k*PI/4;irisG.add(piv);
+  const sh=new T.Shape();sh.moveTo(0,0);sh.lineTo(IRR*1.05,.0);sh.quadraticCurveTo(IRR*.9,IRR*.55,IRR*.42,IRR*.78);sh.lineTo(0,0);
+  const b=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:.004,bevelEnabled:false}),M.steel);b.rotation.y=PI/2;b.position.x=.002;
+  const holder=new T.Group();holder.position.set(0,IRR*.98,0);b.position.set(.002,-IRR*.98,0);holder.add(b);piv.add(holder);blades.push(holder);own('iris',b)}
+{const ring=new T.Mesh(new T.TorusGeometry(IRR,.008,10,64),M.dark);ring.rotation.y=PI/2;irisG.add(ring);own('iris',ring)}
+
+// 2 sonar ring around the nose, with pulses going out
+part('sonar','Sonar ring','Eight transducers range the water ahead: walls, other bodies, floating parts.');
+const pings=[];{const x=.36;for(let k=0;k<8;k++){const a=k/8*2*PI,r=rad(x);const t=new T.Mesh(new T.CylinderGeometry(.011,.013,.012,16),M.dark);
+  t.position.set(x,Math.sin(a)*r,Math.cos(a)*r);t.lookAt(t.position.clone().add(new T.Vector3(.5,Math.sin(a),Math.cos(a))));t.rotateX(PI/2);robot.add(t);own('sonar',t);
+  const f=new T.Mesh(new T.CircleGeometry(.007,16),M.lens);f.position.copy(t.position).add(new T.Vector3(.004,Math.sin(a)*.007,Math.cos(a)*.007));f.lookAt(f.position.clone().add(new T.Vector3(.5,Math.sin(a),Math.cos(a))));robot.add(f)}
+ for(let k=0;k<3;k++){const p=new T.Mesh(new T.TorusGeometry(.12,.0015,6,64),M.ping.clone());p.rotation.y=PI/2;scene.add(p);pings.push(p)}}
+
+// 3 feelers: four whiskers that sweep
+part('feelers','Feelers','Four steel whiskers touch what the sonar finds, before the mouth opens.');
+const feel=[];[[.05,.11],[-.05,.11],[.05,-.11],[-.05,-.11]].forEach(([z,y],k)=>{const g=new T.Group();g.position.set(.37,y*.8,z*1.6);robot.add(g);
+  const w=new T.Mesh(new T.CylinderGeometry(.0018,.0007,.2,6),M.brass);w.rotation.z=-PI/2;w.position.x=.1;g.add(w);g.userData.k=k;feel.push(g);own('feelers',w)});
+
+// 4 mast: periscope camera that rises and turns
+part('mast','Sensor mast','A telescopic camera rises above the water to look for parts and for others.');
+const mast=new T.Group();mast.position.set(.24,rad(.24)-.03,0);robot.add(mast);
+const mast1=new T.Mesh(new T.CylinderGeometry(.013,.013,.12,20),M.steel),mast2=new T.Mesh(new T.CylinderGeometry(.009,.009,.12,20),M.brass);
+mast1.position.y=.04;mast2.position.y=.06;mast.add(mast1);mast1.add(mast2);
+const head=new T.Group();head.position.y=.07;mast2.add(head);
+const hb=new T.Mesh(new T.BoxGeometry(.05,.026,.032),M.dark);head.add(hb);
+const lens=new T.Mesh(new T.CylinderGeometry(.009,.009,.012,20),M.lens);lens.rotation.z=PI/2;lens.position.x=.028;head.add(lens);
+{const base=new T.Mesh(new T.CylinderGeometry(.022,.026,.02,24),M.dark);mast.add(base);own('mast',mast1,mast2,hb,lens,base)}
+
+// 5 dorsal hatch: two doors on racks over an opening; the arm reaches out here
+part('hatch','Dorsal hatch','Two doors slide apart on geared racks so the arm can reach out of the body.');
+const HX=-.03,HY=rad(-.03);const hole=new T.Mesh(new T.CircleGeometry(.07,40),M.black);hole.rotation.x=-PI/2;hole.position.set(HX,HY+.001,0);hole.scale.set(1.35,1,1);robot.add(hole);
+const doors=[-1,1].map(s=>{const g=new T.Group();g.position.set(HX,HY+.004,0);robot.add(g);
+  const d=new T.Mesh(new T.BoxGeometry(.19,.008,.075),M.steel);d.position.z=s*.0375;g.add(d);
+  const rack=new T.Mesh(new T.BoxGeometry(.19,.006,.008),M.brass);rack.position.set(0,.007,s*.072);g.add(rack);
+  for(let k=0;k<12;k++){const tooth=new T.Mesh(new T.BoxGeometry(.006,.006,.008),M.brass);tooth.position.set(-.088+k*.016,.012,s*.072);g.add(tooth)}
+  g.userData.s=s;own('hatch',d,rack);return g});
+
+// 6 gills: louvres on both flanks, open to take in water
+part('gills','Gills','Twelve louvres open to take tank water in, for cooling and for the gel.');
+const louv=[];[-1,1].forEach(s=>{for(let k=0;k<6;k++){const x=-.11+k*.042,r=rad(x);
+  const g=new T.Group();g.position.set(x,-.01,s*(r+.004));robot.add(g);
+  const l=new T.Mesh(new T.BoxGeometry(.03,.085,.005),M.steel);g.add(l);g.userData.s=s;louv.push(g);own('gills',l);
+  const slot=new T.Mesh(new T.PlaneGeometry(.026,.08),M.black);slot.position.set(x,-.01,s*(r+.0005));slot.rotation.y=s>0?0:PI;robot.add(slot)}});
+
+// 7 ballast bellows under the belly
+part('ballast','Ballast bellows','A steel bellows draws water in or pushes it out, so the body sinks or rises.');
+const bell=new T.Group();bell.position.set(-.04,-rad(-.04)+.01,0);robot.add(bell);const bellR=[];
+for(let k=0;k<7;k++){const t=new T.Mesh(new T.TorusGeometry(.045,.008,8,32),k%2?M.dark:M.steel);t.rotation.x=PI/2;bell.add(t);bellR.push(t);own('ballast',t)}
+{const cap=new T.Mesh(new T.CylinderGeometry(.05,.05,.008,32),M.steel);bell.add(cap);bellR.push(cap);own('ballast',cap)}
+
+// 8 thrusters: two ducted propellers at the rear
+part('thrusters','Thrusters','Two ducted propellers push the body through the water and steer it.');
+const props=[];[-1,1].forEach(s=>{const g=new T.Group();g.position.set(-.37,-.05,s*.205);robot.add(g);
+  const duct=new T.Mesh(new T.CylinderGeometry(.04,.04,.05,32,1,true),M.steel);duct.rotation.z=PI/2;g.add(duct);
+  const strut=new T.Mesh(new T.BoxGeometry(.05,.01,.04),M.dark);strut.position.z=-s*.035;g.add(strut);
+  const hub=new T.Group();g.add(hub);const cone=new T.Mesh(new T.ConeGeometry(.01,.03,16),M.brass);cone.rotation.z=PI/2;hub.add(cone);
+  for(let k=0;k<4;k++){const b=new T.Mesh(new T.BoxGeometry(.004,.03,.012),M.brass);b.position.y=.018;const pv=new T.Group();pv.rotation.x=k*PI/2;b.rotation.y=.5;pv.add(b);hub.add(pv)}
+  props.push(hub);own('thrusters',duct,strut,cone)});
+
+// 9 spine: segments flex on the pistons while it swims
+part('spine','Jointed spine','Three steel segments on eight pistons; the body bends to turn and to push the newborn out.');
+pistons.forEach(p=>own('spine',p));
+
+// 10 the womb chamber, seen in cutaway: a gel bath inside the middle and front segments
+part('chamber','Gel chamber','Inside: a bath of gel where the newborn is printed folded, held still while it cures.');
+const chamber=new T.Mesh(new T.CylinderGeometry(.115,.115,.34,40,1,true),M.gel);chamber.rotation.z=PI/2;chamber.position.set(.17,-.03,0);robot.add(chamber);own('chamber',chamber);
+const gelTop=new T.Mesh(new T.PlaneGeometry(.34,.2),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.12,depthWrite:false,side:T.DoubleSide}));gelTop.rotation.x=-PI/2;gelTop.position.set(.17,.02,0);robot.add(gelTop);
+
+// 11 the arm: Rotrics DexArm style, four axes, inside the rear
+part('arm','4 axis arm','One tool among the others: fetches the kit, places it, prints, pushes.');
+const arm=new T.Group();arm.position.set(-.25,-.15,0);robot.add(arm);
+const A={base:new T.Mesh(new T.BoxGeometry(.08,.03,.08),M.arm),turret:new T.Group(),up:new T.Mesh(new T.BoxGeometry(.024,.2,.024),M.arm),fo:new T.Mesh(new T.BoxGeometry(.018,.22,.018),M.arm),fl:new T.Mesh(new T.BoxGeometry(.03,.025,.03),M.brass),tool:new T.Mesh(new T.CylinderGeometry(.003,.003,.06,8),M.brass)};
+A.base.position.y=.015;arm.add(A.base);arm.add(A.turret);A.turret.position.y=.03;
+{const t=new T.Mesh(new T.CylinderGeometry(.03,.035,.06,24),M.arm);t.position.y=.03;A.turret.add(t);own('arm',t)}
+[A.up,A.fo,A.fl,A.tool].forEach(m=>scene.add(m));own('arm',A.base,A.up,A.fo,A.fl,A.tool);
+const SHL=new T.Vector3(0,.07,0),L1=.2,L2=.22;
+function setArm(world){ // world target point of the tool tip
+  const loc=arm.worldToLocal(world.clone());const yaw=Math.atan2(-loc.z,loc.x);A.turret.rotation.y=yaw;
+  const wr=loc.clone().add(new T.Vector3(0,.07,0)); // wrist above the tip: flange plus tool stay level
+  const h=Math.hypot(wr.x,wr.z),dy=wr.y-SHL.y,d=Math.min(Math.hypot(h,dy),L1+L2-.001);
+  const a=Math.atan2(dy,h),b=Math.acos(clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1));
+  const e2=[L1*Math.cos(a+b),SHL.y+L1*Math.sin(a+b)];const pl=(r,y)=>arm.localToWorld(new T.Vector3(r*Math.cos(yaw),y,-r*Math.sin(yaw)));
+  const S=pl(0,SHL.y),E=pl(e2[0],e2[1]),Wp=pl(h,wr.y);
+  const put=(m,p,q)=>{m.position.copy(p).add(q).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),q.clone().sub(p).normalize())};
+  put(A.up,S,E);put(A.fo,E,Wp);A.fl.position.copy(Wp).add(new T.Vector3(0,-.012,0));A.fl.quaternion.identity();
+  A.tool.position.copy(Wp).add(new T.Vector3(0,-.055,0));A.tool.quaternion.identity();
+  return Wp.clone().add(new T.Vector3(0,-.085,0));
+}
+
+/* ---------- water, kit, newborn ---------- */
+const WY=.1;const water=new T.Mesh(new T.PlaneGeometry(6,6),M.water);water.rotation.x=-PI/2;water.position.y=WY;scene.add(water);
+{const grid=new T.GridHelper(6,60,0x151515,0x0d0d0d);grid.position.y=-.45;scene.add(grid)}
+const kit=new T.Mesh(new T.BoxGeometry(.05,.022,.04),M.kit);scene.add(kit);
+// newborn: folded silicone, printed around the kit; pleats open as it fills
+function pleated(f){const g=new T.CylinderGeometry(.05,.05,.12,72,24,false);const p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x),u=y/.12+.5;
+    const end=Math.sin(PI*u)**.6,r=(.05*end+.004)*(1-f*.18*Math.abs(Math.cos(a*7)));p.setXYZ(i,Math.cos(a)*r,y,Math.sin(a)*r)}
+  g.rotateZ(PI/2);g.computeVertexNormals();return g}
+const nbFold=pleated(1),nbOpen=pleated(.1);const newborn=new T.Mesh(nbFold,M.skin);scene.add(newborn);
+
+/* ---------- the cycle ---------- */
+const STAGES=[[0,6,'1 · SENSE','The mast rises and turns, the sonar ranges the water, the feelers sweep.'],
+ [6,14,'2 · FETCH','The hatch opens; the arm reaches out, takes a floating kit and brings it inside.'],
+ [14,18,'3 · TAKE IN WATER','The gills open, the bellows draws water in, the body settles lower.'],
+ [18,28,'4 · PRINT','Seen in cutaway: the arm prints the newborn folded in the gel, around the kit.'],
+ [28,34,'5 · “BIRTH”','The iris opens, the spine pushes, the newborn leaves through the mouth, filling as it goes.'],
+ [34,42,'6 · SWIM','The iris closes, the thrusters turn; the newborn floats off, still folded.']];
+const LOOP=42;let t=+(qs.get('t')||0),playing=!qs.has('t'),cutMode='auto',last=performance.now();
+const PRINT=new T.Vector3(.17,-.1,0),KIT0=new T.Vector3(-.03,WY+.008,.34),HATCHP=new T.Vector3(-.03,.27,0),REST=new T.Vector3(-.12,0,0);
+function path(pts,u){const n=pts.length-1,k=Math.min(n-1,Math.floor(u*n)),f=ease(u*n-k);return pts[k].clone().lerp(pts[k+1],f)}
+
+function update(t){
+  const st=STAGES.find(s=>t>=s[0]&&t<s[1])||STAGES[0];
+  const sense=1-seg(t,5,6), hatchO=seg(t,6,7)*(1-seg(t,13,14)), gill=seg(t,14,15)*(1-seg(t,17,18)), ballast=seg(t,14,17)*(1-seg(t,34,38));
+  const iris=seg(t,28,29.2)*(1-seg(t,35,36.5)), swim=seg(t,34,36), cut=cutMode==='on'?1:cutMode==='off'?0:seg(t,17.4,18.2)*(1-seg(t,33.5,34.5));
+  // body pose: sinks with ballast, rocks gently, bends while pushing and swimming
+  robot.position.y=-ballast*.03+Math.sin(t*1.3)*.004;robot.position.x=swim*Math.min(1,(t-34)/8)*-.0;
+  const push=seg(t,29.5,30.5)*(1-seg(t,32,33)),wag=swim*Math.sin(t*5)*.05;
+  segG[0].rotation.y=wag;segG[2].rotation.y=-wag*.6;segG[2].position.x=push*.012;irisG.position.x=IRX+push*.012;
+  pistons.forEach((p,i)=>p.scale.y=1+push*.4+Math.sin(t*5+i)*swim*.15);
+  // mast
+  mast2.position.y=.06+sense*.09+seg(t,6,8)*.03*(1-seg(t,12,14));head.rotation.y=t*1.2;
+  // sonar pulses
+  pings.forEach((p,k)=>{const u=((t*.8+k/3)%1);p.position.set(.45+u*.5,robot.position.y,0);p.scale.setScalar(.4+u*1.4);p.material.opacity=(1-u)*.35*(.35+.65*sense)});
+  // feelers
+  feel.forEach(g=>{const s=g.userData.k%2?-1:1;g.rotation.y=s*(.25+.2*Math.sin(t*2+g.userData.k))*(.3+sense*.7);g.rotation.z=(g.userData.k<2?.15:-.15)*Math.sin(t*1.7)})
+  // hatch
+  doors.forEach(g=>g.position.z=g.userData.s*hatchO*.085);
+  // gills
+  louv.forEach(g=>g.rotation.y=g.userData.s*gill*1.1);
+  // ballast bellows: seven rings spread or close
+  bellR.forEach((r,k)=>r.position.y=-(k+1)*lerp(.006,.016,ballast));
+  // thrusters
+  props.forEach((h,k)=>h.rotation.x+=(.05+swim*.6));
+  // iris blades swing out of the way
+  blades.forEach(b=>b.rotation.x=iris*.95);
+  // cutaway
+  CUT[0].constant=lerp(1,0,cut); // the plane slides in from the near side
+  // arm path
+  let tip;
+  if(t<6){tip=REST.clone().add(new T.Vector3(Math.sin(t)*.01,0,0))}
+  else if(t<14){const u=(t-6)/8;tip=path([REST,REST,HATCHP,KIT0.clone().add(new T.Vector3(0,.03,0)),KIT0,HATCHP,PRINT.clone().add(new T.Vector3(0,.1,0)),PRINT,PRINT],u)}
+  else if(t<18){tip=PRINT.clone().add(new T.Vector3(0,.09,0)).lerp(REST,seg(t,14,15)*(1-seg(t,17,18)))}
+  else if(t<28){const u=(t-18)/10,layer=Math.floor(u*26),a=u*26*2*PI;tip=PRINT.clone().add(new T.Vector3(Math.sin(a*1.3)*.055,-.05+layer*.004+.03,Math.cos(a)*.045))}
+  else if(t<34){const u=seg(t,28,29.5);tip=PRINT.clone().add(new T.Vector3(-.09,.02,0)).lerp(new T.Vector3(.33,-.06,0),seg(t,29.5,32))}
+  else tip=new T.Vector3(.2,-.05,0).lerp(REST,seg(t,34,36));
+  const world=robot.localToWorld(tip.clone());const tt=setArm(world);
+  // kit: floats, carried, placed
+  if(t<9.4){kit.position.copy(KIT0).add(new T.Vector3(0,Math.sin(t*2)*.003,0));kit.position.applyMatrix4(robot.matrixWorld)}
+  else if(t<12.6){kit.position.copy(tt).add(new T.Vector3(0,-.012,0))}
+  else if(t<29.5){kit.position.copy(robot.localToWorld(PRINT.clone().add(new T.Vector3(0,0,0))))}
+  kit.visible=t<29.5;
+  // newborn: grows layer by layer, leaves through the iris, fills, floats off
+  const grow=seg(t,18,28);newborn.visible=t>=18;
+  if(t<29.5){newborn.geometry=nbFold;newborn.position.copy(robot.localToWorld(PRINT.clone()));newborn.scale.set(.9,Math.max(.02,grow),.9);newborn.rotation.set(0,0,0);
+    newborn.scale.set(1,1,1);newborn.scale.x=1;newborn.scale.y=Math.max(.02,grow)*.9+.1*grow;newborn.scale.z=1}
+  else{const u=seg(t,29.5,33),f=seg(t,31,40);newborn.geometry=f>.5?nbOpen:nbFold;
+    const out=new T.Vector3(lerp(.17,.62,u),lerp(-.1,-.04,u),0);if(t>33)out.add(new T.Vector3((t-33)*.025,Math.min(.1,(t-33)*.025),(t-33)*.012));
+    newborn.position.copy(robot.localToWorld(out));const s=1+f*.7;newborn.scale.set(s,s,s);newborn.rotation.z=Math.sin(t*1.2)*.05}
+  // part states for the list
+  const S=(id,on,txt)=>{P[id].state=on?txt:'rest';P[id].act=!!on};
+  S('mast',sense>.05||hatchO>.05,'scanning');S('sonar',sense>.05,'ranging');S('feelers',sense>.05,'sweeping');S('hatch',hatchO>.02,hatchO>.98?'open':'moving');
+  S('gills',gill>.02,'taking in water');S('ballast',ballast>.02&&t<18||t>=34&&ballast>.02,t<18?'filling':'emptying');S('thrusters',swim>.05,'pushing');
+  S('iris',iris>.02,iris>.98?'open':'moving');S('spine',push>.05||swim>.05,push>.05?'pushing':'bending');S('chamber',t>=18&&t<33,'holding the print');
+  S('arm',!(t<6||(t>=14&&t<18)||t>=36),t<14?'fetching':t<28?'printing':'pushing');
+  return st;
+}
+
+/* ---------- UI ---------- */
+const list=document.getElementById('parts');let sel=null;
+const ORDER=['mast','sonar','feelers','hatch','gills','ballast','chamber','arm','iris','spine','thrusters'];
+ORDER.forEach(id=>{const p=P[id],d=document.createElement('div');d.className='part';d.innerHTML=`<b>${p.name}<i></i></b><span>${p.fn}</span>`;
+  d.onclick=()=>{sel=sel===id?null:id;document.querySelectorAll('.part').forEach(e=>e.classList.toggle('on',e===d&&sel===id));
+    Object.values(P).forEach(q=>q.meshes.forEach(m=>m.material=(sel===q.id)?M.hi:m.userData.mat))};p.el=d;list.appendChild(d)});
+const tl=document.getElementById('tl'),headEl=tl.querySelector('.head');
+STAGES.forEach(s=>{const e=document.createElement('div');e.className='seg';e.style.left=(s[0]/LOOP*100)+'%';e.style.width=((s[1]-s[0])/LOOP*100)+'%';e.textContent=s[2];tl.appendChild(e);s.el=e});
+tl.onclick=e=>{const r=tl.getBoundingClientRect();t=clamp((e.clientX-r.left)/r.width)*LOOP};
+document.getElementById('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'Pause':'Play'};
+document.getElementById('cut').onclick=e=>{cutMode={auto:'on',on:'off',off:'auto'}[cutMode];e.target.textContent='Cutaway: '+cutMode};
+const stageEl=document.getElementById('stage');
+function size(){const w=view.clientWidth,h=view.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(view);size();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing)t=(t+dt)%LOOP;
+  const st=update(t);stageEl.innerHTML=st[2]+'<small>'+st[3]+'</small>';headEl.style.left=(t/LOOP*100)+'%';
+  STAGES.forEach(s=>s.el.classList.toggle('cur',s===st));
+  ORDER.forEach(id=>{const p=P[id],i=p.el.querySelector('i');i.textContent=p.state;i.classList.toggle('act',p.act)});
+  ctl.update();R.render(scene,cam);requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+window.setT=v=>{t=v;playing=false};
+})();
+</script></body></html>
