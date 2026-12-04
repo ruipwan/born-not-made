@@ -362,7 +362,7 @@ function camFor(v, T, st) {
   const P = [], Tg = [];
   if (i === 0) { P.push([0.75, 0.42, 1.05], [0.62, 0.36, 0.95]); Tg.push([0.2, 0.15, 0], [0.22, 0.14, 0]); }
   else if (i === 1) { P.push([0.62, 0.36, 0.95], [0.45, 0.2, 0.55]); Tg.push([0.22, 0.14, 0], [0.25, 0.15, 0]); }
-  else if (i === 2) { P.push([0.37, 0.16, 0.44], [0.36, 0.19, 0.46]); Tg.push([0.25, 0.14, 0], [0.25, 0.17, 0]); }
+  else if (i === 2) { P.push([0.37, 0.16, 0.44], [0.36, 0.19, 0.46]); Tg.push([0.25, 0.16, 0], [0.25, 0.19, 0]); }
   else if (i === 3) { P.push([nbx + 0.05, 0.3, 0.95], [nbx + 0.15, 0.32, 1.0]); Tg.push([nbx, 0.18, 0], [nbx + 0.05, 0.18, 0]); }
   else if (i === 4) { P.push([nbx + 0.1, 0.38, 1.3], [nbx - 0.05, 0.45, 1.55]); Tg.push([nbx, 0.17, 0], [nbx - 0.1, 0.17, 0]); }
   else { P.push([0.5, 0.42, 1.05], [0.38, 0.32, 0.8]); Tg.push([0.14, 0.14, 0], [0.18, 0.13, 0]); }
@@ -394,6 +394,15 @@ function stepMeter(st, T) { const top = sol.F_hold * 1.25, F = sol.F_hold, pct =
   const Tv = st.released ? 0 : Math.max(0, st.T); mfill.style.width = pct(Tv);
   mst.textContent = !st.released ? `${f1(Tv)} N of ${f1(F)} N, ${f1(sol.held(st.q).V * 1000)} L` : (T < STG[4].t0 ? `let go at ${f1(F)} N, floating` : `grown on own pump`); }
 
+/* ---------- the gauge in the picture: cord tension against the hold, while it matters (fill and let go) ---------- */
+const gc = document.createElement("canvas"); gc.width = 512; gc.height = 96; const gx = gc.getContext("2d"), gTex = new THREE.CanvasTexture(gc); gTex.encoding = THREE.sRGBEncoding;
+const gauge = new THREE.Mesh(new THREE.PlaneGeometry(1, 96 / 512), new THREE.MeshBasicMaterial({ map: gTex, transparent: true, depthTest: false, fog: false, toneMapped: false })); gauge.renderOrder = 45; cam.add(gauge);
+function stepGauge(st, T) { const on = (view === "auto" || view === "navel") && T > STG[1].t0 + 0.3 && T < STG[2].t1; gauge.visible = on; if (!on) return;
+  const a = sm(STG[1].t0 + 0.3, STG[1].t0 + 1.2, T) * (1 - sm(STG[2].t1 - 1, STG[2].t1, T)), F = sol.F_hold, top = F * 1.25, X0 = 16, X1 = 496, xs = (v) => X0 + (X1 - X0) * clamp(v / top, 0, 1), Tv = st.released ? 0 : Math.max(0, st.T);
+  gx.clearRect(0, 0, 512, 96); gx.globalAlpha = a; gx.fillStyle = "rgba(255,255,255,0.07)"; gx.fillRect(xs(F * 0.9), 40, xs(F * 1.1) - xs(F * 0.9), 26);
+  gx.strokeStyle = "rgba(255,255,255,0.5)"; gx.lineWidth = 2; gx.strokeRect(X0, 46, X1 - X0, 14); gx.fillStyle = "#fff"; gx.fillRect(X0, 46, xs(Tv) - X0, 14); gx.fillRect(xs(F) - 1, 36, 3, 34);
+  gx.font = "500 20px 'JetBrains Mono', monospace"; gx.textBaseline = "alphabetic"; gx.fillText(st.released ? "cord: let go" : `cord ${f1(Tv)} N`, X0, 28); gx.textAlign = "right"; gx.fillText(`hold ${f1(F)} N`, X1, 28); gx.textAlign = "left"; gTex.needsUpdate = true;
+  const d = 0.5, vh = 2 * d * Math.tan(cam.fov * Math.PI / 360), vw = vh * cam.aspect, w = Math.min(vw * 0.36, vh * 0.9); gauge.scale.setScalar(w); gauge.position.set(-vw / 2 + w / 2 + vw * 0.03, -vh / 2 + w * 0.12 + vh * 0.04, -d); }
 /* ---------- overlay ---------- */
 const ovn = document.getElementById("ovn"), ovt = document.getElementById("ovt"), ovd = document.getElementById("ovd");
 function stepOverlay(i) { const s = STG[i]; ovn.textContent = `${i + 1} of ${STG.length} · option ${OPT}`; ovt.textContent = s.n; ovd.textContent = s.txt; }
@@ -583,7 +592,7 @@ function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!ready) return;
   if (playing) { T += dt * (FILM ? 1 : 1); if (T >= DUR) { if (FILM) { T = DUR - 0.001; playing = false; if (film.state === "recording" && rec.state === "recording") setTimeout(() => rec.stop(), 800); else if (film.state === "playing") film.state = "done"; } else T = 0; } }
   if (document.activeElement !== scrub) scrub.value = T / DUR * 1000; clock.textContent = mmss(T) + " / " + mmss(DUR); film.progress = T / DUR;
-  const st = state(T); curState = st; drawState(st, T); stepWater(T, st); stepCam(T, st, dt); stepMeter(st, T); stepOverlay(st.i); stepLabels(st);
+  const st = state(T); curState = st; drawState(st, T); stepWater(T, st); stepCam(T, st, dt); stepMeter(st, T); stepGauge(st, T); stepOverlay(st.i); stepLabels(st);
   document.querySelectorAll("#stages button").forEach((b, i) => b.classList.toggle("on", i === st.i));
   if (figs) figs.visible = showAud && cam.position.distanceTo(camTgt) > 1.6;
   fadeM.opacity = FILM ? 1 - sm(0, 1.2, T) : (1 - sm(0, 0.6, T)) * 0.0 + sm(DUR - 0.9, DUR, T);
