@@ -258,7 +258,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
   <p>Colliders: the inner skin of the head (the inner face of the simple head, the cells bulge out from it), the saddles, the kit magazine and its spare kits, the parts of the store, the seat, the eight arm links, the module head and stem, the magnet, the parked modules, the kit, the folded next head as it is printed, and the newborn in every frame of the birth (its outer and inner skin against the inner skin and the quilt of the head, the lip, the rolled mouth edge, the tank floor, the arm, the holder and its crank). Every frame is tested for every pair; the Checks panel lists the deepest overlap of each pair.</p>
   <h4>What is printed where</h4>
   <p>The tail is printed in one piece, its shell, keel and front wall together; the H2S prints the molds of the first head. The heads are silicone: the first one cast in a two part mold (or printed in a gel bath outside the tank beforehand), every later one printed folded flat by the arm in the gel of its parent.</p>
-  <table><tr><th>Part</th><th>Where</th><th>Size</th><th>Material</th></tr><tr id="tailRow"><td>Tail, one piece</td><td>a printer larger than the H2S</td><td></td><td>clear PETG</td></tr><tr><td>First head (generation 0)</td><td>cast outside the tank, before the first cycle</td><td>the head form with the enlarged lobe, 1.17 L of silicone</td><td>Dragon Skin 30</td></tr><tr><td>Every later head</td><td>printed by the arm, folded flat, in the gel of its parent</td><td>123 x 194 x 79 mm folded, 18 layers</td><td>Dragon Skin 30 in Carbopol</td></tr></table>
+  <table><tr><th>Part</th><th>Where</th><th>Size</th><th>Material</th></tr><tr id="tailRow"><td>Tail, one piece</td><td>a printer larger than the H2S</td><td></td><td>white PETG, glossy; opaque, hides the arm base, the stores and the electronics</td></tr><tr><td>First head (generation 0)</td><td>cast outside the tank, before the first cycle</td><td>the head form with the enlarged lobe, 1.17 L of silicone</td><td>Dragon Skin 30</td></tr><tr><td>Every later head</td><td>printed by the arm, folded flat, in the gel of its parent</td><td>123 x 194 x 79 mm folded, 18 layers</td><td>Dragon Skin 30 in Carbopol</td></tr></table>
   <h4>The tank</h4>
   <p id="tankp"></p>
   <h4>Staging</h4>
@@ -934,7 +934,12 @@ function buildBody() {
   for (const [k, grp] of [["tail", R3.tail]]) {
     const m = meshOf(H[k].v, H[k].t, shellMat(0.07, 0.6, clip)); m.renderOrder = 7; m.layers.enable(1); grp.add(m); PARTS[k] = m;
   }
-  if (H.floor_mesh) { const m = meshOf(H.floor_mesh.v, H.floor_mesh.t, shellMat(0.07, 0.6, clip)); m.renderOrder = 7; R3.tail.add(m); PARTS.tailFloor = m; } else if (H.floor) { const pts = []; for (let i = 0; i < H.floor.length; i += 3) pts.push(new THREE.Vector2(H.floor[i], H.floor[i + 1])); const g = new THREE.ShapeGeometry(new THREE.Shape(pts)); g.translate(0, 0, H.floor[2]); const m = new THREE.Mesh(g, shellMat(0.07, 0.6, clip)); m.renderOrder = 7; R3.tail.add(m); PARTS.tailFloor = m; }          // outline round: the floor plate of the tail stays at z = 0; the keel shell is below it
+  { const env = new THREE.Scene(), pm = new THREE.PMREMGenerator(R3.renderer), pl = (w, d, x, y, z, rx, ry, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); env.add(m); };      // what the white tail reflects: a dim room, the one lamp above, pale bands along the walls at the height of the water
+    env.add(new THREE.Mesh(new THREE.BoxGeometry(12, 12, 12), new THREE.MeshBasicMaterial({ color: 0x161719, side: THREE.BackSide }))); pl(3.2, 1.6, 0, 0, 5.5, 0, 0, 0xffffff); pl(12, 1.2, 0, 5.9, 0.4, Math.PI / 2, 0, 0x8d9397); pl(12, 1.2, 0, -5.9, 0.4, Math.PI / 2, 0, 0x8d9397); pl(1.2, 12, 5.9, 0, 0.4, 0, Math.PI / 2, 0x6a6f73); pl(1.2, 12, -5.9, 0, 0.4, 0, Math.PI / 2, 0x6a6f73); pl(12, 12, 0, 0, -5.9, 0, 0, 0x242527);
+    const wm = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0xf3f2ee).convertSRGBToLinear(), metalness: 0, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06, envMap: pm.fromScene(env, 0.03).texture, envMapIntensity: 0.9, side: THREE.DoubleSide, clippingPlanes: clip });      // the tail: white, opaque, a soft gloss like glazed porcelain; the arm base, the stores and the electronics are behind it
+    PARTS.tailWhite = [new THREE.Mesh(PARTS.tail.geometry, wm)]; PARTS.tailWhite[0].renderOrder = 6.9; R3.tail.add(PARTS.tailWhite[0]); PARTS.tailWM = wm; }
+  if (H.floor_mesh) { const m = meshOf(H.floor_mesh.v, H.floor_mesh.t, shellMat(0.07, 0.6, clip)); m.renderOrder = 7; R3.tail.add(m); PARTS.tailFloor = m; } else if (H.floor) { const pts = []; for (let i = 0; i < H.floor.length; i += 3) pts.push(new THREE.Vector2(H.floor[i], H.floor[i + 1])); const g = new THREE.ShapeGeometry(new THREE.Shape(pts)); g.translate(0, 0, H.floor[2]); const m = new THREE.Mesh(g, shellMat(0.07, 0.6, clip)); m.renderOrder = 7; R3.tail.add(m); PARTS.tailFloor = m; }
+  if (PARTS.tailFloor && PARTS.tailWM) { const w = new THREE.Mesh(PARTS.tailFloor.geometry, PARTS.tailWM); w.renderOrder = 6.9; R3.tail.add(w); PARTS.tailWhite.push(w); }          // outline round: the floor plate of the tail stays at z = 0; the keel shell is below it
   const rimM = clayMat(0xe6e4dd, { sub: 0.5 });
   PARTS.rim = loopTube(H.rim, 0.0015, rimM, R3.chamber); if (H.cut) loopTube(H.cut, 0.0012, rimM, R3.chamber);
   const dk = H.dock.slice(), dk2 = H.dock.slice(), XD = J.read.dock_x; for (let i = 0; i < dk.length; i += 3) { dk[i] = XD + 0.002; dk2[i] = XD - 0.002; }
@@ -1251,6 +1256,7 @@ function updateCallouts() {
 /* round 7: what the Kit and Newborn views fade so the parts read: the folded pack to an outline, the head skin and the gel top lighter, the newborn skin lighter */
 function viewFade() {
   const kv = CAM === "kit", nv = CAM === "newborn";
+  if (PARTS.tailWhite) { const open = CAM === "rack" || CAM === "tailcam" || kv; for (const w of PARTS.tailWhite) w.visible = !open; if (PARTS.tail) PARTS.tail.visible = open; if (PARTS.tailFloor) PARTS.tailFloor.visible = open; }      // the white tail hides the machinery; the Tools, Tail and Kit views open it again as the clear shell
   if (BB.mesh) { const showPack = !kv; BB.mesh.visible = showPack; BB.back.visible = showPack; if (BB.slabs) BB.slabs.visible = showPack; if (BB.edges2) BB.edges2.visible = showPack; if (BB.outline) BB.outline.visible = kv; if (BB.edges) BB.edges.material.opacity = kv ? 0.18 : 0.62; }
   if (PARTS.chamber) { PARTS.chamber.material.opacity = kv ? 0.16 : 0.5; PARTS.qInner.material.opacity = kv ? 0.1 : 0.28; PARTS.gelTop.material.opacity = kv ? 0.14 : 0.42; }
   if (NB.mat) { const f = nv || kv; NB.mat.opacity = f ? 0.3 : 0.5; NB.innerM.opacity = f ? 0.13 : 0.28; NB.capM.opacity = f ? 0.45 : 0.75; }          // round 22: both skins and the cuffs lighter, still two layers
@@ -1269,8 +1275,8 @@ let AUTO = true, CAM = "overview", camGoal = null, CAMMOVE = false, CAMSNAP = fa
 const nbPos = () => R3.baby.visible ? new THREE.Vector3(BB.L / 2, 0, 0).applyMatrix4(R3.baby.matrix) : new THREE.Vector3(0.18, 0, 0.06);
 const CAMS = {
   wide: () => { const cx = (TANK.x0 + TANK.x1) / 2; return { p: [cx, -3.9, 1.0], t: [cx, 0, 0.04] }; },          // outline round: on the axis of the lamp and the tank
-  overview: () => ({ p: [-0.02, -1.7, 0.3], t: [-0.02, 0, 0.15] }),
-  section: () => ({ p: [-0.03, -1.55, 0.2], t: [-0.03, 0, 0.16] }),
+  overview: () => { const f = Math.max(STATE ? STATE.nbx || 0 : 0, STATE ? STATE.tdx || 0 : 0, 0), cx = -0.02 + f / 2; return { p: [cx, -1.7 - f * 0.95, 0.3 + f * 0.12], t: [cx, 0, 0.15] }; },          // the side view follows the bodies: once the newborn swims away, and through the relay and the second print, the frame widens so the old head, the tail and the new head all stay in view
+  section: () => { const f = Math.max(STATE ? STATE.tdx || 0 : 0, 0); return { p: [-0.03 + f, -1.55, 0.2], t: [-0.03 + f, 0, 0.16] }; },          // the section follows the tail
   rack: () => ({ p: [-0.14, -0.62, 0.72], t: [-0.07, 0, 0.09] }),
   print: () => { const o = R3.chamber.position; return { p: [0.24 + o.x, -0.62 + o.y, 0.2], t: [0.17 + o.x, o.y, 0.075] }; },
   push: () => ({ p: [0.42, -0.95, 0.28], t: [0.26, 0, 0.14] }),
