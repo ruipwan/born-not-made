@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Breath version</title>
+<meta name="description" content="Born, Not Made, breath version v6.5: a clear quilted body with no arm and one pump eats a folded pack into a flooded belly, pushes the pack out, blows the newborn up while joined, and lets go with a small pop.">
+<link rel="icon" href="data:,">
+<style>
+:root { --bg: #000; --line: #262628; --ink: #ecebe6; --muted: #9b9a94; --dim: #67665f; --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; --serif: Georgia, "Times New Roman", serif; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+body { overflow-x: hidden; }
+a { color: var(--ink); }
+header.top { display: flex; align-items: baseline; gap: 14px; padding: 12px 16px; flex-wrap: wrap; }
+header.top h1 { margin: 0; font: 400 24px/1.1 var(--serif); }
+header.top p { margin: 0; color: var(--muted); font-size: 12px; flex: 1 1 260px; }
+.view { position: relative; background: #000; height: min(72vh, 760px); min-height: 360px; overflow: hidden; }
+#c { display: block; width: 100%; height: 100%; touch-action: none; }
+.ov { position: absolute; left: 14px; top: 10px; pointer-events: none; max-width: min(560px, calc(100% - 28px)); display: none; text-shadow: 0 0 6px #000, 0 0 2px #000; }
+.ov b { display: block; font: 400 24px/1.15 var(--serif); }
+.ov span { display: block; color: #c9c8c2; font-size: 12.5px; margin-top: 3px; }
+.ov i { display: block; font: 11px var(--mono); font-style: normal; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; }
+.hud { position: absolute; left: 12px; bottom: 9px; pointer-events: none; font: 11px var(--mono); color: #8d9aa6; letter-spacing: .04em; text-shadow: 0 0 4px #000; }
+.hud b { color: #d8dde2; font-weight: 500; }
+.lab { position: absolute; left: 0; top: 0; pointer-events: none; color: rgb(255 255 255 / 82%); font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 0 5px #000, 0 0 2px #000; padding: 0 0 11px; white-space: nowrap; transform: translate(-50%, -100%); display: none; }
+.lab::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 1px; height: 8px; background: rgb(255 255 255 / 45%); }
+.lab.side { transform: translate(0, -50%); padding: 0 0 0 13px; }
+.lab.side::after { left: 0; bottom: 50%; width: 10px; height: 1px; }
+.view.text .ov, .view.text .lab.vis { display: block; }
+.meter { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 18px 12px 18px; border-top: 1px solid #18181a; font: 11px var(--mono); color: var(--muted); }
+.meter .bar0 { position: relative; height: 10px; border: 1px solid #2c2c2f; }
+.meter .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #d8d7d2; width: 0; }
+.meter .mark { position: absolute; top: -5px; bottom: -5px; width: 1px; background: #8a8984; }
+.meter .mark i.up { top: -13px; }
+.meter .mark i { position: absolute; top: 14px; left: 2px; font: 9px var(--mono); font-style: normal; color: var(--dim); white-space: nowrap; }
+.meter .st { color: var(--ink); text-align: right; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 8px 12px; border-top: 1px solid #18181a; border-bottom: 1px solid #18181a; }
+.bar .sep { width: 1px; height: 14px; background: #2a2a2d; margin: 0 6px; }
+.bar label { font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin-right: 2px; }
+.bar .grp { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+button { font: 500 12px var(--sans); color: var(--muted); background: none; border: 0; padding: 4px 7px; cursor: pointer; }
+button:hover { color: #fff; } button.on { color: #fff; font-weight: 700; }
+button:disabled { color: #3a3a3c; cursor: default; }
+input[type=range] { accent-color: #fff; flex: 1 1 160px; min-width: 120px; }
+.bar output { font: 11px var(--mono); color: var(--muted); min-width: 92px; text-align: right; }
+.stages { display: flex; flex-wrap: wrap; gap: 2px 4px; padding: 6px 12px 8px; border-bottom: 1px solid #18181a; }
+.stages button { font-size: 12px; padding: 3px 6px; }
+.stages button i { font: 11px var(--mono); font-style: normal; color: var(--dim); margin-right: 4px; }
+.now { padding: 6px 12px 8px; color: #b4b3ad; font: 11.5px/1.5 var(--mono); border-bottom: 1px solid #18181a; }
+.now b { color: var(--ink); font-weight: 500; }
+.now .fail { color: #fff; text-decoration: underline; }
+main { max-width: 1120px; margin: 0 auto; padding: 8px 16px 80px; }
+main h2 { font: 400 28px/1.15 var(--serif); margin: 44px 0 10px; }
+main h3 { font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+main p { color: #c9c8c2; max-width: 74ch; margin: 0 0 12px; }
+.lead { font: 300 19px/1.5 var(--serif); color: var(--ink); max-width: 64ch; }
+.fig { border: 1px solid var(--line); padding: 12px; min-width: 0; margin-top: 14px; }
+.fig svg { display: block; width: 100%; height: auto; }
+.fig .say { font: 300 18px/1.35 var(--serif); color: var(--ink); margin: 2px 0 10px; max-width: none; }
+svg text { font-family: var(--sans); fill: #ecebe6; }
+table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 12.5px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px 7px 0; border-top: 1px solid #1c1c1e; color: #c9c8c2; }
+th { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+td.v { font: 12px var(--mono); color: var(--ink); }
+td.t { font: 11px var(--mono); color: var(--dim); }
+ul.checks { list-style: none; padding: 0; margin: 10px 0 0; }
+ul.checks li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; border-top: 1px solid #1c1c1e; padding: 7px 0; color: #c9c8c2; font-size: 12.5px; }
+ul.checks li b { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+ul.checks li.fail b { color: #fff; text-decoration: underline; }
+ul.checks li.pass b { color: var(--muted); }
+ul.checks li.marginal b { color: #e8e2c8; }
+ul.checks li.unmeasured b { color: #b9c6d2; }
+ul.checks li span i { display: block; font-style: normal; color: var(--muted); font-size: 12px; }
+ul.plain, ol.plain { margin: 8px 0 0; padding-left: 20px; color: #c9c8c2; max-width: 80ch; } ul.plain li, ol.plain li { margin: 0 0 6px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 820px) { .two { grid-template-columns: 1fr; gap: 6px; } .view { height: min(62vh, 118vw); min-height: 330px; } }
+.note { color: var(--muted); font-size: 12px; }
+#sources a { overflow-wrap: anywhere; }
+.scrollx { overflow-x: auto; }
+@media (max-width: 620px) { .meter { grid-template-columns: auto minmax(0, 1fr); } .meter .st { grid-column: 1 / -1; text-align: left; margin-top: 8px; } }
+@media (max-width: 560px) { table.nums td:nth-child(3) { display: none; } table.nums th:nth-child(3) { display: none; } ul.checks li { grid-template-columns: 82px minmax(0, 1fr); } }
+html.film, html.film body { height: 100%; overflow: hidden; background: #000; }
+html.film header.top, html.film .bar, html.film .meter, html.film .stages, html.film .now, html.film main, html.film .hud { display: none; }
+html.film .view { position: fixed; inset: 0; height: auto; min-height: 0; }
+html.film #c { object-fit: contain; cursor: none; }
+</style></head>
+<body>
+<header class="top"><h1>Breath version</h1><p>No arm, one pump. A soft body eats a folded pack, pushes the pack out, blows the newborn up while joined, and lets go with a small pop. Version 6.5: one clear skin, every device at true size, a flooded belly.</p></header>
+<div class="view" id="view"><canvas id="c"></canvas><div class="ov" id="ov"><i id="ovn"></i><b id="ovt"></b><span id="ovd"></span></div><div id="labs"></div><div class="hud" id="hud"></div></div>
+<div class="meter" id="meter"><span id="mlab">Cord</span><div class="bar0" id="mbar"><div class="fill" id="mfill"></div></div><span class="st" id="mst"></span></div>
+<div class="bar">
+  <button id="play" class="on">Pause</button>
+  <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Time">
+  <output id="clock">0:00</output>
+  <span class="sep"></span><label>Speed</label><span class="grp" id="speeds"></span>
+  <span class="sep"></span><label>View</label><span class="grp" id="views"></span>
+  <span class="sep"></span><label>Show</label><button id="tText" aria-pressed="false">Labels</button>
+  <span class="sep"></span><label>Wet friction</label><span class="grp" id="fric"></span>
+  <span class="sep"></span><label>Fold</label><span class="grp" id="fold"></span>
+</div>
+<div class="stages" id="stages"></div>
+<div class="now" id="now"></div>
+<main>
+  <h2>The idea</h2>
+  <p class="lead" id="idea"></p>
+
+  <h2>Diagrams</h2>
+  <div class="fig"><h3>The cord</h3><p class="say">While water flows, the cord tip is gripped hard; when the newborn is full, the parent stops, then pumps harder, and the tip pops out.</p><svg id="d4" role="img" aria-label="Flow, pressure, grip and push over the birth"></svg></div>
+  <p class="note">The v6.2 page drew six diagrams of the ribbed sleeve. Only the cord diagram is still true for the v6.5 body; the others are removed until they are redrawn.</p>
+
+  <h2>Numbers</h2>
+  <p class="note">Every figure on this page, in the picture, the diagrams and the tables, comes from model.js, which reads numbers_v65.json (written by study_v65.py) unchanged; <code>node print_numbers.js</code> prints the same numbers. Basis: C computed in the study, D design choice, A assumed or unmeasured.</p>
+  <div class="scrollx"><table class="nums" id="nums"></table></div>
+
+  <h2>Live checks</h2>
+  <p class="note">Computed on the page from model.js, at the wet friction and fold chosen above. A failing check stays visible. The last rows test the animation itself: every half second of the shown run, every body is tested against the plate, the glass, the lane walls, the flaps, the film bag and cup, the jets and every other body; the worst value is shown.</p>
+  <ul class="checks" id="checks"></ul>
+
+  <h2>What a person does, what the bodies do alone</h2>
+  <div class="two"><div><h3>A person</h3><ul class="plain" id="person"></ul></div><div><h3>The bodies, alone</h3><ul class="plain" id="alone"></ul></div></div>
+
+  <h2>Parts, nineteen per body</h2>
+  <p class="note">The lane plate, the two flaps, the channel and the V belong to the tank and are not counted.</p>
+  <div class="scrollx"><table id="parts"></table></div>
+
+  <h2>Open risks and the bench test for each</h2>
+  <div class="scrollx"><table id="risks"></table></div>
+
+  <h2>Changed after the form review</h2>
+  <p class="note">The form review asked for the reference body: one clear skin, a closed tail, one opening, flush ports, every device at true size. These are the changes from v6.2; each is also in the model, the checks and the risks.</p>
+  <ul class="plain" id="changes"></ul>
+
+  <h2>How this design was reached</h2>
+  <ol class="plain" id="how"></ol>
+
+  <h2>Sources</h2>
+  <p class="note">Only the sources opened in the studies and audits. Materials, pump, valves, film and wet friction are assumptions and are marked A above.</p>
+  <ul class="plain" id="sources"></ul>
+  <p class="note"><a href="?film=1">Open the clean film</a>: only the picture, 1920 by 1080, played once.</p>
+</main>
+<script src="../../assets/vendor/three-r147/three.min.js"></script>
+<script src="data65.js"></script>
+<script src="geom65.js"></script>
+<script src="model.js"></script>
+<script src="body65.js"></script>
+<script>
+"use strict";
+const M = window.BreathV65, K = M.K, SP = M.SPEC, PG = M.PAGE, DEG = Math.PI / 180, BD = window.Body65, GG = window.G65;
+const { clamp, lerp, sm } = M.util, { f0, f1, f2 } = M.fmt;
+const Q = new URLSearchParams(location.search), FILM = Q.get("film") === "1";
+if (FILM) document.documentElement.classList.add("film");
+let MU = Q.get("mu") ? +Q.get("mu") : 0.5, BP = Q.get("fold") === "filled" ? "filled" : "open";
+let RUN = M.run(MU, BP), PB = M.playback(RUN);
+
+/* ================= renderer, scene: black space with specks ================= */
+if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+const cv = document.getElementById("c");
+const RND = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+RND.setPixelRatio(FILM ? 1 : Math.min(devicePixelRatio, 2)); RND.outputEncoding = THREE.sRGBEncoding; RND.toneMapping = THREE.ACESFilmicToneMapping; RND.toneMappingExposure = 1.05; RND.localClippingEnabled = true;
+const S = new THREE.Scene(); S.background = new THREE.Color(0x000000);
+const camP = new THREE.PerspectiveCamera(34, 16 / 9, 2, 20000), camO = new THREE.OrthographicCamera(-1, 1, 1, -1, -6000, 6000);
+let cam = camP;
+S.add(new THREE.HemisphereLight(0xe6edf2, 0x0b0d10, 0.7));
+const key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(-600, 1500, 1400); S.add(key);
+const rim = new THREE.DirectionalLight(0xdfe6ec, 0.35); rim.position.set(1800, 500, -1600); S.add(rim);
+const SURF = K.SURF, TL = K.TANK_L, TW = K.TANK_W;
+const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+{ // specks of space, far around the tank
+  const p = []; for (let i = 0; i < 2400; i++) { const u = rnd() * 2 - 1, a = rnd() * Math.PI * 2, r = 7000 + rnd() * 4000, q = Math.sqrt(1 - u * u); p.push(TL / 2 + r * q * Math.cos(a), r * u, r * q * Math.sin(a)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); S.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xbfc5cc, size: 1.3, sizeAttenuation: false, transparent: true, opacity: 0.75 })));
+}
+const LM = (op) => new THREE.LineBasicMaterial({ color: 0xdfe6ec, transparent: true, opacity: op });
+const lines = (pts, op) => new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts.map((q) => new THREE.Vector3(...q))), LM(op));
+{ // tank as thin pale lines, the floor as a faint plane, the water surface as a faint line and sheet
+  const x0 = 0, x1 = TL, z0 = -TW / 2, z1 = TW / 2, yb = -K.PLATE, yt = SURF + 45, e = [];
+  for (const [a, b] of [[[x0, yb, z0], [x1, yb, z0]], [[x0, yb, z1], [x1, yb, z1]], [[x0, yb, z0], [x0, yb, z1]], [[x1, yb, z0], [x1, yb, z1]], [[x0, yt, z0], [x1, yt, z0]], [[x0, yt, z1], [x1, yt, z1]], [[x0, yt, z0], [x0, yt, z1]], [[x1, yt, z0], [x1, yt, z1]], [[x0, yb, z0], [x0, yt, z0]], [[x1, yb, z0], [x1, yt, z0]], [[x0, yb, z1], [x0, yt, z1]], [[x1, yb, z1], [x1, yt, z1]]]) e.push(a, b);
+  S.add(lines(e, 0.28));
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(TL, TW).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9aa3ab, transparent: true, opacity: 0.05, depthWrite: false })); fl.position.set(TL / 2, 0, 0); S.add(fl);
+  const pe = []; for (const z of [z0, z1, 0]) pe.push([x0, 0, z], [x1, 0, z]); pe.push([x0, 0, z0], [x0, 0, z1], [x1, 0, z0], [x1, 0, z1]); S.add(lines(pe, 0.22));
+  const se = [[x0, SURF, z0], [x1, SURF, z0], [x1, SURF, z0], [x1, SURF, z1], [x1, SURF, z1], [x0, SURF, z1], [x0, SURF, z1], [x0, SURF, z0]]; S.add(lines(se, 0.45));
+  const sf = new THREE.Mesh(new THREE.PlaneGeometry(TL, TW).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xc9d4dd, transparent: true, opacity: 0.035, depthWrite: false, side: THREE.DoubleSide })); sf.position.set(TL / 2, SURF, 0); S.add(sf);
+}
+// water readable from the first frame: drifting particles
+const NPART = 2600, partP = new Float32Array(NPART * 3), part0 = [];
+for (let i = 0; i < NPART; i++) { const p = [rnd() * TL, rnd() * SURF, (rnd() - 0.5) * TW]; part0.push(p, rnd() * 6.28); partP.set(p, 3 * i); }
+const partG = new THREE.BufferGeometry(); partG.setAttribute("position", new THREE.BufferAttribute(partP, 3));
+const partM = new THREE.PointsMaterial({ color: 0xcfd8df, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.38, depthWrite: false });
+S.add(new THREE.Points(partG, partM));
+function stepWater(T) { for (let i = 0; i < NPART; i++) { const p = part0[2 * i], ph = part0[2 * i + 1]; partP[3 * i] = p[0] + 6 * Math.sin(T * 0.13 + ph); partP[3 * i + 1] = (p[1] + T * 1.6 + 4 * Math.sin(T * 0.21 + ph * 2)) % SURF; partP[3 * i + 2] = p[2] + 5 * Math.cos(T * 0.11 + ph); } partG.attributes.position.needsUpdate = true; }
+
+/* ================= lanes, channel, V as pale lines; the flaps as real parts ================= */
+{ const e = [];
+  for (const lane of K.LANES) for (const sg of [1, -1]) { const z = lane + sg * K.CH_HALF, zm = lane + sg * (K.CH_HALF + (K.X_MOUTH - K.X_THROAT));
+    for (const y of [0, SP.CH_H]) e.push([K.X_FF, y, z], [K.X_THROAT, y, z], [K.X_THROAT, y, z], [K.X_MOUTH, y, zm]);
+    e.push([K.X_FF, 0, z], [K.X_FF, SP.CH_H, z], [K.X_THROAT, 0, z], [K.X_THROAT, SP.CH_H, z], [K.X_MOUTH, 0, zm], [K.X_MOUTH, SP.CH_H, zm]); }
+  S.add(lines(e, 0.42)); }
+const flapM = BD.solid(0xc8ced4, { rough: 0.55 }), leadM = BD.solid(0x6c6f74, { rough: 0.4, metal: 0.5 });
+function makeFlaps(lane) {
+  const pod = new THREE.Group(), front = new THREE.Group(); S.add(pod, front);
+  pod.position.set(K.X_PF, PG.PF_PIN_Y, lane); front.position.set(K.X_FF, 0, lane);
+  { const s = new THREE.Shape(), w = SP.PF_W / 2, L = M.PF_LEN, ear = 1.6;
+    s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w, L + ear); s.lineTo(0, L); s.lineTo(-w, L + ear); s.lineTo(-w, 0);
+    const g = new THREE.ExtrudeGeometry(s, { depth: PG.FLAP_T, bevelEnabled: false }); g.translate(0, 0, -PG.FLAP_T / 2); g.rotateY(Math.PI / 2);
+    pod.add(BD.edged(new THREE.Mesh(g, flapM), 30)); }
+  { const up = BD.edged(new THREE.Mesh(new THREE.BoxGeometry(PG.FLAP_T, K.FF_H, PG.FF_W), flapM), 30); up.position.set(-PG.FLAP_T / 2 - 2, K.FF_H / 2, 0); front.add(up);
+    const pad = BD.edged(new THREE.Mesh(new THREE.BoxGeometry(2, 14, 24), flapM), 30); pad.position.set(-1, K.H_PAD, 0); front.add(pad);
+    const footL = Math.hypot(K.E_FOOT + 2, PG.FOOT_DY), foot = new THREE.Mesh(new THREE.BoxGeometry(footL, 3, 10), flapM);
+    foot.position.set((K.E_FOOT - 2) / 2, PG.FOOT_DY / 2, 0); foot.rotation.z = Math.atan2(PG.FOOT_DY, K.E_FOOT + 2); front.add(foot);
+    const lead = new THREE.Mesh(new THREE.BoxGeometry(PG.LEAD, PG.LEAD, 10), leadM); lead.position.set(K.E_FOOT, PG.FOOT_DY, 0); front.add(lead); }
+  return { lane, pod, front };
+}
+const FLAPS = K.LANES.map(makeFlaps);
+
+/* ================= bodies ================= */
+const jetMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { op: { value: 0 } },
+  vertexShader: "varying float v; void main(){ v = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+  fragmentShader: "uniform float op; varying float v; void main(){ gl_FragColor = vec4(0.88,0.92,0.95, op * (1.0 - v) * (1.0 - v)); }" });
+const JET_G = (() => { const g = new THREE.CylinderGeometry(4.0, 1.4, 1, 14, 1, true); g.translate(0, 0.5, 0); return g; })();
+const BODIES = [0, 1, 2].map(() => { const B = BD.makeBody(S); B.jets = [0, 1].map(() => { const m = new THREE.Mesh(JET_G, jetMat()); m.renderOrder = 7; m.visible = false; S.add(m); return m; }); return B; });
+function placeBody(B, A) { const o = M.toWorld(A.pose, 0, 0, 0); B.g.position.set(o.x, o.y, o.z); B.g.rotation.set(0, -A.pose.psi, -A.pose.pitch * DEG, "YZX"); }
+
+let W = null, T = 0, playing = !Q.get("pause"), SPEED = 1, view = "auto", showText = false, cutOn = false;
+const tmpV = new THREE.Vector3();
+function drawWorld(Wd) {
+  Wd.actors.forEach((A, k) => {
+    const B = BODIES[k]; BD.shape(B, { g: A.g == null ? 1 : A.g, host: A.host || null }); placeBody(B, A);
+    const ch = Wd.actors[Wd.child], mine = k === Wd.parent && ch && ["seated", "pushed", "joined"].includes(ch.mode);
+    const carries = A.role !== "pack" && !(A.role === "newborn" && A.mode !== "free");   // every grown body carries the folded bag
+    if (mine) BD.bagUpdate(B, ch.s, M.childInParent(ch.s, ch.g).tipy - K.YC, M.bagY, M.bagR, true);
+    else BD.bagUpdate(B, K.GAP, 0, M.bagY, M.bagR, carries && (A.g == null || A.g >= 1));
+    const on = A.jets ? (A.pulse ? ((Wd.t / PG.PULSE) % 1) < A.pulse : true) : false;
+    const js = M.jetsOf(A.pose, Wd.actors.filter((b, j) => j !== k));
+    js.forEach((j, i) => { const m = B.jets[i]; const vis = on && j.len > 2 && (!A.turn || j.side === Math.sign(A.turn));
+      m.visible = vis; if (!vis) return; m.position.set(j.o.x, j.o.y, j.o.z); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tmpV.set(j.d.x, j.d.y, j.d.z).normalize()); m.scale.set(1, j.len, 1);
+      m.material.uniforms.op.value = 0.8 * clamp(A.level == null ? 1 : A.level, 0.25, 1); });
+  });
+  Wd.flaps.forEach((f, k) => { FLAPS[k].pod.rotation.z = f.pod * DEG; FLAPS[k].front.rotation.z = f.front * DEG; });
+}
+
+/* ================= views ================= */
+const VIEWS = { auto: "Auto", side: "Side", section: "Section", opening: "Opening" };
+const vb = document.getElementById("views"); vb.innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}"${k === view ? ' class="on"' : ""}>${v}</button>`).join("");
+vb.onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) setView(b.dataset.v); };
+function setView(k) { view = k; camInit = false; vb.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === k)); }
+const camPos = new THREE.Vector3(), camTgt = new THREE.Vector3(); let camInit = false, orthoH = 200;
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+function aspectNow() { return FILM ? 16 / 9 : cv.clientWidth / Math.max(1, cv.clientHeight); }
+function sideFrame(x0, x1, y0, y1, z, cut) { const a = aspectNow(), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, h = Math.max((y1 - y0) / 2, (x1 - x0) / 2 / a); return { ortho: true, p: V3(cx, cy, z + 3000), t: V3(cx, cy, z), h, cut }; }
+let sideOnly = null;
+const XS = (K.X_FF + K.X_PACK) / 2;   // the stand's middle
+function camFor(Wd) { sideOnly = null;
+  const P = Wd.actors[Wd.parent], C = Wd.actors[Wd.child], n = Wd.stateName, a = aspectNow(), narrow = a < 1;
+  const pc = M.centerOf(P.pose), cc = M.centerOf(C.pose), lane = P.lane, open = M.toWorld(P.pose, K.L, 0, 0);
+  const span = (pad) => { const xs = [pc.x - K.HALF, pc.x + K.HALF]; if (C.mode !== "stand" || n === "swallow" || n === "slide in") xs.push(cc.x - K.HALF, cc.x + K.HALF); return [Math.min(...xs) - pad, Math.max(...xs) + pad]; };
+  const birth = ["push", "charge", "joined growth", "read", "pop"].includes(n), fx = birth ? open.x - 20 : n === "first jet" ? (pc.x + cc.x) / 2 : pc.x;
+  const yTop = Math.max(pc.y, cc.y) + 120, yMid = (Math.max(0, Math.min(pc.y, cc.y) - 100) + yTop) / 2;
+  if (view === "side" || view === "section") { const cut = view === "section"; sideOnly = cut ? null : lane;
+    if (narrow) { const hw = n === "pop" || n === "read" ? 190 : 250; return sideFrame(fx - hw, fx + hw, yMid - 70, yMid + 70, cut ? lane : pc.z, cut); }
+    const [x0, x1] = span(cut ? 60 : 140); return sideFrame(x0, x1, -20, yTop, cut ? lane : pc.z, cut); }
+  if (view === "opening") { const t = V3(open.x - 20, open.y + 5, open.z); return { p: t.clone().add(V3(narrow ? -150 : -190, 95, narrow ? 330 : 300)), t, fov: narrow ? 46 : 30 }; }
+  const k = (narrow ? 1.25 : 1) * (lane > 0 ? 1 : -1);
+  switch (n) {
+    case "cruise": return narrow ? { p: V3(pc.x + 160, pc.y + 300, pc.z + 1300), t: V3(pc.x, pc.y - 40, pc.z) } : { p: V3(TL / 2, 760, 2650), t: V3(TL / 2, 170, 0) };
+    case "settle": return { p: V3(pc.x - 300, pc.y + 190, lane + 1050 * k), t: V3(pc.x - 120, Math.max(70, pc.y - 40), lane) };
+    case "slide in": case "swallow": return { p: V3(XS + 40, 380, lane + 900 * k), t: V3(XS + 20, 70, lane) };
+    case "seat and lift": return { p: V3(XS - 70, 300, lane + 860 * k), t: V3(XS - 40, 90, lane) };
+    case "carry": case "settle 2": return { p: V3(pc.x - 180, pc.y + 250, lane + 1050 * k), t: V3(pc.x - 60, Math.max(70, pc.y - 30), lane) };
+    case "push": case "charge": { const [x0, x1] = span(narrow ? 10 : 50); return { ...sideFrame(x0, x1, -18, 190, lane, false), ortho: false, p: V3((x0 + x1) / 2 - 120, 260, lane + (narrow ? 1100 : 860) * k), t: V3((x0 + x1) / 2, 85, lane) }; }
+    case "joined growth": return { p: V3(cc.x - 380, 280, lane + 900 * k), t: V3((pc.x + cc.x) / 2 - 40, 80, lane) };
+    case "read": return { p: V3(open.x - 240, 190, lane + 520 * k), t: V3(open.x - 30, 85, lane) };
+    case "pop": return { p: V3(open.x - 200, 170, lane + (narrow ? 640 : 480) * k), t: V3(open.x - 30, 80, lane) };
+    case "first jet": return { p: V3(cc.x - 140, 280, lane + 1050 * k), t: V3((pc.x + cc.x) / 2 - 60, 90, lane) };
+    case "parent leaves": return narrow ? { p: V3(pc.x - 200, 360, pc.z + 1300), t: V3(pc.x - 250, 150, 0) } : { p: V3(pc.x - 200, 600, 2100), t: V3(pc.x - 200, 160, 0) };
+  }
+  return { p: V3(TL / 2, 700, 2500), t: V3(TL / 2, 170, 0) };
+}
+const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), lanePlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+function stepCam(Wd, dt, snap) {
+  const v = camFor(Wd); cutOn = !!v.cut;
+  const wantO = !!v.ortho; if (wantO !== (cam === camO)) { cam = wantO ? camO : camP; camInit = false; }
+  cam.up.set(0, 1, 0);
+  if (!camInit || snap) { camPos.copy(v.p); camTgt.copy(v.t); if (v.h) orthoH = v.h; camInit = true; }
+  const kk = 1 - Math.exp(-dt * 3.0); camPos.lerp(v.p, kk); camTgt.lerp(v.t, kk);
+  cam.position.copy(camPos); cam.lookAt(camTgt);
+  if (cam === camO) { orthoH = lerp(orthoH, v.h, snap ? 1 : kk); const a = aspectNow(); camO.top = orthoH; camO.bottom = -orthoH; camO.left = -orthoH * a; camO.right = orthoH * a; camO.updateProjectionMatrix(); }
+  else { const fov = v.fov || (aspectNow() < 1 ? 50 : 34); if (camP.fov !== fov) { camP.fov = fov; camP.updateProjectionMatrix(); } }
+  // the cut: the vertical plane through the lane's middle (the bodies' axis); the near half of every body and part is removed
+  const lane = Wd.actors[Wd.parent].lane; clipPlane.set(new THREE.Vector3(0, 0, -1), lane);
+  if (sideOnly != null) lanePlane.set(new THREE.Vector3(0, 0, sideOnly > 0 ? 1 : -1), 0);
+  BD.CLIP.length = 0; if (cutOn) BD.CLIP.push(clipPlane); else if (sideOnly != null) BD.CLIP.push(lanePlane);
+  flapM.clippingPlanes = BD.CLIP; leadM.clippingPlanes = BD.CLIP;
+  partM.opacity = cutOn ? 0.18 : 0.38;
+  BODIES.forEach((B, k) => { const A = Wd.actors[k]; const on = cutOn && Math.abs(M.centerOf(A.pose).z - lane) < 8; B.caps.visible = on; if (on) BD.capsUpdate(B); });
+}
+
+/* ================= labels, overlay, hud, meter, now ================= */
+const viewEl = document.getElementById("view"), tText = document.getElementById("tText");
+function setText(v) { showText = v; viewEl.classList.toggle("text", v); tText.classList.toggle("on", v); tText.setAttribute("aria-pressed", v); }
+tText.onclick = () => setText(!showText); setText(Q.get("labels") === "1");
+const STAGE_TXT = [
+  "The parent swims in mid water on two pulsing jets that leave flush ports near the tail.",
+  "The pump stops; the body sinks and lands level on the keel, then slides along the floor into the lane.",
+  "The parent slides over the pack: the lip passes 2 mm round the pack, the belly tips the pod flap, and the pack slides into the flooded belly.",
+  "Seated, the parent stops, then lurches at full jet: the front flap tips onto the stop, and the body lifts and carries the pack to the birth place.",
+  "Water fills the film bag behind the pack; the pusher cup pushes the folded pack out along the opening's line, about " + f1(M.N.push.TRAV / M.N.push.t) + " mm per second.",
+  "Still joined, the newborn's tail tip 45 mm inside the opening, the parent blows the newborn up through the cord until the pumped volume is in.",
+  "The parent stops, then pumps harder: the cord tip leaves the navel socket in the newborn's tail, and both bodies jump apart, about " + f0(M.popRecoil(0.5).dn) + " and " + f0(M.popRecoil(0.5).dp) + " mm.",
+  "The newborn's first jet slides the newborn's tail out of the opening; both bodies swim.",
+  "The newborn, now grown, swims to the next pack in the other lane and eats the pack.",
+];
+const LABS = [
+  ["parent body", (Wd) => M.toWorld(Wd.actors[Wd.parent].pose, K.CENTER, 90, 0), () => true, false],
+  ["newborn", (Wd) => M.toWorld(Wd.actors[Wd.child].pose, 20, 85, 0), (Wd) => Wd.actors[Wd.child].g > 0, false],
+  ["pack", (Wd) => M.toWorld(Wd.actors[Wd.child].pose, -40, 52, 0), (Wd) => Wd.actors[Wd.child].g === 0 && ["stand", "swallowed", "pushed"].includes(Wd.actors[Wd.child].mode), false],
+  ["pod flap", (Wd) => V3(K.X_PF, 20, Wd.actors[Wd.parent].lane + 14), (Wd) => ["slide in", "swallow", "settle"].includes(Wd.stateName), true],
+  ["front flap", (Wd) => V3(K.X_FF - 3, 60, Wd.actors[Wd.parent].lane + 14), (Wd) => ["slide in", "swallow", "seat and lift", "settle"].includes(Wd.stateName), true],
+  ["rolled lip", (Wd) => M.toWorld(Wd.actors[Wd.parent].pose, K.L, 60, 0), (Wd) => ["push", "charge", "joined growth", "read", "pop"].includes(Wd.stateName), true],
+  ["cord tip", (Wd) => { const C = Wd.actors[Wd.child]; return M.toWorld(Wd.actors[Wd.parent].pose, (C.s || K.GAP) - 2, 14, 0); }, (Wd) => Wd.state >= 7 && Wd.state <= 11, true],
+  ["film bag", (Wd) => M.toWorld(Wd.actors[Wd.parent].pose, 30, 30, 0), (Wd) => cutOn && Wd.state >= 7 && Wd.state <= 11, true],
+  ["pod", (Wd) => M.toWorld(Wd.actors[Wd.parent].pose, -50, 40, 0), () => cutOn, false],
+];
+const labsEl = document.getElementById("labs"); labsEl.innerHTML = LABS.map((l) => `<div class="lab${l[3] ? " side" : ""}">${l[0]}</div>`).join(""); const labEls = [...labsEl.children];
+const ovEl = document.getElementById("ov");
+function stepLabels(Wd) { if (!showText || FILM) return; const w = cv.clientWidth, h = cv.clientHeight, vr = viewEl.getBoundingClientRect(), orc = ovEl.getBoundingClientRect();
+  const taken = [{ l: orc.left - vr.left - 4, t: orc.top - vr.top - 4, r: orc.right - vr.left + 4, b: orc.bottom - vr.top + 4 }, { l: 0, t: h - 26, r: 340, b: h }];
+  const hit = (a) => taken.some((q) => a.l < q.r && a.r > q.l && a.t < q.b && a.b > q.t);
+  LABS.forEach((l, k) => { const el = labEls[k]; if (!l[2](Wd)) { el.classList.remove("vis"); return; } const q = l[1](Wd), p = V3(q.x, q.y, q.z).project(cam); if (!(p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1)) { el.classList.remove("vis"); return; }
+    el.classList.add("vis"); const bw = el.offsetWidth, bh = el.offsetHeight, x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h;
+    const box = l[3] ? { l: x, t: y - bh / 2, r: x + bw, b: y + bh / 2 } : { l: x - bw / 2, t: y - bh, r: x + bw / 2, b: y };
+    if (box.l < 4 || box.r > w - 4 || box.t < 2 || box.b > h - 2 || hit(box)) { el.classList.remove("vis"); return; }
+    taken.push(box); el.style.left = x + "px"; el.style.top = y + "px"; }); }
+const hud = document.getElementById("hud"), nowEl = document.getElementById("now");
+const mfill = document.getElementById("mfill"), mst = document.getElementById("mst"), mbar = document.getElementById("mbar");
+const PMAX = 4.2;
+mbar.insertAdjacentHTML("beforeend", [[M.N.push.P_GATE / 1000, "gate"], [1.0, "valves crack"], [M.N.cord.p_pop / 1000, "pop"], [M.N.cord.P_POP_CAP / 1000, "cap"]].map(([v, t], i) => `<div class="mark" style="left:${v / PMAX * 100}%"><i${i === 3 ? ' style="left:auto;right:2px"' : i === 0 ? ' class="up"' : ""}>${t}</i></div>`).join(""));
+let lastStageK = -1;
+function stepText(Wd, seg) {
+  const k = PB.stageOf(seg), P = Wd.actors[Wd.parent], C = Wd.actors[Wd.child], cd = Wd.cord;
+  if (k !== lastStageK) { lastStageK = k; document.getElementById("ovn").textContent = "Stage " + (k + 1) + " of " + M.STAGES.length; document.getElementById("ovt").textContent = M.STAGES[k].n; document.getElementById("ovd").textContent = STAGE_TXT[k];
+    document.querySelectorAll("#stages button").forEach((b, i) => b.classList.toggle("on", i === k)); }
+  const roles = Wd.cycle === 1 ? `<b>G1</b> parent · <b>G2</b> ${C.g > 0 ? "newborn" : "pack"} · <b>G3</b> pack waiting` : `<b>G1</b> resting · <b>G2</b> parent · <b>G3</b> ${C.g > 0 ? "newborn" : "pack"}`;
+  hud.innerHTML = aspectNow() < 1 ? `${roles} · <b>×${seg.k}</b>` : `generation ${Wd.cycle === 1 ? 1 : 2} gives birth · ${roles} · shown <b>×${seg.k}</b>`;
+  const mm = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+  nowEl.innerHTML = `<b>${M.STAGES[k].n}</b> · state <b>${Wd.stateName}</b> · cycle ${Wd.cycle}, real time ${mm(Wd.tc)} · shown at ×${seg.k} (waiting is compressed) · cam: ${P.cam || "pump off"}` +
+    (C.g > 0 && C.g < 1 ? ` · newborn filled ${f0(C.g * 100)} %, ${f2(M.growth.water(C.g))} L` : "") + (RUN.C.stall && Wd.stateName === "swallow" ? ` · <span class="fail">the swallow stalls at friction ${MU}: the pair lies still until a person frees the pack</span>` : "");
+  const inBirth = cd && cd.phase && cd.phase !== "seated";
+  if (inBirth) { mfill.style.width = clamp(cd.line / PMAX, 0, 1) * 100 + "%"; mst.textContent = cd.pumpOn ? `pump at 100 %, line dead ended: ${f2(cd.line)} kPa · hold ${f0(cd.hold)} mN, push out ${f1(cd.eject)} mN` : `line ${f2(cd.line)} kPa · into newborn ${f2(cd.flow)} L/min · hold ${f0(cd.hold)} mN, push out ${f1(cd.eject)} mN`; }
+  else { mfill.style.width = "0%"; mst.textContent = (P.jets ? "jets " + (P.pulse ? f0(P.pulse * 100) + " % duty" : f0((P.level || 1) * 100) + " %") : "pump off") + (cd && cd.phase === "seated" ? " · cord tip in the pack's navel socket, bead holds " + f0(cd.hold) + " mN" : ""); }
+}
+
+/* ================= controls ================= */
+const playB = document.getElementById("play"), scrub = document.getElementById("scrub"), clock = document.getElementById("clock");
+playB.onclick = () => { playing = !playing; playB.textContent = playing ? "Pause" : "Play"; playB.classList.toggle("on", playing); };
+playB.textContent = playing ? "Pause" : "Play"; playB.classList.toggle("on", playing);
+scrub.oninput = () => { T = scrub.value / 1000 * PB.D; };
+const SPEEDS = [0.5, 1, 2, 4]; document.getElementById("speeds").innerHTML = SPEEDS.map((s) => `<button data-s="${s}"${s === 1 ? ' class="on"' : ""}>${s}×</button>`).join("");
+document.getElementById("speeds").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; SPEED = +b.dataset.s; document.querySelectorAll("#speeds button").forEach((x) => x.classList.toggle("on", x === b)); };
+function stageButtons() { document.getElementById("stages").innerHTML = M.STAGES.map((s, i) => { const st = PB.stageStart(i); return `<button data-k="${i}"${st == null ? " disabled" : ""}><i>${i + 1}</i>${s.n}</button>`; }).join(""); lastStageK = -1; }
+stageButtons();
+document.getElementById("stages").onclick = (e) => { const b = e.target.closest("[data-k]"); if (!b || b.disabled) return; const st = PB.stageStart(+b.dataset.k); if (st != null) { T = st + 0.01; camInit = false; } };
+const FR = [0.3, 0.5, 1.0, 1.5]; document.getElementById("fric").innerHTML = FR.map((m) => `<button data-m="${m}"${m === MU ? ' class="on"' : ""}>${m.toFixed(1)}</button>`).join("");
+document.getElementById("fold").innerHTML = ["open", "filled"].map((b) => `<button data-b="${b}"${b === BP ? ' class="on"' : ""} title="${b === "open" ? "side channels in the fold stay open" : "the fold fills the circle"}">${b === "open" ? "channels open" : "fills the circle"}</button>`).join("");
+function rerun() { const real = PB.realAt(T).real; RUN = M.run(MU, BP); PB = M.playback(RUN); T = clamp(PB.filmAt(Math.min(real, RUN.T)), 0, PB.D); stageButtons(); document.dispatchEvent(new CustomEvent("bnm-rerun")); }
+document.getElementById("fric").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b) return; MU = +b.dataset.m; document.querySelectorAll("#fric button").forEach((x) => x.classList.toggle("on", x === b)); rerun(); };
+document.getElementById("fold").onclick = (e) => { const b = e.target.closest("[data-b]"); if (!b) return; BP = b.dataset.b; document.querySelectorAll("#fold button").forEach((x) => x.classList.toggle("on", x === b)); rerun(); };
+
+/* ================= time, size, loop ================= */
+function resize() { if (FILM) { RND.setSize(1920, 1080, false); camP.aspect = 16 / 9; } else { const w = cv.clientWidth, h = cv.clientHeight; RND.setSize(w, h, false); camP.aspect = w / h; } camP.updateProjectionMatrix(); camInit = false; }
+addEventListener("resize", resize); resize();
+let last = performance.now(), filmDone = false, dirty = 90;   // when paused, render only for a moment after a change
+for (const ev of ["pointerdown", "input", "click", "resize", "keydown"]) addEventListener(ev, () => { dirty = 90; }, true);
+const mmss = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+function render(dt, snap) {
+  const { real, seg } = PB.realAt(T); W = RUN.at(real);
+  drawWorld(W, T); stepWater(T); stepCam(W, dt, snap); stepText(W, seg); stepLabels(W);
+  if (document.activeElement !== scrub) scrub.value = T / PB.D * 1000; clock.textContent = mmss(T) + " / " + mmss(PB.D);
+  RND.render(S, cam);
+}
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const moving = playing && !filmDone;
+  if (moving) { T += dt * SPEED; if (T >= PB.D) { if (FILM) { T = PB.D - 1e-3; filmDone = true; } else T = 0; } }
+  if (moving || dirty > 0) { render(dt, false); if (!moving) dirty--; }
+}
+if (Q.get("view") && VIEWS[Q.get("view")]) setView(Q.get("view"));
+if (Q.get("t")) T = clamp(+Q.get("t"), 0, PB.D);
+if (Q.get("real")) T = PB.filmAt(+Q.get("real"));
+window.BNM = { M, get W() { return W; }, run: () => RUN, pb: () => PB, seekReal: (r) => { T = PB.filmAt(r); render(0.016, true); }, seek: (t) => { T = t; render(0.016, true); }, view: (v) => { setView(v); render(0.016, true); }, text: setText, play: (p) => { playing = p; }, stages: () => M.STAGES.map((s, i) => PB.stageStart(i)), dur: () => PB.D, ready: true, snap: () => render(0.016, true) };
+render(0.016, true);
+requestAnimationFrame(frame);
+</script>
+<script>
+/* Born, Not Made, breath v6.5: the cord diagram and text, drawn from model.js. No number below is typed by hand except labels' wording. */
+(function () {
+  "use strict";
+  const M = window.BreathV65, K = M.K, SP = M.SPEC, N = M.N, DEG = Math.PI / 180;
+  const { clamp, lerp, sm } = M.util, { f0, f1, f2 } = M.fmt;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const C = { ink: "#ecebe6", dim: "#8f8e88", water: "#2b5f80", skin: "#e3c07c", pod: "#2e3035", podL: "#cfd3d8", sock: "rgba(169,150,224,0.35)", sockL: "#b7a6ea", helix: "#a6e3a1", tip: "#ffc061", lip: "#9fe6f0", plate: "#2a2f36", plateL: "#4a525c", wall: "rgba(86,97,109,0.45)", flap: "#9aa7b4", acc: "#f0a35e", grid: "#1d2024", band: "#151a1f" };
+  const n1 = (x) => x.toFixed(1);
+  const T = (x, y, s, o = {}) => `<text x="${n1(x)}" y="${n1(y)}" font-size="${o.fs || 15}"${o.a ? ` text-anchor="${o.a}"` : ""}${o.w ? ` font-weight="${o.w}"` : ""} style="fill:${o.fill || C.ink}">${esc(s)}</text>`;
+  const L = (x1, y1, x2, y2, o = {}) => `<line x1="${n1(x1)}" y1="${n1(y1)}" x2="${n1(x2)}" y2="${n1(y2)}" stroke="${o.s || C.dim}" stroke-width="${o.w || 1}"${o.d ? ` stroke-dasharray="${o.d}"` : ""}/>`;
+  const Pa = (pts) => "M" + pts.map((p) => n1(p[0]) + "," + n1(p[1])).join("L");
+  const P = (d, o = {}) => `<path d="${d}" fill="${o.f || "none"}" stroke="${o.s || "none"}" stroke-width="${o.w || 1}"${o.d ? ` stroke-dasharray="${o.d}"` : ""}${o.op ? ` opacity="${o.op}"` : ""} stroke-linejoin="round"/>`;
+  const R = (x, y, w, h, o = {}) => `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}" fill="${o.f || "none"}" stroke="${o.s || "none"}" stroke-width="${o.w || 1}"${o.rx ? ` rx="${o.rx}"` : ""}/>`;
+  const Ci = (x, y, r, o = {}) => `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="${o.f || "none"}" stroke="${o.s || "none"}" stroke-width="${o.w || 1}"${o.d ? ` stroke-dasharray="${o.d}"` : ""}/>`;
+  const leader = (x1, y1, x2, y2, txt, o = {}) => L(x1, y1, x2, y2, { s: "#77766f", w: 0.8 }) + Ci(x1, y1, 2, { f: "#9a9993" }) + T(x2 + (o.a === "end" ? -4 : 4), y2 + 5, txt, { fs: o.fs || 15, a: o.a, fill: o.fill });
+  function svg(id, w, h, body) { const e = $(id); if (!e) return; e.setAttribute("viewBox", `0 0 ${w} ${h}`); e.innerHTML = body; }
+  const narrowNow = () => innerWidth <= 820;
+
+  /* ---------- a body in side section, through two crowns, in world coordinates; map: world (X, Y) to px ---------- */
+  const CUT = 96;
+  function sideBody(A, map, o = {}) {
+    const g = A.g == null ? 1 : A.g, sl = M.sleeve(g, A.swell || 0), dyx = (x) => (A.sleeveDy || 0) * sm(-SP.NECK, K.SH, x);
+    const W = (x, y) => { const p = M.toWorld(A.pose, x, y, 0); return map(p.x, p.y); };
+    let out = "";
+    for (const [sgn, a] of [[1, CUT], [-1, CUT + 180]]) {
+      const top = [], bot = [];
+      for (let i = 0; i <= 90; i++) { const x = -SP.NECK + (sl.xl + SP.NECK) * i / 90; top.push(W(x, dyx(x) + sgn * sl.outer(x, a))); bot.push(W(x, x < 0 ? sgn * K.POD_R : dyx(x) + sgn * sl.inner(x, a))); }
+      const ro = sl.outer(sl.xl, a), ri = sl.inner(sl.xl, a), rc = (ro + ri) / 2, h = (ro - ri) / 2, lip = [];
+      for (let k = 0; k <= 12; k++) { const ps = Math.PI * k / 12; lip.push(W(sl.xl + K.LIP * Math.sin(ps), dyx(sl.xl) + sgn * (rc + h * Math.cos(ps)))); }
+      out += P(Pa(top.concat(bot.slice().reverse())) + "Z", { f: g < 0.25 ? "#5d666e" : C.water, s: C.skin, w: 1.2 });
+      out += P(Pa(lip), { f: "rgba(159,230,240,0.55)", s: C.lip, w: 1 });
+    }
+    // sock, helix, stub, tip (the body's own)
+    const s = A.s == null ? K.GAP : A.s, len = Math.max(4, s - SP.STUB), Rk = Math.min(SP.SOCK_R, sl.Ra - 0.6);
+    if (o.sock !== false) {
+      if (s > K.GAP + 2) out += P(Pa([W(0, Rk), W(len, Rk), W(len, -Rk), W(0, -Rk)]) + "Z", { f: C.sock, s: C.sockL, w: 0.8 });
+      else { const z = []; for (let k = 0; k <= 10; k++) z.push(W(len * (k % 2 ? 0.75 : 0.15) + 0.5, Rk * (1 - 2 * k / 10) * 0.92)); out += P(Pa(z), { s: C.sockL, w: 1 }); }
+      const hx = []; for (let k = 0; k <= 60; k++) { const x = s * k / 60; hx.push(W(x, (k % 2 ? 4 : -4) + (o.tipDy || 0) * sm(len, s, x))); } out += P(Pa(hx), { s: C.helix, w: 1 });
+      out += P(Pa([W(len, 0), W(s - 8.5, o.tipDy || 0)]), { s: C.tip, w: 2 }) + P(Pa([W(s - 8.5, o.tipDy || 0), W(s + 6.5, o.tipDy || 0)]), { s: C.tip, w: 4 });
+    }
+    // pod with the navel cone at the rear and one jet cap
+    const r = K.POD_R, nr = SP.NAVEL_D / 2, pp = [[0, r], [-K.POD_L + 4, r], [-K.POD_L, r - 4], [-K.POD_L, nr], [-K.POD_L + SP.NAVEL_DEPTH, 0], [-K.POD_L, -nr], [-K.POD_L, -r + 4], [-K.POD_L + 4, -r], [0, -r]];
+    out += P(Pa(pp.map(([x, y]) => W(x, y))) + "Z", { f: C.pod, s: C.podL, w: 1.1 });
+    const jc = W(-K.POD_L + SP.JET_FROM_REAR, -SP.JET_BELOW); out += Ci(jc[0], jc[1], 2.4, { f: "#8b9096" });
+    return out;
+  }
+  function stand(map, f, lane, o = {}) {   // channel wall (behind), flaps
+    let s = "";
+    const [x0, y0] = map(K.X_FF, 0), [x1, y1] = map(K.X_THROAT, SP.CH_H), [x2] = map(K.X_MOUTH, 0);
+    if (o.wall !== false) s += R(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0), { f: C.wall }) + P(Pa([[x1, y1], map(K.X_MOUTH, SP.CH_H), map(K.X_MOUTH, 0), [x1, y0]]) + "Z", { f: "rgba(86,97,109,0.25)" });
+    const pf = []; for (const v of [0, M.PF_LEN]) { const q = M.flapPt(K.X_PF, M.PAGE.PF_PIN_Y, f.pod, 0, v); pf.push(map(q.x, q.y)); }
+    s += P(Pa(pf), { s: C.flap, w: 2.6 });
+    const ff = []; for (const v of [0, SP.FF_H]) { const q = M.flapPt(K.X_FF, 0, f.front, -3.5, v); ff.push(map(q.x, q.y)); }
+    const pad = [M.flapPt(K.X_FF, 0, f.front, -1, K.H_PAD - 6), M.flapPt(K.X_FF, 0, f.front, -1, K.H_PAD + 6)].map((q) => map(q.x, q.y));
+    const ft = [M.flapPt(K.X_FF, 0, f.front, -3.5, 0), M.flapPt(K.X_FF, 0, f.front, K.E_FOOT, M.PAGE.FOOT_DY)].map((q) => map(q.x, q.y)), ld = M.flapPt(K.X_FF, 0, f.front, K.E_FOOT, M.PAGE.FOOT_DY);
+    s += P(Pa(ff), { s: C.flap, w: 2.6 }) + P(Pa(pad), { s: C.flap, w: 4 }) + P(Pa(ft), { s: C.flap, w: 2 });
+    const [lx, ly] = map(ld.x, ld.y); s += R(lx - 3.5, ly - 3.5, 7, 7, { f: "#6c6f74" });
+    return s;
+  }
+  function plate(map, xa, xb) { const [x0, y0] = map(xa, 0), [x1, y1] = map(xb, -K.PLATE); return R(Math.min(x0, x1), y0, Math.abs(x1 - x0), Math.abs(y1 - y0), { f: C.plate }) + L(x0, y0, x1, y0, { s: C.plateL, w: 1 }); }
+  const mapper = (X0, X1, Y0, Y1, px0, px1, py1) => { const k = (px1 - px0) / (X1 - X0); return { k, map: (x, y) => [px0 + (x - X0) * k, py1 - (y - Y0) * k], h: (Y1 - Y0) * k }; };
+  function scaleBar(x, y, k, mm) { return L(x, y, x + mm * k, y, { s: C.ink, w: 2 }) + T(x + mm * k / 2, y - 6, mm + " mm", { fs: 13, a: "middle" }); }
+
+  /* ---------- 1. one body ---------- */
+  function d1() {
+    const nar = narrowNow(), Wd = nar ? 400 : 1000;
+    const grown = { pose: { rear: { x: 0, y: 0, z: 0 }, psi: Math.PI, pitch: 0 }, g: 1, s: K.GAP };
+    const pack = { pose: { rear: { x: 0, y: 0, z: 0 }, psi: Math.PI, pitch: 0 }, g: 0, s: K.GAP };
+    const k = nar ? 1.0 : 1.45, x0 = nar ? 24 : 70, fs = nar ? 14 : 15;
+    const yG = nar ? 132 : 175, yP = nar ? 318 : 410;
+    const mapG = (X, Y) => [x0 + (X + K.LEN) * k, yG - Y * k], mapP = (X, Y) => [x0 + (X + K.LEN) * k, yP - Y * k];
+    let s = T(nar ? 8 : 20, nar ? 22 : 30, "Grown body", { fs: 16, w: 600 }) + T(nar ? 8 : 20, nar ? 42 : 52, f1(K.OD) + " × " + f0(K.LEN) + " mm", { fs: 13.5, fill: C.dim });
+    s += sideBody(grown, mapG);
+    const top = yG - K.RC * k, bot = yG + K.RC * k, la = top - (nar ? 12 : 14), lb = bot + (nar ? 22 : 26);
+    s += leader(...mapG(-K.LEN + 3, 47), mapG(-K.LEN + 3, 0)[0] + 10, la - 4, "clear lip", { fs }) + leader(...mapG(-215, 47), mapG(nar ? -150 : -250, 0)[0], la - 4, "wall water", { fs });
+    s += leader(...mapG(-K.LEN + 120, 0), mapG(-K.LEN + 70, 0)[0], lb, "open cavity", { fs }) + leader(...mapG(-40, -10), mapG(-80, 0)[0], lb, "pod", { fs });
+    if (!nar) s += leader(...mapG(-K.POD_L - 14, 6), mapG(-K.POD_L - 30, 0)[0], la - 4, "sock, folded, and cord tip", { fs });
+    s += T(nar ? 8 : 20, yP - 62 - (nar ? 6 : 16), "Pack: the same pod and skin, folded", { fs: 16, w: 600 }) + T(nar ? 8 : 20, yP - 42 - (nar ? 6 : 16), "70 × " + f0(K.L_PACK) + " mm", { fs: 13.5, fill: C.dim });
+    s += sideBody(pack, mapP);
+    s += leader(...mapP(-160, -K.PACK_R + 2), mapP(-200, 0)[0], yP + K.PACK_R * k + (nar ? 24 : 30), "zigzag folded sleeve", { fs });
+    s += scaleBar(nar ? 300 : 470, yP + K.PACK_R * k + (nar ? 52 : 40), k, 50);
+    if (!nar) { s += lobes(840, 235, 2.25); svg("d1", Wd, 520, s); }
+    else { s += lobes(200, 560, 1.95); svg("d1", Wd, 760, s); }
+  }
+  function lobes(cx, cy, k) {   // the section of 30 lobes from the profile, resting on two crowns
+    const o = [], i = [];
+    for (let a = 0; a <= 360; a += 1) { const p = M.profAt(M.phaseOf(a)); o.push([cx + p.ro * Math.cos(a * DEG) * k, cy - p.ro * Math.sin(a * DEG) * k]); i.push([cx + p.ri * Math.cos(a * DEG) * k, cy - p.ri * Math.sin(a * DEG) * k]); }
+    let s = `<path fill-rule="evenodd" d="${Pa(o)}Z${Pa(i.slice().reverse())}Z" fill="${C.water}" stroke="${C.skin}" stroke-width="1.2"/>`;
+    for (let a = 6; a < 360; a += 12) { const p = M.profAt(M.phaseOf(a)); s += L(cx + p.ri * Math.cos(a * DEG) * k, cy - p.ri * Math.sin(a * DEG) * k, cx + p.ro * Math.cos(a * DEG) * k, cy - p.ro * Math.sin(a * DEG) * k, { s: C.skin, w: 0.8 }); }
+    s += Ci(cx, cy, K.POD_R * k, { s: "#d8d8d8", w: 1.2, d: "6 4" }) + Ci(cx, cy, K.PACK_R * k, { s: C.acc, w: 1.2, d: "4 4" });
+    const fy = cy + K.HAX * k, hw = K.RC * k + 40; s += R(cx - hw, fy, 2 * hw, 10, { f: C.plate }) + L(cx - hw, fy, cx + hw, fy, { s: C.plateL, w: 1.5 });
+    s += T(cx, cy - K.RC * k - 18, "Cross section: 30 lobes", { fs: 16, w: 600, a: "middle" }) + T(cx, cy + 5, "cavity " + f1(2 * K.RA) + " mm", { fs: 14, a: "middle" });
+    s += T(cx, fy + 32, f1(K.OD) + " mm across, on two crowns", { fs: 14, a: "middle", fill: C.dim }) + T(cx, fy + 54, "dashed: pod 64 mm, pack 70 mm", { fs: 13, a: "middle", fill: C.dim });
+    return s;
+  }
+
+  /* ---------- panels of the run, side section, at chosen real times ---------- */
+  function panels(id, list, X0, X1, Y0, Y1, cols, colW, opts = {}) {
+    const R0 = M.run(0.5, "open"), gap = 14, nar = narrowNow(), titleH = nar ? 46 : 28;
+    const m0 = mapper(X0, X1, Y0, Y1, 0, colW, 0), ph = m0.h + titleH + 8, rows = Math.ceil(list.length / cols), Wd = cols * colW + (cols - 1) * gap;
+    let s = "";
+    list.forEach((it, n) => {
+      const c = n % cols, r = Math.floor(n / cols), ox = c * (colW + gap), oy = r * (ph + gap);
+      const m = mapper(X0, X1, Y0, Y1, ox, ox + colW, oy + titleH + m0.h);
+      const Wt = R0.at(it.t), A = Wt.actors, par = A[Wt.parent], ch = A[Wt.child], lane = par.lane, f = Wt.flaps.find((q) => q.lane === lane);
+      s += R(ox, oy, colW, ph, { f: "#0c0f13" });
+      s += T(ox + 8, oy + 20, (n + 1) + "  " + it.title, { fs: opts.fs || 15, w: 500 });
+      if (it.right) s += nar ? T(ox + 26, oy + 39, it.right, { fs: 13, fill: C.acc }) : T(ox + colW - 8, oy + 20, it.right, { fs: 13, a: "end", fill: C.acc });
+      s += `<g clip-path="url(#${id}c${n})"><clipPath id="${id}c${n}"><rect x="${ox}" y="${oy + titleH}" width="${colW}" height="${m0.h + 8}"/></clipPath>`;
+      if (opts.stand) s += stand(m.map, f, lane);
+      s += plate(m.map, X0, X1);
+      const tipDy = ch && !ch.popped && ch.mode !== "stand" && ch.mode !== "swallowed" ? ch.pose.rear.y - par.pose.rear.y : 0;
+      for (const a of A) if (a.lane === lane && Math.abs(M.centerOf(a.pose).z - lane) < 60 && a.pose.rear.x - K.LEN < X1 + 50 && a.pose.rear.x > X0 - 50) s += sideBody(a, m.map, { tipDy: a === par ? tipDy : 0 });
+      if (it.mark) s += it.mark(m.map, Wt, m.k);
+      s += "</g>";
+    });
+    return { s, w: Wd, h: rows * ph + (rows - 1) * gap };
+  }
+  function d2() {
+    const nar = narrowNow(), R0 = M.run(0.5, "open"), Cc = R0.C, st = (n) => Cc.list.find((q) => q.name === n);
+    const sw = st("swallow"), sl = st("seat and lift");
+    const uMeet = (sw.track.Xp[0] - K.LEN - (K.X_PF + 4)) / (sw.track.Xp[0] - sw.track.Xp[1]);
+    const fs = nar ? 13.5 : 15;
+    const tag = (map, X, Y, Xt, Yt, txt) => { const [x1, y1] = map(X, Y), [x2, y2] = map(Xt, Yt); return L(x1, y1, x2, y2 + 4, { s: "#77766f", w: 0.8 }) + Ci(x1, y1, 2, { f: "#9a9993" }) + T(x2, y2, txt, { fs, a: "middle" }); };
+    const list = [
+      { t: st("slide in").t0 + 0.5, title: "Slide in along the channel", right: "floor setting " + f0(N.floor.SP_FL * 100) + " %",
+        mark: (map) => nar ? tag(map, K.X_FF - 3, SP.FF_H, K.X_FF + 30, 190, "front flap") + tag(map, K.X_PACK - 100, K.HAX + K.PACK_R, K.X_PACK - 100, 135, "pack") + tag(map, K.X_PF + 2, 10, K.X_PF + 110, 190, "pod flap")
+          : tag(map, K.X_FF - 3, SP.FF_H, K.X_FF - 10, 150, "front flap") + tag(map, K.X_PACK - 130, K.HAX + K.PACK_R, K.X_PACK - 130, 150, "pack") + tag(map, K.X_PF, 8, K.X_PF + 40, 150, "pod flap") },
+      { t: sw.t0 + uMeet * sw.dur + 0.4, title: "The lip tips the pod flap", right: "1.6 to 2.3 mN" },
+      { t: sl.t0 + 0.5, title: nar ? "Seated: a stop, the flap holds" : "Seated: a stop; the front flap holds the pack, 14 mm out", right: (nar ? "pack 14 mm out, " : "") + "flap holds " + f0(N.stand.front_flap[0].F * 1000) + " mN at worst" },
+      { t: sl.t0 + 3.0, title: nar ? "Full jet: the flap tips to the stop" : "Full jet: the front flap tips to the 70 deg stop, the body lifts", right: (nar ? "the body lifts, " : "") + f0(N.floor.T100 * 1000) + " mN" },
+    ];
+    const X0 = nar ? 1100 : 1040, X1 = nar ? 1920 : 1960;
+    const out = panels("d2", list, X0, X1, -K.PLATE - 4, 205, 1, nar ? 400 : 1000, { stand: true, fs: nar ? 14 : 15 });
+    svg("d2", out.w, out.h, out.s);
+  }
+  function d3() {
+    const nar = narrowNow(), R0 = M.run(0.5, "open"), Cc = R0.C, st = (n) => Cc.list.find((q) => q.name === n);
+    const pu = st("push"), ch = st("charge"), gr = st("joined growth"), rd = st("read"), po = st("pop"), fj = st("first jet");
+    const mm = (t) => f1(t / 60) + " min", b0 = pu.t0;
+    const list = [
+      { t: pu.t0 + 0.5, title: "Seated on the birth place", right: mm(0) },
+      { t: pu.t0 + pu.dur * 0.5, title: "The sock pushes the pack out", right: mm(pu.dur * 0.5) },
+      { t: ch.t0 + 1, title: "End of push: pod 45 mm inside", right: mm(ch.t0 - b0) },
+      { t: gr.t0 + gr.dur * 0.15, title: "Joined: blown up through the cord", right: mm(gr.t0 + gr.dur * 0.15 - b0) },
+      { t: gr.t0 + gr.dur * 0.6, title: "Two ribbed tubes, one continuous", right: mm(gr.t0 + gr.dur * 0.6 - b0) },
+      { t: rd.t0 + 1.5, title: "Full: the parent stops", right: mm(rd.t0 - b0) },
+      { t: po.t0 + SP.POP_AT + 2.5, title: "The pop: both bodies jump apart", right: mm(po.t0 + SP.POP_AT - b0) },
+      { t: fj.t0 + 5.2, title: "First jet: the newborn slides out", right: mm(fj.t0 + 5.2 - b0) },
+    ];
+    list[6].mark = (map, Wt) => { const P0 = Wt.actors[Wt.parent], p = M.toWorld(P0.pose, P0.s + 3, 0, 0), [x, y] = map(p.x, p.y); return Ci(x, y, 10, { s: C.acc, w: 1.8 }); };
+    const out = panels("d3", list, 250, 1110, -K.PLATE - 4, 150, nar ? 1 : 2, nar ? 400 : 493, { fs: nar ? 14 : 14.5 });
+    svg("d3", out.w, out.h, out.s);
+  }
+
+  /* ---------- 4. the cord: flow, pressure, grip and push, fill ---------- */
+  function d4() {
+    const nar = narrowNow(), Wd = nar ? 400 : 1000, R0 = M.run(0.5, "open"), Cc = R0.C, st = (n) => Cc.list.find((q) => q.name === n);
+    const W = nar ? [0.17, 0.13, 0.24, 0.12, 0.2, 0.14] : [0.2, 0.1, 0.28, 0.1, 0.22, 0.1];
+    const segs = ["push", "charge", "joined growth", "read", "pop", "first jet"].map((n, i) => ({ ...st(n), w: W[i], label: n === "joined growth" ? (nar ? "growth" : "joined growth") : n }));
+    const x0 = nar ? 46 : 80, x1 = Wd - (nar ? 8 : 20), tx = (tc) => { let x = x0; const tot = x1 - x0; for (const sg of segs) { const w = sg.w * tot; if (tc <= sg.t1) return x + w * clamp((tc - sg.t0) / sg.dur, 0, 1); x += w; } return x1; };
+    const strips = [
+      { name: "flow, L/min", max: 1.0, ticks: [0, 0.5, 1], lines: [["parent's pump flow", (c) => c.pump, C.acc], ["into the newborn", (c) => c.flow, C.helix]] },
+      { name: "pressure, kPa", max: 4.4, ticks: [0, 1, 2, 3, 4], lines: [["line", (c) => c.line, C.acc], ["navel socket", (c) => c.socket, C.lip]], levels: [[N.cord.P_POP_CAP / 1000, "pop cap"], [N.cord.CRACK / 1000, "valves crack (A)"], [N.push.P_GATE / 1000, "push gate"]] },
+      { name: "force on the tip, mN", max: 200, ticks: [0, 100, 200], lines: [["push out", (c) => c.eject, C.acc], ["hold", (c) => c.hold, C.helix]], band: [N.cord.DET * 1000 * (1 - SP.BEAD_TOL), N.cord.DET * 1000 * (1 + SP.BEAD_TOL), "bead 32 to 58 mN"] },
+      { name: "fill, share", max: 1.0, ticks: [0, 0.5, 1], lines: [["pushed, of 197 mm", (c, tc) => clamp((tc - st("push").t0) / st("push").dur, 0, 1), "#f2d98a"], ["newborn's wall water, of 1.15 L", (c, tc) => clamp((tc - st("joined growth").t0) / st("joined growth").dur, 0, 1), C.helix]] },
+    ];
+    const legH = nar ? 34 : 20, sh = nar ? 104 : 104, top = 30; let s = "", y = top;
+    const total = strips.length * (legH + sh + 10);
+    let xb = x0; segs.forEach((sg, i) => { const w = sg.w * (x1 - x0); s += R(xb, top - 4, w, total, { f: i % 2 ? "#0e1216" : "#13181d" }); s += T(xb + w / 2, top - 12, sg.label, { fs: nar ? 10.5 : 13, a: "middle", fill: C.dim }); xb += w; });
+    for (const S of strips) {
+      S.lines.forEach(([nm, , col], li) => { const lx = x0 + 6 + (nar ? 0 : li * 230), ly = y + 12 + (nar ? li * 15 : 0); s += L(lx, ly - 4, lx + 18, ly - 4, { s: col, w: 2.4 }) + T(lx + 23, ly, nm, { fs: 12.5 }); });
+      const yt = y + legH, yy = (v) => yt + sh - 6 - (v / S.max) * (sh - 14);
+      for (const t of S.ticks) s += L(x0, yy(t), x1, yy(t), { s: C.grid }) + T(x0 - 5, yy(t) + 4, String(t), { fs: 11, a: "end", fill: C.dim });
+      if (S.band) s += R(x0, yy(S.band[1]), x1 - x0, yy(S.band[0]) - yy(S.band[1]), { f: "rgba(166,227,161,0.14)" }) + T(x1 - 4, yy(S.band[1]) - 4, S.band[2], { fs: 11.5, a: "end", fill: C.helix });
+      if (S.levels) for (const [v, t] of S.levels) s += L(x0, yy(v), x1, yy(v), { s: "#5d5c57", d: "3 4" }) + T(x0 + 4, yy(v) - 3, t, { fs: 11, fill: C.dim });
+      for (const [, fn, col] of S.lines) { const pts = []; for (const sg of segs) for (let k = 0; k <= 80; k++) { const tc = sg.t0 + sg.dur * k / 80, c = M.cord(tc, Cc); pts.push([tx(tc), yy(clamp(fn(c, tc), 0, S.max))]); } s += P(Pa(pts), { s: col, w: 1.8 }); }
+      s += `<text transform="translate(${nar ? 11 : 22},${yt + sh / 2}) rotate(-90)" font-size="11.5" text-anchor="middle" style="fill:${C.dim}">${esc(S.name)}</text>`;
+      y += legH + sh + 10;
+    }
+    const xp = tx(st("pop").t0 + SP.POP_AT); s += L(xp, top, xp, y - 8, { s: C.acc, d: "4 3" }) + T(xp + 4, top + 12, "pop", { fs: 13, fill: C.acc });
+    let lastX = -99; for (const sg of segs) { const x = tx(sg.t0); if (x - lastX < (nar ? 30 : 40)) continue; lastX = x; s += T(x, y + 6, f0(sg.t0 - segs[0].t0) + " s", { fs: 11, a: "middle", fill: C.dim }); }
+    s += T(x1, y + 22, "seconds from the start of the push; short steps drawn wider", { fs: 11, a: "end", fill: C.dim });
+    y += 40;
+    const sp = N.cord.seq.filter((r) => r.Q === 0 && !/pop/.test(r.name)), maxEj = Math.max(...sp.map((r) => r.eject * 1000)), weak = N.cord.DET * 1000 * (1 - SP.BEAD_TOL), strong = N.cord.DET * 1000 * (1 + SP.BEAD_TOL), cap = M.SEQ["pop cap"].eject * 1000;
+    const bx = nar ? 8 : x0, kx = ((nar ? 392 : x1 - x0) - 180) / 80, bar = (yy, v, col, lab) => R(bx, yy, v * kx, 14, { f: col }) + T(bx + v * kx + 6, yy + 12, lab, { fs: 13 });
+    s += T(bx, y + 12, nar ? "Cannot leave early, with no flow:" : "Cannot leave early: with no flow, the push out stays under the weakest bead", { fs: 14, w: 500 });
+    s += bar(y + 22, maxEj, C.acc, "push out " + f1(maxEj) + " mN") + bar(y + 42, weak, C.helix, "weakest bead " + f1(weak) + " mN");
+    y += 74;
+    s += T(bx, y + 12, nar ? "Cannot stay, at the 4 kPa cap:" : "Cannot stay: at the 4 kPa cap the push out beats the strongest bead", { fs: 14, w: 500 });
+    s += bar(y + 22, cap, C.acc, "push out " + f1(cap) + " mN") + bar(y + 42, strong, C.helix, "strongest bead " + f1(strong) + " mN");
+    y += 68;
+    svg("d4", Wd, y, s);
+  }
+
+  /* ---------- 5. swimming and depth ---------- */
+  function d5() {
+    const nar = narrowNow(), Wd = nar ? 400 : 1000; let s = "";
+    const jets = (ox, oy, k, from) => {   // pod with a short sleeve outline; jets backward
+      const a = (from === "top" ? SP.JET_OUT : SP.JET_DOWN) * DEG, jl = SP.JET_LINE * k; let q = "";
+      for (const sg of [-1, 1]) q += P(Pa([[ox + K.POD_L * k, oy + sg * K.POD_R * k], [ox + (K.POD_L + 14) * k, oy + sg * SP.R_NECK * k], [ox + (K.POD_L + 63) * k, oy + sg * K.RC * k], [ox + (K.POD_L + 90) * k, oy + sg * K.RC * k]]), { s: C.skin, w: 1.2 });
+      q += R(ox, oy - K.POD_R * k, K.POD_L * k, 2 * K.POD_R * k, { f: C.pod, s: C.podL, rx: 5 });
+      const caps = from === "top" ? [-1, 1] : [1];
+      for (const sg of caps) { const cx = ox + SP.JET_FROM_REAR * k, cy = from === "top" ? oy + sg * Math.sqrt(K.POD_R ** 2 - SP.JET_BELOW ** 2) * k : oy + SP.JET_BELOW * k, dy = from === "top" ? sg * jl * Math.sin(a) : jl * Math.sin(a);
+        q += L(cx, cy, cx - jl * Math.cos(a), cy + dy, { s: C.lip, w: 2.6 }) + Ci(cx, cy, 3.5, { f: "#8b9096" }); }
+      return q;
+    };
+    const R0 = M.run(0.5, "open"), T1 = R0.T1, st = (n) => R0.C.list.find((q) => q.name === n);
+    let gx0, gx1, gy0, gy1, H;
+    if (!nar) {
+      s += T(20, 26, "Seen from above", { fs: 15, w: 600 }) + jets(130, 150, 1.25, "top") + T(22, 180, "35 deg", { fs: 14, fill: C.lip }) + T(130 + 40 * 1.25, 155, "pod", { fs: 13.5, a: "middle" });
+      s += T(20, 262, "one jet closed: a turn; both: straight", { fs: 13.5, fill: C.dim });
+      s += T(350, 26, "From the side", { fs: 15, w: 600 }) + jets(420, 150, 1.0, "side") + T(390, 222, "20 deg down", { fs: 14, fill: C.lip, a: "middle" });
+      gx0 = 600; gx1 = 985; gy0 = 50; gy1 = 290; H = 330;
+    } else {
+      s += T(8, 22, "Seen from above", { fs: 15, w: 600 }) + jets(130, 120, 1.1, "top") + T(36, 58, "35 deg", { fs: 14, fill: C.lip }) + T(8, 205, "one jet closed: a turn; both: straight", { fs: 13, fill: C.dim });
+      s += T(8, 245, "From the side", { fs: 15, w: 600 }) + jets(130, 300, 1.0, "side") + T(110, 372, "20 deg down", { fs: 14, fill: C.lip, a: "end" });
+      gx0 = 44; gx1 = 392; gy0 = 440; gy1 = 660; H = 700;
+    }
+    const X = (t) => gx0 + (gx1 - gx0) * t / T1, Y = (v) => gy1 - (gy1 - gy0) * v / 500;
+    s += T(gx0 - 36, gy0 - 22, "Height of the axis over one cycle, mm", { fs: 14, w: 600 });
+    for (const v of [0, 100, 200, 300, 400, 500]) s += L(gx0, Y(v), gx1, Y(v), { s: C.grid }) + T(gx0 - 5, Y(v) + 4, String(v), { fs: 11, a: "end", fill: C.dim });
+    s += L(gx0, Y(K.SURF), gx1, Y(K.SURF), { s: C.lip, d: "5 4" }) + T(gx1 - 4, Y(K.SURF) - 5, "water surface", { fs: 12, a: "end", fill: C.lip });
+    const pp = [], nb = []; for (let t = 0; t <= T1; t += 1) { const Wt = R0.at(t); pp.push([X(t), Y(M.centerOf(Wt.actors[0].pose).y)]); const c = Wt.actors[1]; if (c.g > 0 || c.mode === "free") nb.push([X(t), Y(M.centerOf(c.pose).y)]); }
+    s += P(Pa(pp), { s: C.acc, w: 2 }) + P(Pa(nb), { s: C.helix, w: 2 });
+    s += T(X(2), Y(320), "cruise", { fs: 12.5 }) + T(X(st("settle").t1) + 4, Y(240), "sinks " + f0(N.floor.v_sink * 1000) + " mm/s", { fs: 12.5 });
+    s += T(X(st("push").t0), Y(80), "on the floor", { fs: 12.5 }) + T(X(st("parent leaves").t0) - 6, Y(130), "newborn", { fs: 12.5, fill: C.helix, a: "end" }) + T(X(st("parent leaves").t1) - 4, Y(230), "lift off", { fs: 12.5, a: "end" });
+    s += T(gx0, gy1 + 18, "0 s", { fs: 11, fill: C.dim }) + T(gx1, gy1 + 18, f0(T1) + " s", { fs: 11, a: "end", fill: C.dim });
+    svg("d5", Wd, H, s);
+  }
+
+  /* ---------- 6. generations in one tank ---------- */
+  function d6() {
+    const nar = narrowNow(), Wd = nar ? 400 : 1000, R0 = M.run(0.5, "open"), st = (n) => R0.C.list.find((q) => q.name === n);
+    const Wt = R0.at(st("joined growth").t0 + st("joined growth").dur * 0.6);
+    const topBody = (map, a, col) => { const sl = M.sleeve(a.g == null ? 1 : a.g, 0), pts = [];
+      for (const sg of [1, -1]) for (let i = 0; i <= 40; i++) { const ii = sg > 0 ? i : 40 - i, x = -SP.NECK + (sl.Lo + SP.NECK) * ii / 40, p = M.toWorld(a.pose, x, 0, sg * sl.env(Math.min(x, sl.xl))); pts.push(map(p.x, p.z)); }
+      const pod = [[-K.POD_L, K.POD_R], [0, K.POD_R], [0, -K.POD_R], [-K.POD_L, -K.POD_R]].map(([x, z]) => { const p = M.toWorld(a.pose, x, 0, z); return map(p.x, p.z); });
+      return P(Pa(pts) + "Z", { f: col, s: C.skin, w: 1 }) + P(Pa(pod) + "Z", { f: C.pod, s: C.podL, w: 1 }); };
+    const walls = (map) => { let q = ""; for (const lane of K.LANES) for (const sg of [1, -1]) q += P(Pa([map(K.X_FF, lane + sg * K.CH_HALF), map(K.X_THROAT, lane + sg * K.CH_HALF), map(K.X_MOUTH, lane + sg * (K.CH_HALF + K.X_MOUTH - K.X_THROAT))]), { s: "#7d8894", w: 2 }); return q; };
+    const path = []; for (let t = st("first jet").t1; t <= R0.T1 + st("slide in").t1; t += 2) path.push(M.centerOf(R0.at(t).actors[1].pose));
+    let s = "";
+    if (!nar) {
+      const k = (Wd - 20) / K.TANK_L, ox = 10, oy = 34, sideH = (K.SURF + K.PLATE + 30) * k;
+      s += T(ox, 20, "From the side, lane 1, true lengths", { fs: 15, w: 600 });
+      const mapS = (x, y) => [ox + x * k, oy + (K.SURF + 20) * k - y * k];
+      s += R(ox, oy, K.TANK_L * k, sideH, { f: "#0b1015" }) + L(ox, mapS(0, K.SURF)[1], ox + K.TANK_L * k, mapS(0, K.SURF)[1], { s: C.lip, d: "5 4" }) + T(ox + 8, mapS(0, K.SURF)[1] - 6, "water surface", { fs: 12, fill: C.lip });
+      s += plate(mapS, 0, K.TANK_L) + stand(mapS, Wt.flaps[0], K.LANES[0]);
+      for (const a of Wt.actors) if (a.lane === K.LANES[0]) s += sideBody(a, mapS, { sock: false });
+      const zy = oy + sideH + 22; for (const [a, b, t] of [[0, K.X_NB_FRONT, "free floor"], [K.X_NB_FRONT, K.X_BIRTH, "birth place"], [K.X_FF, K.X_PACK, "stand"], [K.X_MOUTH, K.TANK_L, "settle and line up"]]) s += L(ox + a * k + 2, zy - 12, ox + b * k - 2, zy - 12, { s: C.dim }) + T(ox + (a + b) / 2 * k, zy + 4, t, { fs: 13, a: "middle", fill: C.dim });
+      const ty = zy + 36; s += T(ox, ty, "From above, both lanes", { fs: 15, w: 600 });
+      const tt = ty + 12, mapT = (x, z) => [ox + x * k, tt + (K.TANK_W / 2 - z) * k];
+      s += R(ox, tt, K.TANK_L * k, K.TANK_W * k, { f: "#0b1015", s: "#3a4048" }) + L(...mapT(0, 0), ...mapT(K.TANK_L, 0), { s: "#5d6670", d: "6 5" }) + walls(mapT);
+      for (const a of Wt.actors) s += topBody(mapT, a, a.g > 0 ? "rgba(58,110,148,0.9)" : "rgba(110,118,126,0.75)");
+      s += P(Pa(path.map((c) => mapT(c.x, c.z))), { s: C.helix, w: 1.4, d: "5 4" });
+      const lab = (a, txt, dz) => { const c = M.centerOf(a.pose), [x, y] = mapT(c.x, c.z + dz); return T(x, y, txt, { fs: 14, a: "middle" }); };
+      s += lab(Wt.actors[0], "generation 1", 92) + lab(Wt.actors[1], "generation 2", 92) + lab(Wt.actors[2], "generation 3, a pack", -100);
+      s += T(ox, tt + K.TANK_W * k + 20, "dashed: generation 2 later swims to lane 2", { fs: 13, fill: C.helix }) + T(ox + K.TANK_L * k, tt + K.TANK_W * k + 20, K.TANK_L + " × " + f0(K.TANK_W) + " mm floor, water " + SP.WATER + " mm", { fs: 13, a: "end", fill: C.dim });
+      svg("d6", Wd, tt + K.TANK_W * k + 30, s);
+    } else {
+      // phone: the floor seen from above, the tank standing upright on the screen: wall B at the top, wall A at the bottom
+      const k = 0.3, ox = 14, oy = 36, mapT = (x, z) => [ox + (K.TANK_W / 2 - z) * k, oy + (K.TANK_L - x) * k];
+      s += T(8, 20, "From above, true lengths", { fs: 15, w: 600 });
+      s += R(ox, oy, K.TANK_W * k, K.TANK_L * k, { f: "#0b1015", s: "#3a4048" }) + L(...mapT(0, 0), ...mapT(K.TANK_L, 0), { s: "#5d6670", d: "6 5" }) + walls(mapT);
+      for (const a of Wt.actors) s += topBody(mapT, a, a.g > 0 ? "rgba(58,110,148,0.9)" : "rgba(110,118,126,0.75)");
+      s += P(Pa(path.map((c) => mapT(c.x, c.z))), { s: C.helix, w: 1.4, d: "5 4" });
+      const lx = ox + K.TANK_W * k + 16, row = (x, txt, col) => { const y = mapT(x, 0)[1]; return L(ox + K.TANK_W * k + 2, y, lx - 4, y, { s: "#55544f" }) + T(lx, y + 5, txt, { fs: 14, fill: col || C.ink }); };
+      s += row(K.TANK_L - 20, "wall B", C.dim) + row((K.X_MOUTH + K.TANK_L) / 2, "settle and line up", C.dim) + row((K.X_FF + K.X_PACK) / 2 + 40, "stand: generation 3, a pack") + row((K.X_FF + K.X_PACK) / 2 - 60, "(lane 1 stand already empty)", C.dim);
+      s += row(M.centerOf(Wt.actors[0].pose).x, "generation 1, the parent") + row(M.centerOf(Wt.actors[1].pose).x, "generation 2, joined, growing") + row(150, "free floor", C.dim) + row(15, "wall A", C.dim);
+      s += T(8, oy + K.TANK_L * k + 22, "dashed: generation 2 later swims to lane 2", { fs: 13, fill: C.helix }) + T(8, oy + K.TANK_L * k + 42, K.TANK_L + " × " + f0(K.TANK_W) + " mm floor, water " + SP.WATER + " mm", { fs: 13, fill: C.dim });
+      svg("d6", Wd, oy + K.TANK_L * k + 54, s);
+    }
+  }
+
+  /* ---------- text ---------- */
+  function text() {
+    $("idea").textContent = "A clear soft body with no arm and one small pump lives in a water tank. The body is a quilted double wall, " + f0(N.size.T_W) + " mm thick, shaped like a teardrop with a closed tail and one opening; the belly is hollow and flooded. The body slides over a folded pack lying on a stand, carries the pack in the belly to an open place on the floor, and slowly pushes the pack back out through the opening with a film bag. Still joined, the newborn's tail tip inside the opening, the parent blows the newborn up with water through a short cord until the newborn is full size; then a small pop lets the two go, and the newborn swims to the next pack.";
+    $("nums").innerHTML = "<tr><th>Quantity</th><th>Value</th><th>json key</th><th>Basis</th></tr>" + M.numbers().map(([k, v, key, tag]) => `<tr><td>${esc(k)}</td><td class="v">${esc(v)}</td><td class="t">${esc(key)}</td><td class="t">${esc(tag)}</td></tr>`).join("");
+    $("person").innerHTML = [
+      "Folds each pack round the pack's pod (" + f0(N.size.D_PK) + " × " + f0(N.size.L_pack) + " mm), charges the pack's cell, and sets the pack on a stand, tail toward the line up end.",
+      "Sets the pod flap back up after each pack is eaten. The front flap falls only to a stop at " + M.REVIEW.FF_STOP + " deg and swings back up alone.",
+      "Keeps one body per lane: nothing tells a body that a birth place is taken.",
+      "Frees a jam: a body lying still for more than two minutes with a pack half out. Lift the pair out, draw the pack out by hand (about 45 mN), refold the bag, reseat the pack.",
+      "Charges the bodies: about " + N.cycle.n + " cycles per charge.",
+    ].map((t) => `<li>${esc(t)}</li>`).join("");
+    $("alone").innerHTML = [
+      "Swim in mid water on two jets that leave flush ports near the tail, and hold depth with the pressure sensor; turn by closing one jet.",
+      "Settle with the pump off and land level on the keel; slide along the floor into the lane and read the seat as a stop on the IMU.",
+      "Eat: the opening passes 2 mm round the pack, the belly tips the pod flap, the seated parent stops, then lurches at full jet; the front flap tips onto the stop, and the body lifts and carries the pack to the birth place.",
+      "Push the pack out with the film bag and the pusher cup, with the line capped at " + N.push.P_GATE + " Pa to catch a jam.",
+      "Blow the newborn up through the cord and stop on the pumped volume, " + f2(M.REVIEW.GROW_STOP_L) + " L; the newborn reads the newborn's own wall and steps to hold; then the pop.",
+      "The newborn's first jet; the parent drains the bag through the caps and swims away.",
+    ].map((t) => `<li>${esc(t)}</li>`).join("");
+    $("parts").innerHTML = "<tr><th>#</th><th>Where</th><th>Part</th><th>Job</th></tr>" + M.PARTS.map(([w, p, j], i) => `<tr><td class="t">${i + 1}</td><td class="t">${w}</td><td>${esc(p)}</td><td>${esc(j)}</td></tr>`).join("");
+    $("risks").innerHTML = "<tr><th>#</th><th>Open risk</th><th>Bench test</th></tr>" + M.RISKS.map(([r, t], i) => `<tr><td class="t">${i + 1}</td><td>${esc(r)}</td><td>${esc(t)}</td></tr>`).join("");
+    $("how").innerHTML = [
+      "The arm was removed: the brief asked for a birth with no robot arm, only a pump, and a cord like an umbilical line.",
+      "The floating balloon design was rejected: a newborn blown up outside the parent floated up like a balloon and could not be steered.",
+      "Pushed out from inside: the newborn starts inside the parent's cavity and is pushed out slowly by water the parent pumps, so nothing floats up.",
+      "One kind of body that eats a pack: the same quilted body is newborn, swimmer and parent in turn, and a folded pack is eaten pod first.",
+      "Three independent audits. Audit of v5: the pack did not fit the pressurized cavity and the body could not hold a level height. Audit of v6: the drawn section was not in balance and nothing held depth during eating and birth; v6.1 solved the 30 lobe section and moved eating and birth to the floor. Audit of v6.1: bending leaves could not carry the pod and fold away, and the cord let go at the wrong moments; v6.2 uses two hinged flaps, no pauses, the pop as the designed cut, and growth while joined.",
+      "The form review (v6.3 to v6.5): the ribbed sleeve became the reference teardrop with one clear skin; three ways to keep it were studied, and a quilted shell of constant thickness with a flooded belly was chosen. The study found the clear opening must be counted inside both walls, moved the canal plane back " + f0(N.size.SHIFT) + " mm and scaled the body to " + f0(N.size.L_body) + " mm so the pack passes with 2 mm all round.",
+    ].map((t) => `<li>${esc(t)}</li>`).join("");
+    const pr = M.popRecoil(0.5), ss = M.sockStretch(N.cord.p_hi), fm = M.flapMoment(M.REVIEW.FF_STOP);
+    $("changes").innerHTML = [
+      "Form: the reference teardrop at scale " + f2(N.size.KS) + ", " + f0(N.size.L_body) + " × " + f0(N.size.OD) + " × " + f0(N.size.H) + " mm, with a closed tail and one opening. The canal plane is " + f0(N.size.SHIFT) + " mm further back than the reference, so the opening is " + f0(N.size.D_OPEN) + " mm across the cut.",
+      "Wall: a quilted double wall " + f0(N.size.T_W) + " mm thick everywhere (30 webs of constant height) instead of the ribbed sleeve. The belly is hollow and flooded, open through the opening; the wall carries no load across the cavity.",
+      "The clear opening is counted inside the rolled lip, one wall in from the cut all round: " + f1(N.size.D_CLR) + " mm. The pack is " + f0(N.size.D_PK) + " mm wide so it passes with 2 mm all round; the lip does not stretch.",
+      "The pod (72 × 100) sits in the tail, " + f1(N.size.X_TAIL) + " mm from the tip, sealed by the neck band; the pod's parts are drawn at true size with every tube and wire routed and no overlap (fit_v65.py).",
+      "The navel is a socket in the tail tip with a molded channel to the pod. The newborn grows with the newborn's tail tip " + N.size.HOLD + " mm inside the parent's opening.",
+      "The sock is a film bag " + f0(N.size.D_CUP) + " mm wide with a pusher cup, set by the narrow cavity near the pod face.",
+      "The body rests level on one keel (plain silicone with lead shot) under the belly; the pod is made neutral with " + f0(N.size.lead * 1000) + " g of lead, not tens of grams, because the sealed pod's air sets it.",
+      "The stand is raised to the opening: the pod flap's cradle " + f1(N.stand.H_PF) + " mm up, the front flap " + f0(K.FF_H) + " mm tall and narrow so it still swings back up. The seat stops the slanted lip's lowest point " + f1(K.GAP + K.L_PACK - N.size.X_LIPFWD) + " mm short of the front flap.",
+      "The look: black space with specks, water shown by drifting particles, a faint surface and floor, the tank as thin lines; one clear skin with a pale outline for every body; no colored section fills.",
+      "Kept from the v6.2 review: no flap flash, no twitch at the seat, jets clipped at the bodies, the pop readable; the swim speed now stays under the study's cruise of " + f0(M.REVIEW.V_MAX) + " mm/s, so the first jet is gentler.",
+    ].map((t) => `<li>${esc(t)}</li>`).join("");
+    $("sources").innerHTML = [
+      ["Smooth-On, Dragon Skin 10 NV, technical bulletin", "https://www.smooth-on.com/tb/files/DRAGON_SKIN_10_NV_TB.pdf"],
+      ["TE Connectivity, MS5837-02BA datasheet, rev A8", "https://cdn.sparkfun.com/assets/3/0/9/3/8/ENG_DS_MS5837-02BA01_A8.pdf"],
+    ].map(([t, u]) => `<li>${esc(t)}: <a href="${u}">${esc(u)}</a></li>`).join("");
+  }
+
+  /* ---------- live checks, then the geometry audit in slices ---------- */
+  let auditToken = 0;
+  function checks() {
+    const mu = window.BNM ? window.BNM.run().C.mu : 0.5, bp = window.BNM ? window.BNM.run().C.bp : "open";
+    const li = (c) => `<li class="${c.status}"><b>${c.status}</b><span>${esc(c.name)}: ${esc(c.value)}<i>${esc(c.why)}</i></span></li>`;
+    const base = M.checks(mu, bp).map(li).join("");
+    $("checks").innerHTML = base + `<li class="unmeasured" id="auditRow"><b>running</b><span>The animation itself: testing every half second of the shown run<i>bodies, plate, glass, lane walls and flaps</i></span></li>`;
+    const tok = ++auditToken; let acc = null, from = 0; const T = M.run(mu, bp).T, step = 40;
+    const slice = () => { if (tok !== auditToken) return; acc = M.audit(mu, bp, 0.5, from, Math.min(T, from + step - 0.25), acc, 22); from += step;
+      if (from <= T) { setTimeout(slice, 0); return; }
+      const st = (v, a, b) => v <= a ? "pass" : v <= b ? "marginal" : "fail", at = (o) => " at " + f1(o.t) + " s of the run (" + o.who + ")";
+      const pairs = Object.entries(acc.pairs).sort((x, y) => y[1] - x[1]), worst = pairs.length ? pairs[0] : ["none", 0];
+      const rows = [
+        { name: "No body goes through the lane plate", value: "lowest point " + f2(acc.floor.v) + " mm" + at(acc.floor), status: acc.floor.v >= -0.1 ? "pass" : acc.floor.v >= -1 ? "marginal" : "fail", why: "the keel rests on the plate at 0 mm" },
+        { name: "No body touches the glass or breaks the surface", value: f1(Math.min(acc.glass.v, acc.surface.v)) + " mm closest", status: Math.min(acc.glass.v, acc.surface.v) > 0 ? "pass" : "fail", why: "glass at the tank's walls, water surface " + SP.WATER + " mm above the glass floor" },
+        { name: "No body goes through another body", value: f2(acc.pair.v) + " mm deepest" + (acc.pair.v > 0.1 ? at(acc.pair) : ""), status: st(acc.pair.v, 0.1, 0.6), why: "skin, rolled lip and cavity wall of each body against the solid of every other: the pack in the belly, the newborn necked through the opening" },
+        { name: "The film bag and cup stay in the cavity", value: f2(acc.bag.v) + " mm deepest", status: st(acc.bag.v, 0.1, 0.6), why: "against the parent's wall and the pack or newborn" },
+        { name: "No flap goes through a body", value: f2(acc.flap.v) + " mm deepest" + (acc.flap.v > 0.1 ? at(acc.flap) : ""), status: st(acc.flap.v, 0.1, 0.6), why: "flaps tip by contact and fall freely" },
+        { name: "No body goes through a lane wall", value: f2(acc.wall.v) + " mm deepest", status: st(acc.wall.v, 0.1, 0.6), why: "walls 60 mm high, " + f0(2 * K.CH_HALF) + " mm apart" },
+        { name: "No jet line goes through a body", value: f2(acc.jet.v) + " mm deepest", status: st(acc.jet.v, 0.1, 0.6), why: "jet lines stop short of another body's skin" },
+        { name: "No body swims faster than the pump gives", value: f1(acc.speed.v) + " mm/s fastest" + at(acc.speed), status: acc.speed.v <= 50 ? "pass" : "marginal", why: "cruise " + f0(N.floor.v_cruise * 1000) + " mm/s; the lurch at the seat is a full jet" },
+        { name: "Worst pair over the run", value: worst[0] + ": " + f2(worst[1]) + " mm", status: st(worst[1], 0.1, 0.6), why: "every pair tested: bodies, bag, cup, flaps" },
+      ];
+      const row = $("auditRow"); if (row) row.outerHTML = rows.map(li).join("");
+    };
+    setTimeout(slice, 400);
+  }
+
+  function all() { d4(); }
+  text(); all(); checks();
+  let wasNarrow = narrowNow(); addEventListener("resize", () => { if (narrowNow() !== wasNarrow) { wasNarrow = narrowNow(); all(); } });
+  document.addEventListener("bnm-rerun", checks);
+})();
+</script>
+<script>if (window.self !== window.top) { const post = () => { const mn = document.querySelector("main"); window.parent.postMessage({ bnm: "breath-height", height: Math.ceil(mn.getBoundingClientRect().bottom + scrollY + 24) }, location.origin); }; addEventListener("load", post); addEventListener("resize", post); setInterval(post, 2000); }</script>
+</body></html>
