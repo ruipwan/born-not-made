@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Printing Simulator, transparent arm, one head</title>
+<title>Printing Simulator, original form, transparent arm, one head</title>
 <meta name="description" content="Born, Not Made, a simplified version after the artist's sketch: two printed parts, a Rotrics DexArm on a fixed base in the tail, gel held by the gel chamber, one opening. Water and gel are in from the first frame; the arm tops up the gel, places the electronics kit once, prints the folded newborn and pushes while inflating. Every dimension is calculated; every frame is tested for overlap.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -185,7 +185,7 @@ body.film #vp > canvas { visibility: visible !important; position: fixed !import
   <header class="area top">
     <div class="logo" aria-hidden="true"></div>
     <span class="file">Printing simulator, transparent arm, one head</span>
-    <span class="sub">Born, Not Made · the Simple version, with the arm drawn clear on its own CAD and one air driven head in place of the tool change</span>
+    <span class="sub">Born, Not Made · the original form of the body, the arm drawn clear on its own CAD, and one air driven head in place of the tool change</span>
     <span class="sp"></span>
     <a class="home s2" href="../simple/">Simple version</a>
     <a class="home" href="../../">Home</a>
@@ -247,7 +247,8 @@ body.film #vp > canvas { visibility: visible !important; position: fixed !import
 </div>
 
 <section class="doc" id="how">
-  <h2>Transparent arm, one head</h2>
+  <h2>The original form, a transparent arm, one head</h2>
+  <p>The body is the form of the second prototype again: one almond shaped hull, blunt behind and drawn to a narrow front, with a low arched deck and three eye shaped openings in the deck. The hull is 882 mm long, 384 mm wide and 340 mm high, the proportions of the printed second prototype. The deck ends short of the front, and the hull runs on below the deck as a long lower lip that rises to its edge: that open front is the mouth. Inside the hull stands the lower body of the Simple version, cut off at 165 mm, as the gel tub: the same floor, the same ramp, the same lower lip at the same place. So the print and the “birth” are those of the Simple version, frame for frame, and the newborn leaves over the lip of the tub, which lies in the lip of the hull. The three openings are above the waterline: the rear one over the stores and the pump, which takes its air there; the long middle one over the arm; the front one over the print. There is no docking and no seam.</p>
   <p>This page is the Simple version with two changes. First, the arm is the same Rotrics DexArm, on the same link meshes, drawn in clear material part for part; only the three joint motors with their reducers and encoders, and the board, stay opaque. Nothing of the form is changed.</p>
   <p>Second, there is no tool change. The two saddles and the two modules are gone. One head stays on the arm from the first frame to the last and does three jobs on one air pump: it picks the kit, it prints the silicone, it gives the newborn air. The pump is of the kind sold with the arm (pump in, pump out, release; about 35 kPa). Pump in draws on a small soft cup at the back of the head, and the cup holds the kit. Pump out goes through one three way valve: one way the air presses on the two silicone cartridges and the silicone leaves through the nozzle; the other way the air itself leaves through the same nozzle, into the valve of the newborn. The stem of the head is a short bellows on the silicone side of the valve: while the head prints, the same pressure that pushes the silicone stretches the stem by 45 mm, so the nozzle reaches the lowest layers and the head stays above the gel; when the pressure goes, the stem is short again for the kit and for the air. So the head is long only while it prints, and nothing else decides it.</p>
   <p>Why the cup sits behind the nozzle and not on it: the kit waits 111 mm from the arm axis, and that close the first joint would have to lean backward to bring the nozzle over it, which this arm cannot do. Why air and silicone can share one nozzle: the pick comes before the print, so the nozzle is clean then; after the print one puff of air clears the few cubic millimeters of silicone left in the tip before the cure.</p>
@@ -371,21 +372,23 @@ function clayMat(hex, o = {}) {      // white clay as a physically based materia
   m.onBeforeCompile = (sh) => addWater(sh, o); m.customProgramCacheKey = () => "clay" + (o.line ?? 0.9) + (o.sub ?? 0) + (o.sss ?? "") + (o.sssi ?? "") + (o.grain ?? "") + (o.rip ?? "");
   return m;
 }
-function shellMat(a0, a1, clip) {    // the clear shell: a thin wall, so what passes is the scene behind, less the Fresnel reflection; the highlights, the rim and the ripple shimmer are added on top
+const EYES = { value: [new THREE.Vector4(-0.31, 0.055, 0.03, 0), new THREE.Vector4(-0.09, 0.14, 0.075, 0), new THREE.Vector4(0.2, 0.09, 0.046, 0)] };      // the three openings in the deck: center x, half length, half width
+const TUBCLIP = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0.165);
+function shellMat(a0, a1, clip, eyes = false) {    // the clear shell: a thin wall, so what passes is the scene behind, less the Fresnel reflection; the highlights, the rim and the ripple shimmer are added on top
   const m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0xe6ecee).convertSRGBToLinear(), roughness: 0.13, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   if (clip) m.clippingPlanes = clip;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uA0 = { value: a0 }; sh.uniforms.uA1 = { value: a1 };
-    sh.fragmentShader = "uniform float uA0; uniform float uA1;\n" + sh.fragmentShader;
-    addWater(sh, { line: 1.0, sub: 0.5, sss: 0.3, sssi: 0.0, rip: 0.11, pre: `{ float fr = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.6); float aS = clamp(uA0 * 0.55 + uA1 * 0.75 * fr, 0.0, 1.0);
+    sh.uniforms.uA0 = { value: a0 }; sh.uniforms.uA1 = { value: a1 }; sh.uniforms.uEye = EYES;
+    sh.fragmentShader = "uniform float uA0; uniform float uA1; uniform vec4 uEye[3];\n" + sh.fragmentShader;
+    addWater(sh, { line: 1.0, sub: 0.5, sss: 0.3, sssi: 0.0, rip: 0.11, pre: (eyes ? "{ for (int i = 0; i < 3; i++) { vec4 e = uEye[i]; float q = (vOPw.x - e.x) / e.y; if (abs(q) < 1.0 && abs(vOPw.y) < e.z * (1.0 - q * q)) discard; } }\n" : "") + `{ float fr = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.6); float aS = clamp(uA0 * 0.55 + uA1 * 0.75 * fr, 0.0, 1.0);
       float litS = spotK(vWPw) * uLI; float shS = causW(vWPw.xy * 1.3 + vWPw.z * vec2(0.9, 0.5), uTime, 0.95);
       vec3 milkS = totalDiffuse * (0.04 + 0.4 * aS) * (0.55 + 0.45 * shS);
       vec3 rimS = vec3(0.92, 0.96, 1.0) * litS * (0.016 * fr + 0.004 * max(shS - 0.8, 0.0));
       vec3 glowS = innerGlow(vWPw) * (0.012 + 0.05 * fr);
       gl_FragColor = vec4(milkS + totalSpecular + rimS + glowS, aS); }\n` });
   };
-  m.customProgramCacheKey = () => "shell" + a0 + a1;
+  m.customProgramCacheKey = () => "shell" + a0 + a1 + (eyes ? "e" : "");
   return m;
 }
 function litLine(mat, gain = 1, glow = 0.02) {     // crease and bead lines are lit by the lamp and fade into the dark instead of drawing at one brightness
@@ -665,16 +668,47 @@ function smoothNormals(gs, rad) {          // round 17: each normal becomes the 
     const l = Math.hypot(sx, sy, sz) || 1; out[3 * id] = sx / l; out[3 * id + 1] = sy / l; out[3 * id + 2] = sz / l; }
   let id = 0; gs.forEach((g) => { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) { if (!(n.getX(i) || n.getY(i) || n.getZ(i))) continue; n.setXYZ(i, out[3 * id], out[3 * id + 1], out[3 * id + 2]); id++; } n.needsUpdate = true; }); }
 function boxMesh(b, mat, parent) { const m = new THREE.Mesh(new THREE.BoxGeometry(2 * b.h[0], 2 * b.h[1], 2 * b.h[2]), mat); m.position.set(...b.c); m.rotation.z = b.yaw; parent.add(m); return m; }
+const HULL = { XR: -0.445, XF: 0.437, XD: 0.335, Wm: 0.192, WF: 0.115, UM: 0.40, N: 5 };
+{ const h = HULL, sm = (q) => { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); };
+  h.u = (x) => (x - h.XR) / (h.XF - h.XR);
+  h.w = (x) => { const u = h.u(x); if (u <= 0 || u > 1.0001) return 0; if (u < h.UM) return h.Wm * (1 - (1 - u / h.UM) ** 2.2) ** 0.55; const t = (u - h.UM) / (1 - h.UM); return h.Wm * (1 - (1 - h.WF / h.Wm) * t ** 1.3); };
+  h.zs = (x) => { const u = h.u(x); let z = u < h.UM ? 0.29 - 0.085 * ((h.UM - u) / h.UM) ** 2.2 : 0.29 - 0.012 * ((u - h.UM) / (1 - h.UM)) ** 2; if (x > h.XD) z += (0.158 - z) * sm((x - h.XD) / (h.XF - 0.012 - h.XD)); return z; };
+  h.tub = (x) => { const P = J.hull.prof, n = P.x.length; if (x <= P.x[0]) return P.zb[0]; if (x >= P.x[n - 1]) return P.zb[n - 1]; let i = 0; while (i < n - 2 && P.x[i + 1] < x) i++; const f = (x - P.x[i]) / (P.x[i + 1] - P.x[i]); return P.zb[i] + f * (P.zb[i + 1] - P.zb[i]); };
+  h.zb = (x) => x < -0.245 ? 0.185 * ((-0.245 - x) / 0.2) ** 2 : x < 0.25 ? 0 : Math.max(0, h.tub(x) - 0.004);
+  h.crown = (x) => 0.05 * h.w(x) / h.Wm;
+  h.deck = (x, y) => { const w = h.w(x); return h.zs(x) + h.crown(x) * (1 - (y / w) ** 2); };
+  h.belly = (x, a) => { const zs = h.zs(x), zb = Math.min(h.zb(x), zs - 0.004); return zs - (zs - zb) * (1 - Math.abs(a) ** h.N) ** (1 / h.N); };      // a = y over the half width
+  h.wl = (x, WL) => { const zs = h.zs(x), zb = h.zb(x), w = h.w(x); if (w <= 0 || WL <= zb || zs <= zb) return 0; if (WL >= zs) return w; return w * (1 - ((zs - WL) / (zs - zb)) ** h.N) ** (1 / h.N); };
+}
+function originalFormData() {      // one body, no docking; the waterplane is that of the hull
+  const h = HULL, WL = J.WL, XDk = J.read.dock_x, mk = (x0, x1, n) => { const dx = (x1 - x0) / (n - 1), b = []; for (let i = 0; i < n; i++) b.push(h.wl(x0 + dx * i, WL)); return { x0, dx, b }; };
+  J.scene.wp_tail = mk(h.XR, XDk - 0.0005, J.scene.wp_tail.b.length); J.scene.wp_womb = mk(XDk + 0.0005, h.XF, J.scene.wp_womb.b.length);
+  J.fr.dock = J.fr.dock.map(() => 0); const one = "One body in the original form, with no seam. Water in the tank and gel in the tub from the first frame."; const st = J.stages.find((q) => q.key === "dock"); st.name = "One body"; st.text = one; J.notes = J.notes.map((t, i) => i === 0 ? one : t);
+}
+function buildHull() {
+  const h = HULL, clip = [SECT], NX = 150, NT = 56, NK = 28, xs = []; for (let i = 0; i <= NX; i++) xs.push(h.XR + 0.0015 + (h.XF - h.XR - 0.0015) * i / NX);
+  const grid = (nx, nc, fn) => { const v = [], t = []; for (let i = 0; i <= nx; i++) for (let k = 0; k <= nc; k++) v.push(...fn(i, k)); for (let i = 0; i < nx; i++) for (let k = 0; k < nc; k++) { const a = i * (nc + 1) + k, b = a + nc + 1; t.push(a, b, a + 1, b, b + 1, a + 1); } return [v, t]; };
+  const [bv, bt] = grid(NX, NT, (i, k) => { const x = xs[i], c = -1 + 2 * k / NT, a = Math.sign(c) * (1 - (1 - Math.abs(c)) ** 2.4), w = h.w(x); return [x, w * a, h.belly(x, a)]; });
+  let nd = 0; while (nd < NX && xs[nd + 1] <= h.XD) nd++;
+  const [dv, dt] = grid(nd, NK, (i, k) => { const x = xs[i], w = h.w(x), y = w * (-1 + 2 * k / NK); return [x, y, h.deck(x, y)]; });
+  const add = (v, t, eyes) => { const m = meshOf(v, t, shellMat(0.085, 0.62, clip, eyes)); m.renderOrder = 7.1; m.layers.enable(1); R3.chamber.add(m); const mb = new THREE.Mesh(m.geometry, shellMat(0.085, 0.62, clip, eyes)); mb.material.side = THREE.BackSide; mb.renderOrder = 7.05; R3.chamber.add(mb); return m; };
+  PARTS.hullBelly = add(bv, bt, false); PARTS.hullDeck = add(dv, dt, true);
+  const rimM = clayMat(0xe6e4dd, { sub: 0.5, clip }), loop = (pts) => { const f = []; for (const p of pts) f.push(...p); const m = loopTube(f, 0.0016, rimM, R3.chamber); m.renderOrder = 7.2; return m; };
+  for (const e of EYES.value) { const pts = []; for (let k = 0; k < 48; k++) { const ph = k / 48 * 2 * Math.PI, q = Math.cos(ph), x = e.x + e.y * q, y = e.z * (1 - q * q) * Math.sign(Math.sin(ph)); pts.push([x, y, h.deck(x, y) + 0.001]); } loop(pts); }
+  { const pts = [], xd = xs[nd]; for (let k = 0; k <= 16; k++) { const y = h.w(xd) * (-1 + 2 * k / 16); pts.push([xd, y, h.deck(xd, y)]); }      // the edge of the mouth: the front of the deck, down the sheer to the lower lip, across the lip and back
+    for (let i = nd + 1; i <= NX; i++) pts.push([xs[i], h.w(xs[i]), h.zs(xs[i])]); for (let k = 1; k < 16; k++) { const a = 1 - 2 * k / 16; pts.push([h.XF, h.w(h.XF) * a, h.belly(h.XF, a)]); } for (let i = NX; i > nd; i--) pts.push([xs[i], -h.w(xs[i]), h.zs(xs[i])]); loop(pts); }
+  if (PARTS.rim) PARTS.rim.visible = false;
+}
 function buildBody() {
   const H = J.hull, clip = [SECT];
   for (const [k, grp] of [["tail", R3.tail], ["chamber", R3.chamber]]) {
-    const m = meshOf(H[k].v, capless(H[k].v, H[k].t, J.read.dock_x), shellMat(0.07, 0.6, clip)); m.renderOrder = 7; m.layers.enable(1); grp.add(m); PARTS[k] = m;
-    const mb = new THREE.Mesh(m.geometry, shellMat(0.07, 0.6, clip)); mb.material.side = THREE.BackSide; mb.renderOrder = 6.95; grp.add(mb);          // round 17: the far walls of both shells first, then the near walls, so the two shells blend in one order and the seam does not show          // round 17: no end faces at the docking plane, so the two shells read as one surface
+    const m = meshOf(H[k].v, capless(H[k].v, H[k].t, J.read.dock_x), shellMat(0.07, 0.6, [SECT, TUBCLIP])); m.renderOrder = 7; m.layers.enable(1); grp.add(m); PARTS[k] = m;
+    const mb = new THREE.Mesh(m.geometry, shellMat(0.07, 0.6, [SECT, TUBCLIP])); mb.material.side = THREE.BackSide; mb.renderOrder = 6.95; grp.add(mb);          // round 17: the far walls of both shells first, then the near walls, so the two shells blend in one order and the seam does not show          // round 17: no end faces at the docking plane, so the two shells read as one surface
   }
   const rimM = clayMat(0xe6e4dd, { sub: 0.5 });
   PARTS.rim = loopTube(H.rim, J.read.rim_r || 0.0015, rimM, R3.chamber);          // round 14: the rolled edge of the mouth, radius from the code if (H.cut) loopTube(H.cut, 0.0012, rimM, R3.chamber);
   const dk = H.dock.slice(), dk2 = H.dock.slice(), XD = J.read.dock_x; for (let i = 0; i < dk.length; i += 3) { dk[i] = XD + 0.002; dk2[i] = XD - 0.002; }
-  PARTS.dockRings = [loopTube(dk, 0.002, rimM, R3.chamber), loopTube(dk2, 0.002, rimM, R3.tail)]; for (const r of PARTS.dockRings) r.visible = CAM === "section" || CAM === "tailcam";          // round 17: the seam is drawn only in the Section and Tail views
+  PARTS.dockRings = [loopTube(dk, 0.002, rimM, R3.chamber), loopTube(dk2, 0.002, rimM, R3.tail)]; for (const r of PARTS.dockRings) r.visible = false;          // round 17: the seam is drawn only in the Section and Tail views
   for (const mg of J.magnets) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.0032, 20).rotateZ(Math.PI / 2), clayMat(0x9aa0a8, { rough: 0.3 })); a.position.set(mg.c[0] - 0.0036, mg.c[1], mg.c[2]); R3.tail.add(a);
     const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.002, 20).rotateZ(Math.PI / 2), clayMat(0xc9ccd0, { rough: 0.35 })); s.position.set(mg.c[0] + 0.003, mg.c[1], mg.c[2]); R3.chamber.add(s);
     a.visible = s.visible = false; PARTS.dockRings.push(a, s); }          // round 17: the docking magnets and their steel discs are drawn with the seam, in the Section and Tail views only
@@ -1039,7 +1073,7 @@ const CAMS = {
   magazine: () => ({ p: [0.42, -0.05, 0.42], t: [-0.004, 0, 0.05] }),
   kit: () => { const b = new THREE.Vector3().setFromMatrixPosition(BB.kitG.matrix); return { p: [b.x - 0.05, b.y - 0.34, b.z + 0.12], t: [b.x, b.y, b.z] }; },
 };
-function setCam(name, snap = false) { CAM = name; if (PARTS.dockRings) for (const r of PARTS.dockRings) r.visible = name === "section" || name === "tailcam"; camGoal = CAMS[name](); SECT.constant = name === "section" ? 0 : 100; document.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === name)); if (snap) CAMSNAP = true; }
+function setCam(name, snap = false) { CAM = name; if (PARTS.dockRings) for (const r of PARTS.dockRings) r.visible = false; camGoal = CAMS[name](); SECT.constant = name === "section" ? 0 : 100; document.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === name)); if (snap) CAMSNAP = true; }
 function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
 function autoCam(S) { const want = { dock: S.st.f < 0.45 ? "wide" : "overview", gel: "overview", kit: "rack", change: "rack", print: "print", cure: "rack", drain: "push", push: "push", fill: "birthcam", lower: "birthcam", float: "birthcam", swim: "swimcam", grow: "growcam" }[S.k]; if (want !== CAM) setCam(want); }
 const CAMV = { p: new THREE.Vector3(), t: new THREE.Vector3(), gp: new THREE.Vector3(), gt: new THREE.Vector3(), d: new THREE.Vector3() };
@@ -1149,8 +1183,8 @@ function renderDoc() {
 async function loadAll() {
   const [j, a, g] = await Promise.all([getJSON("../simple/simple.json"), getJSON("../simple/arm.json"), fetch("../simple/simple_print.gcode").then((r) => r.ok ? r.text() : "").catch(() => "")]);
   if (!j || !a) { $("#ovStage").textContent = "The data files did not load"; throw new Error("data"); }
-  J = j; oneHeadData(); J.read.wlz = J.WL; UW.uWL.value = J.WL; Object.assign(ARMD, a); GCL = g.split("\n").filter((l) => l.length);
-  buildWater(); buildBody(); buildArm(); buildBaby(); buildGallery(); setShadows(); buildLabels(); renderDoc();
+  J = j; oneHeadData(); originalFormData(); J.read.wlz = J.WL; UW.uWL.value = J.WL; Object.assign(ARMD, a); GCL = g.split("\n").filter((l) => l.length);
+  buildWater(); buildBody(); buildHull(); buildArm(); buildBaby(); buildGallery(); setShadows(); buildLabels(); renderDoc();
   log("simple.json: " + J.fr.q0.length + " frames, " + J.checks.length + " checks", "a"); const bad = J.checks.filter((c) => !c.ok); for (const c of bad) log("fails: " + c.name, "w");
   log("penetration test: worst pair " + f2(J.read.pen_max * 1000) + " mm over " + J.fr.pen.length + " frames", J.read.pen_max > 0.001 ? "w" : "a");
 }
