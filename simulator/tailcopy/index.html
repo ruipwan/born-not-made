@@ -1165,7 +1165,7 @@ async function unpack(J) {          // round 3, part C: the skins as int16 at 0.
   if (J.nbk.enc === "delta-int16-gzip") { const d = new Int16Array(await gunzipB64(J.nbk.data)), nk = J.nbk.frames.length, m = d.length / nk, o = new Int16Array(d.length); for (let k = 0; k < nk; k++) for (let i = 0; i < m; i++) o[k * m + i] = (k ? o[(k - 1) * m + i] : 0) + d[k * m + i]; J.nbk.keysI = o; }
 }
 async function loadAll() {
-  const [j, a, d, g] = await Promise.all([getJSON("../doublewall/quilt.json"), getJSON("../doublewall/arm.json"), getJSON("tailcopy.json"), fetch("tailcopy_print.gcode").then((r) => r.ok ? r.text() : "").catch(() => "")]);
+  const [j, a, d, g] = await Promise.all([getJSON("quilt_base.json"), getJSON("../doublewall/arm.json"), getJSON("tailcopy.json"), fetch("tailcopy_print.gcode").then((r) => r.ok ? r.text() : "").catch(() => "")]);
   if (!j || !a || !d) { $("#ovStage").textContent = "The data files did not load"; throw new Error("data"); }
   J = j; await unpack(J); D = d; await unpackD(D); Object.assign(ARMD, a); GCL = g.split("\n").filter((l) => l.length);
   J.WL = D.water; J.read.wlz = D.water; J.stages = D.stages; J.scene.wp_womb.b = J.scene.wp_womb.b.map(() => -1); J.scene.wp_tail.b = J.scene.wp_tail.b.map(() => -1);
