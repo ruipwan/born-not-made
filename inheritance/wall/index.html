@@ -130,7 +130,7 @@ html.embed .ov .stepl { font-size: clamp(11px, 1.3vw, 13px); }
   <ul id="openq"></ul>
   <h4>Sources</h4>
   <ul>
-    <li><a href="../../simulator/doublewall/quilt.json">simulator/doublewall/quilt.json</a>: skins 1.2 mm, webs 0.8 mm, channels 18 mm, quilt at most 14.8 mm thick, flat pack layers of 4.4 mm with 1 mm gel gaps, 763 m of bead and 1.42 L in 43,887 s of print, electromagnet, tool lengths, the quick release head, one tool change of 60 s, a kit placement of 75 s.</li>
+    <li><a href="../../simulator/doublewall/quilt.json">simulator/doublewall/quilt.json</a>: skins 1.2 mm, webs 0.8 mm, channels 18 mm, quilt at most 14.8 mm thick, flat pack layers of 4.4 mm with 1 mm gel gaps, 787 m of bead and 1.46 L in 45,281 s of print, electromagnet, tool lengths, the quick release head, one tool change of 60 s, a kit placement of 75 s.</li>
     <li><a href="https://www.smooth-on.com/tb/files/DRAGON_SKIN_SERIES_TB.pdf">Smooth-On, Dragon Skin series technical bulletin</a>: Dragon Skin 30, pot life 45 min, cure 16 h, specific gravity 1.08; tin, sulfur and latex stop the cure.</li>
     <li><a href="https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf">Raspberry Pi 5 mechanical drawing</a>: 85 x 56 mm. <a href="https://www.raspberrypi.com/documentation/computers/raspberry-pi.html">Raspberry Pi documentation</a>: 3 A at 5 V to boot, typical bare board draw 800 mA, I2C on GPIO 2 and 3, PCM (I2S) on GPIO 18 to 21, PWM0 and PWM1 on GPIO 12 and 13, 5 V in on pins 2 and 4, all GPIO together 50 mA, throttling from 80 °C.</li>
     <li><a href="https://www.ti.com/lit/ds/symlink/drv8833.pdf">TI DRV8833 datasheet</a>: two H bridges, 2.7 to 10.8 V, 1.5 A RMS a bridge, logic high from 2 V. <a href="https://www.pololu.com/product/4082">Pololu S13V30F5</a>: 2.8 to 22 V in, 5 V, 3 A, 22.9 x 22.9 x 9.7 mm. <a href="https://learn.adafruit.com/introducing-adafruit-stemma-qt/what-is-stemma-qt">Adafruit STEMMA QT</a>: 4 pin JST SH, 1.0 mm, Qwiic compatible.</li>
@@ -162,8 +162,8 @@ const D = {
   gap: 1.0,           // flat as printed: QJ checks, layers of 4.4 mm with 1 mm gel gaps; 4.4 - 1.0 - 2 x 1.2 = 1.0 mm between the skins
   channel: 18,        // QJ checks: "channels 18 mm wide"
   quiltMax: 14.8,     // QJ checks: "the quilt 14.8 mm thick at most"
-  bead: 1.54,         // QJ stages print: 763 m of bead, 1.42 L; area 1.86 mm2, a round bead of 1.54 mm
-  speed: 17.4,        // QJ stages print: 763 m in 43,887 s
+  bead: 1.54,         // QJ stages print: 787 m of bead, 1.46 L; area 1.86 mm2, a round bead of 1.54 mm
+  speed: 17.4,        // QJ stages print: 787 m in 45,281 s
   travel: 30,         // assume: travel speed of the tool in the gel
   potlife: 45 * 60,   // Smooth-On bulletin, Dragon Skin 30
   cure: 16 * 3600,    // Smooth-On bulletin, Dragon Skin 30
@@ -614,7 +614,7 @@ function renderDoc() {
   $("#openq").innerHTML = OPENQ.map((q) => `<li>${esc(q)}</li>`).join("");
   $("#nums").innerHTML = [
     `Skins ${D.skin} mm, webs ${D.web} mm, channels ${D.channel} mm, ${D.gap} mm between the skins as printed flat (from the 4.4 mm layers with 1 mm gel gaps).`,
-    `Bead ${D.bead} mm at ${D.speed} mm/s, both from 763 m of bead and 1.42 L laid in 43,887 s.`,
+    `Bead ${D.bead} mm at ${D.speed} mm/s, both from 787 m of bead and 1.46 L laid in 45,281 s.`,
     `This patch: ${PX * 2} x ${PY * 2} mm. Lower skin ${L.skin.beads} beads, ${f0(L.skin.len)} mm; rim ${f0(L.rim.len)} mm; bed ${f0(L.bed.len)} mm; cover ${f0(L.cover.len)} mm; upper skin ${f0(L.upper.len)} mm.`,
     `From the first bead of the bed to the last bead of the cover: ${fmtT(COVER_T1 - BED_T0)} of the 45 min pot life.`,
     `Pod: one aluminum plate (152 x 84 mm) with a Raspberry Pi 5 (85 x 56 mm), an IMU on I2C, an I2S microphone and amplifier, a DRV8833 driver, two AITIAO pumps (42.6 x 23.9 x 22.7 mm, 0.18 A), one 18650 cell and a 5 V, 3 A regulator, cast into ${D.cap.join(" x ")} mm on a ${D.flange[0]} x ${D.flange[1]} mm flange: about ${f0(POD.g)} g (silicone ${f0(POD.sil)} g, plate ${f0(POD.plate)} g).`,
