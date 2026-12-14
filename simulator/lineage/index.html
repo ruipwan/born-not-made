@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050607">
+<title>Lineage · Born, Not Made</title>
+<meta name="description" content="Three generations of soft robots, printed in a gel bath and released into water. A real-time study by Ruipeng Wang.">
+<link rel="stylesheet" href="film.css">
+<script src="../../assets/vendor/three-r147/three.min.js"></script>
+<script src="../../assets/vendor/three-r147/OrbitControls.js"></script>
+</head>
+<body>
+<main id="stage">
+<canvas id="scene" aria-label="A performance in a glass tank. Drag to orbit and scroll to zoom."></canvas>
+<div id="frame"></div>
+<div id="loading" role="status">Preparing the bath</div>
+<header>
+  <a class="name" href="../../#lineage" target="_top" aria-label="Born, Not Made website">
+    <svg viewBox="0 0 42 30" width="42" height="30" aria-hidden="true"><ellipse cx="15" cy="15" rx="13.7" ry="13.7"/><ellipse cx="21" cy="15" rx="12" ry="13.7"/><ellipse cx="27" cy="15" rx="13.7" ry="13.7"/></svg>
+    <span>Born, Not Made</span><i>Lineage</i>
+  </a>
+  <nav aria-label="View">
+    <button data-mode="film" aria-pressed="true">Film</button>
+    <button data-mode="tank">Tank</button>
+    <button data-mode="section">Section</button>
+    <button data-mode="tip" title="Follow the tool and the active part">Detail</button>
+    <button id="free" data-mode="orbit" aria-pressed="false" title="Drag the scene to enter orbit">Orbit</button>
+  </nav>
+  <button id="inspect" aria-haspopup="dialog" aria-controls="study"><svg viewBox="0 0 22 22"><path d="M2 6h5m4 0h9M2 16h10m4 0h4"/><circle cx="9" cy="6" r="2"/><circle cx="14" cy="16" r="2"/></svg>Study</button>
+</header>
+<footer>
+  <div class="subline">
+    <div class="caption">
+      <div class="tiny" id="meta"></div>
+      <h1 id="title">The first ring</h1>
+      <div id="story"></div>
+    </div>
+    <button id="instrument" aria-label="Open live model readings"><svg id="trace" viewBox="0 0 122 27"></svg><span id="reading"></span></button>
+  </div>
+  <div class="timeline">
+    <div id="rule"><b></b><i></i><div id="ticks"></div></div>
+    <input type="range" id="time" min="0" max="1" value="0" step=".01" aria-label="Performance time">
+  </div>
+  <div id="acts" aria-label="Jump to chapter"></div>
+  <div class="transport">
+    <button id="prev" aria-label="Previous step" title="Previous step ["><svg viewBox="0 0 24 24"><path d="M6 4v16M19 5l-10 7 10 7z"/></svg></button>
+    <button id="play" aria-label="Pause" title="Play or pause (Space)"><svg viewBox="0 0 24 24"><path id="glyph" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+    <button id="next" aria-label="Next step" title="Next step ]"><svg viewBox="0 0 24 24"><path d="M18 4v16M5 5l10 7-10 7z"/></svg></button>
+    <div id="timer" class="tiny"></div>
+    <span class="gap"></span>
+    <button id="speed" title="Change speed">1×</button>
+    <button id="loop" title="Loop the performance" aria-label="Loop" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m16 3 3 3-3 3M19 6H8a5 5 0 0 0-5 5v2m5 8-3-3 3-3m-3 3h11a5 5 0 0 0 5-5v-2"/></svg></button>
+    <button id="hide" aria-label="Hide controls" title="Hide controls (H)"><svg viewBox="0 0 24 24"><path d="M2 12Q12-2 22 12 12 26 2 12ZM3 3l18 18"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+    <button id="screen" aria-label="Full screen" title="Full screen (F)"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button>
+  </div>
+</footer>
+<button id="restore" aria-label="Show controls" title="Show controls (H)">Show controls</button>
+<dialog id="study" aria-labelledby="panelname">
+  <div class="bar"><h2 id="panelname">Study</h2><button id="close" aria-label="Close study"><svg viewBox="0 0 20 20"><path d="M3 3l14 14M17 3 3 17"/></svg></button></div>
+  <nav aria-label="Study pages"><button data-page="air" aria-pressed="true">Inflation</button><button data-page="path">Toolpaths</button><button data-page="notes">Research</button></nav>
+  <div id="pages">
+  <section id="air">
+    <div class="tiny">Model parameters</div>
+    <label for="pressure">Inlet pressure <output id="pOut"></output></label>
+    <input id="pressure" type="range" min="1.5" max="8.5" value="6.3" step=".1">
+    <label for="spring">Crease resistance <output id="sOut"></output></label>
+    <input id="spring" type="range" min=".75" max="1.35" value="1" step=".05">
+    <label class="check"><input id="ring" type="checkbox" checked> Print the docking cuff</label>
+    <div class="row"><button id="try">Replay inflation</button><button id="reset">Reset</button></div>
+    <div id="check" role="status"></div>
+    <div class="tiny">Axial section · 24 bands</div>
+    <svg id="graph" viewBox="0 0 320 118" aria-label="Gauge pressure and crease opening from collar to far end"></svg>
+    <div class="key"><span>Pressure</span><span>Opening</span></div>
+    <dl id="values"></dl>
+    <p>Try 3 kPa to leave the far folds closed. Remove the cuff to see why a body that inflates may still fail to dock. The thresholds are design assumptions.</p>
+    <p>The controls resimulate all three generations. Opening this study pauses the film. Play here to watch the readings change.</p>
+  </section>
+  <section id="path" hidden>
+    <div class="tiny">Four-axis motion study</div>
+    <div class="row"><button data-plan="head" aria-pressed="true">Head</button><button data-plan="tail">Tail</button></div>
+    <svg id="plan" viewBox="0 0 320 190" aria-label="Top view of the current deposition layer"></svg>
+    <dl id="pathStats"></dl>
+    <pre id="code"></pre>
+    <label for="cursor">Inspect a move <output id="line"></output></label>
+    <input id="cursor" type="range" min="0" max="1" step="1">
+    <div class="row"><button id="real">Follow at 1:1</button><button id="save">Save .gcode</button></div>
+    <div class="tiny">Fold check · ideal mid-surface</div>
+    <dl id="stretch"></dl>
+    <p id="warning"></p>
+    <p>Ratios compare the smooth, deployed shell to the folded print. Spacing projects the two paths onto the local surface normal away from the end seals. It screens for contact and cannot certify a clear passage.</p>
+    <p>The flow estimate uses a round bead at 24 mm/s. The pressure estimate uses a 9.2 mm straight bore, a 1.65 mm diameter and 20 Pa·s Newtonian viscosity. Mixer, feed line and entry losses are excluded. The air circuit is independent.</p>
+    <p>Film time skips between moves. At 1:1 the wrist follows every point at the program clock rate. Drag the move slider to inspect an individual bead.</p>
+    <p><strong>Simulation only.</strong> X runs forward, Y to port and Z up, in millimetres. C is tool yaw in degrees. G93 specifies inverse minutes. The volume and valve state are comments. The file has no dispensing commands, homing or machine calibration. Do not stream it to a robot.</p>
+    <p>Rotrics uses a separate rotary protocol such as M2101 P for absolute positions. A controller-specific postprocessor, hose routing and collision checks are still required.</p>
+  </section>
+  <section id="notes" hidden>
+    <div class="tiny">Born, Not Made · Ruipeng Wang</div>
+    <h3>What must a body pass on?</h3>
+    <p>The first contour is a collar. Without it the child can expand in water, but has nowhere to seat the tail that carries its own printer. Nine inserts close the seam. The same arm can then begin again.</p>
+    <h3>The gel</h3>
+    <p>A yield-stress bath supports the silicone as the nozzle passes. The proposed scalloped cuff, two skins, short radial webs and seal passes share one toolpath model. Eighteen petals and seven axial folds carry extra perimeter and length. A Carbopol reference bath has a reported yield stress of 9 Pa and shear modulus of 64 Pa. Local yielding around the tip is illustrated with tracers. Adjacent filaments, separated walls and gel removal need physical samples.</p>
+    <p><a target="_blank" rel="noopener" href="https://selfassemblylab.mit.edu/liquid-printed-pneumatics">MIT Self-Assembly Lab · Liquid Printed Pneumatics ↗</a><a target="_blank" rel="noopener" href="https://doi.org/10.1016/j.addma.2021.101860">Sparrman et al. · Printed silicone pneumatic actuators ↗</a><a target="_blank" rel="noopener" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4643780/">Bhattacharjee et al. · Writing in granular gel ↗</a><a target="_blank" rel="noopener" href="https://doi.org/10.1021/acsbiomaterials.6b00170">Freeform reversible embedding of PDMS ↗</a><a target="_blank" rel="noopener" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9937427/">Bath rheology and toolpath interference ↗</a></p>
+    <h3>One tool, separate passages</h3>
+    <p>A and B meet at a replaceable mixer. A separate air port on the same wrist couples to the rim. A three-port pneumatic valve selects supply or exhaust. A separate drain is assumed. A shared wet passage could carry uncured material into the air line. The concept still needs purge, backflow and sealing tests.</p>
+    <p>Dragon Skin 30 is a reference material. Its published working time is 45 min, its cure takes 16 h and its density is 1.08 g/cm³. The film compresses hours into seconds. Several hours of deposition would require fresh mixing and tests of the bonds between passes. Mixer servicing between prints is omitted.</p>
+    <p><a target="_blank" rel="noopener" href="https://www.smooth-on.com/products/dragon-skin-30/">Smooth-On · Dragon Skin 30 ↗</a><a target="_blank" rel="noopener" href="https://www.nordson.com/en/Products/Industrial-Coating-Solutions-Products/2K-Dispensing-Valve">Nordson · Two-component isolation ↗</a><a target="_blank" rel="noopener" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8415906/">Onboard control of fluidic soft robots ↗</a></p>
+    <h3>Where the simulation ends</h3>
+    <p>The 3.60 × 2.64 m basin holds 102 mm of water. An axial flow model drives 24 damped folds. Hydrostatic loading, crease resistance and pressure lag affect the opening. The 6.3 kPa baseline follows the earlier quilt study. Flow coefficients and deployment shapes are estimates.</p>
+    <p>Surface wrinkles, turning, heave and transport are choreographed. The rails, latches and workstation assume external power and alignment. Nozzle clearance, leak rate, buoyancy, payload and stability have yet to be measured. This is a design study, without a coupled fluid or finite-element solution.</p>
+    <p>The overhead arm handles parts on a dry rack. The cradle, links and wrist housings are shown as PETG prints. Their stiffness and waterproofing require tests. Motors, steel seats, pumps and controls have to be supplied. The internal arm uses a proposed linkage with 160 and 176 mm links.</p>
+    <p><a target="_blank" rel="noopener" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8317855/">Pneumatic networks and connecting tubes ↗</a><a target="_blank" rel="noopener" href="https://manual.rotrics.com/get-start/rotary-module">Rotrics · Rotary module ↗</a><a target="_blank" rel="noopener" href="https://www.linuxcnc.org/docs/html/gcode/g-code.html">LinuxCNC · G1 and G93 ↗</a><a target="_blank" rel="noopener" href="https://github.com/ruipwan/born-not-made/tree/main/simulator/lineage">Model and assumptions ↗</a></p>
+  </section>
+  </div>
+  <div id="studyTransport"><button id="panelPlay">Play</button><span id="panelClock"></span><button id="back">Return to film</button></div>
+</dialog>
+</main>
+<script type="module" src="app.mjs"></script>
+</body></html>
