@@ -1,26 +1,27 @@
 // All distances in mm. Drawing coordinates +X forward, +Y up, +Z starboard.
-// Machine coordinates +X forward, +Y port, +Z up, local to the parent head.
+// Machine coordinates +X forward, +Y port, +Z up, local to the front coupling plane.
 export const PI=Math.PI, TAU=PI*2, RAD=PI/180, WATER=186, AXIS=200, STATION=150
 export const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
 export const mix=(a,b,t)=>a+(b-a)*t
 export function ramp(t,a=0,b=1){ const k=clamp((t-a)/(b-a));return k*k*(3-2*k) }
 export const bell=(x)=>Math.sin(PI*clamp(x))**2
-// A common throat, cuff and arm let slightly different hulls interoperate.
-// Lengths are mm. The aperture narrows when the throat is idle.
+// The two halves are mirrored about the coupling. Their common radius
+// and zero slope at u=0 let all four bodies use the same seat geometry.
 export const forms=[
-  {head:376,tail:397,crown:9,waist:.34,lip:34,sweep:144,fork:72,span:110,sail:59,beat:1.62},
-  {head:394,tail:427,crown:4,waist:.30,lip:26,sweep:172,fork:120,span:138,sail:28,beat:1.91},
-  {head:362,tail:386,crown:13,waist:.37,lip:41,sweep:121,fork:41,span:149,sail:91,beat:1.43},
-  {head:386,tail:416,crown:6,waist:.32,lip:30,sweep:164,fork:98,span:129,sail:67,beat:1.78}
+  {half:476,power:2.48},
+  {half:512,power:2.32},
+  {half:448,power:2.69},
+  {half:492,power:2.55}
 ]
 export const genName=['I','II','III','IV']
 export const dock=i=>(i-1.5)*1090
 export const reach=136, bed=105, rise=112
-export const length=(tail,id=0)=>forms[id][tail?'tail':'head']
-export const profile=(u,tail,id=0)=>{
-  const f=forms[id]
-  if(tail)return (164-(139+(f.waist-.32)*120)*ramp(u,f.waist-.084,.945))*Math.sqrt(Math.max(.001,1-u**19))
-  return 164+f.crown*.7*Math.sin(PI*u)-42*u**3.5
+export const halfLength=(id=0)=>forms[id].half
+export const radius=172,outletRadius=122
+export const profile=(u,tail,id=0,open=0)=>{
+  const r=radius*(1-u**forms[id].power)
+  // Only the outlet opens. It temporarily unfolds to let the pack pass.
+  return tail?r:mix(r,radius-(radius-outletRadius)*u**3,open)
 }
 export const channels=36, seats=9, halfGap=5.85, pass=1.30
 export const resin={rho:1.08, pot:45, cure:16, bead:1.65, rate:24, step:1.32, viscosity:20}
@@ -36,10 +37,10 @@ export const boreKPa=128*resin.viscosity*9.2*flow/(PI*resin.bead**4)/1000
 export const bellows=u=>Math.sin(TAU*7*u)*ramp(u,0,.057)
 export function folded(u,a,tail,id=0){
   const taper=tail?Math.sqrt(1-.99*Math.pow(u,6)):1-.15*u*u
-  // Eighteen petals keep the collar perimeter close to its deployed
+  // Eighteen pleats keep the collar perimeter close to its deployed
   // length. Every other crest carries a seat. Seven folds store length.
-  return (73.5+11.35*bellows(u)+.95*Math.sin(seats*a+u*TAU*2)+(forms[id].crown-9)*.19*Math.sin(PI*u))*taper
-    +11.7*profile(u,tail,id)/164*Math.cos(2*seats*a)
+  return (73.5+11.35*bellows(u)+.95*Math.sin(seats*a+u*TAU*2)+(forms[id].power-2.5)*3*Math.sin(PI*u))*taper
+    +12.33*profile(u,tail,id,1)/radius*Math.cos(2*seats*a)
 }
 
 // A contour program, also used by the deposition animation. No controller I/O.
@@ -122,8 +123,8 @@ export function assess(layers,tail,id){
   const da=TAU/N
   for(let i=0;i<layers.length-1;i++){
     const u=layers[i].u,du=layers[i+1].u-u,h=du*rise
-    const R=profile(u,tail,id),dR=profile(u+du,tail,id)-R
-    deployed+=TAU*R*Math.hypot(length(tail,id)*du,dR)
+    const R=profile(u,tail,id,1),dR=profile(u+du,tail,id,1)-R
+    deployed+=TAU*R*Math.hypot(halfLength(id)*du,dR)
     let line=0
     for(let j=0;j<N;j++){
       const a=j*da,r=folded(u,a,tail,id),dr=folded(u+du,a,tail,id)-r,dq=folded(u,a+da,tail,id)-r
@@ -145,8 +146,8 @@ export function motion(m){
     ' F'+(60/m.dur).toFixed(3)+' ; '+(m.wet?'ON':'OFF')+' V'+m.vol.toFixed(3)+' '+m.role
 }
 export function* program(p){
-  yield '; BORN, NOT MADE / LINEAGE / '+(p.tail?'TAIL':'HEAD')+(p.ring?' WITH CUFF':' NO CUFF')
-  yield '; Parent '+genName[p.id-1]+' onboard arm to '+genName[p.id]+'. Relative to parent head seam and tank floor.'
+  yield '; BORN, NOT MADE / LINEAGE / '+(p.tail?'REAR':'FRONT')+(p.ring?' WITH CUFF':' NO CUFF')
+  yield '; Parent '+genName[p.id-1]+' onboard arm to '+genName[p.id]+'. Relative to parent front coupling plane and tank floor.'
   yield '; SIMULATION ONLY. Unverified TCP, clearances, starts, strokes and valve timing.'
   yield '; Local mm. X forward, Y port, Z up, C tangent deg about Z. V cumulative mm3.'
   yield '; ON/OFF and V are process annotations only. No material control. Not DexArm firmware.'
@@ -238,11 +239,12 @@ export function joints(x,h,z){
   return {drop,yaw,a:shoulder,b:shoulder+elbow,ok:Math.abs(cos)<=1}
 }
 
-// Roll about the pack centroid while still in the wide part of the head.
-// Once horizontal, the pack travels along the throat instead of pivoting on it.
+// Roll about the pack centroid while still in the wide part of the front shell.
+// Make room for the entire closed spindle before the outlet reseals.
+export const releaseOffset=Math.max(...forms.map(f=>f.half))+46
 export function delivery(k){
   const tilt=PI/2*(1-ramp(k,.09,.51))
-  const x=mix(reach,449+rise/2,ramp(k,.29,.96))-rise/2*Math.cos(tilt)
+  const x=mix(reach,releaseOffset+rise/2,ramp(k,.29,.96))-rise/2*Math.cos(tilt)
   const y=mix(bed+rise/2,AXIS,ramp(k,0,.31))-rise/2*Math.sin(tilt)
   return {tilt,x,y}
 }
@@ -262,29 +264,29 @@ function offspring(gen,act,tempo){
   const parent=genName[gen-1],child=genName[gen]
   const say=(dt,key,title,caption,tail)=>cue(gen,act,tempo*dt,key,title,caption,tail)
   for(const tail of [true,false]){
-    const part=tail?'tail':'head'
+    const part=tail?'rear shell':'front shell'
     if(!tail&&gen===1)act=2
-    say(14,'print',tail?'A ring for the tail':'A mouth of its own',
-      tail?'Inside its head, '+parent+' prints the cuff and folded tail of '+child+'.':
-        'The same arm lays a second cuff. The last pass leaves a mouth open.',tail)
+    say(14,'print',tail?'The first ring':'The other half',
+      tail?'Inside its gel chamber, '+parent+' prints the coupling ring and rear shell of '+child+'.':
+        'The same arm lays a second ring. The front shell will hold the next gel chamber.',tail)
     say(4,'cure','Held in gel','Sixteen hours pass. The parent recovers the gel and connects its air line.',tail)
-    say(6,'release','Through the mouth','The parent opens its throat. A pressure pulse carries the folded '+part+' out.',tail)
-    say(11,'fill',tail?'A tail unfolds':'The head opens',
-      tail?'Air from the wrist opens the tail from the ring out to the fin.':
-        'The skin opens along thirty-six channels. The new mouth draws into shape.',tail)
+    say(6,'release','Release','One tip opens. A pressure pulse carries the folded '+part+' out.',tail)
+    say(11,'fill',tail?'The rear shell unfolds':'The front shell unfolds',
+      tail?'Air from the wrist opens the folds from the ring to the tip.':
+        'Air spreads along thirty-six channels. The end draws to a point.',tail)
     if(tail){
       say(21,'build','An arm within an arm',
         parent+' forms the new frame around a set of motors stored in its own body.',true)
       say(10,'seat','Passing on the arm',
-        'The mouth draws back. The parent carries the folded arm straight into the tail.',true)
-      say(8,'turn','The first turn','The new tail flexes under its own power. Its ring turns toward the next print.',true)
+        'The front shell contracts. The parent places the folded arm inside the new rear shell.',true)
+      say(8,'turn','The first turn','The rear shell rotates until its ring faces the next print.',true)
     }
   }
-  say(9,'dock','Two rings meet','Nine seats along the seam bring the new tail and head together.')
+  say(9,'dock','Two rings meet','Nine inserts join the two shells at their widest point.')
   say(7,'live','Generation '+child,
     'The arm inside '+child+' unfolds and tests its reach. '+parent+' keeps its own arm.')
 }
-cue(0,0,7,'seed','The first body','One robot carries a four-axis arm in its tail. It reaches into a pocket of gel inside its head.')
+cue(0,0,7,'seed','The first body','One body carries a four-axis arm. It reaches across the central ring into a pocket of gel.')
 for(let id=1;id<forms.length;id++)offspring(id,id===1?1:id+1,[0,1,.73,.59][id])
 cue(forms.length-1,5,15,'chorus','Four voices','IV begins the next ring. One by one, the earlier generations join in, each with its own arm.',true)
 export const total=now
@@ -300,12 +302,14 @@ export const sourceX=id=>dock(id-1)-6
 export const P=progress
 export const retract=(t,id)=>ramp(P(t,id,'seat',true),0,.3)*(1-ramp(P(t,id,'turn',true),.11,.78))
 export const pinch=210, entrance=238
-export function mouth(t,i){
+export function aperture(t,i){
   if(i===forms.length-1)return {open:0,scale:1}
   const id=i+1
-  const open=Math.max(ramp(P(t,id,'cure',true),.24,.95)*(1-ramp(P(t,id,'turn',true),.27,.98)),
-    ramp(P(t,id,'cure'),.24,.95)*(1-ramp(P(t,id,'dock'),.03,.39)))
-  return {open,scale:mix(1,pinch/length(false,i),retract(t,id))}
+  const open=Math.max(
+    ramp(P(t,id,'cure',true),.24,.95)*(1-ramp(P(t,id,'build',true),0,.11)),
+    ramp(P(t,id,'seat',true),0,.28)*(1-ramp(P(t,id,'turn',true),.27,.87)),
+    ramp(P(t,id,'cure'),.24,.95)*(1-ramp(P(t,id,'dock'),.03,.32)))
+  return {open,scale:mix(1,pinch/halfLength(i),retract(t,id))}
 }
 
 export function bodyPose(t,id,tail){
@@ -315,18 +319,17 @@ export function bodyPose(t,id,tail){
   const docked=P(t,id,'dock'),exit=delivery(release)
   let x=dock(id-1)+6+exit.x,y=exit.y,z=STATION,yaw=0
   if(tail){
-    // Keep the two mouths coaxial for the transfer. Move off axis
-    // before yawing so that the long caudal fin clears the parent.
+    // The donor and receiver share one axis until the wrist lets go.
     x=mix(x,sourceX(id)+entrance,ramp(P(t,id,'seat',true),0,.3))
     const travel=ramp(turn,0,.49)
     x+=travel*228
     z-=travel*625
     yaw=PI*ramp(turn,.37,.98)
-    const radius=length(true,id)/2
+    const radius=halfLength(id)/2
     x=mix(x+radius,cx-120-radius,ramp(turn,.35,1))-radius*Math.cos(yaw)
     z-=radius*Math.sin(yaw)
     x=mix(x,cx-6,ramp(docked,0,.85))
-    z=mix(z,STATION,ramp(docked,.12,.96))
+    z=docked>=.96?STATION:mix(z,STATION,ramp(docked,.12,.96))
   }else{
     x=mix(x,cx+148,ramp(fill,.54,1))
     x=mix(x,cx+6,ramp(docked,.63,.995))
@@ -348,7 +351,7 @@ export function study(settings){
     for(const tail of [true,false]){
       const e=inflation(tables[i][+tail],1)
       if(e.mean<.94||Math.min(...e.y)<.85)return {tables,limit:first(i,'fill',tail).end-.002,
-        reason:'The '+(tail?'tail':'head')+' is still folded. Raise the supply pressure or soften the creases.'}
+        reason:'The '+(tail?'rear':'front')+' shell is still folded. Raise the supply pressure or soften the creases.'}
     }
     if(!ring)return {tables,limit:first(i,'dock').start+first(i,'dock').dt*.54,
       reason:'Without the reinforced cuff, the inserts have no seat. The two halves cannot latch.'}

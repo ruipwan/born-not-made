@@ -1,17 +1,17 @@
-import {forms,PI,TAU,clamp,mix,ramp,bell,channels,seats,halfGap,bathHeight,bathReference,sample,folded,profile,rise,length,bed,reach,WATER,AXIS} from './model.mjs'
-import {V,U,group,mesh,metal,basic,cyl,torus,shadow,vertex,lit,glow,oval} from './stage.mjs'
+import {radius,PI,TAU,clamp,mix,ramp,bell,channels,seats,halfGap,bathHeight,bathReference,sample,folded,profile,rise,halfLength,bed,reach,WATER,AXIS} from './model.mjs'
+import {V,U,group,mesh,metal,basic,cyl,torus,shadow,vertex,lit,glow} from './stage.mjs'
 const T=THREE
 const silky=metal(0xcac8bb,0xfff9ec,52)
 const dark=metal(0x323638,0x949799,38)
 const silver=metal(0x969995,0xf9fafb,55)
 const rim=metal(0xe2dfcf,0xfefbf4,80,{transparent:true,opacity:.77,depthWrite:false})
-function material(inside,tail){
+function material(inside){
   return new T.ShaderMaterial({
-    uniforms:{...U,inner:{value:inside?1:0},gelled:{value:0},unfurled:{value:0},inUse:{value:0},alpha:{value:1}},
+    uniforms:{...U,inner:{value:inside?1:0},unfurled:{value:0},inUse:{value:0},alpha:{value:1}},
     transparent:true,depthWrite:false,side:T.DoubleSide,
     vertexShader:vertex,
     fragmentShader:lit+`
-    uniform float inner,gelled,unfurled,inUse,alpha,cut;
+    uniform float inner,unfurled,inUse,alpha,cut;
     void main(){
       vec3 eye=normalize(cameraPosition-wp);
       vec3 n=normalize(wn);
@@ -35,23 +35,18 @@ function material(inside,tail){
       vec3 h=normalize(vec3(-.24,.89,.4));
       vec3 b=normalize(vec3(.28,.69,-.71));
       float d=.092+.37*max(0.,dot(n,h))+.25*max(0.,dot(n,b));
-      float wrap=.13*max(0.,n.y+.3)+.075*cos(a*9.+1.);
+      float wrap=.13*max(0.,n.y+.3)+.023*cos(a*9.);
       vec3 colour=mix(vec3(.835,.86,.842),vec3(1.,.963,.87),.36+.3*n.y);
-      vec3 s=colour*(d+wrap+.078*thread+.14*seam+.14*cinch)*(.58+.41*spot);
+      vec3 s=colour*(d+wrap+(.04*thread+.078*seam+.035*cinch)*(1.-smoothstep(.76,1.,v.x)))*(.58+.41*spot);
       s+=vec3(1.,.97,.88)*(.42*spec(n,eye,h,47.)+1.65*spec(n,eye,h,380.));
       s+=vec3(.86,.938,1.)*(.67*spec(n,eye,b,96.)+.46*spec(n,eye,vec3(-.7,.19,-.75),162.));
       s+=vec3(.83,.916,.94)*fres*(.79+.24*unfurled);
       float l=length(wp-tool);s+=lamp*vec3(1.,.82,.62)*.87*exp(-l*.016);
       s+=.024*(hash(floor(wp.xy*2.+wp.z))-.5);
       s=mix(s,s*vec3(.66,.79,.86)+caustic(wp.xz+wp.y)*.17,under);
-      float side=abs(cos(a));
-      float lateral=(1.-smoothstep(.004,.029,abs(cos(a)-.09-.042*sin(v.x*6.))))*unfurled;
-      float gill=abs(fract((v.x+.26*side*side)*30.)-.5);
-      float slit=(1.-smoothstep(.02,.13,gill))*smoothstep(.435,.46,v.x+.26*side*side)
-        *(1.-smoothstep(.59,.61,v.x+.26*side*side))*(1.-smoothstep(.22,.51,side))*unfurled*${tail?'0.':'1.'};
-      s*=1.-.58*slit;
-      s+=.16*lateral;
-      float opacity=.24+.09*unfurled+.24*slit+.22*lateral+.49*fres+.18*seam+.16*cinch+.09*thread+.08*unfurled;
+      // The weave fades at each pole so thread lines cannot form a bright knot.
+      float grain=1.-smoothstep(.76,.998,v.x);
+      float opacity=.265+.125*unfurled+.57*fres+grain*(.085*seam+.05*cinch+.047*thread);
       opacity*=mix(1.,.49,inner)*mix(.56,1.,face)*op*alpha;
       gl_FragColor=vec4(s*(1.-inner*.22),min(.97,opacity));
     }`
@@ -60,7 +55,8 @@ function material(inside,tail){
 // Each skin and its cuff keep the same section indices from the compact
 // print through deployment. The webs are separate quads joining the skins.
 const R=80,A=180,S=A+1, count=(R+1)*S
-const angles=Array.from({length:S},(_,j)=>[j*TAU/A,Math.cos(j*TAU/A),Math.sin(j*TAU/A)])
+const angles=Array.from({length:A},(_,j)=>[j*TAU/A,Math.cos(j*TAU/A),Math.sin(j*TAU/A)])
+angles.push(angles[0]) // Weld the seam exactly, even at the poles.
 function geometry(){
   const g=new T.BufferGeometry(),idx=[],tex=[]
   for(let i=0;i<=R;i++)for(let j=0;j<=A;j++){
@@ -99,87 +95,19 @@ function seamLoop(p,mat){
   }
   return s
 }
-// Ruled, flexible membranes carried by the shell. Roots follow sampled
-// skin vertices. Waves lag from the peduncle out into the trailing rays.
-function fins(root,tail,id){
-  const shape=forms[id],M=56,N=18
-  const mat=new T.ShaderMaterial({uniforms:{...U},transparent:true,side:T.DoubleSide,depthWrite:false,
-    vertexShader:vertex,fragmentShader:lit+`
-    void main(){
-      vec3 n=normalize(wn),eye=normalize(cameraPosition-wp);
-      if(!gl_FrontFacing)n=-n;
-      float c=abs(dot(n,eye)),d=.31+.32*abs(n.y)+.34*field(wp.xz);
-      float ridge=abs(fract(v.x*16.+.5)-.5);
-      float rays=(1.-smoothstep(.012,.052+min(.32,fwidth(v.x)*12.),ridge))*.83;
-      float e=min(v.y,min(v.x,1.-v.x));
-      float trim=1.-smoothstep(.001,.034,e);
-      float sheen=pow(1.-c,2.3);
-      float light=spec(n,eye,vec3(.32,.81,-.29),48.);
-      vec3 silk=mix(vec3(.52,.65,.70),vec3(1.,.963,.85),v.y);
-      vec3 col=silk*(d+.42*rays+.64*trim+sheen*.67)+light*.96;
-      gl_FragColor=vec4(col,(.29+.16*v.y+.44*rays+.51*trim+.26*sheen)*(.75+.25*smoothstep(.01,.56,1.-v.y)));
-    }`})
-  const sheets=[]
-  function foil(draw,side=0){
-    const geo=new T.PlaneGeometry(1,1,M,N),p=mesh(root,geo,mat)
-    p.frustumCulled=false;p.renderOrder=5
-    sheets.push((front,t,k,cut,beat)=>{
-      p.visible=k>.015&&!(cut&&side>0)
-      if(!p.visible)return
-      const a=geo.attributes.position
-      for(let i=0;i<=M;i++){
-        const u=i/M
-        for(let j=0;j<=N;j++){
-          const r=j/N
-          const v=draw(front,t,k,u,r,beat)
-          a.setXYZ(j*(M+1)+i,v[0],v[1],v[2])
-        }
-      }
-      a.needsUpdate=true;geo.computeVertexNormals()
-    })
-  }
-  function point(a,u,angle){
-    const k=u*R,i=Math.floor(k),j=Math.round(angle*A)%A
-    const off=i*S+j,t=k-i
-    return [mix(a.getX(off),a.getX(off+S),t),mix(a.getY(off),a.getY(off+S),t),mix(a.getZ(off),a.getZ(off+S),t)]
-  }
-  if(tail){
-    foil((a,t,k,u,r,beat)=>{
-      const q=2*u-1,b=Math.abs(q),v=k*r,root=.958-.095*b
-      const top=point(a,root,0),bot=point(a,root,.5)
-      const x=mix(bot[0],top[0],u),y=mix(bot[1],top[1],u),z=mix(bot[2],top[2],u)
-      const blade=shape.sweep+15-shape.fork*(1-b**2.4)+13*q
-      const phase=t*shape.beat-3.65-1.65*r+id
-      return [x+v*(blade+18*b*(1-r)-12*Math.sin(PI*b)),y+v*(q*shape.span*(1+.085*q)-17*q)+3*v*Math.sin(phase*1.3),
-        z+v*((24+beat*29)*Math.sin(phase)+4.2*Math.sin(14*PI*u-4*r+t)+q*11)]
-    })
-    foil((a,t,k,u,r)=>{
-      const p=point(a,.024+u*.66,0)
-      const v=k*r*Math.sin(PI*u)**.78
-      return [p[0]+v*(142+shape.sail*.45-104*u),p[1]+v*shape.sail*(1.51-1.15*u),
-        p[2]+v*(9*Math.cos(13*u+t)+3.4*Math.sin(17*PI*u-4*r+t))]
-    })
-  }else{
-    for(const s of [-1,1]){
-      foil((a,t,k,u,r)=>{
-        const p=point(a,.32+u*.225,s>0?.248:.752)
-        const v=k*r*Math.sin(PI*u)**.67
-        const phase=shape.beat*t+id-3*r-u
-        return [p[0]-v*(187+shape.sail*.7-73*u),p[1]+v*(-18+42*Math.sin(phase)+3*Math.cos(42*u)),
-          p[2]+s*v*(123+shape.crown*2-65*u+13*Math.sin(phase*.65))]
-      },s)
-    }
-  }
-  return (front,t,air,cut,beat)=>{for(const update of sheets)update(front,t,ramp(air.y[tail?22:12],.36,.99),cut,beat)}
-}
 export function shell(scene,tail,id){
-  const root=group(scene),out=mesh(root,geometry(),material(false,tail)),ins=mesh(root,geometry(),material(true,tail))
+  const root=group(scene),out=mesh(root,geometry(),material(false)),ins=mesh(root,geometry(),material(true))
   out.renderOrder=4;ins.renderOrder=3
   const web=mesh(root,bridges(),basic(0xd3d6d2,{transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide}))
   web.renderOrder=3
-  const foils=fins(root,tail,id),form=forms[id]
   const seatsGroup=group(root)
   const band=seamLoop(root,rim),corded=seamLoop(root,metal(0x898982,0xfdfbf3,38)),lip=seamLoop(root,rim)
+  // Each cuff covers 6 mm towards the common midplane on latching.
+  // Map its angular coordinate into the shell material for a flush joint.
+  const sleeve=mesh(root,new T.CylinderGeometry(radius+4.1,radius+4.1,6,A,1,true),out.material)
+  sleeve.rotation.z=PI/2;sleeve.renderOrder=4
+  const uv=sleeve.geometry.attributes.uv
+  for(let k=0;k<uv.count;k++)uv.setXY(k,0,.25-uv.getX(k))
   const tabs=[]
   for(let j=0;j<seats;j++){
     const p=group(seatsGroup)
@@ -192,17 +120,17 @@ export function shell(scene,tail,id){
   const inlet=group(root)
   cyl(inlet,dark,0,0,0,6.7,15);cyl(inlet,silver,0,7,0,5.4,4)
   const s=shadow(scene,690,458)
-  let last=-1,oldTime=-4
+  let last=-1,lastOpen=-1,lastScale=-1,oldTime=-4
   const compact=new Float32Array(count),puff=new Float32Array(count)
   for(let i=0;i<=R;i++)for(let j=0;j<=A;j++){
     const [a]=angles[j],u=i/R
     compact[i*S+j]=folded(u,a,tail,id)
     puff[i*S+j]=Math.pow(Math.abs(Math.sin(channels*a*.5)),.78)*Math.min(1,u*16,(1-u)*16)
   }
-  function move({position,yaw,tilt,air,time,printing,use,ring,insert,cut,open=1,scale=1,beat=0}) {
+  function move({position,yaw,tilt,air,time,printing,use,ring,insert,cut,open=0,scale=1,joined=0}) {
     root.visible=true;root.position.copy(position);root.rotation.set(0,yaw,tilt,'YZX')
     const opening=air.mean
-    const along=length(tail,id)*scale
+    const along=halfLength(id)*scale
     const crop=printing===null?1:Math.floor(printing*R)/R
     const K=Math.floor(crop*R)*A*6
     const show=printing===null
@@ -213,38 +141,33 @@ export function shell(scene,tail,id){
     }
     web.visible=show;web.frustumCulled=false;web.material.opacity=(cut?.08:.14)*(1-use*.95)
     const front=out.geometry.attributes.position,back=ins.geometry.attributes.position
-    const recalc=last!==opening||(opening>.01&&Math.abs(time-oldTime)>.044)
+    const recalc=last!==opening||lastOpen!==open||lastScale!==scale||(opening>.01&&Math.abs(time-oldTime)>.044)
     if(recalc){
-      last=opening;oldTime=time
-      let x=0,prev=air.y[0]
+      last=opening;lastOpen=open;lastScale=scale;oldTime=time
+      // Both ends gather into single vertices. Vary wall thickness inward
+      // so the sealed exterior follows one smooth profile across the ring.
+      const amount=y=>y>.999?1:clamp(y)
+      let x=0,prev=amount(air.y[0])
       for(let i=0;i<=R;i++){
-        const u=i/R,f=sample(air.y,u),pressure=sample(air.p,u),speed=sample(air.v,u)
+        const u=i/R,f=amount(sample(air.y,u)),pressure=sample(air.p,u)
         if(i)x+=(rise+(along-rise)*.5*(prev+f))/R
         prev=f
-        const extra=ramp(pressure,3.1,8.2)*f
-        const nose=tail?0:(122-form.lip)*(1-open)*ramp(u,.465,1)
-        const full=(profile(u,tail,id)-nose)*(1+(.014*extra+.006*Math.sin(time*1.53+id+u*4))*Math.sin(PI*u))
-        const droop=(tail?7:-5)*Math.sin(PI*u)*f
-        const bend=bell(u)*Math.sin(time*.94+u*5+id)*3*f-13*(1-f)*opening*u
-        const zshift=f*(u*u*5*Math.sin(time*.86+u*4+id)+speed*24*Math.sin(PI*u)
-          +(tail?ramp(u,.4,.995)*(29+beat*34)*Math.sin(time*form.beat-3.65*u+id):0))
-        const taper=1-f*(tail?.41*ramp(u,.4,.96):.13*(1-open)*ramp(u,.68,1))
-        const arch=tail?f*8*bell(u):f*(form.crown*.52*bell(u)-6*(1-open)*u**3)
-        const fold=(1-f)*f*4
+        const bodyRadius=profile(u,tail,id,open)
+        const full=bodyRadius*(1+(.009*ramp(pressure,3.1,8.2)+.003*Math.sin(time*1.28+id))*bell(u))
+        const unfolding=4*f*(1-f)
+        const sag=-9*unfolding*opening*u
         for(let j=0;j<=A;j++){
           const k=i*S+j,[a,ca,sa]=angles[j]
-          const ripple=(Math.cos(a*9+u*38+id)*2.1+Math.sin(5*a-24*u+time*1.75)*1.2)*fold
-          const dent=-1.65*Math.exp(-Math.pow(Math.sin(7*PI*u)*7,2))*f
-          let rad=mix(compact[k],full,f)+ripple+dent
-          rad+=f*bell(u)*(2.3*Math.sin(a*3+id*2+u*11+time*.51)+1.4*Math.sin(9*a+u*18-time*.68))+fold*4.7*Math.cos(9*a-9*u+time*.75)+f*.48*Math.sin(a*7+u*12)*Math.sin(PI*u)
-          const mid=rad*ca+AXIS+droop
-          const under=clamp((WATER-mid)/92)
-          const gap=mix(halfGap,(3.8+3.6*puff[k])*(1-.16*under)*(1+extra*.12),f)
-          const Y=droop+bend+f*under*1.8+arch
-          const X=x+f*u*u*(2.1*Math.cos(5*a+time*1.3+id)+1.7*Math.sin(3*a+u*18-time*.56))+u*(3.2*fold*Math.sin(a*4+u*25)-(!tail?f*(ca+1)*9*u**4:0))
-          const outer=rad+gap,inner=Math.max(.4,rad-gap)
-          front.setXYZ(k,X,Y+outer*ca,zshift+outer*sa*taper)
-          back.setXYZ(k,X,Y+inner*ca,zshift+inner*sa*taper)
+          const ripple=(Math.cos(a*9+u*38+id)*1.9+Math.sin(5*a-24*u+time*1.75))*unfolding
+          const radial=Math.max(0,mix(compact[k],full,f)+ripple)
+          const under=clamp((WATER-AXIS-radial*ca)/92)
+          const edge=bodyRadius/radius
+          const exterior=mix(halfGap,4.1*edge,f)
+          const interior=mix(halfGap,(3.9+4.4*puff[k])*(1-.15*under)*edge,f)
+          const X=x+1.85*u*unfolding*Math.sin(a*4+u*25)
+          const outer=radial+exterior,inner=Math.max(0,radial-interior)
+          front.setXYZ(k,X,sag+outer*ca,outer*sa)
+          back.setXYZ(k,X,sag+inner*ca,inner*sa)
         }
       }
       for(const m of [out,ins]){
@@ -256,17 +179,24 @@ export function shell(scene,tail,id){
       }
       const attr=web.geometry.attributes.position
       attr.array.set(front.array);attr.array.set(back.array,count*3);attr.needsUpdate=true
-      band.trace(front.array,0,4.7,3);corded.trace(back.array,0,2.85,2.6)
-      lip.trace(front.array,R*S,tail?3.5:4.6)
-      for(let j=0;j<seats;j++)tabs[j].position.fromArray(front.array,j*(A/seats)*3)
+      band.trace(front.array,0,1.6,.9);corded.trace(back.array,0,1.8,1.3)
+      lip.trace(front.array,R*S,2.6*(1-ramp(opening,.85,.999)*(tail?1:1-open)))
       inlet.position.fromArray(front.array,0);inlet.position.x=9
     }
-    foils(front,time,air,cut,beat)
     band.visible=corded.visible=ring&&(show||crop>=1/R)
-    lip.visible=show;seatsGroup.visible=ring&&insert>.01;inlet.visible=show
+    sleeve.visible=ring&&joined>0
+    sleeve.scale.y=joined;sleeve.position.x=-3*joined
+    lip.visible=show&&(opening<.999||(!tail&&open>.005))
+    seatsGroup.visible=ring&&insert>.01
+    inlet.visible=show&&joined<.97
+    inlet.scale.setScalar(1-joined)
     for(let j=0;j<seats;j++){
       tabs[j].visible=!(cut&&j>=1&&j<=4)
-      tabs[j].scale.setScalar(.55+.45*opening)
+      // Keep the mating faces 6 mm deep. The seats sit under the
+      // reinforced seam once the material has fully opened.
+      const radial=.55+.17*opening
+      tabs[j].scale.set(1,radial,radial)
+      tabs[j].position.fromArray(front.array,j*(A/seats)*3).multiplyScalar(1-.054*opening)
       tabs[j].position.x=-16*(1-insert)
     }
     s.visible=show;s.position.copy(position).add(V((rise+(along-rise)*opening)/2,0,0).applyQuaternion(root.quaternion))

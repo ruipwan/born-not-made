@@ -1,7 +1,8 @@
-import {TAU,PI,WATER} from './model.mjs'
+import {TAU,PI,WATER,AXIS,radius,outletRadius} from './model.mjs'
 const T=THREE
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 export const immersion=Array.from({length:8},()=>new T.Vector4(0,0,0,0))
+export const waterline=immersion.map(()=>new T.Vector2())
 export const U={time:{value:0},focus:{value:V()},activity:{value:0},tool:{value:V()},lamp:{value:0},cut:{value:0},inspection:{value:0}}
 export function group(parent,x=0,y=0,z=0){
   const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g
@@ -185,14 +186,17 @@ export function room(scene,renderer,camera,small){
       gl_FragColor=vec4(vec3(.52,.61,.64)+.2*s,.014+.14*f+.024*s+.04*mask);
     }`,{transparent:true,side:T.DoubleSide,depthWrite:false})
   const edge=basic(0x8a9b9d,{transparent:true,opacity:.44,depthWrite:false}),edge2=basic(0x394449)
+  // Fade the two lines along the near rim in low shots. They otherwise
+  // cross the work even when looking straight through the clear pane.
+  const frontEdge=edge.clone(),frontStrip=basic(0x394449,{transparent:true,depthWrite:false})
   for(const s of [-1,1]){
     const a=mesh(glass,new T.PlaneGeometry(W,H),windowMat,0,H/2,D/2*s);a.renderOrder=7
     const b=mesh(glass,new T.PlaneGeometry(D,H),windowMat,W/2*s,H/2,0);b.rotation.y=PI/2;b.renderOrder=7
     for(const y of [0,H,WATER]){
-      box(fixed,edge,0,y,s*D/2,W,1.5,1.7);box(fixed,edge,s*W/2,y,0,1.7,1.5,D)
+      box(fixed,s>0&&y===H?frontEdge:edge,0,y,s*D/2,W,1.5,1.7);box(fixed,edge,s*W/2,y,0,1.7,1.5,D)
     }
     for(const y of [H-4,-10]){
-      box(fixed,edge2,0,y,s*(D/2-9),W-14,2.2,2.5);box(fixed,edge2,s*(W/2-9),y,0,2.5,2.2,D-14)
+      box(fixed,s>0&&y>0?frontStrip:edge2,0,y,s*(D/2-9),W-14,2.2,2.5);box(fixed,edge2,s*(W/2-9),y,0,2.5,2.2,D-14)
     }
     for(const k of [-1,1])box(fixed,edge,W/2*s,H/2,k*D/2,3,H,3)
   }
@@ -236,6 +240,7 @@ export function room(scene,renderer,camera,small){
     uniform mat4 reflMatrix;
     uniform float cut;
     uniform vec4 outlines[8];
+    uniform vec2 contours[8];
     uniform sampler2D reflected;
     void main(){
      vec2 d=wp.xz-focus.xz;
@@ -258,10 +263,11 @@ export function room(scene,renderer,camera,small){
        vec3 ld=normalize(vec3((float(i)-1.5)*1090.,2118.,-40.)-wp);
        hi+=spec(N,eye,ld,920.)+.09*spec(N,eye,ld,90.);
      }
+     hi*=1.-.59*smoothstep(.83,1.,eye.y);
      float rim=mask*smoothstep(.76,1.,sin(r*.095-t*4.3+1.3*bump))*(.023+activity*.15);
      vec3 col=mirror*vec3(.91,.966,1.02)+vec3(1.,.968,.884)*(hi*1.9+rim)+vec3(.014,.025,.031);
      // The tank surface cannot reflect across a closed body. Estimate
-     // its waterline along each independent head and tail centreline.
+     // its waterline using the same taper and aperture as each shell.
      float clear=1.;
      for(int i=0;i<8;i++){
        vec4 track=outlines[i];
@@ -269,18 +275,23 @@ export function room(scene,renderer,camera,small){
        vec2 axis=vec2(cos(track.z),-sin(track.z)),delta=wp.xz-track.xy;
        float u=dot(delta,axis)/track.w;
        float gap=abs(dot(delta,vec2(-axis.y,axis.x)));
-       bool tail=mod(float(i),2.)>.5;
-       float edge=tail?148.-140.*smoothstep(.24,.95,u):149.-93.*smoothstep(.51,.995,u);
-       if(u>-.017&&u<1.)clear=min(clear,smoothstep(edge-19.,edge+8.,gap));
+       float t=clamp(u,0.,1.);
+       float r=mix(${radius}.*(1.-pow(t,contours[i].x)),${radius}.-${radius-outletRadius}.*t*t*t,contours[i].y);
+       float edge=sqrt(max(0.,r*r-${(AXIS-WATER)**2}.));
+       if(u>-.017&&u<1.)clear=min(clear,smoothstep(edge-10.,edge+5.,gap));
      }
      float look=exp(-dot(wp.xz-focus.xz,wp.xz-focus.xz)/94000.);
      gl_FragColor=vec4(col,min(.955,.36+fres*.72+hi+.10*activity*mask)*clear*(1.-.94*cut)*(1.-inspection*.67*look));
-    }`,{transparent:true,depthWrite:false,uniforms:{...U,outlines:{value:immersion},reflMatrix:{value:projection},reflected:{value:refl.texture}}}),0,WATER,0)
+    }`,{transparent:true,depthWrite:false,uniforms:{...U,outlines:{value:immersion},contours:{value:waterline},reflMatrix:{value:projection},reflected:{value:refl.texture}}}),0,WATER,0)
   water.rotation.x=-PI/2;water.renderOrder=2
   // Reflection includes the skin and machinery. Water and glass are excluded
   // from their own reflection pass. The tank floor is seen through the surface.
   let frame=0
   return (now,target,refresh)=>{
+    const height=T.MathUtils.smoothstep(camera.position.y,980,1510)
+    const front=T.MathUtils.smoothstep(camera.position.z,D/2-190,D/2)
+    frontStrip.opacity=1-front*(1-height)
+    frontEdge.opacity=edge.opacity*frontStrip.opacity
     particles.position.set(13*Math.sin(now*.17),17*Math.sin(now*.33),8*Math.cos(now*.24))
     for(const s of shafts){
       s.rotation.y=Math.atan2(camera.position.x-s.position.x,camera.position.z-s.position.z);

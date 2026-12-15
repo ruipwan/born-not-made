@@ -2,9 +2,9 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {assembly,transfer,reserves,testStroke,fk,parts,nest,grip,closedTip,packed} from '../simulator/lineage/arm.mjs'
 import {
-  chapters,forms,sourceX,study,mouth,entrance,program,genName,
+  chapters,forms,sourceX,study,aperture,entrance,program,genName,radius,outletRadius,
   TAU,AXIS,arm,at,bed,bodyPose,printX,dock,first,STATION,clamp,cursor,delivery,folded,halfGap,inflate,
-  inflation,joints,length,motion,plan,profile,reach,resin,rise,score,total
+  inflation,joints,halfLength,motion,plan,profile,reach,resin,rise,score,total
 } from '../simulator/lineage/model.mjs'
 
 test('One complete founder, three births and four retained arms',()=>{
@@ -47,6 +47,33 @@ test('One complete founder, three births and four retained arms',()=>{
   }
 })
 
+test('Closed shells taper symmetrically to two points, opening only for passage',()=>{
+  for(const id of forms.keys()){
+    let prev=radius
+    for(let k=1;k<=512;k++){
+      const u=k/512,r=profile(u,false,id)
+      assert.equal(r,profile(u,true,id))
+      assert.ok(r>=0&&r<prev)
+      prev=r
+    }
+    assert.equal(profile(0,false,id),radius)
+    assert.equal(prev,0)
+    const closed={open:0,scale:1}
+    assert.deepEqual(aperture(total,id),closed)
+    if(id===forms.length-1)continue
+    for(const rear of [true,false]){
+      const print=first(id+1,'print',rear),release=first(id+1,'release',rear)
+      assert.deepEqual(aperture(print.end,id),closed)
+      for(const t of [release.start,release.end]){
+        const {open}=aperture(t,id)
+        assert.equal(profile(1,false,id,open),outletRadius)
+        assert.equal(profile(1,true,id,open),0)
+      }
+    }
+    assert.deepEqual(aperture(first(id+1,'dock').end,id),closed)
+  }
+})
+
 function* programHeader(p){
   const lines=program(p)
   for(let n=0;n<5;n++)yield lines.next().value
@@ -64,7 +91,7 @@ test('Time-resolved flow, low pressure and fold resistance change the result',()
 })
 
 for(const gen of [1,2,3])for(const tail of [false,true]){
-  const name=genName[gen]+' '+(tail?'Tail':'Head')
+  const name=genName[gen]+' '+(tail?'Rear':'Front')
   test(name+' · paths, material accounting and four-axis reach',()=>{
     const p=plan(tail,true,gen),M=p.moves
     assert.match([...programHeader(p)].join(' '),new RegExp('Parent '+genName[gen-1]+' onboard arm to '+genName[gen]))
@@ -103,7 +130,7 @@ for(const gen of [1,2,3])for(const tail of [false,true]){
     assert.equal(cursor(p,1).i,M.length-1)
     console.log(name,M.length,'moves, envelope radius',biggest.toFixed(2),'mm, maximum TCP error',maxErr.toExponential(3),'mm')
   })
-  test(name+' · sampled pack clears the ideal head during release',()=>{
+  test(name+' · sampled pack clears the front shell during release',()=>{
     // Reduced circular envelope only. Excludes fittings, arm, tether,
     // fluid, lip compliance and manufacturing tolerances.
     const grid=[]
@@ -116,8 +143,8 @@ for(const gen of [1,2,3])for(const tail of [false,true]){
       const {tilt,x,y}=delivery(i/180),s=Math.sin(tilt),c=Math.cos(tilt)
       for(const [u,v,z] of grid){
         const X=x+u*c-v*s,Y=y+u*s+v*c
-        if(X>length(false,gen-1)+4)continue
-        const limit=profile(clamp(X/length(false,gen-1)),false,gen-1)-9
+        if(X>halfLength(gen-1)+4)continue
+        const limit=profile(clamp(X/halfLength(gen-1)),false,gen-1,1)-9
         margin=Math.min(margin,limit-Math.hypot(Y-AXIS,z))
       }
     }
@@ -130,7 +157,7 @@ test('Disabling the cuff removes its extrusion passes',()=>{
   assert.ok(!p.moves.some(m=>m.role==='Cuff'))
 })
 
-test('The printed head and tail stay on the tool origin, roll, then dock coaxially',()=>{
+test('The two printed shells stay on the tool origin, roll, then dock coaxially',()=>{
   for(let gen=1;gen<4;gen++){
     for(const tail of [true,false]){
       const cue=first(gen,'print',tail)
@@ -183,10 +210,10 @@ test('Direct handoff is coaxial and continuous at the wrist release',()=>{
     assert.equal(sy,y+arm.y-AXIS)
     assert.equal(sz+STATION,z)
     assert.equal(yaw,0)
-    const {open,scale}=mouth(when,gen-1)
+    const {open,scale}=aperture(when,gen-1)
     assert.equal(open,1)
-    assert.ok(Math.abs((x-dock(gen-1)-6)-scale*length(false,gen-1)-16)<1e-6)
-    assert.equal(mouth(first(gen,'turn',true).end,gen-1).scale,1)
+    assert.ok(Math.abs((x-dock(gen-1)-6)-scale*halfLength(gen-1)-16)<1e-6)
+    assert.equal(aperture(first(gen,'turn',true).end,gen-1).scale,1)
   }
 })
 test('No lost drives on replay, and each generation begins a new cuff',()=>{
@@ -194,7 +221,7 @@ test('No lost drives on replay, and each generation begins a new cuff',()=>{
     const {sets,seated}=reserves(cue.start)
     assert.equal(sets.reduce((a,b)=>a+b,0)+seated,forms.length)
     if(cue.key==='print'){
-      // During the head print the new drive is already in the child tail.
+      // During the front print the new drive is already in the rear shell.
       const holder=cue.tail?cue.owner:cue.gen
       assert.ok(sets[holder]>0)
       assert.equal(seated,holder)
@@ -205,9 +232,9 @@ test('No lost drives on replay, and each generation begins a new cuff',()=>{
     assert.equal(testStroke(i,score.at(-1).start).mark,0)
     assert.equal(testStroke(i,total).mark,1)
   }
-  assert.equal(new Set(forms.map(f=>[f.head,f.tail,f.fork,f.sail].join('-'))).size,forms.length)
+  assert.equal(new Set(forms.map(f=>[f.half,f.power].join('-'))).size,forms.length)
 })
-test('An underinflated tail or missing cuff blocks descendants, never the founder',()=>{
+test('An underinflated shell or missing cuff blocks descendants, never the founder',()=>{
   const ok={pressure:6.3,stiffness:1,ring:true}
   const normal=study(ok),weak=study({...ok,pressure:3}),bare=study({...ok,ring:false})
   assert.equal(normal.limit,total)

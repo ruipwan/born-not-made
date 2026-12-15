@@ -9,10 +9,10 @@ const T=globalThis.THREE=createRequire(new URL('app.js',root))('./assets/vendor/
 // The stage uses one canvas soft sprite before the camera is constructed.
 // We evaluate CPU-side geometry and do not create a WebGL context.
 globalThis.document={createElement(){return {getContext(){return {createRadialGradient(){return {addColorStop(){}}},fillRect(){}}}}}}
-const {joints,forms,STATION,AXIS,first,bodyPose,sourceX,mouth,inflate,inflation}=await load('model')
+const {joints,forms,STATION,AXIS,first,bodyPose,reach,sourceX,aperture,inflate,inflation}=await load('model')
 const {assembly,transfer,parts,packed}=await load('arm')
 const {machine}=await load('mechanism')
-const {shell}=await load('skin')
+const {shell,bath}=await load('skin')
 const V=(...a)=>new T.Vector3(...a)
 const scene=new T.Scene(),bots=forms.map((_,id)=>machine(scene,id))
 const hulls=new T.Scene(),shells=forms.map((_,id)=>[false,true].map(tail=>({
@@ -35,12 +35,12 @@ function step(i,key,f){
  const par=bots[i-1].update({time:t,tail:ts[0],parentReady:1,build:1,seat:1,live:1,used:build,q:joints(...tip),c:180,working:true,loading:1})
  const child=bots[i].update({time:t,tail:ts[1],parentReady:1,build,seat,live:0,used:0,q:packed,c:0,working:false,loading:1})
  scene.updateMatrixWorld(true)
- return {par,child,tip,parent:scene.children[i-1],offspring:scene.children[i],t,x0:sourceX(i),x1:ts[1].x,L:forms[i-1].head*mouth(t,i-1).scale}
+ return {par,child,tip,parent:scene.children[i-1],offspring:scene.children[i],t,x0:sourceX(i),x1:ts[1].x,L:forms[i-1].half*aperture(t,i-1).scale}
 }
-function draw(id,tail,t,beat=0) {
+function draw(id,tail,t) {
  const {mesh,air}=shells[id][+tail],pos=bodyPose(t,id,tail)
  mesh.move({...pos,position:V(pos.x,pos.y,pos.z),air,time:t,printing:null,use:1,ring:true,insert:1,cut:false,
-  ...(tail?{scale:1,open:1}:mouth(t,id)),beat})
+  ...(tail?{scale:1,open:0}:aperture(t,id))})
  mesh.root.updateMatrixWorld(true)
  const vertices=mesh.root.children[1].geometry.attributes.position.array
  if(vertices.length!==3*81*181)throw Error('Update R/A grid dimensions for this skin version')
@@ -64,7 +64,7 @@ function radial(A,x,y,z){
  }
  let lo=0,hi=n,o=point(0),b=o
  if(o[0]>0){lo=n/2;o=point(lo)}else{hi=n/2;b=point(hi)}
- // The centreline moves when the tail beats. Search across the angular
+ // Check the complete radial section across the angular
  // seam explicitly when the nominal 180-degree bracket is ambiguous.
  if(o[0]>0||b[0]<0){
   lo=0;o=point(0)
@@ -96,10 +96,28 @@ function walk(part,fn,inverse=null){
   }
  })
 }
+// The folded toolpath and a working wrist must both fit inside the
+// sealed spindle, including the flared foot and the moving upper rim.
+function chamber(){
+ const group=new T.Group(),update=bath(group)
+ for(const id of forms.keys()){
+  const v=draw(id,false,id?first(id,'live').end:0)
+  for(const level of [.011,.25,.5,.72,1]){
+   update(reach,0,level,level,null,false)
+   group.updateMatrixWorld(true)
+   walk(group,(x,Y,z)=>{
+    const y=Y-AXIS,r=Math.hypot(y,z)
+    if(r<1e-6)return
+    const d=radial(v,x,y,z)-r
+    if(!summary.chamber||d<summary.chamber.value)min('chamber',d,{id,level,x,y,z})
+   })
+  }
+ }
+}
 function scan(i,key,f){
  const {par,child,tip,parent,offspring,t,x0,x1,L}=step(i,key,f)
  const turning=key==='turn'
- const childtail=draw(i,true,t,turning?Math.sin(f*Math.PI):0)
+ const childtail=draw(i,true,t)
  const own=turning?shells[i][1].mesh.root.matrixWorld.clone().invert():null
  const tail=turning?null:draw(i-1,true,t),head=turning?null:draw(i-1,false,t)
  const desc={i,f}
@@ -125,8 +143,8 @@ function scan(i,key,f){
    const where=key+' '+label+(j===0?' base':' links and hoses')
    if(!summary[where]||summary[where].value>margin)min(where,margin,{...desc,part:j,x,y,z})
    if(key==='seat'&&x>L-25&&x<L+12&&label==='child'){
-    min('actual throat',margin,{...desc,part:j,x,y,z})
-    min('R110 reference throat',110-r,{...desc,part:j,x,y,z})
+    min('outlet',margin,{...desc,part:j,x,y,z})
+    min('R110 reference outlet',110-r,{...desc,part:j,x,y,z})
    }
   },own)
  }
@@ -172,6 +190,7 @@ function toolSweep(){
   }
  }
 }
+chamber()
 forks()
 toolSweep()
 for(const [key,span] of [['seat',dense?128:48],['build',dense?250:80],['turn',dense?90:36]]){

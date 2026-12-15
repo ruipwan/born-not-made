@@ -78,7 +78,7 @@
   </section>
   <section id="path" hidden>
     <div class="tiny">Four-axis motion study</div>
-    <div class="row"><button data-plan="head" aria-pressed="true">Head</button><button data-plan="tail">Tail</button></div>
+    <div class="row"><button data-plan="front" aria-pressed="true">Front shell</button><button data-plan="rear">Rear shell</button></div>
     <svg id="plan" viewBox="0 0 320 190" aria-label="Top view of the current deposition layer"></svg>
     <dl id="pathStats"></dl>
     <pre id="code"></pre>
@@ -97,11 +97,11 @@
   <section id="notes" hidden>
     <div class="tiny">Born, Not Made · Ruipeng Wang</div>
     <h3>What must a body pass on?</h3>
-    <p>The founder carries a four-axis arm in its tail. Inside its head, the arm draws a reinforced ring and then the folded walls of a new tail. Without that ring the child can expand, but the seam cannot carry the new arm.</p>
-    <p>After inflation the parent builds a second arm around stored drives, closing each fork around its motor. The throat contracts. A catch on the same wrist carries the folded arm into the new tail. Once free, the tail turns to meet the separately printed head. Nine inserts close the seam.</p>
-    <p>Each body keeps its own arm. Length, taper, fin rays and rhythm vary across the four bodies. At the end all four begin another ring.</p>
+    <p>A four-axis arm reaches across the central ring into a chamber of gel. There it prints a second ring, followed by the folded walls of the next body’s rear shell. Without the ring, the shell can inflate but cannot hold the two halves together.</p>
+    <p>After inflation the parent builds a second arm around stored motors. One tip of the parent opens and draws back. The same wrist carries the folded arm into the new shell. The parent prints the front shell and nine inserts join the two halves.</p>
+    <p>Each body tapers to a point at both ends. Length and curvature vary slightly from one generation to the next. All four keep their arms and begin another ring.</p>
     <h3>The gel</h3>
-    <p>A yield-stress gel supports the silicone as the nozzle passes. The flexible pocket starts partly filled and expands upward with the print to leave room for the elbow. The proposed scalloped cuff, two skins, short radial webs and seal passes share one toolpath model. Eighteen petals and seven axial folds carry extra perimeter and length. A Carbopol reference bath has a reported yield stress of 9 Pa and shear modulus of 64 Pa. Local yielding around the tip is illustrated with tracers. Adjacent filaments, separated walls and gel removal need physical samples.</p>
+    <p>A yield-stress gel supports the silicone as the nozzle passes. The flexible pocket starts partly filled and expands upward with the print to leave room for the elbow. The proposed scalloped cuff, two skins, short radial webs and seal passes share one toolpath model. Eighteen pleats and seven axial folds carry extra perimeter and length. A Carbopol reference bath has a reported yield stress of 9 Pa and shear modulus of 64 Pa. Local yielding around the tip is illustrated with tracers. Adjacent filaments, separated walls and gel removal need physical samples.</p>
     <p><a target="_blank" rel="noopener" href="https://selfassemblylab.mit.edu/liquid-printed-pneumatics">MIT Self-Assembly Lab · Liquid Printed Pneumatics ↗</a><a target="_blank" rel="noopener" href="https://doi.org/10.1016/j.addma.2021.101860">Sparrman et al. · Printed silicone pneumatic actuators ↗</a><a target="_blank" rel="noopener" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4643780/">Bhattacharjee et al. · Writing in granular gel ↗</a><a target="_blank" rel="noopener" href="https://doi.org/10.1021/acsbiomaterials.6b00170">Freeform reversible embedding of PDMS ↗</a><a target="_blank" rel="noopener" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9937427/">Bath rheology and toolpath interference ↗</a></p>
     <h3>One tool, separate passages</h3>
     <p>A and B meet at a replaceable mixer. A separate air port on the same wrist couples to the rim. A three-port pneumatic valve selects supply or exhaust. A separate drain is assumed. A shared wet passage could carry uncured material into the air line. The concept still needs purge, backflow and sealing tests.</p>
@@ -110,13 +110,23 @@
     <h3>Where the simulation ends</h3>
     <p>The 4.68 × 2.94 m basin holds 186 mm of water. An axial flow model drives 24 damped folds. Hydrostatic loading, crease resistance and pressure lag affect the opening. The 6.3 kPa baseline follows the earlier quilt study. Flow coefficients and deployment shapes are estimates.</p>
     <p>Each arm has a rotating base, a shoulder, an elbow and a rotary wrist. The two links measure 160 and 176 mm. A proposed passive cam links stem extension to wrist height. The catch and the air port stay on the same wrist.</p>
-    <p>The first body starts with material, power and four spare drive sets. Each birth uses one set and passes the remaining sets to the new tail. The final four rings demonstrate motion with the retained arms. The supply is finite.</p>
-    <p>The model solves tool placement and a reduced inflation response. The support pockets, printed link laminations, throat contraction, fin motion, gel recovery, power, steering and docking are design hypotheses. Their strength, sealing, buoyancy and clearance still need physical tests.</p>
+    <p>The first body starts with material, power and four spare drive sets. Each birth uses one set and passes the remaining sets to the new body. The final four rings demonstrate motion with the retained arms. The supply is finite.</p>
+    <p>The model solves tool placement and a reduced inflation response. The support pockets, printed link laminations, opening and resealing of the tip, gel recovery, power, steering and docking are design hypotheses. Their strength, sealing, buoyancy and clearance still need physical tests.</p>
     <p><a target="_blank" rel="noopener" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8317855/">Pneumatic networks and connecting tubes ↗</a><a target="_blank" rel="noopener" href="https://manual.rotrics.com/get-start/rotary-module">Rotrics · Rotary module ↗</a><a target="_blank" rel="noopener" href="https://www.linuxcnc.org/docs/html/gcode/g-code.html">LinuxCNC · G1 and G93 ↗</a><a target="_blank" rel="noopener" href="https://github.com/ruipwan/born-not-made/tree/main/simulator/lineage">Model and assumptions ↗</a></p>
   </section>
   </div>
   <div id="studyTransport"><button id="panelPlay">Play</button><span id="panelClock"></span><button id="back">Return to film</button></div>
 </dialog>
 </main>
-<script type="module" src="app.mjs"></script>
+<script type="importmap">
+{
+  "imports": {
+    "./model.mjs": "./model.mjs?v=spindle1",
+    "./performance.mjs": "./performance.mjs?v=spindle1",
+    "./skin.mjs": "./skin.mjs?v=spindle1",
+    "./stage.mjs": "./stage.mjs?v=spindle1"
+  }
+}
+</script>
+<script type="module" src="app.mjs?v=spindle1"></script>
 </body></html>

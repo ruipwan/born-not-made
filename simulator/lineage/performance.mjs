@@ -1,7 +1,7 @@
-import {V,group,room,U,immersion} from './stage.mjs'
+import {V,group,room,U,immersion,waterline} from './stage.mjs'
 import {shell,deposits,bath} from './skin.mjs'
 import {machine,airLine} from './mechanism.mjs'
-import {clamp,ramp,mix,N,first,printX,bodyPose,at,progress as P,study,inflation,reach,STATION,dock,plan,cursor,total,forms,length,joints,mouth,bathLevel,sourceX} from './model.mjs'
+import {clamp,ramp,mix,N,first,printX,bodyPose,at,progress as P,study,inflation,reach,STATION,dock,plan,cursor,total,forms,halfLength,joints,aperture,bathLevel,sourceX} from './model.mjs'
 import {assembly,ready,command,testStroke,blend,reserves} from './arm.mjs'
 const T=THREE
 export {first} from './model.mjs'
@@ -10,8 +10,8 @@ function view(s,f,pose,target,mode,follow){
   let goal=target.clone(),offset=V(0,320,930)
   if(s.key==='seed'){
     const d=ramp(f,.14,1)
-    goal.set(px-63+107*d,194,z)
-    offset.set(423-77*d,349-54*d,1513-561*d)
+    goal.set(px+44*d,194,z)
+    offset.set(175+171*d,254+41*d,1430-478*d)
   }else if(s.key==='print'||s.key==='cure'){
     const close=s.key==='print'?Math.sin(Math.PI*ramp(f,.1,.91))**2:.6*(1-f)
     goal.set(px+44+41*close,193-6*close,z)
@@ -20,7 +20,7 @@ function view(s,f,pose,target,mode,follow){
     goal.set(h.x-130,202,z);offset.set(346-339*f,264+103*f,940+119*f)
   }else if(s.key==='fill'){
     const open=pose.air.mean
-    goal.set(h.x+88+open*84,202,z)
+    goal.set(h.x+76+open*(halfLength(g)/2-76),202,z)
     offset.set((s.tail?-1:1)*(230+115*f),217+123*f,781+393*open)
   }else if(s.key==='build'){
     goal.set(px+69,180,z)
@@ -30,16 +30,16 @@ function view(s,f,pose,target,mode,follow){
     goal.set(px+113+109*k,188,z)
     offset.set(-82+276*f,243-71*f,896+186*k)
   }else if(s.key==='turn'){
-    goal.set(h.x+Math.cos(pose.yaw)*233,181,h.z-Math.sin(pose.yaw)*233)
+    goal.set(h.x+Math.cos(pose.yaw)*halfLength(g)/2,181,h.z-Math.sin(pose.yaw)*halfLength(g)/2)
     offset.set(321-514*f,1034,844-124*f)
   }else if(s.key==='dock'){
     const b=ramp(f,.51,1)
-    goal.set(cx-28,183,mix(z-309,z,ramp(f,0,.71)))
-    offset.set(190-367*f,1056-847*b,1300-393*b)
+    goal.set(cx-28+28*b,183,mix(z-309,z,ramp(f,0,.71)))
+    offset.set(190-367*f,1056-847*b,1300+65*b)
   }else if(s.key==='live'){
-    const d=ramp(f,0,.56),k=ramp(f,.59,1)
-    goal.set(cx-28-535*d+607*k,183,z)
-    offset.set(-177+301*d+222*k,209+327*d-241*k,907+1659*d-1614*k)
+    const d=ramp(f,.08,.52),k=ramp(f,.64,1)
+    goal.set(cx-545*d+589*k,183+10*k,z)
+    offset.set(-177+301*d+222*k,209+327*d-241*k,1365+1280*d-1693*k)
   }else if(s.key==='chorus'){
     const k=ramp(f,.11,.77)
     goal.set(mix(cx+44,0,k),204,z)
@@ -109,8 +109,8 @@ export function performanceScene(canvas,settings,onOrbit){
     for(const [i,body] of bodies.entries()){
       const pos=[],active=owner===i
       const working=active&&(driving||key==='seed')||chorus
-      const source=mouth(time,i)
-      // After handoff an older fish is free to drift. Its skin, motors,
+      const source=aperture(time,i)
+      // After handoff the body can drift. The skin, motors,
       // chamber and new contours stay in one rigid parent frame.
       const age=i+1<forms.length?time-first(i+1,'live').end:time-first(i,'live').end
       const drift=ramp(age,0,10)
@@ -135,10 +135,10 @@ export function performanceScene(canvas,settings,onOrbit){
         if(active&&key==='live')use=.4+.6*ramp(f,.53,.93)
         if(gen===i&&t&&['seat','build'].includes(key))use=.84
         if(key==='turn')use=active?ramp(f,.6,1):0
-        const beat=gen===i&&key==='turn'?Math.sin(Math.PI*f):0
+        const joined=ramp(P(time,i,'dock'),.95,1)
         obj.move({...current,time,printing:printing&&gen===i&&t===beta?cur.m.u:null,use,
-          ring:!i||settings.ring,insert:ramp(P(time,i,'cure',t),.19,.72),cut:sec,beat,
-          open:t?1:source.open,scale:t?1:source.scale})
+          ring:!i||settings.ring,insert:ramp(P(time,i,'cure',t),.19,.72),cut:sec,joined,
+          open:t?0:source.open,scale:t?1:source.scale})
       }
       poses.push(pos)
       const build=P(time,i,'build',true),seat=P(time,i,'seat',true)
@@ -176,7 +176,8 @@ export function performanceScene(canvas,settings,onOrbit){
       for(const [n,s] of pos.entries()){
         if(!s.visible)continue
         if(drift>0){body.frame.localToWorld(s.position);s.yaw+=heading}
-        if(s.air.mean>.72)immersion[i*2+n].set(s.position.x,s.position.z,s.yaw,length(!!n,i)*s.air.mean*(n?1:source.scale))
+        waterline[i*2+n].set(forms[i].power,n?0:source.open)
+        if(s.air.mean>.72)immersion[i*2+n].set(s.position.x,s.position.z,s.yaw,halfLength(i)*s.air.mean*(n?1:source.scale))
       }
     }
     const tip=arms[owner].tip
@@ -194,7 +195,10 @@ export function performanceScene(canvas,settings,onOrbit){
     U.focus.value.copy(center);U.activity.value=key==='fill'||key==='release'||key==='turn'||key==='dock'?.86:.12
     if(mode!=='orbit'){
       const v=view(cue,f,here,center,mode,workingTip(key)?tip:center)
-      const scale=mode==='tank'||chorus?Math.max(1,1.53/aspect):Math.max(1,1.32/aspect)
+      // Keep both tips in frame on portrait screens at the handoff.
+      const widthRatio=key==='live'?1.32+.17*(1-ramp(f,.64,1)):
+        key==='dock'?1.32+.17*ramp(f,.51,1):1.32
+      const scale=Math.max(1,(mode==='tank'||chorus?1.53:widthRatio)/aspect)
       const pull=Math.min(1.28,scale)
       camera.zoom=pull/scale
       camera.near=Math.max(2,v.offset.length()*pull*.14);camera.updateProjectionMatrix()

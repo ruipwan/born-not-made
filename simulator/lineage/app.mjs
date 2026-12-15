@@ -80,7 +80,7 @@ function download(){
   const p=pathFor(part)
   const data=new Blob([[...program(p)].join('\n')+'\n'],{type:'text/plain'})
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(data);a.download='lineage-'+genName[subject()-1]+'-to-'+genName[subject()]+'-'+(part?'tail':'head')+(config.ring?'-cuff':'-open')+'-study.gcode'
+  a.href=URL.createObjectURL(data);a.download='lineage-'+genName[subject()-1]+'-to-'+genName[subject()]+'-'+(part?'rear':'front')+(config.ring?'-cuff':'-open')+'-study.gcode'
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),16000)
 }
 const pairs=values=>values.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')
@@ -94,7 +94,7 @@ function panelUI(s){
   }
   if(page==='path'){
     if(play&&cur)part=cue.tail
-    all('[data-plan]').forEach(b=>pressed(b,b.dataset.plan===(part?'tail':'head')))
+    all('[data-plan]').forEach(b=>pressed(b,b.dataset.plan===(part?'rear':'front')))
     const p=pathFor(part),c=cur&&part===cue.tail?cur:cursor(p,.46)
     const L=p.layers[c.layer]
     let d='',past=''
@@ -154,7 +154,7 @@ async function full(){
 function bind(){
   all('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode))
   all('[data-page]').forEach(b=>b.onclick=()=>showPage(b.dataset.page))
-  all('[data-plan]').forEach(b=>b.onclick=()=>choosePath(b.dataset.plan==='tail'))
+  all('[data-plan]').forEach(b=>b.onclick=()=>choosePath(b.dataset.plan==='rear'))
   $('#play').onclick=$('#panelPlay').onclick=()=>run(!play)
   $('#next').onclick=()=>jump(1);$('#prev').onclick=()=>jump(-1)
   $('#speed').onclick=()=>{const list=[.5,1,2,4];speed=list[(list.indexOf(speed)+1)%list.length];text('#speed',speed+'×')}
