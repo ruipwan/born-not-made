@@ -1,7 +1,8 @@
 import {TAU,PI,WATER} from './model.mjs'
 const T=THREE
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
-export const U={time:{value:0},focus:{value:V()},activity:{value:0},tool:{value:V()},lamp:{value:0},cut:{value:0}}
+export const immersion=Array.from({length:8},()=>new T.Vector4(0,0,0,0))
+export const U={time:{value:0},focus:{value:V()},activity:{value:0},tool:{value:V()},lamp:{value:0},cut:{value:0},inspection:{value:0}}
 export function group(parent,x=0,y=0,z=0){
   const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g
 }
@@ -102,7 +103,7 @@ void main(){
 }`
 export const lit=`
 varying vec3 wp;varying vec3 wn;varying vec2 v;
-uniform float time,activity,lamp;uniform vec3 focus,tool;
+uniform float time,activity,lamp,inspection;uniform vec3 focus,tool;
 float hash(vec2 p){
  vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);
 }
@@ -115,7 +116,7 @@ float caustic(vec2 p){
 float field(vec2 p){
  float a=length(p-focus.xz);
  float b=length(p*vec2(.64,1.));
- float r=length(vec2(p.x-935.*clamp(floor(p.x/935.+.5),-1.,1.),p.y-150.));
+ float r=length(vec2(p.x-1090.*(clamp(floor(p.x/1090.),-2.,1.)+.5),p.y-150.));
  return .055+.19*exp(-b*b/910000.)+.77*exp(-a*a/148000.)+.76*exp(-r*r/108000.);
 }
 float spec(vec3 n,vec3 view,vec3 l,float e){return pow(max(0.,dot(n,normalize(view+normalize(l)))),e);}
@@ -164,7 +165,7 @@ export function room(scene,renderer,camera,small){
   scene.fog=new T.FogExp2(0x090b0d,.000196)
   const ground=metal(0x090a0b,0x17181a,18),steel=metal(0x34383a,0xdfebe9,68)
   const bar=metal(0x0b0c0d,0x484a4d,35),white=basic(0xfffaf0)
-  const W=3600,D=2640,H=440
+  const W=4680,D=2940,H=440
   box(fixed,ground,0,-873,0,18000,80,16000)
   box(fixed,bar,0,-426,0,W-40,834,D-40)
   box(fixed,steel,0,-16,0,W+15,22,D+15)
@@ -180,7 +181,7 @@ export function room(scene,renderer,camera,small){
     void main(){
       vec3 dir=normalize(cameraPosition-wp);float r=abs(dot(normalize(wn),dir));
       float f=pow(1.-r,4.);float s=smoothstep(.985,1.,cos((wp.x+wp.z)*.009+wp.y*.00043));
-      float mask=1.-smoothstep(90.,112.,wp.y);
+      float mask=1.-smoothstep(${WATER-10}.,${WATER+10}.,wp.y);
       gl_FragColor=vec4(vec3(.52,.61,.64)+.2*s,.014+.14*f+.024*s+.04*mask);
     }`,{transparent:true,side:T.DoubleSide,depthWrite:false})
   const edge=basic(0x8a9b9d,{transparent:true,opacity:.44,depthWrite:false}),edge2=basic(0x394449)
@@ -195,7 +196,7 @@ export function room(scene,renderer,camera,small){
     }
     for(const k of [-1,1])box(fixed,edge,W/2*s,H/2,k*D/2,3,H,3)
   }
-  // Black scrim behind the audience, brighter in three cones of haze.
+  // Black scrim behind the audience, brighter in four cones of haze.
   const cyc=mesh(scene,new T.CylinderGeometry(4450,4450,5500,96,1,true),shader(`
     void main(){
       float f=(.57+.32*cos(v.x*TAU_3)+.11*cos(v.x*110.))*exp(-pow(abs((wp.y-390.)/1180.),2.));
@@ -203,10 +204,8 @@ export function room(scene,renderer,camera,small){
     }`.replace('TAU_3','42.'),{side:T.BackSide}),0,1120,0)
   buildCrowd(scene)
   const shafts=[]
-  for(let i=-1;i<=1;i++){
-    const x=i*935
-    cyl(fixed,bar,x,2280,-40,113,315)
-    cyl(fixed,white,x,2118,-40,88,7)
+  for(let i=0;i<4;i++){
+    const x=(i-1.5)*1090
     glow(scene,0xfff8ed,x,2108,-40,870,.42)
     const shaft=mesh(scene,new T.PlaneGeometry(1280,2170),shader(`
       void main(){
@@ -235,6 +234,8 @@ export function room(scene,renderer,camera,small){
   const mirror=camera.clone(), projection=new T.Matrix4()
   const water=mesh(scene,new T.PlaneGeometry(W,D,1,1),shader(`
     uniform mat4 reflMatrix;
+    uniform float cut;
+    uniform vec4 outlines[8];
     uniform sampler2D reflected;
     void main(){
      vec2 d=wp.xz-focus.xz;
@@ -253,14 +254,28 @@ export function room(scene,renderer,camera,small){
      mirror*=1.18;
      mirror+=vec3(.68,.76,.8)*shimmer;
      float hi=0.;
-     for(int i=-1;i<=1;i++){
-       vec3 ld=normalize(vec3(float(i)*935.,2118.,-40.)-wp);
+     for(int i=0;i<4;i++){
+       vec3 ld=normalize(vec3((float(i)-1.5)*1090.,2118.,-40.)-wp);
        hi+=spec(N,eye,ld,920.)+.09*spec(N,eye,ld,90.);
      }
      float rim=mask*smoothstep(.76,1.,sin(r*.095-t*4.3+1.3*bump))*(.023+activity*.15);
      vec3 col=mirror*vec3(.91,.966,1.02)+vec3(1.,.968,.884)*(hi*1.9+rim)+vec3(.014,.025,.031);
-     gl_FragColor=vec4(col,min(.955,.36+fres*.72+hi+.10*activity*mask));
-    }`,{transparent:true,depthWrite:false,uniforms:{...U,reflMatrix:{value:projection},reflected:{value:refl.texture}}}),0,WATER,0)
+     // The tank surface cannot reflect across a closed body. Estimate
+     // its waterline along each independent head and tail centreline.
+     float clear=1.;
+     for(int i=0;i<8;i++){
+       vec4 track=outlines[i];
+       if(track.w<1.)continue;
+       vec2 axis=vec2(cos(track.z),-sin(track.z)),delta=wp.xz-track.xy;
+       float u=dot(delta,axis)/track.w;
+       float gap=abs(dot(delta,vec2(-axis.y,axis.x)));
+       bool tail=mod(float(i),2.)>.5;
+       float edge=tail?148.-140.*smoothstep(.24,.95,u):149.-93.*smoothstep(.51,.995,u);
+       if(u>-.017&&u<1.)clear=min(clear,smoothstep(edge-19.,edge+8.,gap));
+     }
+     float look=exp(-dot(wp.xz-focus.xz,wp.xz-focus.xz)/94000.);
+     gl_FragColor=vec4(col,min(.955,.36+fres*.72+hi+.10*activity*mask)*clear*(1.-.94*cut)*(1.-inspection*.67*look));
+    }`,{transparent:true,depthWrite:false,uniforms:{...U,outlines:{value:immersion},reflMatrix:{value:projection},reflected:{value:refl.texture}}}),0,WATER,0)
   water.rotation.x=-PI/2;water.renderOrder=2
   // Reflection includes the skin and machinery. Water and glass are excluded
   // from their own reflection pass. The tank floor is seen through the surface.

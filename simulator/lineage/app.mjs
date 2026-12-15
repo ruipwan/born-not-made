@@ -1,4 +1,4 @@
-import {at,score,total,chapters,genName,clamp,program,motion,cursor,resin,N,flow,boreKPa} from './model.mjs'
+import {at,score,total,chapters,genName,clamp,program,motion,cursor,resin,reach,WATER,N,flow,boreKPa} from './model.mjs'
 import {performanceScene,first} from './performance.mjs'
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
 const qs=new URLSearchParams(location.search)
@@ -9,7 +9,7 @@ const text=(id,value)=>{const item=$(id);if(item.textContent!==value)item.textCo
 const pressed=(el,k)=>el.setAttribute('aria-pressed',String(k))
 const panel=$('#study'),scene=$('#scene')
 let play=qs.get('pause')!=='1'&&!matchMedia('(prefers-reduced-motion:reduce)').matches
-let time=clamp(+qs.get('t')||0,0,total),mode='film',speed=1,loop=true,dirty=true,vis=true
+let time=clamp(+qs.get('t')||score.find(s=>s.key==='print'&&s.owner===genName.indexOf(qs.get('parent')))?.start||0,0,total),mode='film',speed=1,loop=true,dirty=true,vis=true
 let film,page='air',manual=null,last,part=false,prevCue,priorUI=-1,dragging=false
 const acts=chapters.map((label,i)=>{
   const stamp=score.find(s=>s.act===i).start
@@ -45,7 +45,6 @@ function jump(d){
 function updateModel(){
   config.pressure=+$('#pressure').value;config.stiffness=+$('#spring').value;config.ring=$('#ring').checked
   film.modify();go(time)
-  if(film.sim.reason&&at(time).key==='overture')go(first(0,'fill').start)
   text('#pOut',config.pressure.toFixed(1)+' kPa');text('#sOut',config.stiffness.toFixed(2)+'×')
   text('#check',film.sim.reason||'The model predicts enough opening for the cuffs to align.')
   if(film.sim.reason&&time>=film.sim.limit)run(false)
@@ -54,32 +53,34 @@ function showPage(key){
   page=key;all('#pages section').forEach(s=>s.hidden=key!==s.id)
   all('[data-page]').forEach(b=>pressed(b,key===b.dataset.page))
   $('#pages').scrollTop=0
-  if(page==='path'){part=at(time).tail;if(at(time).key!=='print')choosePath(part)}
+  if(page==='path'){part=!at(time).gen||at(time).tail;if(at(time).key!=='print')choosePath(part)}
   dirty=true
 }
 function openPanel(key){
   if(!panel.open){run(false);panel.showModal()}
   showPage(key)
 }
+const subject=()=>Math.max(1,at(time).gen)
+const pathFor=tail=>film.getPlan(subject(),tail)
 function choosePath(tail){
-  part=tail;const cue=first(at(time).gen,'print',tail)
+  part=tail;const cue=first(subject(),'print',tail)
   if(cue.start>film.sim.limit){showPage('air');return}
   run(false);go(cue.start+cue.dt*.46)
 }
 function follow(seconds){
-  let cue=first(at(time).gen,'print',part)
+  let cue=first(subject(),'print',part)
   if(cue.start>=film.sim.limit){showPage('air');return}
-  const p=film.plans[+part]
+  const p=pathFor(part)
   manual=clamp(seconds,0,p.seconds)
   const idx=cursor(p,0,manual).i
   const f=idx<=N?.12*idx/N:.12+.88*idx/(p.moves.length-1)
   time=cue.start+cue.dt*clamp(f,0,.999999);dirty=true
 }
 function download(){
-  const p=film.plans[+part]
+  const p=pathFor(part)
   const data=new Blob([[...program(p)].join('\n')+'\n'],{type:'text/plain'})
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(data);a.download='lineage-'+(part?'tail':'head')+(config.ring?'-cuff':'-open')+'-study.gcode'
+  a.href=URL.createObjectURL(data);a.download='lineage-'+genName[subject()-1]+'-to-'+genName[subject()]+'-'+(part?'tail':'head')+(config.ring?'-cuff':'-open')+'-study.gcode'
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),16000)
 }
 const pairs=values=>values.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')
@@ -89,21 +90,22 @@ function panelUI(s){
   text('#panelClock',clock(time))
   if(page==='air'){
     $('#graph').innerHTML='<path d="M0 2H320M0 60H320M0 116H320" stroke="#343536"/><path d="'+path(a.p,320,118,8.5)+'"/><path stroke-dasharray="4 4" d="'+path(a.y,320,118)+'"/>'
-    $('#values').innerHTML=pairs([['Cuff pressure',a.p[0].toFixed(2)+' kPa'],['Far end',a.p.at(-1).toFixed(2)+' kPa'],['Average opening',(a.mean*100).toFixed(1)+'%'],['Bath depth','102 mm']])
+    $('#values').innerHTML=pairs([['Cuff pressure',a.p[0].toFixed(2)+' kPa'],['Far end',a.p.at(-1).toFixed(2)+' kPa'],['Average opening',(a.mean*100).toFixed(1)+'%'],['Water depth',WATER+' mm'],['Active arm',cue.key==='chorus'?'I · II · III · IV':genName[cue.owner]],['Arms online',s.arms.filter(a=>a?.awake).length],['Spare drive sets',s.stock.sets.reduce((a,b)=>a+b,0)]])
   }
   if(page==='path'){
     if(play&&cur)part=cue.tail
     all('[data-plan]').forEach(b=>pressed(b,b.dataset.plan===(part?'tail':'head')))
-    const p=film.plans[+part],c=cur&&part===cue.tail?cur:cursor(p,.46)
+    const p=pathFor(part),c=cur&&part===cue.tail?cur:cursor(p,.46)
     const L=p.layers[c.layer]
     let d='',past=''
     for(let j=L.start;j<=L.end;j++){
       const m=p.moves[j]
-      const line=(m.wet?'L':'M')+(160+.86*(m.x-156)).toFixed(2)+' '+(95-.86*m.y).toFixed(2)
+      const line=(m.wet?'L':'M')+(160+.86*(m.x-reach)).toFixed(2)+' '+(95-.86*m.y).toFixed(2)
       d+=line;if(j<c.i)past+=line
     }
-    $('#plan').innerHTML='<path d="'+d+'" stroke="#59595b" stroke-width=".76"/><path d="'+past+'" stroke-width=".96"/><circle cx="'+(160+.86*(c.x-156))+'" cy="'+(95-.86*c.y)+'" r="3" fill="#fff"/>'
+    $('#plan').innerHTML='<path d="'+d+'" stroke="#59595b" stroke-width=".76"/><path d="'+past+'" stroke-width=".96"/><circle cx="'+(160+.86*(c.x-reach))+'" cy="'+(95-.86*c.y)+'" r="3" fill="#fff"/>'
     $('#pathStats').innerHTML=pairs([
+      ['Program',genName[subject()-1]+' → '+genName[subject()]],
       [cur&&cue.tail===part?'Active layer':'Sample layer',(c.layer+1)+' / '+p.layers.length],
       ['Estimated silicone',(p.volume/1000).toFixed(0)+' mL'],
       ['Estimated mass',(p.volume*resin.rho/1000).toFixed(0)+' g'],
@@ -122,7 +124,8 @@ function ui(s){
   const {cue,f,cur,pressure:a}=s,blocked=time>=film.sim.limit&&!!film.sim.reason
   const n=score.indexOf(cue)
   if(prevCue!==cue||dirty){
-    text('#meta',cue.key==='overture'?'Three generations   /   Prologue':'Generation '+genName[cue.gen]+'     /     '+num(n+1)+' – '+score.length)
+    const who=cue.key==='chorus'?'I · II · III · IV':cue.owner===cue.gen?'Generation '+genName[cue.owner]:'Generation '+genName[cue.owner]+' → '+genName[cue.gen]
+    text('#meta',who+'     /     '+num(n+1)+' – '+score.length)
     text('#title',blocked?'The cycle stops':cue.title)
     text('#story',blocked?film.sim.reason:cue.caption)
     acts.forEach((b,i)=>b.setAttribute('aria-current',String(i===cue.act)))
@@ -133,10 +136,10 @@ function ui(s){
   text('#timer',clock(time)+'  /  '+clock(total))
   const raw=cue.key==='print'?(cur.vol/1000).toFixed(1)+' mL  ·  '+cur.m.role:
     cue.key==='cure'?(16*f).toFixed(1)+' / 16 h cure':
-    cue.key==='build'?s.part:cue.key==='links'?s.step:
+    cue.key==='build'?s.part:cue.key==='seat'?'Arm '+genName[cue.gen]+' · '+Math.round(f*100)+'%':
     cue.key==='dock'?Math.max(0,s.poses[cue.gen][0].position.x-s.poses[cue.gen][1].position.x-12).toFixed(0)+' mm gap':
     cue.key==='fill'?a.p[0].toFixed(2)+' kPa  ·  '+Math.round(100*a.mean)+'% open':
-    cue.key==='wide'||cue.key==='overture'?'3.60 × 2.64 m':cue.key==='live'?'9 / 9 seats':cue.key==='release'?'Air line attached':cue.key==='turn'?(s.pose.yaw*180/Math.PI).toFixed(0)+'° yaw':'Arm cradle'
+    cue.key==='seed'?'4.68 × 2.94 m':cue.key==='chorus'?'4 arms online':cue.key==='live'?'9 / 9 seats':cue.key==='release'?'Air line attached':cue.key==='turn'?(s.pose.yaw*180/Math.PI).toFixed(0)+'° yaw':'Onboard arm'
   text('#reading',raw)
   const trace=cur?Array.from({length:81},(_,k)=>.5+.31*Math.sin(k*.68)*Math.sin(Math.PI*k/80+.13+cur.m.u*3)):
     cue.key==='fill'?a.y:Array.from({length:81},(_,k)=>.07+.86*Math.exp(-Math.pow((k-80*f)/9,2)))
@@ -171,11 +174,11 @@ function bind(){
   panel.addEventListener('click',e=>{if(e.target===panel&&e.clientX<panel.getBoundingClientRect().left)panel.close()})
   $('#pressure').oninput=$('#spring').oninput=$('#ring').onchange=updateModel
   $('#reset').onclick=()=>{$('#pressure').value=6.3;$('#spring').value=1;$('#ring').checked=true;updateModel()}
-  $('#try').onclick=()=>{let s=at(time);go(first(s.gen,'fill',s.tail).start);setMode('film');run(true)}
-  $('#cursor').oninput=e=>{run(false);follow(film.plans[+part].moves[+e.target.value].s)}
+  $('#try').onclick=()=>{let s=at(time);go(first(subject(),'fill',s.gen?s.tail:true).start);setMode('film');run(true)}
+  $('#cursor').oninput=e=>{run(false);follow(pathFor(part).moves[+e.target.value].s)}
   $('#real').onclick=()=>{
     if(play&&manual!==null){run(false);return}
-    follow(film.plans[+part].moves[+$('#cursor').value].s);run(true)
+    follow(pathFor(part).moves[+$('#cursor').value].s);run(true)
   }
   $('#save').onclick=download
   addEventListener('keydown',e=>{
@@ -198,7 +201,7 @@ function frame(now){
   if(vis&&!document.hidden&&(dirty||play&&!dragging)){
     if(play&&!dragging&&!dirty){
       if(manual!==null){
-        const limit=film.plans[+part].seconds
+        const limit=pathFor(part).seconds
         follow(manual+dt)
         if(manual>=limit)run(false)
       }else{

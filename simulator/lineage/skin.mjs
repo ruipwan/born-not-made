@@ -1,11 +1,11 @@
-import {PI,TAU,clamp,mix,ramp,bell,channels,seats,halfGap,bathReference,sample,folded,profile,rise,length,bed,reach,WATER,AXIS} from './model.mjs'
+import {forms,PI,TAU,clamp,mix,ramp,bell,channels,seats,halfGap,bathHeight,bathReference,sample,folded,profile,rise,length,bed,reach,WATER,AXIS} from './model.mjs'
 import {V,U,group,mesh,metal,basic,cyl,torus,shadow,vertex,lit,glow,oval} from './stage.mjs'
 const T=THREE
 const silky=metal(0xcac8bb,0xfff9ec,52)
 const dark=metal(0x323638,0x949799,38)
 const silver=metal(0x969995,0xf9fafb,55)
 const rim=metal(0xe2dfcf,0xfefbf4,80,{transparent:true,opacity:.77,depthWrite:false})
-function material(inside){
+function material(inside,tail){
   return new T.ShaderMaterial({
     uniforms:{...U,inner:{value:inside?1:0},gelled:{value:0},unfurled:{value:0},inUse:{value:0},alpha:{value:1}},
     transparent:true,depthWrite:false,side:T.DoubleSide,
@@ -26,7 +26,7 @@ function material(inside){
       float warp=sin(6.2831853*(v.x*43.+v.y*72.));
       float weft=sin(6.2831853*(v.x*43.-v.y*72.));
       float thread=smoothstep(.91,1.,max(weft,warp))*(1.-smoothstep(.0007,.0048,fwidth(v.y)));
-      float under=1.-smoothstep(99.,105.,wp.y);
+      float under=1.-smoothstep(${WATER-3}.,${WATER+3}.,wp.y);
       float face=step(0.,dot(normalize(wn),eye));
       float dir=smoothstep(-.12,.2,sin(a));
       if(cut>.5&&sin(a)>.0)discard;
@@ -44,7 +44,14 @@ function material(inside){
       float l=length(wp-tool);s+=lamp*vec3(1.,.82,.62)*.87*exp(-l*.016);
       s+=.024*(hash(floor(wp.xy*2.+wp.z))-.5);
       s=mix(s,s*vec3(.66,.79,.86)+caustic(wp.xz+wp.y)*.17,under);
-      float opacity=.24+.49*fres+.18*seam+.16*cinch+.09*thread+.08*unfurled;
+      float side=abs(cos(a));
+      float lateral=(1.-smoothstep(.004,.029,abs(cos(a)-.09-.042*sin(v.x*6.))))*unfurled;
+      float gill=abs(fract((v.x+.26*side*side)*30.)-.5);
+      float slit=(1.-smoothstep(.02,.13,gill))*smoothstep(.435,.46,v.x+.26*side*side)
+        *(1.-smoothstep(.59,.61,v.x+.26*side*side))*(1.-smoothstep(.22,.51,side))*unfurled*${tail?'0.':'1.'};
+      s*=1.-.58*slit;
+      s+=.16*lateral;
+      float opacity=.24+.09*unfurled+.24*slit+.22*lateral+.49*fres+.18*seam+.16*cinch+.09*thread+.08*unfurled;
       opacity*=mix(1.,.49,inner)*mix(.56,1.,face)*op*alpha;
       gl_FragColor=vec4(s*(1.-inner*.22),min(.97,opacity));
     }`
@@ -92,11 +99,85 @@ function seamLoop(p,mat){
   }
   return s
 }
+// Ruled, flexible membranes carried by the shell. Roots follow sampled
+// skin vertices. Waves lag from the peduncle out into the trailing rays.
+function fins(root,tail,id){
+  const shape=forms[id],M=56,N=18
+  const mat=new T.ShaderMaterial({uniforms:{...U},transparent:true,side:T.DoubleSide,depthWrite:false,
+    vertexShader:vertex,fragmentShader:lit+`
+    void main(){
+      vec3 n=normalize(wn),eye=normalize(cameraPosition-wp);
+      if(!gl_FrontFacing)n=-n;
+      float c=abs(dot(n,eye)),d=.31+.32*abs(n.y)+.34*field(wp.xz);
+      float ridge=abs(fract(v.x*16.+.5)-.5);
+      float rays=(1.-smoothstep(.012,.052+min(.32,fwidth(v.x)*12.),ridge))*.83;
+      float e=min(v.y,min(v.x,1.-v.x));
+      float trim=1.-smoothstep(.001,.034,e);
+      float sheen=pow(1.-c,2.3);
+      float light=spec(n,eye,vec3(.32,.81,-.29),48.);
+      vec3 silk=mix(vec3(.52,.65,.70),vec3(1.,.963,.85),v.y);
+      vec3 col=silk*(d+.42*rays+.64*trim+sheen*.67)+light*.96;
+      gl_FragColor=vec4(col,(.29+.16*v.y+.44*rays+.51*trim+.26*sheen)*(.75+.25*smoothstep(.01,.56,1.-v.y)));
+    }`})
+  const sheets=[]
+  function foil(draw,side=0){
+    const geo=new T.PlaneGeometry(1,1,M,N),p=mesh(root,geo,mat)
+    p.frustumCulled=false;p.renderOrder=5
+    sheets.push((front,t,k,cut,beat)=>{
+      p.visible=k>.015&&!(cut&&side>0)
+      if(!p.visible)return
+      const a=geo.attributes.position
+      for(let i=0;i<=M;i++){
+        const u=i/M
+        for(let j=0;j<=N;j++){
+          const r=j/N
+          const v=draw(front,t,k,u,r,beat)
+          a.setXYZ(j*(M+1)+i,v[0],v[1],v[2])
+        }
+      }
+      a.needsUpdate=true;geo.computeVertexNormals()
+    })
+  }
+  function point(a,u,angle){
+    const k=u*R,i=Math.floor(k),j=Math.round(angle*A)%A
+    const off=i*S+j,t=k-i
+    return [mix(a.getX(off),a.getX(off+S),t),mix(a.getY(off),a.getY(off+S),t),mix(a.getZ(off),a.getZ(off+S),t)]
+  }
+  if(tail){
+    foil((a,t,k,u,r,beat)=>{
+      const q=2*u-1,b=Math.abs(q),v=k*r,root=.958-.095*b
+      const top=point(a,root,0),bot=point(a,root,.5)
+      const x=mix(bot[0],top[0],u),y=mix(bot[1],top[1],u),z=mix(bot[2],top[2],u)
+      const blade=shape.sweep+15-shape.fork*(1-b**2.4)+13*q
+      const phase=t*shape.beat-3.65-1.65*r+id
+      return [x+v*(blade+18*b*(1-r)-12*Math.sin(PI*b)),y+v*(q*shape.span*(1+.085*q)-17*q)+3*v*Math.sin(phase*1.3),
+        z+v*((24+beat*29)*Math.sin(phase)+4.2*Math.sin(14*PI*u-4*r+t)+q*11)]
+    })
+    foil((a,t,k,u,r)=>{
+      const p=point(a,.024+u*.66,0)
+      const v=k*r*Math.sin(PI*u)**.78
+      return [p[0]+v*(142+shape.sail*.45-104*u),p[1]+v*shape.sail*(1.51-1.15*u),
+        p[2]+v*(9*Math.cos(13*u+t)+3.4*Math.sin(17*PI*u-4*r+t))]
+    })
+  }else{
+    for(const s of [-1,1]){
+      foil((a,t,k,u,r)=>{
+        const p=point(a,.32+u*.225,s>0?.248:.752)
+        const v=k*r*Math.sin(PI*u)**.67
+        const phase=shape.beat*t+id-3*r-u
+        return [p[0]-v*(187+shape.sail*.7-73*u),p[1]+v*(-18+42*Math.sin(phase)+3*Math.cos(42*u)),
+          p[2]+s*v*(123+shape.crown*2-65*u+13*Math.sin(phase*.65))]
+      },s)
+    }
+  }
+  return (front,t,air,cut,beat)=>{for(const update of sheets)update(front,t,ramp(air.y[tail?22:12],.36,.99),cut,beat)}
+}
 export function shell(scene,tail,id){
-  const root=group(scene),out=mesh(root,geometry(),material(false)),ins=mesh(root,geometry(),material(true))
+  const root=group(scene),out=mesh(root,geometry(),material(false,tail)),ins=mesh(root,geometry(),material(true,tail))
   out.renderOrder=4;ins.renderOrder=3
   const web=mesh(root,bridges(),basic(0xd3d6d2,{transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide}))
   web.renderOrder=3
+  const foils=fins(root,tail,id),form=forms[id]
   const seatsGroup=group(root)
   const band=seamLoop(root,rim),corded=seamLoop(root,metal(0x898982,0xfdfbf3,38)),lip=seamLoop(root,rim)
   const tabs=[]
@@ -115,13 +196,13 @@ export function shell(scene,tail,id){
   const compact=new Float32Array(count),puff=new Float32Array(count)
   for(let i=0;i<=R;i++)for(let j=0;j<=A;j++){
     const [a]=angles[j],u=i/R
-    compact[i*S+j]=folded(u,a,tail)
+    compact[i*S+j]=folded(u,a,tail,id)
     puff[i*S+j]=Math.pow(Math.abs(Math.sin(channels*a*.5)),.78)*Math.min(1,u*16,(1-u)*16)
   }
-  function move({position,yaw,tilt,air,time,printing,use,ring,insert,cut}) {
+  function move({position,yaw,tilt,air,time,printing,use,ring,insert,cut,open=1,scale=1,beat=0}) {
     root.visible=true;root.position.copy(position);root.rotation.set(0,yaw,tilt,'YZX')
     const opening=air.mean
-    const along=length(tail)
+    const along=length(tail,id)*scale
     const crop=printing===null?1:Math.floor(printing*R)/R
     const K=Math.floor(crop*R)*A*6
     const show=printing===null
@@ -141,10 +222,14 @@ export function shell(scene,tail,id){
         if(i)x+=(rise+(along-rise)*.5*(prev+f))/R
         prev=f
         const extra=ramp(pressure,3.1,8.2)*f
-        const full=profile(u,tail)*(1+(.014*extra+.006*Math.sin(time*1.53+id+u*4))*Math.sin(PI*u))
+        const nose=tail?0:(122-form.lip)*(1-open)*ramp(u,.465,1)
+        const full=(profile(u,tail,id)-nose)*(1+(.014*extra+.006*Math.sin(time*1.53+id+u*4))*Math.sin(PI*u))
         const droop=(tail?7:-5)*Math.sin(PI*u)*f
         const bend=bell(u)*Math.sin(time*.94+u*5+id)*3*f-13*(1-f)*opening*u
-        const zshift=f*(u*u*6.5*Math.sin(time*.86+u*4+id)+speed*24*Math.sin(PI*u))
+        const zshift=f*(u*u*5*Math.sin(time*.86+u*4+id)+speed*24*Math.sin(PI*u)
+          +(tail?ramp(u,.4,.995)*(29+beat*34)*Math.sin(time*form.beat-3.65*u+id):0))
+        const taper=1-f*(tail?.41*ramp(u,.4,.96):.13*(1-open)*ramp(u,.68,1))
+        const arch=tail?f*8*bell(u):f*(form.crown*.52*bell(u)-6*(1-open)*u**3)
         const fold=(1-f)*f*4
         for(let j=0;j<=A;j++){
           const k=i*S+j,[a,ca,sa]=angles[j]
@@ -155,11 +240,11 @@ export function shell(scene,tail,id){
           const mid=rad*ca+AXIS+droop
           const under=clamp((WATER-mid)/92)
           const gap=mix(halfGap,(3.8+3.6*puff[k])*(1-.16*under)*(1+extra*.12),f)
-          const Y=droop+bend+f*under*1.8
-          const X=x+f*u*u*(2.1*Math.cos(5*a+time*1.3+id)+1.7*Math.sin(3*a+u*18-time*.56))+u*(3.2*fold*Math.sin(a*4+u*25)-(!tail?f*(ca+1)*18*u**4:0))
+          const Y=droop+bend+f*under*1.8+arch
+          const X=x+f*u*u*(2.1*Math.cos(5*a+time*1.3+id)+1.7*Math.sin(3*a+u*18-time*.56))+u*(3.2*fold*Math.sin(a*4+u*25)-(!tail?f*(ca+1)*9*u**4:0))
           const outer=rad+gap,inner=Math.max(.4,rad-gap)
-          front.setXYZ(k,X,Y+outer*ca,zshift+outer*sa)
-          back.setXYZ(k,X,Y+inner*ca,zshift+inner*sa)
+          front.setXYZ(k,X,Y+outer*ca,zshift+outer*sa*taper)
+          back.setXYZ(k,X,Y+inner*ca,zshift+inner*sa*taper)
         }
       }
       for(const m of [out,ins]){
@@ -176,6 +261,7 @@ export function shell(scene,tail,id){
       for(let j=0;j<seats;j++)tabs[j].position.fromArray(front.array,j*(A/seats)*3)
       inlet.position.fromArray(front.array,0);inlet.position.x=9
     }
+    foils(front,time,air,cut,beat)
     band.visible=corded.visible=ring&&(show||crop>=1/R)
     lip.visible=show;seatsGroup.visible=ring&&insert>.01;inlet.visible=show
     for(let j=0;j<seats;j++){
@@ -233,9 +319,9 @@ export function deposits(scene){
 }
 
 export function bath(scene){
-  const root=group(scene,0,bed-72,0)
+  const root=group(scene,0,bed-72,0),tool={value:V()},lamp={value:0}
   const glass=metal(0x839295,0xe3f2f4,87,{transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide})
-  const gel=new T.ShaderMaterial({uniforms:{...U},vertexShader:vertex,transparent:true,depthWrite:false,side:T.DoubleSide,
+  const gel=new T.ShaderMaterial({uniforms:{...U,tool,lamp},vertexShader:vertex,transparent:true,depthWrite:false,side:T.DoubleSide,
     fragmentShader:lit+`
     void main(){
       vec3 eye=normalize(cameraPosition-wp);
@@ -246,12 +332,15 @@ export function bath(scene){
       float hi=spec(N,eye,vec3(-.6,.78,-.2),195.);
       gl_FragColor=vec4(vec3(.54,.652,.675)+vec3(.46)*hi+.3*f,.048+.31*br+.45*hi+.19*f);
     }`})
-  const wall=mesh(root,new T.CylinderGeometry(108,108,140,96,1,true),glass,0,130)
+  // A flared lower corner clears the offset air valve. The chamber
+  // stays shallow enough for the passively coupled wrist to pass above.
+  const lathe=pts=>new T.LatheGeometry(pts.map(q=>new T.Vector2(...q)),96)
+  const wall=mesh(root,lathe([[111,0],[119,14],[122,bathHeight]]),glass,0,69)
   wall.renderOrder=4
-  const pool=cyl(root,gel,0,130,0,106,139,'y',96);pool.renderOrder=5
-  const lower=cyl(root,dark,0,57,0,108,6)
-  const lip=torus(root,silver,0,200,0,108,1.55)
-  torus(root,silver,0,61,0,108,2)
+  const pool=mesh(root,lathe([[0,0],[109,0],[117,14],[120,bathHeight-1],[0,bathHeight-1]]),gel,0,69);pool.renderOrder=5
+  cyl(root,glass,0,66,0,110,4)
+  const lip=torus(root,glass,0,200,0,122,1.4)
+  torus(root,silver,0,69,0,111,2)
   const bubbles=new T.BufferGeometry(),coords=[]
   for(let i=0;i<1380;i++){
     const a=i*2.399963,r=105*Math.sqrt((i*.75487766)%1)
@@ -261,7 +350,7 @@ export function bath(scene){
   // Idealized local yielding. Approximate shear strain decays with
   // squared distance to the stem. Only the yielded neighbourhood moves.
   const grains=new T.ShaderMaterial({
-    uniforms:{...U,threshold:{value:bathReference.yieldPa/bathReference.modulusPa}},
+    uniforms:{...U,tool,lamp,threshold:{value:bathReference.yieldPa/bathReference.modulusPa}},
     transparent:true,depthWrite:false,
     vertexShader:`
       uniform vec3 tool;uniform float lamp,threshold;varying float activeGel;
@@ -284,12 +373,14 @@ export function bath(scene){
   })
   const pts=new T.Points(bubbles,grains)
   root.add(pts);pts.renderOrder=6
-  return (x,z,fill,collar)=>{
+  return (x,z,fill,collar,tip,active)=>{
+    if(tip)tool.value.copy(tip)
+    lamp.value=active?1:0
     root.visible=collar>.01||fill>.01
     root.position.set(x,bed-72,z)
-    lip.position.y=60+140*collar
-    wall.scale.y=collar;wall.position.y=60+70*collar
+    lip.position.y=69+bathHeight*collar
+    wall.scale.y=collar
     pool.visible=pts.visible=fill>.004
-    pool.scale.y=139*fill;pool.position.y=60+69.5*fill;pts.position.y=60;pts.scale.y=139*fill
+    pool.scale.y=fill;pts.position.y=69;pts.scale.y=(bathHeight-1)*fill
   }
 }

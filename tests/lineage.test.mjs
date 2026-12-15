@@ -1,11 +1,25 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {assembly,transfer,reserves,testStroke,fk,parts,nest,grip,closedTip,packed} from '../simulator/lineage/arm.mjs'
 import {
+  chapters,forms,sourceX,study,mouth,entrance,program,genName,
   TAU,AXIS,arm,at,bed,bodyPose,printX,dock,first,STATION,clamp,cursor,delivery,folded,halfGap,inflate,
   inflation,joints,length,motion,plan,profile,reach,resin,rise,score,total
 } from '../simulator/lineage/model.mjs'
 
-test('Three complete births, both copies use the newly assembled arm',()=>{
+test('One complete founder, three births and four retained arms',()=>{
+  assert.equal(score[0].key,'seed')
+  assert.equal(score.at(-1).key,'chorus')
+  assert.ok(chapters.every((_,i)=>score.some(c=>c.act===i)))
+  assert.deepEqual(score.filter(s=>!s.gen).map(s=>s.key),['seed'])
+  for(const t of [0,total,first(1,'seat',true).end,0]){
+    for(const tail of [true,false]){
+      const body=bodyPose(t,0,tail)
+      assert.equal(body.fill,1)
+      assert.equal(body.x,dock(0)+(tail?-6:6))
+      assert.equal(body.y,AXIS)
+    }
+  }
   assert.equal(score[0].start,0)
   for(const [i,s] of score.entries()){
     assert.equal(at(s.start),s)
@@ -13,8 +27,8 @@ test('Three complete births, both copies use the newly assembled arm',()=>{
     assert.ok(s.dt>0)
   }
   assert.equal(score.at(-1).end,total)
-  let previous=-1
-  for(const gen of [0,1,2]){
+  let previous=score[0].end
+  for(const gen of [1,2,3]){
     const all=score.filter(s=>s.gen===gen)
     const heads=all.filter(s=>!s.tail&&s.key==='print')
     const tails=all.filter(s=>s.tail&&s.key==='print')
@@ -24,12 +38,19 @@ test('Three complete births, both copies use the newly assembled arm',()=>{
       const order=all.filter(s=>s.tail===part.tail&&['print','cure','release','fill'].includes(s.key))
       assert.deepEqual(order.map(s=>s.key),['print','cure','release','fill'])
     }
-    const ordered=['turn','links','build','seat','dock','live'].map(key=>all.find(s=>s.key===key).start)
-    assert.deepEqual(ordered,ordered.slice().sort((a,b)=>a-b))
+    assert.deepEqual(all.filter(s=>s.key!=='chorus').map(s=>s.key),
+      ['print','cure','release','fill','build','seat','turn','print','cure','release','fill','dock','live'])
+    for(const s of all)assert.equal(s.owner,['live','chorus'].includes(s.key)?gen:gen-1)
+    assert.equal(all[0].start,previous)
+    assert.equal(tails[0].start,previous)
     previous=all.find(s=>s.key==='live').end
   }
 })
 
+function* programHeader(p){
+  const lines=program(p)
+  for(let n=0;n<5;n++)yield lines.next().value
+}
 test('Time-resolved flow, low pressure and fold resistance change the result',()=>{
   const normal=inflate(),low=inflate(3),stiff=inflate(6.3,1.35)
   const a=inflation(normal,.32)
@@ -42,10 +63,11 @@ test('Time-resolved flow, low pressure and fold resistance change the result',()
   for(const row of normal) for(const p of row.p)assert.ok(p>=0&&p<=6.3)
 })
 
-for(const tail of [false,true]){
-  const name=tail?'Tail':'Head'
+for(const gen of [1,2,3])for(const tail of [false,true]){
+  const name=genName[gen]+' '+(tail?'Tail':'Head')
   test(name+' · paths, material accounting and four-axis reach',()=>{
-    const p=plan(tail),M=p.moves
+    const p=plan(tail,true,gen),M=p.moves
+    assert.match([...programHeader(p)].join(' '),new RegExp('Parent '+genName[gen-1]+' onboard arm to '+genName[gen]))
     const roles=new Set()
     let lastVolume=0,clock=0,biggest=0,maxErr=0,peakTurn=0
     for(const [i,m] of M.entries()){
@@ -86,7 +108,7 @@ for(const tail of [false,true]){
     // fluid, lip compliance and manufacturing tolerances.
     const grid=[]
     for(let j=0;j<180;j++)for(let i=0;i<=80;i++){
-      const a=j*TAU/180,u=i/80,r=folded(u,a,tail)+halfGap+(u*rise<=5.05?3.9:0)+resin.bead/2
+      const a=j*TAU/180,u=i/80,r=folded(u,a,tail,gen)+halfGap+(u*rise<=5.05?3.9:0)+resin.bead/2
       grid.push([u*rise,r*Math.cos(a),r*Math.sin(a)])
     }
     let margin=Infinity
@@ -94,8 +116,8 @@ for(const tail of [false,true]){
       const {tilt,x,y}=delivery(i/180),s=Math.sin(tilt),c=Math.cos(tilt)
       for(const [u,v,z] of grid){
         const X=x+u*c-v*s,Y=y+u*s+v*c
-        if(X>length(false)+4)continue
-        const limit=profile(clamp(X/length(false)),false)-9
+        if(X>length(false,gen-1)+4)continue
+        const limit=profile(clamp(X/length(false,gen-1)),false,gen-1)-9
         margin=Math.min(margin,limit-Math.hypot(Y-AXIS,z))
       }
     }
@@ -109,7 +131,7 @@ test('Disabling the cuff removes its extrusion passes',()=>{
 })
 
 test('The printed head and tail stay on the tool origin, roll, then dock coaxially',()=>{
-  for(let gen=0;gen<3;gen++){
+  for(let gen=1;gen<4;gen++){
     for(const tail of [true,false]){
       const cue=first(gen,'print',tail)
       for(const t of [cue.start, cue.end-.01,first(gen,'cure',tail).end]){
@@ -131,4 +153,67 @@ test('The printed head and tail stay on the tool origin, roll, then dock coaxial
     assert.equal(h.x-t.x,12);assert.equal(h.z,t.z);assert.equal(h.y,t.y)
     assert.equal(h.yaw,0);assert.equal(t.yaw,Math.PI)
   }
+})
+
+test('Assembly and carry stay within four-axis reach, including the cam law',()=>{
+  for(const path of [assembly,transfer])for(let n=0;n<=3000;n++){
+    const o=path(n/3000),p=o.tip,q=joints(...p)
+    assert.ok(q.ok)
+    const wristY=arm.y+arm.l1*Math.sin(q.a)+arm.l2*Math.sin(q.b)
+    assert.ok(Math.abs(q.drop-(84+4*Math.max(0,253-wristY)))<1e-8)
+    const check=fk(q)
+    for(let j=0;j<3;j++)assert.ok(Math.abs(check[j]-p[j])<1e-8)
+    if(o.carry)assert.deepEqual(p,o.contact)
+  }
+  assert.deepEqual(assembly(1).tip,transfer(0).tip)
+  assert.deepEqual(transfer(0).anchor,nest)
+  assert.equal(parts[3].span,-parts[5].span)
+  assert.equal(parts[6].span,-parts[8].span)
+  assert.ok(Math.abs(closedTip[0]-35.25-(nest[0]+grip[0]))<.005)
+  assert.equal(packed.drop,84)
+})
+test('Direct handoff is coaxial and continuous at the wrist release',()=>{
+  for(let gen=1;gen<4;gen++){
+    const seat=first(gen,'seat',true)
+    const when=seat.start+.83*seat.dt
+    const {x,y,z,yaw}=bodyPose(when,gen,true)
+    const [sx,sy,sz]=transfer(.83).anchor
+    assert.equal(x,sourceX(gen)+entrance)
+    assert.equal(sx+sourceX(gen),x-arm.x)
+    assert.equal(sy,y+arm.y-AXIS)
+    assert.equal(sz+STATION,z)
+    assert.equal(yaw,0)
+    const {open,scale}=mouth(when,gen-1)
+    assert.equal(open,1)
+    assert.ok(Math.abs((x-dock(gen-1)-6)-scale*length(false,gen-1)-16)<1e-6)
+    assert.equal(mouth(first(gen,'turn',true).end,gen-1).scale,1)
+  }
+})
+test('No lost drives on replay, and each generation begins a new cuff',()=>{
+  for(const cue of score.concat(score.slice().reverse())){
+    const {sets,seated}=reserves(cue.start)
+    assert.equal(sets.reduce((a,b)=>a+b,0)+seated,forms.length)
+    if(cue.key==='print'){
+      // During the head print the new drive is already in the child tail.
+      const holder=cue.tail?cue.owner:cue.gen
+      assert.ok(sets[holder]>0)
+      assert.equal(seated,holder)
+    }
+  }
+  assert.deepEqual(reserves(total),{sets:[0,0,0,1],seated:3})
+  for(let i=0;i<forms.length;i++){
+    assert.equal(testStroke(i,score.at(-1).start).mark,0)
+    assert.equal(testStroke(i,total).mark,1)
+  }
+  assert.equal(new Set(forms.map(f=>[f.head,f.tail,f.fork,f.sail].join('-'))).size,forms.length)
+})
+test('An underinflated tail or missing cuff blocks descendants, never the founder',()=>{
+  const ok={pressure:6.3,stiffness:1,ring:true}
+  const normal=study(ok),weak=study({...ok,pressure:3}),bare=study({...ok,ring:false})
+  assert.equal(normal.limit,total)
+  assert.equal(at(weak.limit),first(1,'fill',true))
+  assert.equal(at(bare.limit),first(1,'dock'))
+  assert.deepEqual(weak.tables[0][0].at(-1),normal.tables[0][0].at(-1))
+  assert.ok(weak.reason&&bare.reason)
+  assert.equal(study(ok).reason,'')
 })

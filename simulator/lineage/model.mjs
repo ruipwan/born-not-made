@@ -1,31 +1,45 @@
 // All distances in mm. Drawing coordinates +X forward, +Y up, +Z starboard.
-// Machine coordinates +X forward, +Y port, +Z up, local to the cradle.
-export const PI=Math.PI, TAU=PI*2, RAD=PI/180, WATER=102, AXIS=200, STATION=150
+// Machine coordinates +X forward, +Y port, +Z up, local to the parent head.
+export const PI=Math.PI, TAU=PI*2, RAD=PI/180, WATER=186, AXIS=200, STATION=150
 export const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
 export const mix=(a,b,t)=>a+(b-a)*t
 export function ramp(t,a=0,b=1){ const k=clamp((t-a)/(b-a));return k*k*(3-2*k) }
 export const bell=(x)=>Math.sin(PI*clamp(x))**2
-export const genName=['I','II','III']
-export const dock=i=>(i-1)*935
-export const reach=156, bed=92, rise=112, slot=465
-export const length=tail=>tail?342:366
+// A common throat, cuff and arm let slightly different hulls interoperate.
+// Lengths are mm. The aperture narrows when the throat is idle.
+export const forms=[
+  {head:376,tail:397,crown:9,waist:.34,lip:34,sweep:144,fork:72,span:110,sail:59,beat:1.62},
+  {head:394,tail:427,crown:4,waist:.30,lip:26,sweep:172,fork:120,span:138,sail:28,beat:1.91},
+  {head:362,tail:386,crown:13,waist:.37,lip:41,sweep:121,fork:41,span:149,sail:91,beat:1.43},
+  {head:386,tail:416,crown:6,waist:.32,lip:30,sweep:164,fork:98,span:129,sail:67,beat:1.78}
+]
+export const genName=['I','II','III','IV']
+export const dock=i=>(i-1.5)*1090
+export const reach=136, bed=105, rise=112
+export const length=(tail,id=0)=>forms[id][tail?'tail':'head']
+export const profile=(u,tail,id=0)=>{
+  const f=forms[id]
+  if(tail)return (164-(139+(f.waist-.32)*120)*ramp(u,f.waist-.084,.945))*Math.sqrt(Math.max(.001,1-u**19))
+  return 164+f.crown*.7*Math.sin(PI*u)-42*u**3.5
+}
 export const channels=36, seats=9, halfGap=5.85, pass=1.30
 export const resin={rho:1.08, pot:45, cure:16, bead:1.65, rate:24, step:1.32, viscosity:20}
+export const bathHeight=119
+// The soft wall expands with the support gel. Fill only to 3 mm
+// above the deposited centreline, with a minimum depth for the first pass.
+export const bathLevel=(h=bed)=>clamp((h+4-(bed-3))/bathHeight,.72,1)
 export const bathReference={yieldPa:9,modulusPa:64}
 export const flow=PI*(resin.bead/2)**2*resin.rate
 // Straight-bore estimate only. Equal bead and nozzle diameter, Newtonian
 // resin, no entrance losses, hose pressure drop or static mixer resistance.
 export const boreKPa=128*resin.viscosity*9.2*flow/(PI*resin.bead**4)/1000
-export const profile=(u,tail)=>tail?
-  164*Math.sqrt(Math.max(.001,1-Math.pow(u,2.72)))+7*Math.sin(u*PI):
-  164+16*Math.sin(PI*u)-45*Math.pow(u,3.4)
 export const bellows=u=>Math.sin(TAU*7*u)*ramp(u,0,.057)
-export function folded(u,a,tail){
+export function folded(u,a,tail,id=0){
   const taper=tail?Math.sqrt(1-.99*Math.pow(u,6)):1-.15*u*u
   // Eighteen petals keep the collar perimeter close to its deployed
   // length. Every other crest carries a seat. Seven folds store length.
-  return (73.5+11.35*bellows(u)+.95*Math.sin(seats*a+u*TAU*2))*taper
-    +11.7*profile(u,tail)/164*Math.cos(2*seats*a)
+  return (73.5+11.35*bellows(u)+.95*Math.sin(seats*a+u*TAU*2)+(forms[id].crown-9)*.19*Math.sin(PI*u))*taper
+    +11.7*profile(u,tail,id)/164*Math.cos(2*seats*a)
 }
 
 // A contour program, also used by the deposition animation. No controller I/O.
@@ -33,11 +47,11 @@ export function folded(u,a,tail){
 // concentric welds. Short ties leave a common manifold at either end.
 export const N=216
 const round=(x,n=3)=>+x.toFixed(n)
-export function plan(tail,ring=true) {
+export function plan(tail,ring=true,id=1,firstOnly=false) {
   const layers=[], moves=[], area=PI*(resin.bead/2)**2
   let prev=null,volume=0, seconds=0, dist=0, c=0
   function add(a,u,d,wet,role){
-    const r=role==='Cap'?d:folded(u,a,tail)+d
+    const r=role==='Cap'?d:folded(u,a,tail,id)+d
     const x=round(reach-r*Math.cos(a)), y=round(-r*Math.sin(a)), z=round(bed+rise*u)
     const len=prev?Math.hypot(x-prev.x,y-prev.y,z-prev.z):0
     // Resolve the tangent against the unwrapped polar angle. Choosing
@@ -65,6 +79,7 @@ export function plan(tail,ring=true) {
       return start
     }
     if(base)for(let n=3;n>=1;n--)loop(-halfGap-n*pass,'Cuff')
+    if(firstOnly&&base){layers.push({...layer,inner:0,outer:0,end:N});break}
     const first=loop(-halfGap,base?'Cuff':'Inner skin')
     if(closure||base)for(let n=1;n<=8;n++)loop(-halfGap+n*pass,'Seal')
     if(!closure&&!base&&u>.044&&u<.96){
@@ -91,27 +106,27 @@ export function plan(tail,ring=true) {
     let maxSlope=0
     for(let j=0;j<12;j++){
       const a=j*TAU/108, du=Math.min(.001,1-u)
-      maxSlope=Math.max(maxSlope,Math.abs((folded(u+du,a,tail)-folded(u,a,tail))/du))
+      maxSlope=Math.max(maxSlope,Math.abs((folded(u+du,a,tail,id)-folded(u,a,tail,id))/du))
     }
     u=Math.min(1,u+resin.step/Math.hypot(rise,maxSlope))
     if(u>1-1e-6)u=1
   }
-  const checks=assess(layers,tail)
-  return {tail,ring,moves,layers,volume,seconds,dist,checks}
+  const checks=firstOnly?null:assess(layers,tail,id)
+  return {id,tail,ring,moves,layers,volume,seconds,dist,checks}
 }
 // Geometric checks on the mid-surface. No constitutive law is
 // inferred from Shore hardness. Projection along the normal is a
 // conservative local warning for fusion between the two skin paths.
-export function assess(layers,tail){
+export function assess(layers,tail,id){
   let packed=0,deployed=0,peak=0,neck=0,narrow=0,minGap=Infinity
   const da=TAU/N
   for(let i=0;i<layers.length-1;i++){
     const u=layers[i].u,du=layers[i+1].u-u,h=du*rise
-    const R=profile(u,tail),dR=profile(u+du,tail)-R
-    deployed+=TAU*R*Math.hypot(length(tail)*du,dR)
+    const R=profile(u,tail,id),dR=profile(u+du,tail,id)-R
+    deployed+=TAU*R*Math.hypot(length(tail,id)*du,dR)
     let line=0
     for(let j=0;j<N;j++){
-      const a=j*da,r=folded(u,a,tail),dr=folded(u+du,a,tail)-r,dq=folded(u,a+da,tail)-r
+      const a=j*da,r=folded(u,a,tail,id),dr=folded(u+du,a,tail,id)-r,dq=folded(u,a+da,tail,id)-r
       line+=Math.hypot(r*da,dq)
       packed+=Math.hypot(dr*r*da,h*dq,h*r*da)
       if(!layers[i].base&&u>.05&&u<.96){
@@ -131,6 +146,7 @@ export function motion(m){
 }
 export function* program(p){
   yield '; BORN, NOT MADE / LINEAGE / '+(p.tail?'TAIL':'HEAD')+(p.ring?' WITH CUFF':' NO CUFF')
+  yield '; Parent '+genName[p.id-1]+' onboard arm to '+genName[p.id]+'. Relative to parent head seam and tank floor.'
   yield '; SIMULATION ONLY. Unverified TCP, clearances, starts, strokes and valve timing.'
   yield '; Local mm. X forward, Y port, Z up, C tangent deg about Z. V cumulative mm3.'
   yield '; ON/OFF and V are process annotations only. No material control. Not DexArm firmware.'
@@ -173,7 +189,7 @@ export function cursor(p,f,clock=null){
 // Dimensionless opening, gauge kPa, time in model seconds. Fixed-step
 // integration makes seek, reverse and playback sample the same solution.
 export const bands=24, duration=30, hz=30
-export function inflate(pressure=6.3,stiffness=1,tail=false){
+export function inflate(pressure=6.3,stiffness=1,tail=false,id=0){
   const n=bands, zero=()=>new Float64Array(n)
   const p=zero(),v=zero(),y=zero(),next=zero(),states=[]
   const dt=1/360, conductance=19.5, coupling=10
@@ -183,7 +199,7 @@ export function inflate(pressure=6.3,stiffness=1,tail=false){
     for(let j=0;j<n;j++){
       const u=j/(n-1), left=j?p[j-1]:pressure*ramp(t,0,.95), right=j<n-1?p[j+1]:p[j]
       const flux=(left-2*p[j]+right)*conductance
-      const head=.00981*Math.max(0,WATER-(AXIS-(68+(profile(u,tail)-68)*y[j])))
+      const head=.00981*Math.max(0,WATER-(AXIS-(68+(profile(u,tail,id)-68)*y[j])))
       // Section mean external load, lower arc only. Dead zone at the fold.
       const crease=stiffness*(.92+.23*Math.cos(8*PI*u)+.12*Math.sin(u*7))
       const drive=ramp(p[j]-.32*head,crease,crease+3.25*stiffness)
@@ -211,7 +227,10 @@ export function sample(arr,u){
 // Analytic inverse kinematics for the proposed arm. World Y is vertical.
 export const arm={x:-76,y:138,l1:160,l2:176,wrist:32,drop:84}
 export function joints(x,h,z){
-  const {x:x0,y:y0,l1,l2,wrist}=arm, drop=Math.max(arm.drop,253-h)
+  // Four independent axes. In use a passive 4:1 cam gives a drop of
+  // 84 + 4 max(0, 253 - wristHeight). Invert for the desired tip height.
+  // The cam disengages with the transport lock in the packed pose.
+  const {x:x0,y:y0,l1,l2,wrist}=arm, drop=arm.drop+.8*Math.max(0,253-arm.drop-h)
   const yaw=-Math.atan2(z,x-x0),r=Math.hypot(x-x0,z)-wrist,dy=h+drop-y0
   const cos=(r*r+dy*dy-l1*l1-l2*l2)/(2*l1*l2)
   const elbow=-Math.acos(clamp(cos,-1,1))
@@ -228,78 +247,111 @@ export function delivery(k){
   return {tilt,x,y}
 }
 
-export const chapters=['First head','First tail','Assembly','Tail copy','Second birth','Third generation']
+export const chapters=['First body','Making the arm','First birth','II → III','III → IV','Four voices']
 export const score=[]
 let now=0
 function cue(gen,act,dt,key,title,caption,tail=false){
-  score.push({gen,act,key,title,caption,tail,start:now,end:now+dt,dt})
+  // gen is the body being made. Each event has one explicit performer
+  // except the ensemble coda, when all of the retained arms print.
+  if(gen===1&&tail&&['print','cure','release','fill'].includes(key))act=0
+  const owner=['seed','live','chorus'].includes(key)?gen:gen-1
+  score.push({gen,owner,act,key,title,caption,tail,start:now,end:now+dt,dt})
   now+=dt
 }
-function make(gen,act,tail,rate=1){
-  const part=tail?'tail':'head',who=genName[gen-1],self=genName[gen]
-  cue(gen,act,rate*14,'print',gen?('Printing the '+part):tail?'The first tail':'The first ring',
-    gen?'Generation '+who+' lays a folded '+part+' in the gel inside its head.':
-    tail?'A second cuff grows around the socket for the arm.':'The nozzle traces a soft docking ring before it builds the two skins.',tail)
-  cue(gen,act,rate*4,'cure','Time in the gel','The silicone cures for 16 hours. A return port drains the channels before air enters.',tail)
-  cue(gen,act,rate*6,'release',gen?'Through the mouth':'Out of the bath',gen?
-    'The cradle advances. The folded '+part+' rolls inside the chamber, still tethered to the air line.':
-    'The starter bath opens. The cradle turns the folded '+part+' onto its side.',tail)
-  cue(gen,act,rate*11,'fill',tail?'A tail takes shape':gen?'The head opens':'The first breath',
-    'Air moves from the cuff to the far end. Each fold opens against the water.',tail)
-  if(tail)cue(gen,act,rate*7,'turn','The open end','The tail turns its empty ring toward the assembly station.',tail)
+function offspring(gen,act,tempo){
+  const parent=genName[gen-1],child=genName[gen]
+  const say=(dt,key,title,caption,tail)=>cue(gen,act,tempo*dt,key,title,caption,tail)
+  for(const tail of [true,false]){
+    const part=tail?'tail':'head'
+    if(!tail&&gen===1)act=2
+    say(14,'print',tail?'A ring for the tail':'A mouth of its own',
+      tail?'Inside its head, '+parent+' prints the cuff and folded tail of '+child+'.':
+        'The same arm lays a second cuff. The last pass leaves a mouth open.',tail)
+    say(4,'cure','Held in gel','Sixteen hours pass. The parent recovers the gel and connects its air line.',tail)
+    say(6,'release','Through the mouth','The parent opens its throat. A pressure pulse carries the folded '+part+' out.',tail)
+    say(11,'fill',tail?'A tail unfolds':'The head opens',
+      tail?'Air from the wrist opens the tail from the ring out to the fin.':
+        'The skin opens along thirty-six channels. The new mouth draws into shape.',tail)
+    if(tail){
+      say(21,'build','An arm within an arm',
+        parent+' forms the new frame around a set of motors stored in its own body.',true)
+      say(10,'seat','Passing on the arm',
+        'The mouth draws back. The parent carries the folded arm straight into the tail.',true)
+      say(8,'turn','The first turn','The new tail flexes under its own power. Its ring turns toward the next print.',true)
+    }
+  }
+  say(9,'dock','Two rings meet','Nine seats along the seam bring the new tail and head together.')
+  say(7,'live','Generation '+child,
+    'The arm inside '+child+' unfolds and tests its reach. '+parent+' keeps its own arm.')
 }
-function build(gen,act,rate){
-  cue(gen,act,rate*7,'links','Bones of the arm','A dry printer builds the base, two links and a wrist. The motors come from the rack.',true)
-  cue(gen,act,rate*17,'build','Putting the arm together','The overhead gripper seats the drive, links, joint motors and tool in sequence.',true)
-  cue(gen,act,rate*8,'seat','Into the tail','The assembled arm slides through the open cuff and settles into its cradle.',true)
-}
-function join(gen,act,rate){
-  cue(gen,act,rate*8,'dock','Two rings meet','Nine inserts align the matching cuffs. The new arm reaches into its own head.')
-  cue(gen,act,rate*5,'live','Generation '+genName[gen],gen===2?
-    'Three bodies share the water. Each carries a printer inside.':'The head takes in fresh gel. Its own arm moves to the first contour.')
-}
-cue(0,0,7,'overture','Lineage','One body prints another. The child inherits the means to do the same.')
-make(0,0,false);make(0,1,true,.75);build(0,2,1);join(0,2,1)
-for(let gen=1;gen<=2;gen++){
-  const a=gen===1?3:5, speed=gen===1?1:.62
-  make(gen,a,true,speed);build(gen,a,speed*.68)
-  make(gen,gen===1?4:5,false,speed);join(gen,gen===1?4:5,speed)
-}
-cue(2,5,9,'wide','Three generations','The third arm rests above a fresh bath.')
+cue(0,0,7,'seed','The first body','One robot carries a four-axis arm in its tail. It reaches into a pocket of gel inside its head.')
+for(let id=1;id<forms.length;id++)offspring(id,id===1?1:id+1,[0,1,.73,.59][id])
+cue(forms.length-1,5,15,'chorus','Four voices','IV begins the next ring. One by one, the earlier generations join in, each with its own arm.',true)
 export const total=now
-export const at=(t)=>score.find(s=>s.end>t)||score.at(-1)
+export const at=t=>score.find(s=>s.end>t)||score.at(-1)
+export const first=(id,key,tail=false)=>score.find(s=>s.gen===id&&s.key===key&&s.tail===tail)
 export function progress(t,gen,key,tail=false){
-  const s=score.find(c=>c.gen===gen&&c.key===key&&c.tail===tail)
-  return clamp((t-s.start)/s.dt)
+  if(!gen&&key!=='seed')return 1
+  const s=first(gen,key,tail)
+  return t>=s.end?1:clamp((t-s.start)/s.dt)
+}
+export const printX=id=>dock(id-1)+6+reach
+export const sourceX=id=>dock(id-1)-6
+export const P=progress
+export const retract=(t,id)=>ramp(P(t,id,'seat',true),0,.3)*(1-ramp(P(t,id,'turn',true),.11,.78))
+export const pinch=210, entrance=238
+export function mouth(t,i){
+  if(i===forms.length-1)return {open:0,scale:1}
+  const id=i+1
+  const open=Math.max(ramp(P(t,id,'cure',true),.24,.95)*(1-ramp(P(t,id,'turn',true),.27,.98)),
+    ramp(P(t,id,'cure'),.24,.95)*(1-ramp(P(t,id,'dock'),.03,.39)))
+  return {open,scale:mix(1,pinch/length(false,i),retract(t,id))}
 }
 
-
-export const first=(id,key,tail=false)=>score.find(s=>s.gen===id&&s.key===key&&s.tail===tail)
-export const printX=(id,tail)=>id===0?(tail?dock(id)-480:dock(id)+reach):dock(id-1)+6+reach
-const P=(t,id,key,tail)=>progress(t,id,key,tail)
-export function bodyPose(t,id,tail) {
-  const cx=dock(id),x0=printX(id,tail)
+export function bodyPose(t,id,tail){
+  const cx=dock(id)
+  if(!id)return {x:cx+(tail?-6:6),y:AXIS,z:STATION,yaw:tail?PI:0,tilt:0,fill:1,release:1}
   const release=P(t,id,'release',tail),fill=P(t,id,'fill',tail),turn=tail?P(t,id,'turn',true):0
   const docked=P(t,id,'dock'),exit=delivery(release)
-  const angle=exit.tilt
-  let x=id?x0+exit.x-reach:x0,y=exit.y
-  let z=STATION,yaw=0
+  let x=dock(id-1)+6+exit.x,y=exit.y,z=STATION,yaw=0
   if(tail){
-    yaw=PI*ramp(turn,.07,.96)
-    const middle=mix(x+171,cx-145-171,ramp(turn,.2,1))
-    x=middle-171*Math.cos(yaw)
-    z+=171*Math.sin(yaw)-(slot+STATION)*ramp(turn,0,.83)
-    z=mix(z,STATION,ramp(docked,.01,.61))
-    x=mix(x,cx-6,ramp(docked,.56,.995))
+    // Keep the two mouths coaxial for the transfer. Move off axis
+    // before yawing so that the long caudal fin clears the parent.
+    x=mix(x,sourceX(id)+entrance,ramp(P(t,id,'seat',true),0,.3))
+    const travel=ramp(turn,0,.49)
+    x+=travel*228
+    z-=travel*625
+    yaw=PI*ramp(turn,.37,.98)
+    const radius=length(true,id)/2
+    x=mix(x+radius,cx-120-radius,ramp(turn,.35,1))-radius*Math.cos(yaw)
+    z-=radius*Math.sin(yaw)
+    x=mix(x,cx-6,ramp(docked,0,.85))
+    z=mix(z,STATION,ramp(docked,.12,.96))
   }else{
-    x=mix(x,cx+reach,ramp(fill,.77,1))
-    x=mix(x,cx+6,ramp(docked,.55,1))
+    x=mix(x,cx+148,ramp(fill,.54,1))
+    x=mix(x,cx+6,ramp(docked,.63,.995))
   }
-  // Damped heave after the cradle releases. The two halves move together
-  // once docked. Locomotion and station keeping are prescribed.
   const age=Math.max(0,t-first(id,'fill',tail).start)
-  const released=ramp(fill,.14,.84)*(1-ramp(docked,0,.88))
+  const load=tail?1-ramp(P(t,id,'build',true),.52,.96)+ramp(turn,.06,.4):1
+  const released=ramp(fill,.14,.84)*(1-ramp(docked,0,.88))*load
   y+=released*(3.4*Math.sin(1.75*t+id)+6*Math.exp(-age*.14)*Math.sin(2.3*age))
   z+=released*2.8*Math.cos(t*.84+id)
-  return {x,y,z,yaw,tilt:angle+released*.012*Math.sin(t*1.71+id),fill,release}
+  return {x,y,z,yaw,tilt:exit.tilt+released*.012*Math.sin(t*1.71+id),fill,release}
+}
+
+
+export function study(settings){
+  const {pressure,stiffness,ring}=settings
+  // The already living first body is independent of the experiment.
+  const tables=forms.map((_,i)=>[false,true].map(t=>i?inflate(pressure,stiffness,t,i):inflate(6.3,1,t,i)))
+  for(let i=1;i<forms.length;i++){
+    for(const tail of [true,false]){
+      const e=inflation(tables[i][+tail],1)
+      if(e.mean<.94||Math.min(...e.y)<.85)return {tables,limit:first(i,'fill',tail).end-.002,
+        reason:'The '+(tail?'tail':'head')+' is still folded. Raise the supply pressure or soften the creases.'}
+    }
+    if(!ring)return {tables,limit:first(i,'dock').start+first(i,'dock').dt*.54,
+      reason:'Without the reinforced cuff, the inserts have no seat. The two halves cannot latch.'}
+  }
+  return {tables,limit:total,reason:''}
 }
