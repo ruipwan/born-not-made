@@ -1,203 +1,315 @@
-// From the project root run node tests/lineage/check-arm.mjs
-// Optional: DENSE=1 increases sample count. This reads the current renderer files directly.
-// This is a geometric regression check at nominal inflation only. It does not measure
-// continuous swept volume, reaction forces, actuator torque, grip strength or sealing.
+// Run node tests/lineage/check-arm.mjs or DENSE=1 node tests/lineage/check-arm.mjs.
+// The actual scene graph and CAD vertices run on the CPU at nominal inflation.
+// Radial gaps are along rays from the body axis. They are not Euclidean swept
+// distances. This test cannot certify dynamic clearance, grip or joint loads.
+import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
-const root=new URL('../../',import.meta.url)
-const load=name=>import(new URL('simulator/lineage/'+name+'.mjs',root))
-const T=globalThis.THREE=createRequire(new URL('app.js',root))('./assets/vendor/three-r147/three.min.js')
-// The stage uses one canvas soft sprite before the camera is constructed.
-// We evaluate CPU-side geometry and do not create a WebGL context.
+import {arm,forms,first,bodyPose,plan,STATION,AXIS,sourceX,dock,profile,entrance,
+  outletRadius,inflate,inflation,TAU,axial,reach,resin,halfGap,N,folded,rise,ramp} from '../../simulator/lineage/model.mjs'
+import {short,ready,command,transfer} from '../../simulator/lineage/arm.mjs'
+import {loadDex} from '../../simulator/lineage/dex.mjs'
+const T=globalThis.THREE=createRequire(import.meta.url)('../../assets/vendor/three-r147/three.min.js')
+// stage.mjs makes one soft light sprite before creating a context.
 globalThis.document={createElement(){return {getContext(){return {createRadialGradient(){return {addColorStop(){}}},fillRect(){}}}}}}
-const {joints,forms,STATION,AXIS,first,bodyPose,reach,sourceX,aperture,inflate,inflation}=await load('model')
-const {assembly,transfer,parts,packed}=await load('arm')
-const {machine}=await load('mechanism')
-const {shell,bath}=await load('skin')
-const V=(...a)=>new T.Vector3(...a)
-const scene=new T.Scene(),bots=forms.map((_,id)=>machine(scene,id))
-const hulls=new T.Scene(),shells=forms.map((_,id)=>[false,true].map(tail=>({
-  mesh:shell(hulls,tail,id),air:inflation(inflate(6.3,1,tail,id),1)
-})))
+const {machine}=await import('../../simulator/lineage/mechanism.mjs')
+const {shell,bath}=await import('../../simulator/lineage/skin.mjs')
+await loadDex()
+const V=(...x)=>new T.Vector3(...x)
 const dense=process.env.DENSE==='1'
-const summary={}
-function min(name,v,detail){
- if(!Number.isFinite(v))throw Error('non-finite '+name+' '+JSON.stringify(detail))
- if(!summary[name] || v<summary[name].value)summary[name]={value:v,...detail}
+const scene=new T.Scene(),bots=forms.map((_,i)=>machine(scene,i))
+const feet=bots.map(({rig})=>scene.children[scene.children.indexOf(rig.root)+1])
+const ref=short(ready)
+const stats={}
+let maxError=0,points=0
+function min(name,d,id,part,at){
+ if(!Number.isFinite(d))throw Error('Nonfinite distance '+name)
+ if(!stats[name]||d<stats[name].d)stats[name]={d,id,part,at}
 }
-function step(i,key,f){
- const turning=key==='turn',seating=key==='seat',building=key==='build'
- const seat=turning?1:seating?f:0,build=building?f:1
- // The turn inspection is for the turned child's own arm only.
- const tip=building?assembly(f).tip:transfer(seat).tip
- const cue=first(i,key,true),t=cue.start+cue.dt*f
- const ts=[i-1,i].map(n=>bodyPose(t,n,true))
- ts.forEach(q=>q.position=V(q.x,q.y,q.z))
- const par=bots[i-1].update({time:t,tail:ts[0],parentReady:1,build:1,seat:1,live:1,used:build,q:joints(...tip),c:180,working:true,loading:1})
- const child=bots[i].update({time:t,tail:ts[1],parentReady:1,build,seat,live:0,used:0,q:packed,c:0,working:false,loading:1})
- scene.updateMatrixWorld(true)
- return {par,child,tip,parent:scene.children[i-1],offspring:scene.children[i],t,x0:sourceX(i),x1:ts[1].x,L:forms[i-1].half*aperture(t,i-1).scale}
+function pose(id,t,tail){
+ const p=bodyPose(t,id,tail)
+ p.position=V(p.x,p.y,p.z)
+ return p
 }
-function draw(id,tail,t) {
- const {mesh,air}=shells[id][+tail],pos=bodyPose(t,id,tail)
- mesh.move({...pos,position:V(pos.x,pos.y,pos.z),air,time:t,printing:null,use:1,ring:true,insert:1,cut:false,
-  ...(tail?{scale:1,open:0}:aperture(t,id))})
- mesh.root.updateMatrixWorld(true)
- const vertices=mesh.root.children[1].geometry.attributes.position.array
- if(vertices.length!==3*81*181)throw Error('Update R/A grid dimensions for this skin version')
- return vertices
+function update(id,t,build,seat,live,q=ref,c=0){
+ const {rig,update}=bots[id]
+ const p=update({tail:pose(id,t,true),build,seat,live,q,c,working:true})
+ rig.root.updateMatrixWorld(true)
+ const tip=rig.outlet.getWorldPosition(V())
+ maxError=Math.max(maxError,tip.distanceTo(p.tip),rig.port.getWorldPosition(V()).distanceTo(p.port))
+ return p
 }
-// At the point's axial station, interpolate each bounding longitudinal
-// curve, then solve the zero cross product against the radial direction.
-// This measures radial margin, not the closest 3-D Euclidean distance.
-function radial(A,x,y,z){
- const n=180,S=n+1,R=80
- function point(j){
-  let lo=0,hi=R
-  while(hi-lo>1){
-   const m=(lo+hi)>>1
-   if(A[(m*S+j)*3]>x)hi=m
-   else lo=m
-  }
-  const k=(lo*S+j)*3,l=k+S*3,f=Math.max(0,Math.min(1,(x-A[k])/(A[l]-A[k])))
-  const py=A[k+1]+(A[l+1]-A[k+1])*f,pz=A[k+2]+(A[l+2]-A[k+2])*f
-  return [y*pz-z*py,py,pz]
- }
- let lo=0,hi=n,o=point(0),b=o
- if(o[0]>0){lo=n/2;o=point(lo)}else{hi=n/2;b=point(hi)}
- // Check the complete radial section across the angular
- // seam explicitly when the nominal 180-degree bracket is ambiguous.
- if(o[0]>0||b[0]<0){
-  lo=0;o=point(0)
-  while(lo<n){
-   hi=lo+1;b=point(hi)
-   if(o[0]<=0&&b[0]>=0)break
-   o=b;lo=hi
-  }
-  if(lo===n)throw Error('radial bracket unavailable near x='+x)
- }
- while(hi-lo>1){
-   const m=(hi+lo)>>1,q=point(m)
-   if(q[0]>0){hi=m;b=q}else{lo=m;o=q}
- }
- const f=-o[0]/(b[0]-o[0])
- return Math.hypot(o[1]+f*(b[1]-o[1]),o[2]+f*(b[2]-o[2]))
-}
-function walk(part,fn,inverse=null){
- part.traverseVisible(o=>{
+function vertices(root,fn,stride=1,inverse){
+ const m=new T.Matrix4()
+ root.traverseVisible(o=>{
   if(!o.isMesh)return
   const p=o.geometry.attributes.position
-  const clips=o.material.clippingPlanes
-  const e=(inverse?new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld):o.matrixWorld).elements
-  for(let k=0;k<p.count;k++){
-   const a=p.getX(k),b=p.getY(k),c=p.getZ(k)
-   const x=a*e[0]+b*e[4]+c*e[8]+e[12],y=a*e[1]+b*e[5]+c*e[9]+e[13],z=a*e[2]+b*e[6]+c*e[10]+e[14]
-   if(!inverse&&clips?.some(pl=>pl.constant<5000&&pl.normal.x*x+pl.normal.y*y+pl.normal.z*z+pl.constant<0))continue
-   fn(x,y,z)
+  const e=(inverse?m.multiplyMatrices(inverse,o.matrixWorld):o.matrixWorld).elements
+  const part=o.name||o.parent.name||'foot'
+  for(let i=0;i<p.count;i+=stride){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+   fn(x*e[0]+y*e[4]+z*e[8]+e[12],x*e[1]+y*e[5]+z*e[9]+e[13],x*e[2]+y*e[6]+z*e[10]+e[14],part)
   }
  })
 }
-// The folded toolpath and a working wrist must both fit inside the
-// sealed spindle, including the flared foot and the moving upper rim.
-function chamber(){
- const group=new T.Group(),update=bath(group)
- for(const id of forms.keys()){
-  const v=draw(id,false,id?first(id,'live').end:0)
-  for(const level of [.011,.25,.5,.72,1]){
-   update(reach,0,level,level,null,false)
-   group.updateMatrixWorld(true)
-   walk(group,(x,Y,z)=>{
-    const y=Y-AXIS,r=Math.hypot(y,z)
-    if(r<1e-6)return
-    const d=radial(v,x,y,z)-r
-    if(!summary.chamber||d<summary.chamber.value)min('chamber',d,{id,level,x,y,z})
-   })
+// Evaluate the inflated inner mesh, with the same nine-sector indexing
+// and port orientation used in the scene. Interpolate each generator at
+// x, then intersect their connecting chord with the current radial ray.
+function inner(id,tail,air=inflation(inflate(6.3,1,tail,id),1),wall=shell(new T.Group(),tail,id)){
+ wall.move({position:V(),yaw:0,tilt:0,release:1,air,
+   time:0,printing:null,use:1,ring:true,insert:1,cut:false,joined:1})
+ const geo=wall.root.children[1].geometry,p=geo.attributes.position.array
+ const tex=geo.attributes.uv,n=1/tex.getY(1),cols=Math.round(n)
+ const rows=tex.count/(cols+1)-1,stride=3*(cols+1)
+ assert.ok(Number.isInteger(rows)&&rows>10,'Unexpected shell geometry')
+ function point(j,x){
+  let lo=0,hi=rows
+  while(hi-lo>1){
+   const m=(lo+hi)>>1
+   if(p[m*stride+j*3]>x)hi=m
+   else lo=m
+  }
+  const a=lo*stride+j*3,b=a+stride
+  const w=Math.min(1,Math.max(0,(x-p[a])/(p[b]-p[a])))
+  return [p[a+1]+w*(p[b+1]-p[a+1]),p[a+2]+w*(p[b+2]-p[a+2])]
+ }
+ // The two seam cords are circles at complete inflation. Read the
+ // profile from the rendered octagon and bound each magnetic seat.
+ const cords=wall.root.children.slice(4,6).map(m=>{
+  const pts=m.geometry.attributes.position
+  const x=(pts.getX(2)+pts.getX(6))/2,y=(pts.getY(0)+pts.getY(4))/2
+  return {x,y,r:pts.getX(2)-x}
+ })
+ const tabs=wall.root.children[3].children
+ function lining(x,y,z){
+  const radius=Math.hypot(y,z)
+  if(radius<1e-5)return Infinity
+  const f=((Math.atan2(z,y)/TAU+1)%1)*cols,j=Math.floor(f)
+  if(!tail&&x>axial(1,y/radius,false,id))return Infinity
+  const [y0,z0]=point(j,x),[y1,z1]=point(j+1,x)
+  const d0=y*z0-z*y0,d1=y*z1-z*y1
+  if(d0===d1)return -radius
+  const w=d0/(d0-d1)
+  return Math.hypot(y0+(y1-y0)*w,z0+(z1-z0)*w)-radius
+ }
+ function hardware(x,y,z,part,at){
+  const radial=Math.hypot(y,z)
+  for(const c of cords)min('cuff cord',Math.hypot(x-c.x,radial-c.y)-c.r,id,part,at)
+  for(const tab of tabs){
+   const gap=Math.hypot(y-tab.position.y,z-tab.position.z)-tab.scale.y*12.3
+   min('cuff inserts',Math.max(gap,Math.abs(x)-6),id,part,at)
   }
  }
+ return {lining,hardware}
 }
-function scan(i,key,f){
- const {par,child,tip,parent,offspring,t,x0,x1,L}=step(i,key,f)
- const turning=key==='turn'
- const childtail=draw(i,true,t)
- const own=turning?shells[i][1].mesh.root.matrixWorld.clone().invert():null
- const tail=turning?null:draw(i-1,true,t),head=turning?null:draw(i-1,false,t)
- const desc={i,f}
- if(!turning){
-  const reach=336-Math.hypot(Math.hypot(tip[0]+76,tip[2])-32,tip[1]+par.q.drop-138)
-  min('IK extension reserve',reach,{...desc,key,tip})
-  if(!par.q.ok||par.tip.distanceTo(V(x0+tip[0],tip[1],STATION+tip[2]))>1e-6)throw Error('IK closure '+i+' '+f)
-  if(key==='seat'&&transfer(f).carry&&par.tip.distanceTo(child.grip)>1e-6)throw Error('grip mismatch '+i+' '+f)
+const walls=forms.map((_,i)=>[false,true].map(t=>inner(i,t)))
+function checkWall(name,id,tail,x,y,z,part,at){
+ const {lining,hardware}=walls[id][+tail]
+ const d=lining(x,y,z)
+ if(d===Infinity)return
+ min(name,d,id,part,at)
+ if(part==='Flexible supplies')min('supply hose in body',d,id,name,at)
+ if(x<18&&y*y+z*z>155**2)hardware(x,y,z,part,at)
+}
+function inBody(name,id,x,y,z,part,at){
+ const dx=x-dock(id)
+ checkWall(name,id,dx<0,Math.abs(dx)-6,y-AXIS,dx<0?STATION-z:z-STATION,part,at)
+}
+function housingTest(id){
+ const group=new T.Group(),put=bath(group)
+ for(const level of [.011,.25,.5,.72,1]){
+  put(dock(id)+6+reach,STATION,level,level,null,false)
+  group.updateMatrixWorld(true)
+  vertices(group,(x,y,z,part)=>inBody('gel chamber in front',id,x,y,z,part,level))
  }
- for(const [holder,label] of [[parent,'parent'],[offspring,'child']]){
-  if(turning&&label==='parent')continue
-  for(const [j,part] of holder.children.entries())walk(part,(X,Y,Z)=>{
-   const x=turning?X:X-x0,y=turning?Y:Y-AXIS,z=turning?Z:Z-STATION
-   const r=Math.hypot(y,z)
-   if(r<1e-6)return
-   // Avoid evaluating deep interior samples in the wide central chamber.
-   if(r<78&&(turning?x<160:x>-160&&x+x0-x1<160))return
-   if(turning&&x<0)return
-   if(!turning&&x>L+12&&x+x0-x1<0)return
-   const limit=turning?radial(childtail,x,y,z):x<6?radial(tail,-x,y,-z):
-    x<L+12?radial(head,x-12,y,z):radial(childtail,x+x0-x1,y,z)
-   const margin=limit-r
-   const where=key+' '+label+(j===0?' base':' links and hoses')
-   if(!summary[where]||summary[where].value>margin)min(where,margin,{...desc,part:j,x,y,z})
-   if(key==='seat'&&x>L-25&&x<L+12&&label==='child'){
-    min('outlet',margin,{...desc,part:j,x,y,z})
-    min('R110 reference outlet',110-r,{...desc,part:j,x,y,z})
+ const t=id?first(id,'live').end:0
+ update(id,t,1,1,1)
+ const root=bots[id].rig.root
+ const foot=feet[id]
+ assert.ok(foot.visible&&foot.position.distanceTo(root.position)<1e-8,'Check footing selection')
+ foot.updateMatrixWorld(true)
+ vertices(foot,(x,y,z,part)=>inBody('base in rear',id,x,y,z,part,0))
+}
+// The empty socket expands inside the inflated receiver. Check that it
+// does not emerge through a still-folded wall before it reaches full size.
+function deploymentTest(id){
+ const cue=first(id,'fill',true),airTable=inflate(6.3,1,true,id)
+ const wall=shell(new T.Group(),true,id),foot=feet[id]
+ let seen=false
+ for(let i=0;i<airTable.length;i++){
+  const f=i/(airTable.length-1),t=cue.start+cue.dt*.86*f
+  const tail=pose(id,t,true)
+  tail.air=inflation(airTable,f)
+  bots[id].update({tail,build:0,seat:0,live:0,q:ref,c:0})
+  if(!foot.visible)continue
+  if(tail.air.mean>=1&&seen)break
+  seen=true
+  const {lining}=inner(id,true,tail.air,wall)
+  foot.updateMatrixWorld(true)
+  vertices(foot,(x,y,z,part)=>{
+   const gap=lining(x-tail.x,y-tail.y,z-tail.z)
+   min('socket in filling receiver',gap,id,part,tail.air.mean)
+  })
+ }
+ assert.ok(seen,'No receiver socket deployed')
+}
+function handlingTest(id){
+ const parent=id-1,child=bots[id].rig.root
+ for(const key of ['build','seat','turn','live']){
+  const cue=first(id,key,key!=='live')
+  const n=dense?100:36
+  const next=key==='turn'?plan(false,true,id,true).moves[0]:null
+  for(let i=key==='build'?1:0;i<=n;i++){
+   const f=i/n,t=cue.start+cue.dt*f
+   if(key!=='live'){
+    const task=command(cue,f,null,null,next)
+    assert.ok(task.q.ok,key+' unreachable at '+f)
+    const par=update(parent,t,1,1,1,task.q,task.c)
+    if(key==='seat'){
+     const [x,y,z]=transfer(f).tip
+     assert.ok(par.tip.distanceTo(V(sourceX(id)+x,y,STATION+z))<1e-7)
+    }
+    vertices(bots[parent].rig.root,(x,y,z,part)=>inBody('parent during '+key,parent,x,y,z,part,f),dense?3:13)
    }
-  },own)
- }
-}
-
-// Check each incoming motor against the faces that have actually been
-// deposited beforehand. Negative means a motor intrudes into a plate.
-function forks(){
- for(const [motor,plates,r,d] of [[4,[3],19,12],[7,[3,5,6],13,16]]){
-  for(let n=0;n<=200;n++){
-   const f=(motor+n/200)/parts.length
-   const {offspring}=step(1,'build',f)
-   const centre=offspring.children[motor].getWorldPosition(V())
-   for(const index of plates)walk(offspring.children[index],(x,y,z)=>{
-    const h=Math.abs(z-centre.z)-d,s=Math.hypot(x-centre.x,y-centre.y)-r
-    const dist=Math.max(s,h)
-    const name='motor '+motor+' vs existing side plates'
-    if(!summary[name]||dist<summary[name].value)min(name,dist,{f,part:index})
-   })
+   update(id,t,key==='build'?f:1,key==='seat'?f:key==='build'?0:1,key==='live'?ramp(f,.03,.59):0)
+   if(key==='turn'){
+    const p=pose(id,t,true),r=new T.Matrix4().makeRotationFromEuler(new T.Euler(0,p.yaw,p.tilt,'YZX'))
+    const inverse=r.setPosition(p.position).invert()
+    vertices(child,(x,y,z,part)=>{
+     if(x>=0)checkWall('arm in turned rear',id,true,x,y,z,part,f)
+    },dense?2:13,inverse)
+   }else if(key==='live'){
+    vertices(child,(x,y,z,part)=>inBody('arm activation',id,x,y,z,part,f),dense?2:13)
+   }else{
+    vertices(child,(x,y,z,part)=>{
+     if(x<=dock(parent)+6+forms[parent].front)
+      inBody('incoming arm during '+key,parent,x,y,z,part,f)
+     const dx=x-sourceX(id)-entrance
+     if(dx>=0)checkWall('receiver lining',id,true,dx,y-AXIS,z-STATION,part,f)
+    },dense?2:9)
+   }
   }
  }
 }
-function axisClearance(h){
- if(h<0||h>100)return 0
- return h>89.5?9.5:h>68.5?13:h>51.5?10:h>42.5?10:h>25.5?5.6:h>20.5?5.7:h>8.5?2.1:.98
+function transferTest(id){
+ const cue=first(id,'seat',true),n=dense?100:20
+ const parentLip=dock(id-1)+6+forms[id-1].front
+ const receiver=sourceX(id)+entrance
+ const root=bots[id].rig.root
+ for(let i=0;i<=n;i++){
+  const f=.12+.51*i/n
+  update(id,cue.start+cue.dt*f,1,f,0)
+  vertices(root,(x,y,z,part)=>{
+   // Full-length narrow cylinder under the slanted rim, reserving
+   // 10 mm from the mid-surface for the skin, lip and uncertainty.
+   if(x<=parentLip+5)min('folded radial',outletRadius-10-Math.hypot(z-STATION,y-AXIS),id,part,f)
+   if(i===n)min('rotation entry',x-receiver,id,part,f)
+  },i===0||i===n||dense?1:13)
+ }
+ for(let i=0;i<=2*n;i++){
+  const f=.35+.65*i/(n*2)
+  update(id,cue.start+cue.dt*f,1,f,0)
+  const foot=feet[id]
+  foot.updateMatrixWorld(true)
+  const plate=new T.Box3().setFromObject(foot,true)
+  assert.ok(foot.visible&&Number.isFinite(plate.max.y))
+  vertices(root,(x,y,z,part)=>{
+   // Within the socket footprint all parts must clear its upper face.
+   // B_Fix is intended to touch this face only on the final approach.
+   if(x>plate.min.x-1&&x<plate.max.x+1&&z>plate.min.z-1&&z<plate.max.z+1){
+    if(part==='B_Fix'&&f>=.96)assert.ok(y>=plate.max.y-1e-6,'Base below top plate')
+    else min('arm above socket',y-plate.max.y,id,part,f)
+   }
+   if(f>=.63)min('clear of parent',x-parentLip,id,part,f)
+   if(x<receiver)return
+   const r=Math.hypot(z-STATION,y-AXIS)
+   min('receiver bore',profile(Math.min(1,(x-receiver)/forms[id].rear),true,id)-10-r,id,part,f)
+  },dense?1:3)
+ }
+ const p=update(id,cue.end,1,1,0)
+ assert.ok(feet[id].position.distanceTo(p.base)<1e-8,'Socket did not meet base')
+ assert.ok(p.base.distanceTo(V(receiver-arm.x,arm.y,STATION))<1e-8,'Base registration after transfer')
 }
-// Coarse coaxial envelope of central nozzle. This intentionally excludes
-// the side valve and does not classify intended gripping contacts.
-function toolSweep(){
- for(let n=0;n<=1000;n++){
-  const f=n/1000
-  const {offspring,par}=step(1,'build',f)
-  const A=assembly(f).i
-  for(const [j,part] of offspring.children.entries()){
-   if(A===j)continue
-   walk(part,(x,y,z)=>{
-    const R=axisClearance(y-par.tip.y)
-    if(!R)return
-    const dist=Math.hypot(x-par.tip.x,z-par.tip.z)-R
-    const key='nozzle envelope vs other components'
-    if(!summary[key]||dist<summary[key].value)min(key,dist,{f,step:A,part:j})
-   })
+// Sample the compact two-skin shell and fittings before any inflation.
+// Also bound the whole packed print by a solid cylinder, including the
+// wet cuff's three extra passes and half a bead on either end.
+function releaseTest(id,tail){
+ const parent=id-1,cue=first(id,'release',tail)
+ const skin=shell(new T.Group(),tail,id)
+ skin.move({position:V(),yaw:0,tilt:0,release:1,air:inflation(inflate(6.3,1,tail,id),0),
+  time:0,printing:null,use:1,ring:true,insert:1,cut:false,joined:0})
+ skin.root.updateMatrixWorld(true)
+ let radius=0,lo=-resin.bead/2,hi=rise+resin.bead/2
+ vertices(skin.root,(x,y,z)=>{
+  radius=Math.max(radius,Math.hypot(y,z))
+  lo=Math.min(lo,x);hi=Math.max(hi,x)
+ })
+ for(let j=0;j<N;j++)for(let k=0;k<=84;k++){
+  const u=k/84
+  radius=Math.max(radius,folded(u,TAU*j/N,tail,id)+halfGap+(u*rise<=4.15?3.9:0)+resin.bead/2)
+ }
+ const n=dense?100:32
+ for(let i=0;i<=n;i++){
+  const f=i/n,t=cue.start+cue.dt*f,p=pose(id,t,tail)
+  const {q,c}=command(cue,f)
+  assert.ok(q.ok,'Release is unreachable')
+  update(parent,t,1,1,1,q,c)
+  skin.root.rotation.set(0,p.yaw,p.tilt,'YZX')
+  skin.root.position.copy(p.position)
+  skin.root.updateMatrixWorld(true)
+  vertices(skin.root,(x,y,z,part)=>inBody('compact shell',parent,x,y,z,part,f),dense?17:59)
+  const inv=skin.root.matrixWorld.clone().invert()
+  vertices(bots[parent].rig.root,(x,y,z,part)=>{
+   const d=Math.max(lo-x,x-hi,Math.hypot(y,z)-radius)
+   min('arm to compact print',d,id,part,f)
+  },dense?2:5,inv)
+ }
+}
+function dryTravel(id,tail,M){
+ const parent=id-1,keys=['cure','fill']
+ if(tail)keys.push(parent?'live':'seed')
+ for(const key of keys){
+  const start=key==='seed'||key==='live'
+  const cue=start?first(parent,key):first(id,key,tail)
+  const n=dense?80:32
+  for(let i=0;i<=n;i++){
+   const f=i/n,t=cue.start+cue.dt*f
+   const {q,c}=command(cue,f,null,M.at(-1),M[0])
+   assert.ok(q.ok,key+' travel is unreachable')
+   update(parent,t,1,1,key==='live'?ramp(f,.03,.59):1,q,c)
+   vertices(bots[parent].rig.root,(x,y,z,part)=>inBody('free motion during '+key,parent,x,y,z,part,f),dense?5:17)
   }
  }
 }
-chamber()
-forks()
-toolSweep()
-for(const [key,span] of [['seat',dense?128:48],['build',dense?250:80],['turn',dense?90:36]]){
- for(let i=1;i<forms.length;i++)for(let k=0;k<=span;k++)scan(i,key,k/span)
+function printTest(id,tail){
+ const cue=first(id,'print',tail),M=plan(tail,true,id).moves
+ const parent=id-1,root=bots[parent].rig.root
+ dryTravel(id,tail,M)
+ const stride=dense?47:503
+ for(let i=0;i<M.length;i+=stride){
+  const move=M[i],{q,c}=command(cue,0,move)
+  assert.ok(q.ok,'Unreachable print command '+i)
+  update(parent,cue.start,1,1,1,q,c)
+  const actual=bots[parent].rig.outlet.getWorldPosition(V())
+  const target=V(dock(parent)+6+move.x,move.z,STATION-move.y)
+  maxError=Math.max(maxError,actual.distanceTo(target))
+  points++
+  if(i%(stride*10)===0)vertices(root,(x,y,z,part)=>{
+   if(part==='Flexible supplies'||Math.abs(x-dock(parent))<28)inBody('printing near seam',parent,x,y,z,part,i)
+   const dx=x-dock(parent),h=y-AXIS
+   const u=Math.max(0,Math.abs(dx)-6)/axial(1,1,dx<0,parent)
+   if(u>1)return
+   const bore=profile(u,dx<0,parent)-9
+   min('operating wall estimate',bore-Math.hypot(h,z-STATION),parent,part,i)
+  },dense?2:19)
+ }
 }
-if(Object.values(summary).some(s=>s.value<0))process.exitCode=1
-console.log('Minimum radial or component margins in mm. Samples only.')
-for(const [name,{value,...entry}] of Object.entries(summary)){
- console.log(name, value.toFixed(3), JSON.stringify(entry,(k,v)=>typeof v==='number'?+v.toFixed(4):v))
+for(const id of forms.keys())housingTest(id)
+for(let id=1;id<forms.length;id++){
+ deploymentTest(id)
+ transferTest(id)
+ handlingTest(id)
+ for(const tail of [true,false]){releaseTest(id,tail);printTest(id,tail)}
 }
+console.log({points,maxError,stats})
+assert.ok(maxError<1e-7,'Nozzle registration')
+for(const [name,{d}] of Object.entries(stats))assert.ok(d>0,'Potential interference at '+name)

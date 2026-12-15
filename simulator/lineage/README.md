@@ -6,9 +6,9 @@ In this 5 min 12 s performance for *Born, Not Made*, a single robot is alive at 
 
 | Start | Action |
 |---|---|
-| [00:00](https://ruipwan.github.io/born-not-made/simulator/lineage/) | I deposits the reinforced cuff, folded walls and seals of II’s rear shell in its own gel chamber. |
-| [00:42](https://ruipwan.github.io/born-not-made/simulator/lineage/?t=42) | I makes a second arm, alternating printed frame sections with placement of stored drives. |
-| [01:03](https://ruipwan.github.io/born-not-made/simulator/lineage/?t=63) | I draws back its front shell and carries the folded arm into the inflated rear shell of II. |
+| [00:00](https://ruipwan.github.io/born-not-made/simulator/lineage/) | After a seven-second introduction, I deposits the cuff, folded walls and seals of II’s rear shell in its own gel chamber. |
+| [00:42](https://ruipwan.github.io/born-not-made/simulator/lineage/?t=42) | I prints four locating rings while its onboard carriage seats stored modules. |
+| [01:03](https://ruipwan.github.io/born-not-made/simulator/lineage/?t=63) | I passes the folded arm through its permanent opening and rotates the base into the rear socket of II. |
 | [01:21](https://ruipwan.github.io/born-not-made/simulator/lineage/?t=81) | I prints the front shell. II docks its two halves and opens its new arm. |
 | [02:12](https://ruipwan.github.io/born-not-made/simulator/lineage/?parent=II) | II makes III with the arm it received. |
 | [03:43](https://ruipwan.github.io/born-not-made/simulator/lineage/?parent=III) | III makes IV. |
@@ -16,13 +16,11 @@ In this 5 min 12 s performance for *Born, Not Made*, a single robot is alive at 
 
 ## Viewing
 
-Drag to orbit, double-click to return to Film, or choose Tank, Section or Detail. Space plays and pauses. The arrow keys step three seconds. The bracket keys step between actions. H hides the interface and F enters full screen. In a gallery, [clean playback](https://ruipwan.github.io/born-not-made/simulator/lineage/?clean=1) loops the sequence. Add `?pause=1&t=68&view=section` to inspect the wrist contact during the first handoff.
+Drag to orbit, double-click to return to Film, or choose Tank, Section or Detail. Space plays and pauses. The arrow keys step three seconds. The bracket keys step between actions. H hides the interface and F enters full screen. In a gallery, [clean playback](https://ruipwan.github.io/born-not-made/simulator/lineage/?clean=1) loops the sequence. Add `?pause=1&t=68&view=section` to inspect the first handoff.
 
 Study opens the inflation controls, both toolpaths and the references. At 3 kPa the distant folds stay partly closed. Removing the cuff eliminates the extra deposition passes and the insert seats. The model stops at an unsuccessful dock. Reset restores the proposed configuration. These stop conditions are design choices.
 
-Serve the repository root over HTTP. There is no build step. The renderer uses the existing Three.js r147 and OrbitControls under `assets/vendor/`. Run `node --test tests/lineage.test.mjs` from the root for the model checks.
-
-For the additional geometry checks, run `node tests/lineage/check-bath.mjs` and `node tests/lineage/check-arm.mjs` from the project root. The first samples nozzle, side valve and forearm clearances at the six shell programs’ waypoints. The second loads the Three.js meshes without a GPU, checks the gel chamber against the inner skin, samples pickup and transfer, and checks contact at the handoff. Set `DENSE=1` for a finer time grid. The reported radial margins are samples at nominal pressure. They cannot prove continuous clearance or a usable mechanical tolerance.
+Serve the repository root over HTTP. The simulation runs without a build step. It loads Three.js r147 and OrbitControls from `assets/vendor/` and the eight DexArm meshes from [Quilted](../doublewall/arm.json).
 
 ## Design and evidence
 
@@ -33,40 +31,57 @@ The installation has two separate working fluids. Water surrounds the robot. A f
 | Reference elastomer | [Smooth-On Dragon Skin 30](https://www.smooth-on.com/products/dragon-skin-30/). Published mixed viscosity 20 Pa·s, density 1.08 g/cm³, working time 45 minutes, cure time 16 hours. Compatibility with this bath and this print duration is untested. |
 | Reference bath | [Bhattacharjee et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC4643780/) measured a 9 Pa yield stress and a 64 Pa shear modulus for a particular 0.2% Carbopol gel. The shader uses their ratio as an illustrative threshold around the stem. No bulk flow or cure reaction is solved. |
 | Dispensing | A and B remain separate until a replaceable static mixer, following the principle of [two-component dispensing](https://www.nordson.com/en/Products/Industrial-Coating-Solutions-Products/2K-Dispensing-Valve). A dry port beside the nozzle couples to a flexible air line. A pneumatic three-port valve selects supply or exhaust. A separate return path must evacuate trapped gel before inflation. |
-| Tank and geometry | Proposed 4.68 × 2.94 m basin with 186 mm water depth. The four closed bodies measure 964, 1036, 908 and 996 mm from tip to tip. The two collar planes are 12 mm apart when latched. Nine inserts are supplied parts. |
-| Fold pattern | Eighteen radial pleats, seven axial folds, two closed skin paths per layer and 36 ties per web layer. End seals close the wall. Shared bands near the ends allow air to communicate between channels. A final set of concentric passes closes the rear tip. |
-| Arm | A proposed base yaw, shoulder, elbow and rotary wrist drive 160 and 176 mm links. In the working pose a passive cam links stem travel to wrist height. The tip has a wet passage, a separate air connection and a folding pickup lug. |
 | Inflation | The 6.3 kPa starting value is inherited from the previous quilt study. The pressure and opening model is a design hypothesis. [Models of connecting tubes and pneumatic actuators](https://pmc.ncbi.nlm.nih.gov/articles/PMC8317855/) explain why a distributed response matters. |
 
-### What is inherited
+## Body and transfer
 
-I starts with its own working arm and a finite supply of material, power, support gel and four spare drive sets. The rendering represents these reserves schematically. At each birth, a parent forms a new chassis, places a drive and shoulder, lays a link cheek, places a motor and closes the other cheek. It repeats that sequence for the forearm. The assembly assumes stiff inserts, captive pockets and an integrated wrist catch. It still requires physical validation of stiffness, cure, release and sealing.
+The profile follows the open version of Lineage. A rounded rear cap meets an open front at a common 196 mm radius. The upper edge of the outlet ends 94 mm behind the lower edge. The nominal diameter at the middle surface is 276 mm. The opening stays open through printing, transfer and docking. Each generation varies slightly in length and curvature.
 
-The parent opens one tip temporarily to release each folded shell under an assumed pressure pulse. The parent's pneumatic port feeds the cuff through a flexible line. For arm transfer, the parent contracts its front shell to 210 mm while facing the open ring of the new rear shell. The shoulder of the packed assembly rises from 138 to 190 mm, travels through the two openings, then settles into the new shell at 138 mm. The wrist releases and retracts. The rear shell turns and meets the front shell. The new arm unfolds. The parent's original arm stays in its body.
+| Generation | Rear depth | Front length to lower lip | Crown increment | Spare drive sets upon activation |
+|---|---:|---:|---:|---:|
+| I | 380 mm | 410 mm | 16 mm | 4 |
+| II | 386 mm | 423 mm | 14 mm | 3 |
+| III | 371 mm | 404 mm | 18 mm | 2 |
+| IV | 378 mm | 415 mm | 17 mm | 1 |
 
-Each birth consumes a spare drive set and the remaining sets go into the new body. IV has one spare at the end. All four still have operational arms. The final four traces are the first contour only. A continuous process would need more material, energy and drive sets. The model has no assistance or delivery of parts from outside the first body.
+The first robot starts with its own arm, sealed components, power, gel and silicone. Each parent prints a rear shell, drains its bath, advances the folded shell on an internal slide and charges the wall through a hose. Its wrist then deposits locating rings while the onboard carriage stages a base drive, upper linkage, forearm and rotary wrist. The folded assembly passes through the opening. The receiving socket rises after the wrist housing clears it. The rear shell turns on its rollers to meet the new front shell. Nine inserts lock their reinforced cuffs. Their angular offset of 20° leaves room for the upper linkage.
 
-The two halves of each body mirror one another across the coupling. The mid-surface radius at fractional distance `u` from the ring is `172 × (1 − uᵖ)` mm. It has zero slope at the ring and reaches zero at each tip. Each generation varies only the half-length and the exponent. The temporary outlet expands to a nominal radius of 122 mm for transfer, then closes. This motion assumes a flexible seal. The model does not solve the mechanics of the seal.
+The new body receives the unused drive sets. The parent keeps its arm. In the last scene the four arms each trace the beginning of a coupling. Further births require consumables and a complete spare set in the active body. The simulation tracks sets as inventory. Motor manufacture, packaging of the remaining parts, the feed mechanism, power storage and fluid recovery remain open engineering questions.
 
-### What the code computes
+The basin measures 4.68 × 2.94 m. Its floor and waterline are at −44 and +6 mm in drawing coordinates, with the body axis at 211 mm. At this 50 mm depth the founder's lower outlet lip sits about 61 mm above the surface. Each body rides on its own rollers as in [Tail Copy](../tailcopy/). The motor sets make free flotation at the chosen waterline implausible. The reported wheel load counts 2.4 kg per arm or spare set, less the buoyancy of the level shell. This gives about 115 N for I before its first print. Chassis mass, gel, pod displacement, inertia, reaction torque, traction and tipping are excluded.
 
-- `model.mjs` generates the folded contours, volume and time estimates, arm inverse kinematics, deployment path, pressure history and event sequence.
-- `skin.mjs` evaluates the same folded mid-surface used by the path planner. Each axial band follows its own pressure history. The vertices remain on one indexed grid as the layers unfold. A smooth spindle and staggered highlights represent the deployed shell.
-- `arm.mjs` defines the sequence, tool contacts, stow posture and finite inventory. The working drop D at wrist height H follows D = 84 + 4 max(0, 253 − H) in mm. The transport lock disengages that cam during folding.
-- `mechanism.mjs` uses the same part frames during assembly, transfer, turning and operation. A child takes the folded copy and the remaining sealed components.
-- `performance.mjs` composes the four generations and changes cameras. `stage.mjs` draws the water reflection, light shafts and audience. `app.mjs` handles playback, inspection and export.
+## Double-wall toolpath and air budget
 
-Each of 24 stations exchanges pressure with its neighbours through an effective resistance. The inlet ramps up against a closed distal end. Opening follows a damped second-order response to local gauge pressure, crease resistance and a depth-dependent load on the lower arc. The flow term changes with opening. The integrator runs at 360 steps per model second and stores 30 samples per second. The coefficients are uncalibrated. A mean opening below 94% or any station below 85% stops the cycle.
+- `model.mjs` lays an inner and outer contour with 11.7 mm radial separation, eighteen circumferential pleats and seven axial folds. It adjusts layer spacing to the steepest profile and varies deposited volume with the swept strip. The reinforced cuff extends through the first 4.15 mm of the 68 mm folded height.
+- The cuff opens into a common annular air space. The inlet sits at 7/84 of the folded height, ahead of the first of 72 webs at 8/84. Webs stop before the distal seal. The rear cap ends with one central pass of radius 0.6 mm. The front seal closes the wall around the open bore.
+- `pneumatics.mjs` advances 24 axial volumes with an implicit isothermal gas balance. A single source supplies up to 1.5 L/min at ambient pressure with an assumed linear decline to zero flow at 40 kPa. The regulator defaults to 6.3 kPa gauge. Residual air occupies 2% of full capacity. Hydrostatic loading and assumed crease stiffness set each opening threshold. The controller budgets 1.4 times the ideal charge duration. Mean opening below 99.5% or any station below 96% stops the sequence.
+- `skin.mjs` deforms both skins on a shared parameter grid according to the opening history. The prescribed folds, bow and longitudinal extension approximate deployment. Computing strain, wrinkles under load, burst pressure, gel flow and seam fatigue would require separate constitutive models and experiments.
 
-The surface is an interpolation between folded and deployed shapes with section-wise extension, bending and wrinkling. It cannot determine burst pressure, strains at seams, leakage, material fatigue or free-swimming stability. Transit, heave and docking are prescribed. The insert installation, mixer life, feed pockets, drainage and gel recovery are abbreviated. There is no validated mass, energy or buoyancy budget. The design does not assume self-production of motors, electronics, gas or silicone.
+| Generation II, default settings | Rear | Front |
+|---|---:|---:|
+| Coordinated moves | 165,573 | 139,234 |
+| Metered silicone | 317.66 mL | 336.37 mL |
+| Program time, excluding cure | 8.76 h | 8.71 h |
+| Estimated deployed skin thickness | 0.242 mm | 0.258 mm |
+| Usable wall capacity | 4.664 L | 5.293 L |
+| Air delivered at ambient pressure | 4.861 L | 5.517 L |
+| Inflation window | 272 s | 309 s |
+
+The film compresses these times into 41 cues over 312 seconds. A single batch of the reference material would exceed its working time. The study assumes mixing at the point of deposition and a 16-hour cure hold after the last pass. Bonding between early and late layers, mixer life, trapped gel, neighbouring passes and cuff leakage need printed samples. [Embedded printing research](https://pmc.ncbi.nlm.nih.gov/articles/PMC9937427/) describes how the nozzle and nearby passes affect the filament.
+
+## Four-axis arm
+
+`dex.mjs` uses the parallelogram dimensions in [Quilted](../doublewall/quilt.json). The links measure 150.42 and 150.82 mm. The inverse solver chooses base yaw, shoulder and elbow angles within joint limits, and a fourth drive sets outlet rotation. A proposed passive cam shortens the stem from 90 to 55 mm as the layer rises, with a further 22 mm of fixed head offset. The geometry of the cam and the transfer lock still need prototyping.
+
+`arm.mjs` describes the print, assembly and stow postures. `mechanism.mjs` carries the same link geometry from the carriage into the new body. `performance.mjs` sequences the generations and film cameras. `stage.mjs` renders the tank and lighting, and `app.mjs` handles playback, study controls and export.
 
 ### Motion study
 
-The front and rear shell files are generated on demand under **Study → Toolpaths**. The preview and the download read the same ordered moves. Film samples matching angular sectors on successive layers. Follow at 1:1 uses the program clock. The export identifies the parent and child. It covers the folded wet shell and cuff only. Frame buildup and arm pickup are separate choreography.
+The front and rear shell files are generated on demand under **Study → Toolpaths**. The preview and the download read the same ordered moves. Film samples matching angular sectors on successive layers. Follow at 1:1 uses the program clock. The export identifies the parent and child. It covers the folded wet shell and cuff only. Assembly and transfer are separate sequences.
 
 | Word | Meaning |
 |---|---|
-| X, Y, Z | Millimetres forward, to port and up, relative to the front shell’s docking plane and the tank floor |
+| X, Y, Z | Millimetres forward, to port and up, relative to the front shell’s docking plane and a fixture datum 44 mm above the tank floor |
 | C | Absolute outlet yaw about Z, degrees |
 | G93 F | Inverse minutes for this move, including the assumed rotary speed limit |
 | ON, OFF, V | Comment fields with the simulated valve state and cumulative nominal volume in mm³ |
@@ -75,9 +90,17 @@ The 1.65 mm round bead at 24 mm/s corresponds to about 51 mm³/s when the outlet
 
 The programs use [generic coordinated moves and inverse time](https://www.linuxcnc.org/docs/html/gcode/g-code.html). [Rotrics documents a distinct rotary protocol](https://manual.rotrics.com/get-start/rotary-module). These files contain no actual valve actuation, safe entry, homing or machine calibration. Do not send them directly to hardware.
 
-### What still needs physical tests
+## Reproduce the checks
 
-1. Print a cuff and several adjacent wall folds. Measure the gap and inspect for trapped gel, unwanted fusion and seam leakage. The normal-spacing screen is local. It cannot detect every interference. [Embedded printing research](https://pmc.ncbi.nlm.nih.gov/articles/PMC9937427/) documents how the nozzle and neighbouring passes affect filament shape.
-2. Measure the flow pressure and test fresh mixing, interrupted passes and adhesion across the working-time limit. At the assumed speeds a shell takes roughly eleven hours to deposit. The cure hold begins after the last pass in this study.
-3. Verify drainage, the separate air coupling, the crease response and the nine insert seats under a measured load. The drawing omits internal valve and drain details.
-4. Check the full moving envelope with hoses, wrist, sealed drives and the actual basin. Automated tests check every programmed tool-centre position and sample the folded surface against a simplified parent envelope. They do not certify swept-volume clearance, actuator torque, watertightness or autonomous reproduction.
+Run these commands from the repository root with Node.js. The dense checks run in a shell that supports environment variable prefixes.
+
+```sh
+node --test tests/lineage*.test.mjs
+DENSE=1 node --test tests/lineage-air.test.mjs
+DENSE=1 node tests/lineage/check-bath.mjs
+DENSE=1 node tests/lineage/check-arm.mjs
+```
+
+The six shell programs contain 914,421 moves. The tests check exported coordinates, dosing, reachability, gas balance, failure interlocks, inventory and timing. Dense runs check 5,538 combinations of pressure, stiffness and shell, compare air capacity with integrated mesh volume and sample the rendered arm through each transfer.
+
+Nominal radial clearance after a 10 mm wall allowance is about 3.0 mm at the opening and can fall to 1.3 mm at the receiver. These are discrete geometric samples. Flex, assembly error and hoses could consume the margins. The checks cannot establish continuous clearance, reliable module engagement or a stable autonomous machine under load.

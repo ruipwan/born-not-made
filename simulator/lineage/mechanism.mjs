@@ -1,213 +1,221 @@
-import {RAD,PI,TAU,ramp,arm,dock,STATION,AXIS,forms} from './model.mjs'
-import {nest,parts,stow,assembly,blend,transfer,grip,posture} from './arm.mjs'
-import {V,group,mesh,box,cyl,torus,metal,basic,rod,batch,hose,glow} from './stage.mjs'
+import {PI,TAU,ramp,arm,dock,STATION,AXIS,FLOOR,delivery,progress as P,mix,unready} from './model.mjs'
+import {parts,staging,transfer,posture,packed} from './arm.mjs'
+import {V,group,mesh,box,cyl,torus,metal,batch,hose,oval} from './stage.mjs'
+import {dexRig} from './dex.mjs'
 const T=THREE
-const white=metal(0xc3c1b5,0xf7f3e7,59),chrome=metal(0x979da0,0xf8f8fa,94)
-const black=metal(0x1d2024,0x85898a,33), rubber=metal(0x0b0e10,0x1d2021,15)
-const alloy=metal(0x575b5d,0xe0ddd2,70),copper=metal(0x896943,0xffe6b2,49)
-const translucent=metal(0x899796,0xf5fffc,78,{transparent:true,opacity:.56,depthWrite:false})
-const emitter=basic(0xfff6de)
-const Z=V(0,0,1),Y=V(0,1,0)
-const rot=(axis,t)=>new T.Quaternion().setFromAxisAngle(axis,t)
-function shaft(p,r,d,m){
-  cyl(p,m,0,0,0,r,d,'z')
+const frame=metal(0xbcbab1,0xf7f3e7,55)
+const dark=metal(0x26282a,0x8d8e92,38)
+const clear=metal(0x9babae,0xf1faff,68,{transparent:true,opacity:.46,depthWrite:false})
+const brushed=metal(0x777a7a,0xcbd6de,74)
+const seal=metal(0xd9d7cb,0xf7f7f2,88)
+const Y=V(0,1,0)
+function stretch(link,p,q){
+  link.position.copy(p).lerp(q,.5)
+  link.scale.y=p.distanceTo(q)
+  if(link.scale.y>.001)link.quaternion.setFromUnitVectors(Y,q.clone().sub(p).normalize())
+  link.visible=link.scale.y>.001
+}
+function footing(p){
+  // A load path from the fixed arm base to the two inner keel runners.
+  const g=group(p)
+  box(g,brushed,5,-4,0,151,8,140)
   for(const side of [-1,1]){
-    const z=side*d/2
-    cyl(p,black,0,0,z,r*.83,3,'z')
-    torus(p,chrome,0,0,z+side*1.6,r*.79,1.2,'z',24)
-    cyl(p,alloy,0,0,z+side*2.2,r*.53,3,'z')
-    cyl(p,chrome,0,0,z+side*4,r*.23,2.8,'z',8)
-    for(let i=0;i<6;i++){
-      const a=i*PI/3;cyl(p,rubber,r*.65*Math.cos(a),r*.65*Math.sin(a),z+side*2,1.3,1.6,'z',6)
+    box(g,dark,6,-49,side*50,121,9,19)
+    for(const x of [-42,54]){
+      cyl(g,brushed,x,-27,side*50,6,38)
+      cyl(g,dark,x,-11,side*50,9,7)
+      cyl(g,frame,x,-39,side*50,8,7)
+      cyl(g,frame,x,-3.1,side*57,3.2,6)
     }
   }
+  box(g,frame,5,-27,0,86,36,71)
+  for(let j=0;j<8;j++)box(g,dark,6,-17-j*2.6,36,72,1,1)
+  batch(g)
+  return g
 }
-function link(p,l,m,span){
-  // Radiused side plates with true open pockets and bearing seats.
-  const s=new T.Shape()
-  s.moveTo(0,15);s.lineTo(l,13);s.absarc(l,0,13,PI/2,-PI/2,true)
-  s.lineTo(0,-15);s.absarc(0,0,15,-PI/2,PI/2,true)
-  const slot=new T.Path();slot.moveTo(28,-6);slot.lineTo(l-25,-5)
-  slot.absarc(l-25,0,5,-PI/2,PI/2,false);slot.lineTo(28,6);slot.absarc(28,0,6,PI/2,PI*1.5,false)
-  s.holes.push(slot)
-  for(const x of [0,l]){
-    const hole=new T.Path();hole.absarc(x,0,8,0,TAU,false);s.holes.push(hole)
+// Low spherical rollers in four bonded cups under each half. The pods
+// deploy with the shell. At full extension their lowest points sit on
+// the glass, even while rolling sideways during the turn.
+export function rollerSet(parent,tail){
+  const feet=group(parent)
+  const r=15
+  const cups=[]
+  for(const x of (tail?[70,164]:[70,220]))for(const s of [-1,1]){
+    const cup=group(feet,x,0,s*50)
+    oval(cup,dark,0,r,0,r,r,r)
+    cyl(cup,brushed,0,r+6,0,r+3,11)
+    torus(cup,frame,0,r+3,0,r+2,1.1)
+    cyl(cup,dark,0,r+15,0,13,9)
+    const stem=cyl(cup,brushed,0,0,0,9,1)
+    const foot=cyl(cup,dark,0,0,0,22,5)
+    cups.push({cup,x,s,stem,foot})
   }
-  const geo=new T.ExtrudeGeometry(s,{depth:5.2,bevelSegments:2,steps:1,bevelThickness:1,bevelSize:1,curveSegments:9})
-  // The second cheek and pin close only after the motor is seated.
-  mesh(p,geo,m,0,0,-span-2.6)
-  if(l===arm.l1?span>0:span<0)for(const x of [0,l])cyl(p,m,x,0,0,5,Math.abs(span)*2+6,'z')
-}
-function chassis(p,m){
-  cyl(p,m,0,2,0,59,9)
-  cyl(p,m,0,9,0,52,9);torus(p,m,0,13,0,46,2)
-  for(const s of [-1,1])box(p,m,-10,16,39*s,78,12,13)
-}
-function drive(p){
-  cyl(p,black,0,0,0,29,23);torus(p,chrome,0,10,0,27,2)
-  cyl(p,alloy,0,15,0,24,8)
-  for(let i=0;i<24;i++){
-    const a=i*TAU/24
-    box(p,chrome,29*Math.cos(a),0,29*Math.sin(a),2,13,1.5).rotation.y=-a
-  }
-  for(const s of [-1,1])box(p,black,0,23,s*21,30,18,6)
-}
-export function nozzle(p){
-  // A single carriage. Material exits at the axis, air through a separate
-  // recessed side port. Only the clean lumen goes to the pneumatic valve.
-  const tip=group(p)
-  cyl(tip,black,0,79,0,13,21)
-  for(const s of [-1,1]){
-    cyl(tip,s>0?white:alloy,s*6,60,0,5,25)
-    cyl(tip,chrome,s*6,73,0,5.5,4)
-    cyl(tip,black,s*6,94,0,3.5,12)
-  }
-  cyl(tip,alloy,0,47,0,10,9);torus(tip,chrome,0,44,0,8,1.5)
-  cyl(tip,translucent,0,34,0,5.6,20)
-  for(let i=0;i<8;i++)box(tip,chrome,0,25+i*2.3,0,7.5,1.6,1.2).rotation.y=i*1.38
-  cyl(tip,copper,0,23,0,5.7,5)
-  cyl(tip,chrome,0,15,0,2.1,13)
-  cyl(tip,chrome,0,4.6,0,.98,9.2)
-  cyl(tip,chrome,10,38,0,2.15,53)
-  cyl(tip,rubber,10,14,0,3.3,7)
-  cyl(tip,white,10,63,0,3.5,8)
-  cyl(tip,emitter,0,42.5,0,8.8,1)
-  // The same capture lug on every nozzle mates to the parent wrist.
-  // Local +X points back towards the parent while this arm is folded.
-  const lug=group(p)
-  rod(lug,chrome,V(0,59,0),V(35.25,21,0),3)
-  cyl(lug,black,35.25,24,0,8,6)
-  cyl(lug,chrome,35.25,27,0,8,.9)
-  batch(lug);tip.lug=lug
-  batch(tip)
-  return tip
-}
-const along=(l,a)=>V(l*Math.cos(a),l*Math.sin(a),0)
-function stores(p,count){
-  // Sealed onboard inventory. One band per unused drive set.
-  box(p,black,0,0,0,57,33,26)
-  for(let i=0;i<count;i++){
-    const x=-21+42*(i+.5)/count
-    cyl(p,white,x,0,0,13,34,'y',18)
-    cyl(p,chrome,x,16,0,13.5,2)
-    cyl(p,black,x,19,0,9,3)
-    cyl(p,alloy,x,20,0,5,2)
-  }
-  for(const sign of [-1,1])box(p,alloy,0,-3,sign*13,58,5,1.5)
-}
-export function machine(scene,id){
-  const fixed=group(scene),shapes=parts.map(()=>group(fixed))
-  const printIds=[0,3,5,6,8]
-  const planes=printIds.map(()=>new T.Plane(V(0,-1,0),5000))
-  const prints=planes.map(plane=>{
-    const m=white.clone();m.clippingPlanes=[plane];m.side=T.DoubleSide;return m
-  })
-  chassis(shapes[0],prints[0]);drive(shapes[1]);shaft(shapes[2],22,36,alloy)
-  for(const i of printIds.slice(1))link(shapes[i],i<6?arm.l1:arm.l2,prints[printIds.indexOf(i)],parts[i].span)
-  shaft(shapes[4],19,24,black)
-  cyl(shapes[7],alloy,0,0,0,13,32,'z')
-  box(shapes[7],white,15,0,0,35,16,23);cyl(shapes[7],chrome,arm.wrist,0,0,16,16)
-  stores(shapes[9],forms.length-id)
-  for(const p of shapes)batch(p)
-  const outlet=group(fixed),end=nozzle(outlet)
-  const extender=cyl(fixed,chrome,0,0,0,7,1)
-  const pipes=[hose(fixed,rubber,2.8),hose(fixed,translucent,2.3),hose(fixed,alloy,1.7)]
-  const contact=glow(fixed,0xffdc95,102,0,0,42,.94)
-  const pulse=glow(fixed,0xffefc5,0,0,23,36,.6)
-  const base=V(0,-66,0)
-  function update({time,tail,parentReady,build,seat,live,used,q,c,working,loading}){
-    fixed.visible=!id||parentReady>0
-    if(!fixed.visible)return null
-    // Until the transfer is complete the whole folded assembly faces back.
-    // After contact the exact same rigid frames follow the turning tail.
-    const inside=id>0&&seat<.83
-    if(inside){
-      const transferPose=transfer(seat)
-      fixed.position.set(dock(id-1)-6,0,STATION).add(V(...transferPose.anchor))
-      fixed.quaternion.copy(rot(Y,PI))
-    }else{
-      fixed.quaternion.setFromEuler(new T.Euler(0,tail.yaw,tail.tilt,'YZX')).multiply(rot(Y,-PI))
-      fixed.position.copy(tail.position).add(V(arm.x,arm.y-AXIS,0).applyQuaternion(fixed.quaternion))
+  return (position,yaw,air)=>{
+    const t=ramp(air.mean,.52,.86)
+    feet.visible=t>0
+    if(!feet.visible)return
+    feet.position.copy(position)
+    feet.rotation.y=yaw
+    for(const {cup,x,stem,foot} of cups){
+      // The sealed load posts terminate underneath the arm cradle or
+      // bath. Motor and battery packaging are outside this model.
+      const upper=tail?35:84
+      cup.position.set(x,FLOOR-AXIS,cup.position.z)
+      const h=upper-FLOOR
+      stem.scale.y=h-r-19
+      stem.position.y=(r+19+h)/2
+      foot.position.y=h-2
+      cup.scale.setScalar(Math.max(.01,t))
+      cup.position.y+=(1-t)*h
     }
-    const a=posture(q,live)
-    const yaw=rot(Y,a.yaw),elbow=along(arm.l1,a.a).applyQuaternion(yaw)
-    const wrist=elbow.clone().add(along(arm.l2,a.b).applyQuaternion(yaw))
-    const tip=wrist.clone().add(V(arm.wrist,-a.drop,0).applyQuaternion(yaw))
-    const upper=yaw.clone().multiply(rot(Z,a.a)),fore=yaw.clone().multiply(rot(Z,a.b))
-    const centres=[base,V(0,-39,0),V(),V(),elbow,V(),elbow,wrist,elbow,V(-28,-9,-68)]
-    const angles=[rot(Y,0),yaw,yaw,upper,yaw,upper,fore,yaw,fore,rot(Y,0)]
-    contact.visible=build===1&&id>0&&seat<.925
-    contact.material.opacity=.85*(1-ramp(seat,.9,.925))
-    const step=assembly(build)
-    const placed=i=>build===1||i<step.i
-    for(const [i,obj] of shapes.entries()){
-      const src=parts[i],motor=!!src.from
-      const k=placed(i)?1:step.i===i?step.k:0
-      obj.visible=motor?parentReady>0:placed(i)||step.i===i&&step.k>0
-      if(i===9&&used>=1)obj.visible=false
-      if(!obj.visible)continue
-      obj.position.copy(centres[i]);obj.quaternion.copy(angles[i])
-      if(motor&&inside&&!placed(i)){
-        // Feed the sealed modules out of the flank pocket. A soft
-        // spring backs them against the wrist as each is picked.
-        const pos=blend(stow(i),src.from,loading)
-        const shift=blend(pos,src.at,k)
-        if(i===step.i)shift[1]+=step.dy
-        obj.position.set(nest[0]-shift[0],shift[1]-nest[1],-shift[2])
-        obj.scale.setScalar(1)
-      }else if(i===9)obj.scale.setScalar(1-.28*ramp(used,.1,.95))
-      else obj.scale.setScalar(1)
-      if(!motor){
-        const plane=planes[printIds.indexOf(i)]
-        if(placed(i)||k>=1)plane.constant=5000
-        else if(!i){plane.normal.set(0,-1,0);plane.constant=69+24*k}
-        else{
-          const backward=i===5||i===8
-          const normal=V(backward?1:-1,0,0).applyQuaternion(obj.quaternion).applyQuaternion(fixed.quaternion)
-          const point=centres[i].clone().applyQuaternion(fixed.quaternion).add(fixed.position)
-          point.addScaledVector(normal,(backward?1-k:-k)*(i<6?arm.l1:arm.l2))
-          plane.setFromNormalAndCoplanarPoint(normal,point)
-        }
-      }
-    }
-    outlet.visible=shapes[7].visible
-    outlet.position.copy(shapes[7].position).add(V(arm.wrist,-a.drop,0).applyQuaternion(yaw).multiplyScalar(shapes[7].scale.x))
-    outlet.scale.copy(shapes[7].scale)
-    end.rotation.y=c*RAD
-    end.lug.visible=live<.16&&build>.85
-    extender.visible=build===1&&a.drop>arm.drop+.2
-    extender.position.copy(tip);extender.position.y+=(a.drop+arm.drop)/2
-    extender.scale.y=Math.max(1,a.drop-arm.drop)
-    const awake=live>.02&&build===1
-    pulse.visible=awake;pulse.material.opacity=(working?.8:.32)*(.68+.32*Math.sin(time*3.4+id))
-    pipes.forEach((p,j)=>{
-      p.visible=build>=.91
-      if(!p.visible)return
-      const v=(pt,x,y,z)=>V(x,y,(j-1)*6+z).applyQuaternion(yaw).add(pt)
-      p.set([v(V(),-23,-25,19),v(V(),-22,24,35),v(elbow,-12,10,46),v(elbow,12,10,46),
-        v(wrist,6,5,34),tip.clone().add(V(0,91,(j-1)*5))])
-    })
-    const location=pt=>pt.applyQuaternion(fixed.quaternion).add(fixed.position)
-    return {tip:location(tip.clone()),base:fixed.position.clone(),elbow:location(elbow),wrist:location(wrist),q:a,
-      port:location(tip.clone().add(V(10,13,0).applyQuaternion(rot(Y,c*RAD)))),
-      grip:location(V(-grip[0],grip[1],0)),awake,working,part:step.label}
   }
-  return {update}
 }
 
-// The only connection across the mouth is a flexible pneumatic umbilical.
-// Both ends are anchored to actual animated objects, including on seek.
+function cassette(p){
+  const tray=group(p),latches=[],guides=[]
+  for(let side of [-1,1]){
+    // Tie the four pads to the two inboard rails during insertion.
+    box(tray,brushed,132,208,side*58,10,6,25)
+    guides.push([side,cyl(p,brushed,0,0,0,3.6,1)])
+    box(tray,brushed,177,228,side*49,106,5,12)
+    box(tray,dark,177,208,side*49,98,4,7)
+    for(let x of [132,225])cyl(tray,frame,x,218,side*49,3,19)
+  }
+  for(const part of parts){
+    const [x,y,z]=part.pad
+    cyl(tray,dark,x,y-5,z,10,7)
+    cyl(tray,brushed,x,y-2,z,6,3)
+    const gasket=mesh(tray,new T.TorusGeometry(7,.85,6,48),seal,x,y-.6,z)
+    gasket.rotation.x=-PI/2;latches.push(gasket)
+  }
+  return (build,seat)=>{
+    // Latches belong to the internal slide. Keep it when the chassis
+    // leaves, then retract it with the same drive as the ring carrier.
+    tray.visible=build>0&&seat<.99
+    tray.position.y=-84*(1-ramp(build,0,.08)+ramp(seat,.63,.99))
+    for(const [side,post] of guides)
+      stretch(post,V(132,121,side*68),V(132,208+tray.position.y,side*68))
+    for(const [i,g] of latches.entries())g.geometry.setDrawRange(0,Math.round(48*ramp(build,.172+.2*i,.28+.2*i))*36)
+  }
+}
+export function machine(scene,id){
+  const rig=dexRig(scene),root=rig.root
+  // Keep the receiver socket down until the wrist clears it. The top
+  // plate rises during the final turn to support the stationary base.
+  const plinth=footing(scene)
+  const source=dock(id-1)-6
+  const mount=group(scene,source,0,STATION),locks=cassette(mount)
+  // The runners and saddles stay with the parent after delivery.
+  const carrier=group(mount)
+  for(const side of [-1,1]){
+    box(mount,dark,68,97,side*68,16,48,15)
+    cyl(mount,brushed,68,62,side*68,5,26)
+    box(carrier,brushed,-47,0,side*68,94,7,12)
+    box(carrier,dark,-50,18,side*68,17,36,11)
+    cyl(carrier,frame,-50,36,side*65,8,17,'z')
+    box(mount,brushed,172,121,side*68,206,5,8)
+  }
+  batch(carrier)
+  const rails=[-1,1].map(side=>[side,cyl(mount,brushed,0,0,0,5.5,1),cyl(mount,frame,0,0,0,3.5,1)])
+  function update({time,tail,build,seat,live,q,c,working}){
+    const unfold=id?ramp(tail.air?.mean??tail.fill??0,.97,.995)*(.12+.88*ramp(seat,.81,.99)):1
+    plinth.visible=unfold>0
+    if(plinth.visible){
+      plinth.rotation.set(0,tail.yaw,tail.tilt,'YZX')
+      plinth.rotateY(-PI)
+      plinth.scale.y=Math.max(.015,unfold)
+      plinth.position.copy(tail.position).add(V(arm.x,arm.y-AXIS-53*(1-unfold),0).applyQuaternion(plinth.quaternion))
+    }
+    const here=!id||build>0
+    root.visible=here
+    mount.visible=!!id&&build>0&&seat<1
+    if(!here)return null
+    const carrying=!!id&&seat<1
+    const step=transfer(seat)
+    if(carrying){
+      root.position.set(source+step.anchor[0],step.anchor[1],STATION)
+      root.rotation.set(0,PI,step.tilt,'YZX')
+      locks(build,seat)
+      const hold=1-ramp(seat,.63,.96)
+      carrier.position.set(mix(332,step.anchor[0],hold),Math.max(121,mix(121,step.anchor[1]-107,hold)),0)
+      for(const [s,bar,shaft] of rails){
+        const a=V(68,121,s*68),b=V(-27,0,s*68).add(carrier.position),mid=a.clone().lerp(b,.55)
+        stretch(bar,a,mid);stretch(shaft,mid,b)
+      }
+    }else{
+      root.rotation.set(0,tail.yaw,tail.tilt,'YZX')
+      root.rotateY(-PI)
+      root.position.copy(tail.position).add(V(arm.x,arm.y-AXIS,0).applyQuaternion(root.quaternion))
+    }
+    const pose=posture(packed,q,live)
+    for(let i=0;i<4;i++){
+      const f=1-staging(build,i)
+      rig.modules[i].position.set(...parts[i].shift).multiplyScalar(f)
+    }
+    rig.hoses.visible=build>.97
+    const result=rig.update(pose,c)
+    const world=v=>v.clone().applyQuaternion(root.quaternion).add(root.position)
+    return {tip:world(result.tip),base:root.position.clone(),elbow:world(result.elbow),
+      wrist:world(result.wrist),q:pose,port:world(result.port),awake:live>.01&&build===1,working}
+  }
+  return {update,rig}
+}
+
+// The pack stays on a small annulus inside the parent's own gel chamber.
+// Expand the pads with the first pressure zone and hold until the last zone opens.
+export function slide(parent,id){
+  const base=group(parent,dock(id)-6,0,STATION)
+  const shoe=group(base)
+  torus(shoe,brushed,-4,0,0,75,3.8,'x',72)
+  torus(shoe,clear,-4,0,0,63,2.2,'x',72)
+  const pads=[]
+  for(let j=0;j<9;j++){
+    const a=TAU*(j+.5)/9
+    const pad=group(shoe,-5,0,0)
+    const spoke=box(pad,brushed,-4,78,0,4,1,5)
+    const contact=box(pad,dark,0,77,0,7,34,11)
+    pad.rotation.x=a
+    pads.push([spoke,contact])
+  }
+  const rails=[-1,1].map(s=>[s,cyl(base,brushed,0,0,0,4.2,1),cyl(base,frame,0,0,0,2.9,1)])
+  return (time,air)=>{
+    const gen=id+1
+    const a=P(time,gen,'print',true),b=P(time,gen,'print')
+    const rear=!b
+    const f=P(time,gen,'release',rear),fill=P(time,gen,'fill',rear)
+    const held=unready(air)
+    const r=held?0:ramp(fill,.92,1)
+    base.visible=(a>0||b>0)&&r<1
+    if(!base.visible)return
+    const pos=delivery(f*(1-r))
+    const extension=105*air.y[0]*(held?1:1-ramp(fill,.86,.92))
+    for(const [spoke,pad] of pads){
+      pad.position.y=77+extension
+      spoke.position.y=76+extension*.5
+      spoke.scale.y=1+extension
+    }
+    shoe.rotation.z=pos.tilt
+    shoe.position.set(pos.x+12,pos.y,0)
+    for(const [s,bar,shaft] of rails){
+      const front=V(-5,0,s*74).applyQuaternion(shoe.quaternion).add(shoe.position)
+      const rear=V(55,67,s*58)
+      const mid=rear.clone().lerp(front,.56)
+      stretch(bar,rear,mid);stretch(shaft,mid,front)
+    }
+  }
+}
 export function airLine(scene){
-  const line=hose(scene,alloy,2.35),socket=cyl(scene,chrome,0,0,0,5.7,13)
-  return (p,end,portion)=>{
+  const line=hose(scene,dark,2.25),socket=cyl(scene,brushed,0,0,0,4.5,12)
+  return (p,end,portion,origin)=>{
     line.visible=socket.visible=portion>.001
     if(!line.visible)return
     const q=p.clone().lerp(end,portion)
-    const low=p.clone().lerp(q,.46)
-    low.y=Math.min(236,low.y)-13*portion
-    low.z+=11*portion
-    const elbow=q.clone().lerp(low,.18)
-    socket.position.copy(q);socket.quaternion.setFromUnitVectors(Y,q.clone().sub(elbow).normalize())
-    line.set([p,p.clone().add(V(6,-12,2)),low,elbow,q])
+    // Route through the open centre, bend upwards only beyond the lower lip.
+    const a=V(origin+308,AXIS-14,STATION),b=V(origin+441,AXIS+4,STATION)
+    const u=ramp(portion,.04,1)
+    a.lerp(p.clone().lerp(q,.36),1-u)
+    b.lerp(p.clone().lerp(q,.8),1-u)
+    socket.position.copy(q);socket.quaternion.setFromUnitVectors(Y,q.clone().sub(b).normalize())
+    line.set([p,p.clone().add(V(12,-8,0)),a,b,q])
   }
 }

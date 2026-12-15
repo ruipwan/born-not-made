@@ -1,4 +1,5 @@
-import {at,score,total,chapters,genName,clamp,program,motion,cursor,resin,reach,WATER,N,flow,boreKPa} from './model.mjs'
+import {at,score,total,chapters,genName,clamp,program,motion,cursor,resin,reach,WATER,FLOOR,trim,supportLoad,N,flow,boreKPa} from './model.mjs'
+import {loadDex} from './dex.mjs'
 import {performanceScene,first} from './performance.mjs'
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
 const qs=new URLSearchParams(location.search)
@@ -90,7 +91,12 @@ function panelUI(s){
   text('#panelClock',clock(time))
   if(page==='air'){
     $('#graph').innerHTML='<path d="M0 2H320M0 60H320M0 116H320" stroke="#343536"/><path d="'+path(a.p,320,118,8.5)+'"/><path stroke-dasharray="4 4" d="'+path(a.y,320,118)+'"/>'
-    $('#values').innerHTML=pairs([['Cuff pressure',a.p[0].toFixed(2)+' kPa'],['Far end',a.p.at(-1).toFixed(2)+' kPa'],['Average opening',(a.mean*100).toFixed(1)+'%'],['Water depth',WATER+' mm'],['Active arm',cue.key==='chorus'?'I · II · III · IV':genName[cue.owner]],['Arms online',s.arms.filter(a=>a?.awake).length],['Spare drive sets',s.stock.sets.reduce((a,b)=>a+b,0)]])
+    const id=cue.owner,load=supportLoad(id,s.stock.sets[id])
+    $('#values').innerHTML=pairs([['Cuff pressure',a.p[0].toFixed(2)+' kPa'],['Far end',a.p.at(-1).toFixed(2)+' kPa'],['Average opening',(a.mean*100).toFixed(1)+'%'],['Pump time',Math.round(a.seconds)+' s'],
+      ['Air at ambient',a.freeLitres.toFixed(2)+' L'],['Water depth',(WATER-FLOOR)+' mm'],
+      ['Active body',genName[id]],['Lip above water¹',trim[id].lip.toFixed(1)+' mm'],
+      ['Displacement¹',trim[id].dry.toFixed(2)+' L'],['Arm inventory¹',load.armKg.toFixed(1)+' kg'],
+      ['Load on rollers¹',load.normalN.toFixed(1)+' N'],['Active arm',cue.key==='chorus'?'I · II · III · IV':genName[cue.owner]],['Arms online',s.arms.filter(a=>a?.awake).length],['Spare drive sets',s.stock.sets.reduce((a,b)=>a+b,0)]])
   }
   if(page==='path'){
     if(play&&cur)part=cue.tail
@@ -107,16 +113,16 @@ function panelUI(s){
     $('#pathStats').innerHTML=pairs([
       ['Program',genName[subject()-1]+' → '+genName[subject()]],
       [cur&&cue.tail===part?'Active layer':'Sample layer',(c.layer+1)+' / '+p.layers.length],
-      ['Estimated silicone',(p.volume/1000).toFixed(0)+' mL'],
+      ['Metered silicone',(p.volume/1000).toFixed(0)+' mL'],
       ['Estimated mass',(p.volume*resin.rho/1000).toFixed(0)+' g'],
       ['Program time',(p.seconds/3600).toFixed(2)+' h'],
       ['Bead diameter',resin.bead+' mm'],
-      ['Nominal flow',flow.toFixed(1)+' mm³/s'],
+      ['Peak flow',flow.toFixed(1)+' mm³/s'],
       ['Straight bore estimate',boreKPa.toFixed(1)+' kPa'],
       ['Elapsed path time',(c.s/60).toFixed(1)+' min']])
     const {neck,peak,packed,deployed,minGap,narrow}=p.checks
-    $('#stretch').innerHTML=pairs([['Cuff perimeter ratio',neck.toFixed(2)+'×'],['Peak perimeter ratio',peak.toFixed(2)+'×'],['Surface area ratio',(deployed/packed).toFixed(2)+'×'],['Min. normal spacing',minGap.toFixed(2)+' mm']])
-    text('#warning',narrow?'Fusion risk at tight folds. The projected spacing falls below the bead diameter. These contours need a physical coupon before inflation can be assumed.':'No local spacing warning. Seal tests are still required.')
+    $('#stretch').innerHTML=pairs([['Cuff perimeter ratio',neck.toFixed(2)+'×'],['Peak perimeter ratio',peak.toFixed(2)+'×'],['Surface area ratio',(deployed/packed).toFixed(2)+'×'],['Mean open skin*',(p.film/(2*deployed)).toFixed(2)+' mm'],['Min. normal spacing',minGap.toFixed(2)+' mm']])
+    text('#warning',narrow?'Fusion risk at tight folds. The projected spacing falls below the bead diameter. These contours need a physical coupon before inflation can be assumed.':'* Area-average thickness from the metered skin volume. Large strains and seam strength require a physical sample.')
     text('#line',(c.i+1)+' / '+p.moves.length);text('#code',motion(c.m));$('#cursor').max=p.moves.length-1;$('#cursor').value=c.i
   }
 }
@@ -139,11 +145,16 @@ function ui(s){
     cue.key==='build'?s.part:cue.key==='seat'?'Arm '+genName[cue.gen]+' · '+Math.round(f*100)+'%':
     cue.key==='dock'?Math.max(0,s.poses[cue.gen][0].position.x-s.poses[cue.gen][1].position.x-12).toFixed(0)+' mm gap':
     cue.key==='fill'?a.p[0].toFixed(2)+' kPa  ·  '+Math.round(100*a.mean)+'% open':
-    cue.key==='seed'?'4.68 × 2.94 m':cue.key==='chorus'?'4 arms online':cue.key==='live'?'9 / 9 seats':cue.key==='release'?'Air line attached':cue.key==='turn'?(s.pose.yaw*180/Math.PI).toFixed(0)+'° yaw':'Onboard arm'
+    cue.key==='seed'?'4.68 × 2.94 m':cue.key==='chorus'?'4 arms online':cue.key==='live'?'9 / 9 seats':cue.key==='release'?f<.56?'Aligning the cuff':'Guided feed':cue.key==='turn'?(s.pose.yaw*180/Math.PI).toFixed(0)+'° yaw':'Onboard arm'
   text('#reading',raw)
-  const trace=cur?Array.from({length:81},(_,k)=>.5+.31*Math.sin(k*.68)*Math.sin(Math.PI*k/80+.13+cur.m.u*3)):
-    cue.key==='fill'?a.y:Array.from({length:81},(_,k)=>.07+.86*Math.exp(-Math.pow((k-80*f)/9,2)))
-  $('#trace').innerHTML='<path d="'+path(trace,122,27)+'"/>'
+  // Metered segment flow for the last 81 commands, or the 24 current
+  // pressure-driven openings. Do not synthesize readings between cues.
+  const trace=cur?Array.from({length:81},(_,k)=>{
+    const i=cur.i+k-80,M=s.plan.moves
+    return i>0?clamp((M[i].vol-M[i-1].vol)/M[i].dur/flow):0
+  }):cue.key==='fill'?a.y:null
+  $('#trace').style.display=trace?'':'none'
+  if(trace)$('#trace').innerHTML='<path d="'+path(trace,122,27)+'"/>'
   if(panel.open)panelUI(s)
 }
 function toggleElements(){document.body.classList.toggle('clean')}
@@ -219,6 +230,7 @@ function frame(now){
   requestAnimationFrame(frame)
 }
 try{
+  await loadDex()
   film=performanceScene(scene,config,()=>setMode('orbit'))
   setMode(['film','section','tank','tip','orbit'].includes(qs.get('view'))?qs.get('view'):'film')
   bind();updateModel();run(play)
@@ -226,5 +238,8 @@ try{
   window.lineage={score,total,seek(t){run(false);go(t)},view:setMode,state:()=>last,now:()=>time,settings:config}
   frame(performance.now());$('#loading').hidden=true
 }catch(err){
-  console.error(err);text('#loading','The 3D view needs WebGL. Please open this page in a browser with hardware acceleration enabled.')
+  console.error(err)
+  text('#loading',/fetch|DexArm|network/i.test(err.message)?
+    'The arm geometry did not load. Check the connection and reload.':
+    'The 3D view could not start. Reload in a browser with WebGL hardware acceleration.')
 }

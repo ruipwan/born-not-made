@@ -1,4 +1,4 @@
-import {radius,PI,TAU,clamp,mix,ramp,bell,channels,seats,halfGap,bathHeight,bathReference,sample,folded,profile,rise,halfLength,bed,reach,WATER,AXIS} from './model.mjs'
+import {radius,PI,TAU,clamp,mix,ramp,bell,channels,seats,manifoldEnd,ribEnd,halfGap,bathHeight,bathReference,sample,folded,profile,rise,length,axial,gap,bed,reach,WATER,FLOOR,AXIS} from './model.mjs'
 import {V,U,group,mesh,metal,basic,cyl,torus,shadow,vertex,lit,glow} from './stage.mjs'
 const T=THREE
 const silky=metal(0xcac8bb,0xfff9ec,52)
@@ -7,11 +7,11 @@ const silver=metal(0x969995,0xf9fafb,55)
 const rim=metal(0xe2dfcf,0xfefbf4,80,{transparent:true,opacity:.77,depthWrite:false})
 function material(inside){
   return new T.ShaderMaterial({
-    uniforms:{...U,inner:{value:inside?1:0},unfurled:{value:0},inUse:{value:0},alpha:{value:1}},
+    uniforms:{...U,inner:{value:inside?1:0},unfurled:{value:0},inUse:{value:0},alpha:{value:1},viewSign:{value:1}},
     transparent:true,depthWrite:false,side:T.DoubleSide,
     vertexShader:vertex,
     fragmentShader:lit+`
-    uniform float inner,unfurled,inUse,alpha,cut;
+    uniform float inner,unfurled,inUse,alpha,cut,viewSign;
     void main(){
       vec3 eye=normalize(cameraPosition-wp);
       vec3 n=normalize(wn);
@@ -19,8 +19,8 @@ function material(inside){
       float nv=abs(dot(n,eye));
       float fres=pow(1.-nv,2.6);
       float a=v.y*6.2831853;
-      float stripe=abs(fract(v.y*36.+.5)-.5);
-      float seam=1.-smoothstep(.006,.075,stripe);
+      float stripe=abs(fract(v.y*72.+.5)-.5);
+      float seam=(1.-smoothstep(.006,.075,stripe))*smoothstep(.092,.101,v.x)*(1.-smoothstep(.94,.96,v.x));
       float crease=abs(fract(v.x*7.+.5)-.5);
       float cinch=1.-smoothstep(.001,.014,crease);
       float warp=sin(6.2831853*(v.x*43.+v.y*72.));
@@ -28,8 +28,8 @@ function material(inside){
       float thread=smoothstep(.91,1.,max(weft,warp))*(1.-smoothstep(.0007,.0048,fwidth(v.y)));
       float under=1.-smoothstep(${WATER-3}.,${WATER+3}.,wp.y);
       float face=step(0.,dot(normalize(wn),eye));
-      float dir=smoothstep(-.12,.2,sin(a));
-      if(cut>.5&&sin(a)>.0)discard;
+      float dir=smoothstep(-.12,.2,sin(a)*viewSign);
+      if(cut>.5&&sin(a)*viewSign>0.)discard;
       float op=1.-inUse*(.91*mix(.32,1.,face))*max(dir,.5);
       float spot=field(wp.xz);
       vec3 h=normalize(vec3(-.24,.89,.4));
@@ -44,8 +44,8 @@ function material(inside){
       float l=length(wp-tool);s+=lamp*vec3(1.,.82,.62)*.87*exp(-l*.016);
       s+=.024*(hash(floor(wp.xy*2.+wp.z))-.5);
       s=mix(s,s*vec3(.66,.79,.86)+caustic(wp.xz+wp.y)*.17,under);
-      // The weave fades at each pole so thread lines cannot form a bright knot.
-      float grain=1.-smoothstep(.76,.998,v.x);
+      // Weave fades at the rolled edge and the closed rear cap.
+      float grain=1.-smoothstep(.92,.998,v.x);
       float opacity=.265+.125*unfurled+.57*fres+grain*(.085*seam+.05*cinch+.047*thread);
       opacity*=mix(1.,.49,inner)*mix(.56,1.,face)*op*alpha;
       gl_FragColor=vec4(s*(1.-inner*.22),min(.97,opacity));
@@ -54,7 +54,7 @@ function material(inside){
 }
 // Each skin and its cuff keep the same section indices from the compact
 // print through deployment. The webs are separate quads joining the skins.
-const R=80,A=180,S=A+1, count=(R+1)*S
+const R=84,A=288,S=A+1, count=(R+1)*S
 const angles=Array.from({length:A},(_,j)=>[j*TAU/A,Math.cos(j*TAU/A),Math.sin(j*TAU/A)])
 angles.push(angles[0]) // Weld the seam exactly, even at the poles.
 function geometry(){
@@ -72,7 +72,7 @@ function bridges(){
   for(let j=0;j<A;j++)for(const i of [0,R]){
     const a=i*S+j;idx.push(a,a+1,a+count,a+1,a+count+1,a+count)
   }
-  for(let i=4;i<R-3;i++)for(let j=0;j<A;j+=A/channels){
+  for(let i=Math.round(R*manifoldEnd);i<Math.floor(R*ribEnd);i++)for(let j=0;j<A;j+=A/channels){
     const a=i*S+j;idx.push(a,a+S,a+count,a+S,a+count+S,a+count)
   }
   g.setIndex(idx);g.setAttribute('position',new T.BufferAttribute(new Float32Array(count*2*3),3));return g
@@ -104,7 +104,7 @@ export function shell(scene,tail,id){
   const band=seamLoop(root,rim),corded=seamLoop(root,metal(0x898982,0xfdfbf3,38)),lip=seamLoop(root,rim)
   // Each cuff covers 6 mm towards the common midplane on latching.
   // Map its angular coordinate into the shell material for a flush joint.
-  const sleeve=mesh(root,new T.CylinderGeometry(radius+4.1,radius+4.1,6,A,1,true),out.material)
+  const sleeve=mesh(root,new T.CylinderGeometry(radius+1.2,radius+1.2,6,A,1,true),out.material)
   sleeve.rotation.z=PI/2;sleeve.renderOrder=4
   const uv=sleeve.geometry.attributes.uv
   for(let k=0;k<uv.count;k++)uv.setXY(k,0,.25-uv.getX(k))
@@ -120,52 +120,53 @@ export function shell(scene,tail,id){
   const inlet=group(root)
   cyl(inlet,dark,0,0,0,6.7,15);cyl(inlet,silver,0,7,0,5.4,4)
   const s=shadow(scene,690,458)
-  let last=-1,lastOpen=-1,lastScale=-1,oldTime=-4
+  let last=-1,lastIn=-1,lastEnd=-1
   const compact=new Float32Array(count),puff=new Float32Array(count)
   for(let i=0;i<=R;i++)for(let j=0;j<=A;j++){
     const [a]=angles[j],u=i/R
     compact[i*S+j]=folded(u,a,tail,id)
-    puff[i*S+j]=Math.pow(Math.abs(Math.sin(channels*a*.5)),.78)*Math.min(1,u*16,(1-u)*16)
+    const s=2*(j%(A/channels))/(A/channels)-1
+    puff[i*S+j]=1-s*s
   }
-  function move({position,yaw,tilt,air,time,printing,use,ring,insert,cut,open=0,scale=1,joined=0}) {
+  function move({position,yaw,tilt,air,time,printing,use,ring,insert,cut,joined=0,release=1}) {
     root.visible=true;root.position.copy(position);root.rotation.set(0,yaw,tilt,'YZX')
     const opening=air.mean
-    const along=halfLength(id)*scale
+    const along=length(tail,id)
     const crop=printing===null?1:Math.floor(printing*R)/R
     const K=Math.floor(crop*R)*A*6
     const show=printing===null
     for(const m of [out,ins]){
       m.frustumCulled=false;m.geometry.setDrawRange(0,K);m.visible=K>0
       const u=m.material.uniforms
-      u.unfurled.value=opening;u.inUse.value=use;u.alpha.value=show?1:.71
+      u.unfurled.value=opening;u.inUse.value=use;u.viewSign.value=Math.cos(yaw)>=0?1:-1;u.alpha.value=show?1:.71
     }
     web.visible=show;web.frustumCulled=false;web.material.opacity=(cut?.08:.14)*(1-use*.95)
     const front=out.geometry.attributes.position,back=ins.geometry.attributes.position
-    const recalc=last!==opening||lastOpen!==open||lastScale!==scale||(opening>.01&&Math.abs(time-oldTime)>.044)
-    if(recalc){
-      last=opening;lastOpen=open;lastScale=scale;oldTime=time
-      // Both ends gather into single vertices. Vary wall thickness inward
-      // so the sealed exterior follows one smooth profile across the ring.
-      const amount=y=>y>.999?1:clamp(y)
+    // The pressure field determines the section radii. No free-running
+    // deformation is added to a cured and charged membrane.
+    if(last!==opening||lastIn!==air.p[0]||lastEnd!==air.p.at(-1)){
+      last=opening;lastIn=air.p[0];lastEnd=air.p.at(-1)
+      const amount=y=>y>.99999?1:clamp(y)
       let x=0,prev=amount(air.y[0])
       for(let i=0;i<=R;i++){
         const u=i/R,f=amount(sample(air.y,u)),pressure=sample(air.p,u)
         if(i)x+=(rise+(along-rise)*.5*(prev+f))/R
         prev=f
-        const bodyRadius=profile(u,tail,id,open)
-        const full=bodyRadius*(1+(.009*ramp(pressure,3.1,8.2)+.003*Math.sin(time*1.28+id))*bell(u))
-        const unfolding=4*f*(1-f)
-        const sag=-9*unfolding*opening*u
+        const full=profile(u,tail,id),g=gap(u,full,tail)
+        const unfolding=4*f*(1-f),load=ramp(pressure,0,4.5)
+        // Alignment of the support grid is the same as the toolpath.
+        // The rear is capped. The two front edges meet at a rolled rim.
+        const pole=tail?ramp(1-u,0,.045):1
         for(let j=0;j<=A;j++){
           const k=i*S+j,[a,ca,sa]=angles[j]
-          const ripple=(Math.cos(a*9+u*38+id)*1.9+Math.sin(5*a-24*u+time*1.75))*unfolding
-          const radial=Math.max(0,mix(compact[k],full,f)+ripple)
-          const under=clamp((WATER-AXIS-radial*ca)/92)
-          const edge=bodyRadius/radius
-          const exterior=mix(halfGap,4.1*edge,f)
-          const interior=mix(halfGap,(3.9+4.4*puff[k])*(1-.15*under)*edge,f)
-          const X=x+1.85*u*unfolding*Math.sin(a*4+u*25)
+          const radial=mix(compact[k],full,f)
+          const depth=Math.max(0,WATER-AXIS-radial*ca)
+          const bow=puff[k]*load*clamp(1-.00981*depth/Math.max(1,pressure))
+          const exterior=mix(halfGap,pole*((g.skin+g.web)*.5+g.outer*bow),f)
+          const interior=mix(halfGap,pole*((g.skin+g.web)*.5+g.inner*bow),f)
+          const X=x+f*(axial(u,ca,tail,id)-along*u)
           const outer=radial+exterior,inner=Math.max(0,radial-interior)
+          const sag=-4*unfolding*u
           front.setXYZ(k,X,sag+outer*ca,outer*sa)
           back.setXYZ(k,X,sag+inner*ca,inner*sa)
         }
@@ -179,28 +180,33 @@ export function shell(scene,tail,id){
       }
       const attr=web.geometry.attributes.position
       attr.array.set(front.array);attr.array.set(back.array,count*3);attr.needsUpdate=true
-      band.trace(front.array,0,1.6,.9);corded.trace(back.array,0,1.8,1.3)
-      lip.trace(front.array,R*S,2.6*(1-ramp(opening,.85,.999)*(tail?1:1-open)))
-      inlet.position.fromArray(front.array,0);inlet.position.x=9
+      band.trace(front.array,0,3.8,1.8);corded.trace(back.array,0,1.7,1.35)
+      lip.trace(front.array,R*S,tail?2.6*(1-ramp(opening,.85,.999)):2.7+1.9*opening)
+      // The valve opens into the shared annulus after the solid cuff.
+      inlet.position.fromArray(back.array,3*S*7)
+      inlet.position.y-=4
     }
     band.visible=corded.visible=ring&&(show||crop>=1/R)
     sleeve.visible=ring&&joined>0
     sleeve.scale.y=joined;sleeve.position.x=-3*joined
-    lip.visible=show&&(opening<.999||(!tail&&open>.005))
+    lip.visible=show&&(!tail||opening<.999)
     seatsGroup.visible=ring&&insert>.01
     inlet.visible=show&&joined<.97
     inlet.scale.setScalar(1-joined)
     for(let j=0;j<seats;j++){
-      tabs[j].visible=!(cut&&j>=1&&j<=4)
+      tabs[j].visible=!(cut&&Math.sin((j+.5)*TAU/seats)*Math.cos(yaw)>.001)
       // Keep the mating faces 6 mm deep. The seats sit under the
       // reinforced seam once the material has fully opened.
       const radial=.55+.17*opening
       tabs[j].scale.set(1,radial,radial)
-      tabs[j].position.fromArray(front.array,j*(A/seats)*3).multiplyScalar(1-.054*opening)
-      tabs[j].position.x=-16*(1-insert)
+      // Half a pitch keeps the upper receiver away from the arm.
+      // Seat in-plane from within the bore, never up through the bath.
+      tabs[j].position.fromArray(front.array,(j+.5)*(A/seats)*3)
+        .multiplyScalar((1-.054*opening)*mix(.81,1,insert))
+      tabs[j].position.x=5.5*(1-ramp(release,0,.25))
     }
     s.visible=show;s.position.copy(position).add(V((rise+(along-rise)*opening)/2,0,0).applyQuaternion(root.quaternion))
-    s.position.y=1.5;s.rotation.order='YXZ';s.rotation.y=yaw
+    s.position.y=FLOOR+1.5;s.rotation.order='YXZ';s.rotation.y=yaw
     s.scale.set(.43+.57*opening,.54+opening*.46,1);s.material.opacity=.45+.5*opening
   }
   return {root,move,hide(){root.visible=s.visible=false},port:()=>inlet.getWorldPosition(V())}

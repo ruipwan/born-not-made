@@ -73,6 +73,7 @@
     <svg id="graph" viewBox="0 0 320 118" aria-label="Gauge pressure and crease opening from collar to far end"></svg>
     <div class="key"><span>Pressure</span><span>Opening</span></div>
     <dl id="values"></dl>
+    <p>¹ Static estimates for the active parent at the design waterline. The load estimate counts its own 2.4 kg arm and remaining sets, with credit for shell buoyancy. Gel, batteries, chassis weight, roller displacement and moving loads are excluded.</p>
     <p>Try 3 kPa to leave the far folds closed. Remove the cuff to see why a body that inflates may still fail to dock. The thresholds are design assumptions.</p>
     <p>The first robot is already alive. These settings affect its offspring and their descendants. Play here to follow the readings.</p>
   </section>
@@ -89,7 +90,7 @@
     <dl id="stretch"></dl>
     <p id="warning"></p>
     <p>Ratios compare the smooth, deployed shell to the folded print. Spacing projects the two paths onto the local surface normal away from the end seals. It screens for contact and cannot certify a clear passage.</p>
-    <p>The flow estimate uses a round bead at 24 mm/s. The pressure estimate uses a 9.2 mm straight bore, a 1.65 mm diameter and 20 Pa·s Newtonian viscosity. Mixer, feed line and entry losses are excluded. The air circuit is independent.</p>
+    <p>Dose follows the swept width of each pass. A round bead at 24 mm/s sets the upper bound on flow. The pressure estimate uses a 9.2 mm straight bore, a 1.65 mm diameter and 20 Pa·s Newtonian viscosity. Mixer, feed line and entry losses are excluded. The air circuit is independent.</p>
     <p>Film time skips between moves. At 1:1 the wrist follows every point at the program clock rate. Drag the move slider to inspect an individual bead.</p>
     <p><strong>Simulation only.</strong> X runs forward, Y to port and Z up, in millimetres. C is tool yaw in degrees. G93 specifies inverse minutes. The volume and valve state are comments. The file has no dispensing commands, homing or machine calibration. Do not stream it to a robot.</p>
     <p>Rotrics uses a separate rotary protocol such as M2101 P for absolute positions. A controller-specific postprocessor, hose routing and collision checks are still required.</p>
@@ -98,20 +99,21 @@
     <div class="tiny">Born, Not Made · Ruipeng Wang</div>
     <h3>What must a body pass on?</h3>
     <p>A four-axis arm reaches across the central ring into a chamber of gel. There it prints a second ring, followed by the folded walls of the next body’s rear shell. Without the ring, the shell can inflate but cannot hold the two halves together.</p>
-    <p>After inflation the parent builds a second arm around stored motors. One tip of the parent opens and draws back. The same wrist carries the folded arm into the new shell. The parent prints the front shell and nine inserts join the two halves.</p>
-    <p>Each body tapers to a point at both ends. Length and curvature vary slightly from one generation to the next. All four keep their arms and begin another ring.</p>
+    <p>An onboard carriage holds four stored modules while the parent prints locating rings. The folded arm passes through the permanent opening and rotates into the rear socket. The parent then prints the front shell. Nine inserts join the two cuffs.</p>
+    <p>A sloping lip leaves a 276 mm opening at the middle surface. The rear closes in a rounded cap. Length and curvature change a little with each generation. Each of the four arms can trace another coupling ring.</p>
     <h3>The gel</h3>
     <p>A yield-stress gel supports the silicone as the nozzle passes. The flexible pocket starts partly filled and expands upward with the print to leave room for the elbow. The proposed scalloped cuff, two skins, short radial webs and seal passes share one toolpath model. Eighteen pleats and seven axial folds carry extra perimeter and length. A Carbopol reference bath has a reported yield stress of 9 Pa and shear modulus of 64 Pa. Local yielding around the tip is illustrated with tracers. Adjacent filaments, separated walls and gel removal need physical samples.</p>
     <p><a target="_blank" rel="noopener" href="https://selfassemblylab.mit.edu/liquid-printed-pneumatics">MIT Self-Assembly Lab · Liquid Printed Pneumatics ↗</a><a target="_blank" rel="noopener" href="https://doi.org/10.1016/j.addma.2021.101860">Sparrman et al. · Printed silicone pneumatic actuators ↗</a><a target="_blank" rel="noopener" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4643780/">Bhattacharjee et al. · Writing in granular gel ↗</a><a target="_blank" rel="noopener" href="https://doi.org/10.1021/acsbiomaterials.6b00170">Freeform reversible embedding of PDMS ↗</a><a target="_blank" rel="noopener" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9937427/">Bath rheology and toolpath interference ↗</a></p>
     <h3>One tool, separate passages</h3>
-    <p>A and B meet at a replaceable mixer. A separate air port on the same wrist couples to the rim. A three-port pneumatic valve selects supply or exhaust. A separate drain is assumed. A shared wet passage could carry uncured material into the air line. The concept still needs purge, backflow and sealing tests.</p>
+    <p>A and B meet at a replaceable mixer. The same wrist has an isolated air port. It feeds a common annulus just behind the solid cuff, then 72 channels between the skins. A three-port pneumatic valve selects supply or exhaust. A separate drain is assumed. A shared wet passage could carry uncured material into the air line. The concept still needs purge, backflow and sealing tests.</p>
     <p>Dragon Skin 30 is a reference material. Its published working time is 45 min, its cure takes 16 h and its density is 1.08 g/cm³. The film compresses hours into seconds. Several hours of deposition would require fresh mixing and tests of the bonds between passes. Mixer servicing between prints is omitted.</p>
     <p><a target="_blank" rel="noopener" href="https://www.smooth-on.com/products/dragon-skin-30/">Smooth-On · Dragon Skin 30 ↗</a><a target="_blank" rel="noopener" href="https://www.nordson.com/en/Products/Industrial-Coating-Solutions-Products/2K-Dispensing-Valve">Nordson · Two-component isolation ↗</a><a target="_blank" rel="noopener" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8415906/">Onboard control of fluidic soft robots ↗</a></p>
     <h3>Where the simulation ends</h3>
-    <p>The 4.68 × 2.94 m basin holds 186 mm of water. An axial flow model drives 24 damped folds. Hydrostatic loading, crease resistance and pressure lag affect the opening. The 6.3 kPa baseline follows the earlier quilt study. Flow coefficients and deployment shapes are estimates.</p>
-    <p>Each arm has a rotating base, a shoulder, an elbow and a rotary wrist. The two links measure 160 and 176 mm. A proposed passive cam links stem extension to wrist height. The catch and the air port stay on the same wrist.</p>
+    <p>The 4.68 × 2.94 m basin holds 50 mm of water. Each body travels on its own rollers. The two rims stay above water during docking. One nominal 1.5 L/min pump supplies 24 connected zones between the skins. The central passage stays open. Hydrostatic loading, crease resistance and pressure lag affect the opening. The 6.3 kPa baseline follows the earlier quilt study. Flow coefficients and deployment shapes are estimates.</p>
+    <p>Each arm has a rotating base, a shoulder, an elbow and a rotary wrist. The eight DexArm meshes and the 150.42 and 150.82 mm link lengths come from Quilted. A proposed passive cam shortens the stem from 90 to 55 mm as the print rises.</p>
     <p>The first body starts with material, power and four spare drive sets. Each birth uses one set and passes the remaining sets to the new body. The final four rings demonstrate motion with the retained arms. The supply is finite.</p>
-    <p>The model solves tool placement and a reduced inflation response. The support pockets, printed link laminations, opening and resealing of the tip, gel recovery, power, steering and docking are design hypotheses. Their strength, sealing, buoyancy and clearance still need physical tests.</p>
+    <p>A geometric check of the folded arm leaves about 3 mm of radial clearance at the opening after a 10 mm allowance for the inner wall. At the receiving end some estimated gaps are as small as 1.3 mm. Shell motion and manufacturing tolerances could consume that clearance.</p>
+    <p>The simulation solves joint angles and a reduced gas balance. The magazine, cam, bearing pods, alignment, gel recovery and turns follow prescribed sequences. Material stretch, pressure seals, pin engagement, traction and stability under load require physical tests.</p>
     <p><a target="_blank" rel="noopener" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8317855/">Pneumatic networks and connecting tubes ↗</a><a target="_blank" rel="noopener" href="https://manual.rotrics.com/get-start/rotary-module">Rotrics · Rotary module ↗</a><a target="_blank" rel="noopener" href="https://www.linuxcnc.org/docs/html/gcode/g-code.html">LinuxCNC · G1 and G93 ↗</a><a target="_blank" rel="noopener" href="https://github.com/ruipwan/born-not-made/tree/main/simulator/lineage">Model and assumptions ↗</a></p>
   </section>
   </div>
@@ -121,12 +123,16 @@
 <script type="importmap">
 {
   "imports": {
-    "./model.mjs": "./model.mjs?v=spindle1",
-    "./performance.mjs": "./performance.mjs?v=spindle1",
-    "./skin.mjs": "./skin.mjs?v=spindle1",
-    "./stage.mjs": "./stage.mjs?v=spindle1"
+    "./arm.mjs": "./arm.mjs?v=open3",
+    "./mechanism.mjs": "./mechanism.mjs?v=open3",
+    "./dex.mjs": "./dex.mjs?v=open3",
+    "./pneumatics.mjs": "./pneumatics.mjs?v=open3",
+    "./model.mjs": "./model.mjs?v=open3",
+    "./performance.mjs": "./performance.mjs?v=open3",
+    "./skin.mjs": "./skin.mjs?v=open3",
+    "./stage.mjs": "./stage.mjs?v=open3"
   }
 }
 </script>
-<script type="module" src="app.mjs?v=spindle1"></script>
+<script type="module" src="app.mjs?v=open3"></script>
 </body></html>

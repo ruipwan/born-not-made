@@ -1,4 +1,4 @@
-import {TAU,PI,WATER,AXIS,radius,outletRadius} from './model.mjs'
+import {TAU,PI,WATER,FLOOR,AXIS,radius,outletRadius} from './model.mjs'
 const T=THREE
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 export const immersion=Array.from({length:8},()=>new T.Vector4(0,0,0,0))
@@ -168,8 +168,8 @@ export function room(scene,renderer,camera,small){
   const bar=metal(0x0b0c0d,0x484a4d,35),white=basic(0xfffaf0)
   const W=4680,D=2940,H=440
   box(fixed,ground,0,-873,0,18000,80,16000)
-  box(fixed,bar,0,-426,0,W-40,834,D-40)
-  box(fixed,steel,0,-16,0,W+15,22,D+15)
+  box(fixed,bar,0,-426+FLOOR/2,0,W-40,834+FLOOR,D-40)
+  box(fixed,steel,0,FLOOR-16,0,W+15,22,D+15)
   const floor=mesh(scene,new T.PlaneGeometry(W,D),shader(`
     void main(){
       float l=field(wp.xz);float pat=caustic(wp.xz)+.52*caustic(wp.zx*1.68+time*2.8);
@@ -177,7 +177,7 @@ export function room(scene,renderer,camera,small){
       c+=.018*hash(floor(wp.xz*.65));
       gl_FragColor=vec4(c,1.);
     }`))
-  floor.rotation.x=-PI/2
+  floor.rotation.x=-PI/2;floor.position.y=FLOOR
   const windowMat=shader(`
     void main(){
       vec3 dir=normalize(cameraPosition-wp);float r=abs(dot(normalize(wn),dir));
@@ -190,15 +190,15 @@ export function room(scene,renderer,camera,small){
   // cross the work even when looking straight through the clear pane.
   const frontEdge=edge.clone(),frontStrip=basic(0x394449,{transparent:true,depthWrite:false})
   for(const s of [-1,1]){
-    const a=mesh(glass,new T.PlaneGeometry(W,H),windowMat,0,H/2,D/2*s);a.renderOrder=7
-    const b=mesh(glass,new T.PlaneGeometry(D,H),windowMat,W/2*s,H/2,0);b.rotation.y=PI/2;b.renderOrder=7
-    for(const y of [0,H,WATER]){
+    const a=mesh(glass,new T.PlaneGeometry(W,H-FLOOR),windowMat,0,(H+FLOOR)/2,D/2*s);a.renderOrder=7
+    const b=mesh(glass,new T.PlaneGeometry(D,H-FLOOR),windowMat,W/2*s,(H+FLOOR)/2,0);b.rotation.y=PI/2;b.renderOrder=7
+    for(const y of [FLOOR,H,WATER]){
       box(fixed,s>0&&y===H?frontEdge:edge,0,y,s*D/2,W,1.5,1.7);box(fixed,edge,s*W/2,y,0,1.7,1.5,D)
     }
-    for(const y of [H-4,-10]){
+    for(const y of [H-4,FLOOR-10]){
       box(fixed,s>0&&y>0?frontStrip:edge2,0,y,s*(D/2-9),W-14,2.2,2.5);box(fixed,edge2,s*(W/2-9),y,0,2.5,2.2,D-14)
     }
-    for(const k of [-1,1])box(fixed,edge,W/2*s,H/2,k*D/2,3,H,3)
+    for(const k of [-1,1])box(fixed,edge,W/2*s,(H+FLOOR)/2,k*D/2,3,H-FLOOR,3)
   }
   // Black scrim behind the audience, brighter in four cones of haze.
   const cyc=mesh(scene,new T.CylinderGeometry(4450,4450,5500,96,1,true),shader(`
@@ -267,7 +267,7 @@ export function room(scene,renderer,camera,small){
      float rim=mask*smoothstep(.76,1.,sin(r*.095-t*4.3+1.3*bump))*(.023+activity*.15);
      vec3 col=mirror*vec3(.91,.966,1.02)+vec3(1.,.968,.884)*(hi*1.9+rim)+vec3(.014,.025,.031);
      // The tank surface cannot reflect across a closed body. Estimate
-     // its waterline using the same taper and aperture as each shell.
+     // its waterline using the same open profile and rear curve as each shell.
      float clear=1.;
      for(int i=0;i<8;i++){
        vec4 track=outlines[i];
@@ -276,7 +276,10 @@ export function room(scene,renderer,camera,small){
        float u=dot(delta,axis)/track.w;
        float gap=abs(dot(delta,vec2(-axis.y,axis.x)));
        float t=clamp(u,0.,1.);
-       float r=mix(${radius}.*(1.-pow(t,contours[i].x)),${radius}.-${radius-outletRadius}.*t*t*t,contours[i].y);
+       float arch=contours[i].x*sin(3.14159265*t);
+       float r=arch+(contours[i].y>.5?
+        ${radius}.*sqrt(max(0.,1.-pow(t,3.15))):
+        ${radius}.-${radius-outletRadius}.*pow(t,3.4));
        float edge=sqrt(max(0.,r*r-${(AXIS-WATER)**2}.));
        if(u>-.017&&u<1.)clear=min(clear,smoothstep(edge-10.,edge+5.,gap));
      }
