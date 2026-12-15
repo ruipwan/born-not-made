@@ -381,6 +381,8 @@ footer { border-top: 1px solid var(--line); padding: 26px max(16px, env(safe-are
 @media (max-width: 780px) {
   .org-doc:has(#lineage.on) #subnav { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: thin; }
   .org-doc:has(#lineage.on) #subnav a { flex-shrink: 0; white-space: nowrap; }
+  #lineage .tabhead p { display: none; }
+  #lineage .tabhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 }
 </style>
 </head><body class="org-doc">
@@ -1499,9 +1501,9 @@ footer { border-top: 1px solid var(--line); padding: 26px max(16px, env(safe-are
   <div class="tabhead"><h2>Grow</h2><a class="btn" href="grow/?v=g2">Open page</a></div>
   <div class="fullframe" style="height:min(88vh,860px);background:#000"><iframe data-src="grow/?v=g2" title="Grow: three ways to fill the folds after birth"></iframe></div>
 </section>
-<section class="tab" id="lineage" style="scroll-margin-top:100vh" aria-label="Lineage, four generations">
-  <iframe id="lineageFrame" title="Lineage · Four generations with onboard arms" data-src="simulator/lineage/?v=open3" allow="fullscreen" allowfullscreen style="width:100%;height:clamp(min(526px,95dvh),calc(100dvh - var(--menu-height, 200px)),1060px);border:0;background:#060708"></iframe>
-  <p class="note"><a href="simulator/lineage/?v=open3" target="_blank" rel="noopener">Open Lineage full screen ↗</a> · Each body keeps its arm. Drag to orbit, follow a toolpath or remove the docking ring.</p>
+<section class="tab" id="lineage" style="scroll-margin-top:100vh">
+  <div class="tabhead"><div><p class="kicker">Simulator</p><h2>Lineage</h2><p>One clear arm, four generations. The tail docks with each newborn in turn.</p></div><a class="btn" href="simulator/lineage/?v=relay1" target="_blank" rel="noopener">Open full screen</a></div>
+  <div class="fullframe" style="height:min(88vh,1080px);background:#000"><iframe id="lineageFrame" data-src="simulator/lineage/?v=relay1" title="Lineage · Four generations of the quilted head" allowfullscreen></iframe></div>
 </section>
 <section class="tab" id="simulator">
   <div class="tabhead"><div><p class="kicker">Simulator</p><h2>The printing process</h2><p>Stage 3, a console modeled on Blender. The robot is one egg: the tail docks to the gel chamber by magnets, gel goes in, and the DexArm comes out of the tail, places the electronics kit and prints the folded Kresling newborn around the kit from real G-code. The arm then pushes and inflates the newborn out of the stern opening. The newborn floats and swims away on two jets. Every number comes from a physics script.</p></div><a class="btn" href="simulator/" target="_blank" rel="noopener">Open full screen</a></div>
@@ -1762,7 +1764,7 @@ footer { border-top: 1px solid var(--line); padding: 26px max(16px, env(safe-are
 <script>
 const GROUPS = [
   { g: "work", label: "The Prototype", tabs: [["work", "The Prototype"], ["exhibition", "The Exhibition", "the room, the path, the voices"]] },
-  { g: "sim", label: "Simulator", tabs: [["simulator", "Printing console", "signal, G-code, print, birth"], ["lineage", "Lineage", "four generations, each with its own four-axis arm"], ["transparent", "Original form", "white tail, clear head, clear arm, one air driven head"], ["doublewall", "Quilted version", "every head a quilted double membrane"], ["tailcopy", "Tail copy", "the parent prints a new tail"], ["simplever", "Simple version", "two printed parts, a fixed arm"], ["breath", "Breath version", "no arm, one pump: the newborn is pushed out and blown up while joined"], ["complex", "Complex machine", "a steel body whose skin works"], ["eco62", "ECO62 version", "a separate design"], ["inheritance", "Inheritance", "print, distill, learn"], ["grow", "Grow", "three ways to fill the folds"], ["physics", "Physics", "birth and printing, simulated"], ["eating", "Eating parts", "robots eat electronic parts and reproduce tails"], ["society", "Society", "tailed ones talk and bear generations"]] },
+  { g: "sim", label: "Simulator", tabs: [["simulator", "Printing console", "signal, G-code, print, birth"], ["lineage", "Lineage", "four generations, one clear arm and the double wall"], ["transparent", "Original form", "white tail, clear head, clear arm, one air driven head"], ["doublewall", "Quilted version", "every head a quilted double membrane"], ["tailcopy", "Tail copy", "the parent prints a new tail"], ["simplever", "Simple version", "two printed parts, a fixed arm"], ["breath", "Breath version", "no arm, one pump: the newborn is pushed out and blown up while joined"], ["complex", "Complex machine", "a steel body whose skin works"], ["eco62", "ECO62 version", "a separate design"], ["inheritance", "Inheritance", "print, distill, learn"], ["grow", "Grow", "three ways to fill the folds"], ["physics", "Physics", "birth and printing, simulated"], ["eating", "Eating parts", "robots eat electronic parts and reproduce tails"], ["society", "Society", "tailed ones talk and bear generations"]] },
   { g: "think", label: "Think", tabs: [["ideas", "Ideas", "questions the work raises"], ["culture", "Culture", "stories, screens and art"], ["machines", "Machines", "what birth has meant for machines"], ["nature", "Nature", "how other species give birth"], ["academia", "Academia Research", "labs, works and PhD paths"], ["birth-in-water", "Birth in Water", "the film and its research"]] },
   { g: "make", label: "Make", tabs: [["prototypes", "Prototypes", "versions one to three"], ["build", "Build", "every part, with sources"], ["process", "Process", "how the work changed"]] },
   { g: "talk", label: "Talk", tabs: [["conversations", "Conversations", "one to one"], ["voices", "Voices", "open to everyone"]] },
@@ -1778,10 +1780,6 @@ window.addEventListener("message", event => {
   if (data.bnm === "birth-in-water-height" && Number.isFinite(data.height) && data.height > 100) frame.style.height = Math.ceil(data.height) + "px";
   if (data.bnm === "birth-in-water-scroll" && Number.isFinite(data.y) && frame.closest(".tab.on")) window.scrollTo({top: window.scrollY + frame.getBoundingClientRect().top + data.y - 80});
 });
-const lineageFrame = document.getElementById("lineageFrame");
-if ("ResizeObserver" in window) new ResizeObserver(([entry]) => {
-  lineageFrame.style.setProperty("--menu-height", Math.ceil(entry.target.getBoundingClientRect().height) + "px");
-}).observe(document.querySelector("header.top"));
 const TABS = GROUPS.flatMap((x) => x.tabs.map((t) => t[0]));
 const ALIAS = { trunk: "work", branches: "ideas", questions: "ideas", early: "prototypes", log: "process", think: "ideas", make: "prototypes", talk: "conversations" };
 if (ALIAS[location.hash.slice(1)]) history.replaceState(null, "", "#" + ALIAS[location.hash.slice(1)]);
