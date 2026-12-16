@@ -10,7 +10,14 @@ const page = read('lineage/index.html')
 const quilt = read('doublewall/index.html')
 const clear = read('transparent/index.html')
 const copy = JSON.parse(read('tailcopy/tailcopy.json'))
-const line = makeLineage(data,copy)
+import THREE from '../assets/vendor/three-r147/three.min.js'
+import {sliceArm,flow,section,motorLoad} from '../simulator/lineage/slices.mjs'
+import {makeProgram,stageTime,elapsed,trace} from '../simulator/lineage/fabricate.mjs'
+import {printPose} from '../simulator/lineage/reach.mjs'
+const loose=sampleTail(copy,590,data.tank.zf)
+const jobs=sliceArm(THREE,data,copy,JSON.parse(read('doublewall/arm.json')),loose)
+const program=makeProgram(data,copy,jobs,loose)
+const line = makeLineage(data,copy,program)
 const near = (x,y,eps=1e-9) => assert.ok(Math.abs(x-y) <= eps, x + ' vs ' + y)
 const stage = (g,k) => line.rounds[g].find(s=>s.k===k)
 
@@ -47,17 +54,17 @@ test('the visible arm and individual drives use the reference materials and the 
     Object.keys(JSON.parse(read('doublewall/arm.json')).parts).sort())
 })
 
-test('three complete copies, four head prints, one continuous clock and grouped timeline', () => {
+test('four arms fabricated and assembled, three births, four head prints, one continuous clock and grouped timeline', () => {
   const head = data.stages.slice(0,11)
   const tail = copy.stages.slice(0,28)
   assert.equal(names.length,4)
-  assert.equal(line.sequence.length,132)
+  assert.equal(line.sequence.length,213)
   let n=0,seconds=0,total=0
   for (const [g,round] of line.rounds.entries()){
     const stages = round.filter(s=>s.source==='head')
-    assert.deepEqual(stages.map(s=>s.key),head.slice(g?1:0,g===3?6:11).map(s=>s.key))
+    assert.deepEqual(stages.map(s=>s.key),head.slice(1,g===3?6:11).map(s=>s.key))
     assert.deepEqual(round.filter(s=>s.source==='tail').map(s=>[s.i0,s.i1,s.real]),
-      g===3?[]:tail.map(s=>[s.i0,s.i1+1,s.real]))
+      [...tail.slice(8,24),...(g===3?[]:[...tail.slice(0,8),...tail.slice(24)])].map(s=>[s.i0,s.i1+1,s.real]))
     for(const s of round){
       const slot=line.tracks[g][s.local]
       assert.ok(s.d0>=slot.d0 && s.d0+s.disp<=slot.d0+slot.disp+1e-8)
@@ -76,7 +83,7 @@ test('three complete copies, four head prints, one continuous clock and grouped 
       total+=s.disp; seconds+=s.real
     }
   }
-  assert.equal(n,2376+2*(2376-120)+1486-120)
+  assert.equal(n,3*(2376-120)+1486-120)
   near(line.total,total); near(line.real,seconds)
 })
 
@@ -102,7 +109,7 @@ test('three deliveries follow the original keel, rim stroke, folding crank, with
     near(before.head[0],before.red[0]); near(before.head[1],before.red[1])
     assert.deepEqual(line.old[g],[end.dx+before.red[0],before.red[1]])
     assert.ok(before.tail[0]-before.red[0]>2)
-    for(const j of [0,1,2]) near(before.cq[j],F['q'+j][next.i0])
+    for(const j of [0,1,2]) near(before.cq[j],line.home[j])
     near(before.gn,F.gn[line.mount])
   }
 })
@@ -110,9 +117,9 @@ test('three deliveries follow the original keel, rim stroke, folding crank, with
 test('reject a missing wrist or misaligned child base', () => {
   const last=copy.fr[line.last], fr=copy.fr.slice()
   fr[line.last]={...last,nroot:[last.nroot[0]+.005,...last.nroot.slice(1)]}
-  assert.throws(()=>makeLineage(data,{...copy,fr}),/independently assembled/)
+  assert.throws(()=>makeLineage(data,{...copy,fr},program),/independently assembled/)
   fr[line.last]={...last,parts:{...last.parts,M4:[...last.parts.M4.slice(0,4),1]}}
-  assert.throws(()=>makeLineage(data,{...copy,fr}),/independently assembled/)
+  assert.throws(()=>makeLineage(data,{...copy,fr},program),/independently assembled/)
 })
 
 test('separate arm, permanent power pack and non-overlapping parked bodies on every return', () => {
@@ -175,6 +182,7 @@ test('all five pickups follow the same cup between frames and stay above the gla
     let count=0
     for (const id of copy.order){
       const [x,y,z,a,state]=c.parts[id],p=prev.parts[id]
+      if(id==='M1' && state<=1)near(z,data.base[2])
       if(state===0) for(const j of [0,1,2,3])near(c.parts[id][j],still.parts[id][j])
       if(state<=1)assert.ok(z+bottom[id]>=floor-1e-8)
       if(state!==p[4])assert.ok(hypot(x-p[0],y-p[1],z-p[2])<.000062)
@@ -217,4 +225,129 @@ test('the display retains original open engineering issues',()=>{
   assert.ok(open.some(c=>c.name.includes('docking plane')))
   assert.ok(open.some(c=>c.name.includes('7.8 mm')))
   assert.ok(page.includes('J.checks.filter'))
+})
+
+
+function actualTip(c) {
+  const {cos,sin}=Math,A=data.arm
+  const [x,y,h]=c.red,[q0,q1,q2]=c.q
+  const r=A.SF+A.L1*sin(q1)+A.L2*cos(q2)+A.STEM_F
+  return [x+data.base[0]*cos(h)+r*cos(h+q0),y+data.base[0]*sin(h)+r*sin(h+q0),
+    data.base[2]+A.SZ+A.L1*cos(q1)-A.L2*sin(q2)+A.HEAD_BOT-A.tools.cup-(c.ext||0)*(A.tools.needle-A.tools.cup)]
+}
+test('contours use the reference FK and accumulate volume only along wet segments',()=>{
+  let volume=0
+  for(const [id,job] of Object.entries(jobs)){
+    let length=0,time=0,count=0,prev
+    assert.ok(job.marks.length>10)
+    for(const m of job.moves){
+      if(prev)assert.deepEqual(m.a,prev)
+      near(m.t,time);near(m.length,length);assert.equal(m.bead,count)
+      const d=Math.hypot(...m.b.map((x,k)=>x-m.a[k]))
+      if(m.wet){length+=d;count+=6;near(m.a[2],m.b[2])}
+      const peak=Math.min(m.wet?flow.feed:flow.travel,Math.sqrt(flow.accel*d))
+      time+=d/peak+peak/flow.accel
+      assert.ok(m.b[2]>=data.tank.zf+flow.height/2-1e-9)
+      for(let i=0,n=Math.ceil(d/.002);i<=n;i++){
+        const p=m.a.map((x,k)=>x+(m.b[k]-x)*i/n)
+        const c=printPose(id,p)
+        actualTip(c).forEach((v,k)=>near(v,p[k]))
+      }
+      prev=m.b
+    }
+    near(job.length,length);near(job.time,time);near(job.volume,length*section)
+    assert.equal(job.beads.length,count)
+    volume+=job.volume
+  }
+  near(volume,program.volume)
+})
+test('every drive travels with the same physical cup, then remains seated while the housing closes',()=>{
+  const {cos,sin}=Math
+  for(const s of line.rounds[0].filter(s=>s.motor!==undefined)){
+    const drive=program.drives[s.motor],A=data.arm
+    assert.ok(drive.mass*9.81+drive.mass*flow.accel<program.capacity)
+    for(let i=0;i<=500;i++){
+      const f=i/500,c=at(0,s.k,f),h=c.red[2]+c.q[0]+c.wrist
+      assert.ok(Math.abs(c.wrist)<=Math.PI)
+      const part=c.fab.drives[s.motor],tip=actualTip(c)
+      if(c.fab.vac){
+        near(tip[0]-A.MAG.off*cos(h),part[0]);near(tip[1]-A.MAG.off*sin(h),part[1])
+        near(tip[2]+A.MAG.P,part[2]);near(h,program.heading)
+      }else assert.deepEqual(part,f<.30?drive.stock:drive.target)
+    }
+  }
+})
+test('every parent starts with raw inserts, finishes all strokes, assembles, parks and only then prints the head',()=>{
+  for(const [g,round] of line.rounds.entries()){
+    const keys=round.map(s=>s.k)
+    const order=['printM1','printM2','printP','printM4','printM3','printSeat','green','insertYaw','printHub','insertLeft','insertRight','printCap','armCure','pickM1','placeP','placeM2','placeM3','placeM4','fold','park','resume','gel','print','cure']
+    if(g<3)order.push('birth_b','tail_print','tail_birthb','unpark','drivein','join')
+    for(const [i,k] of order.entries())assert.ok(keys.indexOf(k)>(i?keys.indexOf(order[i-1]):-1))
+    let counts=program.empty,volume=0
+    for(const s of round.filter(s=>s.source==='fab')){
+      for(let i=0;i<=64;i++){
+        const f=i/64,c=at(g,s.k,f)
+        near(stageTime(s,elapsed(s,f)),f)
+        assert.ok(c.early);assert.equal(c.mode,0)
+        assert.ok(c.fab.volume>=volume-1e-12)
+        for(const id in counts)assert.ok(c.fab.counts[id]>=counts[id])
+        if(c.fab.head)actualTip(c).forEach((x,k)=>near(x,c.fab.head.tip[k]))
+        volume=c.fab.volume;counts=c.fab.counts
+      }
+    }
+    near(volume,program.volume)
+    for(const id in counts)assert.equal(counts[id],jobs[id].moves.length)
+    const w=at(g,'park',1)
+    assert.deepEqual(w.nroot,line.waiting.nroot)
+    if(g<3){
+      assert.deepEqual(at(g,'tail_print',.5).nroot,w.nroot)
+      assert.deepEqual(at(g,'unpark',0).nroot,w.nroot)
+      const back=at(g,'unpark',1),seat=at(g,'drivein',0)
+      back.nroot.forEach((x,i)=>near(x,seat.nroot[i],1e-5))
+    }
+  }
+})
+test('the tip, parent base and new arm stay continuous at manufacturing handoffs',()=>{
+  const r=line.rounds[1]
+  for(let j=1;j<r.length && r[j].source!=='head';j++){
+    const prev=at(1,r[j-1].k,1),next=at(1,r[j].k,0)
+    actualTip(prev).forEach((x,i)=>near(x,actualTip(next)[i],.0001))
+    prev.red.slice(0,2).forEach((x,i)=>near(x,next.red[i],.0001))
+    if(next.fab)for(const id of copy.order)assert.deepEqual(prev.parts[id],next.parts[id])
+    if(prev.nroot&&next.nroot)prev.nroot.forEach((x,i)=>near(x,next.nroot[i],.0001))
+  }
+})
+
+test('the sealed motor load increases as the motor clears the waterline',()=>{
+  const line=data.read.wl[0]
+  program.drives.forEach((m,i)=>{
+    const dry=motorLoad(i,.192,line,m.mass)
+    near(dry,9.81*m.mass)
+    let prev=0
+    for(let z=m.stock[2];z<=.192;z+=.001){
+      const f=motorLoad(i,z,line,m.mass)
+      assert.ok(f>=prev-1e-10 && f<=dry+1e-10);prev=f
+    }
+    assert.ok(motorLoad(i,m.stock[2],line,m.mass)<dry)
+  })
+})
+
+test('schematic path exports four joints, base and cumulative volume through all drive insertions',()=>{
+  const text=trace(program)
+  assert.ok(text.includes('SCHEMATIC ONLY'))
+  assert.ok(!/NaN|undefined|Infinity/.test(text))
+  for(const m of program.drives){
+    const contact=text.split('\n').find(l=>l.startsWith('; insert'+m.name+' ') && l.endsWith(' V 1'))
+    assert.ok(Number(contact.split(' Q ')[1].split(' ')[3])>0)
+  }
+  let e=0
+  for(const row of text.split('\n')){
+    if(!row.startsWith('G'))continue
+    assert.ok(row.includes(' Q ')&&row.includes(' B '))
+    const v=Number(row.match(/ E([\d.]+)/)[1])
+    if(row.startsWith('G0'))near(v,e)
+    else assert.ok(v>=e)
+    e=v
+  }
+  near(e,program.volume*1e6,1e-6)
 })

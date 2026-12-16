@@ -1,6 +1,8 @@
 // The Double Wall track is end-exclusive. Tail Copy includes its last frame.
 // Each child gets a permanent arm ID before it ever becomes the active parent.
-import { adjustGrip } from './pickup.mjs?v=copies1'
+import { adjustGrip } from './pickup.mjs?v=fab1'
+
+import { sampleProgram, elapsed } from './fabricate.mjs?v=fab1'
 
 export const names = ['I', 'II', 'III', 'IV']
 export const modules = { M1: 'Base', P: 'Power', M2: 'Upper arm', M3: 'Forearm', M4: 'Wrist' }
@@ -14,12 +16,12 @@ const extend = (p, d) => [p[0]+d*Math.cos(p[2]),p[1]+d*Math.sin(p[2]),p[2]]
 const joint = (F,i) => [F.q0[i],F.q1[i],F.q2[i]]
 
 const groups = {
-  dock:'Dock', gel:'Dock', kit:'Kit', change:'Kit', print:'Head', cure:'Head',
+  gel:'Head', kit:'Head', change:'Head', print:'Head', cure:'Head',
   birth_a:'Birth', birth_b:'Birth', birth_c:'Birth', birth_d:'Birth', free:'Birth',
   position:'Tail', tail_print:'Tail', tail_cure:'Tail',
   tail_birtha:'Open', tail_birthb:'Open', tail_birthd:'Open',
-  aside:'Release', release:'Release', lane:'Release',
-  fold:'Seat', drivein:'Seat', prime:'Seat', ballast:'Seat', leave:'Seat',
+  aside:'Open', release:'Open', lane:'Open',
+  fold:'Assemble', drivein:'Seat', prime:'Seat', ballast:'Seat', leave:'Seat',
   return:'Pair', join:'Pair', relay_gel:'Pair'
 }
 const copyText = {
@@ -31,7 +33,7 @@ const copyText = {
   tail_birthd:['Clear the lip','The parent backs away. The new tail opens with its empty cuff facing the parent.'],
   aside:['Move aside','The parent moves its own head to the far side of the tank.'],
   release:['Release the cuff','The parent releases its head temporarily. Its arm stays in its own tail.'],
-  lane:['Approach the parts','The parent moves around its head to the loose modules on the glass.'],
+  lane:['Approach the new tail','The parent moves clear as the folded arm returns to the open cuff.'],
   fold:['Fold the new arm','The child tests wrist rotation and folds its own links to enter the cuff.'],
   drivein:['Seat the arm','The new arm drives its own base into the printed tail.'],
   prime:['Align the two tails','The parent lines up with the open cuff of the new tail.'],
@@ -51,10 +53,18 @@ function copyStage(key, disp, real, source) {
       id==='M4' ? 'The wrist locks onto the forearm with its own nozzle, cup and folding crank.' :
         'The parent seats the '+word+' on the new arm before releasing the cup.']
   })[part[1]] : copyText[key]
+  if(id==='M1'){
+    const base={
+      pick:['Engage the base','The parent lowers its cup onto the new base. The wheels carry the weight of the three drives.'],
+      carry:['Guide the base','The cup guides the chassis along the glass. Its wheels stay on the floor.'],
+      place:['Align the base','The parent releases the base in position for the power pack.']
+    }[part[1]]
+    return {key,name:base[0],text:base[1],part:id,disp,real,source:'tail',i0:source.i0,i1:source.i1+1}
+  }
   return {key, name, text, part:id, disp, real, source:source?'tail':'connect',
     i0:source?.i0, i1:source ? source.i1+1 : undefined}
 }
-export function makeLineage(data, copy) {
+export function makeLineage(data, copy, program) {
   const F = data.fr, ref = Object.fromEntries(data.stages.map(s=>[s.key,s]))
   const ends = Object.fromEntries(copy.stages.map(s=>[s.key,s]))
   const last = ends.leave.i1, final = copy.fr[last]
@@ -62,16 +72,24 @@ export function makeLineage(data, copy) {
   const delta = Math.hypot(...extend(final.F.slice(2,5),data.base[0]).slice(0,2).map((v,i)=>v-final.nroot[i]))
   if(delta > .00005 || copy.order.some(id=>final.parts[id][4] !== (id==='P' ? 5 : 3)))
     throw new Error('The independently assembled arm must seat in the new tail')
-  const cycle = data.stages.slice(0, data.stages.indexOf(ref.free)+1).map(s=>({...s,source:'head'}))
-  cycle.push(copyStage('position',6,160))
-  const rename = {print:'tail_print', cure:'tail_cure', birtha:'tail_birtha',
-    birthb:'tail_birthb', birthd:'tail_birthd', relay:'aside', dock:'prime'}
-  for (const s of copy.stages) {
-    const speed = /^(pick|place|carry)/.test(s.key) ? 2 : 1.35
-    cycle.push(copyStage(rename[s.key] || s.key,s.disp/speed,s.real,s))
-    // The original Tail Copy endpoint would aim the new tail at the OLD head.
-    if(s === ends.leave) break
+  const cycle = []
+  const add=(key,name,group,disp,real,text)=>cycle.push({key,name,group,disp,real,text,source:'connect'})
+  const rename={print:'tail_print',cure:'tail_cure',birtha:'tail_birtha',birthb:'tail_birthb',
+    birthd:'tail_birthd',relay:'aside',dock:'prime'}
+  function replay(start,end,speed) {
+    for(const s of copy.stages.slice(start,end))
+      cycle.push(copyStage(rename[s.key]||s.key,s.disp/speed,s.real,s))
   }
+  add('approach','Prepare the next build','Print arm',9,280,'The new parent parks its own head and turns its arm towards fresh inserts.')
+  cycle.push(...program.stages)
+  replay(8,24,2)
+  add('park','Move the arm clear','Assemble',6,36,'The assembled arm rolls aside under its own power to clear the opening.')
+  add('resume','Return to the chamber','Head',8,260,'The parent docks with its own head. The new arm waits beside it.')
+  cycle.push(...data.stages.slice(1,data.stages.indexOf(ref.free)+1).map(s=>({...s,source:'head'})))
+  cycle.push(copyStage('position',6,160))
+  replay(0,8,1.35)
+  add('unpark','Return to the cuff','Seat',6,40,'The folded arm returns on its wheels and turns to face its new tail.')
+  replay(24,28,1.35)
   cycle.push(copyStage('return',11,360),copyStage('join',6,120),
     copyStage('relay_gel',ref.relay_gel.disp,ref.relay_gel.real))
   const sequence=[], rounds=[], tracks=[]
@@ -79,8 +97,8 @@ export function makeLineage(data, copy) {
   for(let g=0;g<names.length;g++){
     const round=[], track=[]
     for(const s of cycle){
-      if(g && s.key==='dock') continue
-      const label = s.source==='head' && g===3 ? s.name : modules[s.part] || groups[s.key]
+      if(!g && s.key==='approach') continue
+      const label = s.group || (s.part ? 'Assemble' : groups[s.key])
       if(track.at(-1)?.name !== label) track.push({name:label,d0:total,disp:0})
       const stage = {...s,n:sequence.length+1,k:s.key,g,dx:g*stride,d0:total,r0:real,local:track.length-1}
       round.push(stage)
@@ -94,7 +112,8 @@ export function makeLineage(data, copy) {
     tracks.push(track)
   }
   const old=names.slice(1).map((_,g)=>[g*stride+final.head[0],final.head[1]])
-  return {sequence, rounds, tracks, total, real, stride, old, delta,
+  const waiting=park(copy,data.tank.zf,1)
+  return {sequence, rounds, tracks, total, real, stride, old, delta, program,waiting,
     x0:-1.50, x1:stride*(names.length-1)+.615, y1:.635,
     home, free, last, ends, ref, mount:ref.relay_gel.i1-1}
 }
@@ -135,8 +154,55 @@ export function sampleTail(D,x,floor) {
     crank:mix(a.crank,b.crank,u),gel:mix(a.gel,b.gel,u),pen:mix(a.pen,b.pen,u),
     grip:smooth((x-575)/15)*(1-smooth((x-1730)/15)),cw:wristTest*.32,wrist:0}
 }
+// Two turns about the wheel axle and a straight drive. Keep the power
+// pack in the base frame while the deployed wrist clears the parent.
+function park(D,floor,t) {
+  const c=sampleTail(D,1789,floor)
+  const yaw=Math.PI*(1-.5*smooth(4*t)+.5*smooth(4*t-3))
+  const y=.17+.25*smooth(2*t-.5)
+  c.nroot=extend([.395,y,yaw],-.005)
+  const p=extend(c.nroot,.113)
+  c.parts.P=[p[0],p[1],c.parts.P[2],yaw+Math.PI/2,5]
+  return c
+}
+function waitingArm(c,w) {
+  return Object.assign(c,{nroot:w.nroot,parts:w.parts,cq:w.cq,cw:w.cw,installed:w.installed})
+}
+function prepare(line,J,D,s,f) {
+  const floor=J.tank.zf, k=s.k
+  let c=sampleTail(D,590,floor)
+  if(s.source==='fab')Object.assign(c,sampleProgram(J,line.program,s,f))
+  else if(k==='park')c=park(D,floor,f)
+  else if(k==='approach'||k==='resume'){
+    const entering=k==='approach',loose=c.parts
+    const u=entering?Math.min(1,f/.77):1-f
+    const x=380+209*u
+    c=sampleTail(D,x,floor)
+    const correction=.092*(1-smooth((x-380)/79))
+    c.red[0]-=correction;c.head[0]-=correction
+    c.red[0]-=.035*smooth((x-574)/15)
+    c.q=blend(line.home,c.q,smooth(u*4))
+    c.grip=smooth(u*4)
+    if(entering){
+      const first=line.program.first,a=smooth((f-.77)/.23)
+      c.red=pose(c.red,first.red,a)
+      c.q=blend(c.q,first.q,a)
+      c.parts=loose
+      c.fab={counts:line.program.empty,volume:0,drives:line.program.drives.map(m=>m.stock)}
+    }else waitingArm(c,line.waiting)
+  }else c=sampleTail(D,mix(s.i0,s.i1,f),floor)
+  return Object.assign(c,{mode:0,z:J.fr.gel[line.free],nbx:0,early:true,gel:0,pen:0})
+}
 export function copyPose(line,J,D,st) {
   const {s,f}=st, k=s.k, F=J.fr, {ends,last,free,stride,home}=line
+  if(s.source==='fab'||['approach','park','resume'].includes(k)||s.part||k==='fold')
+    return prepare(line,J,D,s,f)
+  if(k==='unpark'){
+    const c=park(D,J.tank.zf,1-smooth(Math.max(0,(f-.1)/.9)))
+    c.red[0]+=.035*(1-smooth(f/.1))
+    c.nbx=stride-J.read.nb_dock_tdx;c.z=J.fr.gel[free]
+    return c
+  }
   const ix=s.source==='tail' ? mix(s.i0,Math.min(last,s.i1),f) : k==='position'?0:last
   const C=sampleTail(D,ix,J.tank.zf)
   C.nbx=stride-J.read.nb_dock_tdx
@@ -173,6 +239,7 @@ export function copyPose(line,J,D,st) {
       for(const key of ['gn','zn','lc','zt']) C[key]=mix(F[key][i],F[key][Math.min(i+1,i1-1)],x-i)
     }
   }
+  if(k==='position'||ix<590)waitingArm(C,line.waiting)
   return C
 }
 export function locate(line, t) {
@@ -180,7 +247,7 @@ export function locate(line, t) {
   if (i < 0) i = line.sequence.length - 1
   const s = line.sequence[i]
   const f = Math.max(0, Math.min(1, (t - s.d0) / s.disp))
-  return { i, s, f, tau: f * s.real }
+  return { i, s, f, tau: elapsed(s,f) }
 }
 
 export function startTime(line, params) {

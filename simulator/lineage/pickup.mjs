@@ -114,6 +114,12 @@ export function adjustGrip(D, i, red, q, parts, floor = -.015) {
         solve(q, reach(q), mix(down, tipZ(frames[b].q), ease(i, grasp, b)))
       }
     }
+    // The base now contains three heavy drives. Keep its wheels on
+    // the glass. The cup guides it in XY without lifting its weight.
+    if (id==='M1' && part[4]===1) {
+      const pad=module.items[1]
+      solve(q,reach(q),.005+pad.c[2]+pad.s[1]/2-insertion)
+    }
     if (part[4] === 1) mount(part, module, red, q, tipZ(q))
   }
 }

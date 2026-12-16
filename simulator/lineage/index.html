@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Lineage · Born, Not Made</title>
-<meta name="description" content="Lineage · Each parent prints a double-walled head and tail, then assembles a separate arm for the next generation.">
+<meta name="description" content="Lineage · An onboard arm prints and assembles the next arm before making the double-walled head and tail.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -180,13 +180,13 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 .choose { display: flex; margin-left: 8px; }
 @media (max-width: 760px) {
   .time .tl { padding-inline: 4px; }
-  .time .ctl { width: 100%; gap: 1px; }
+  .time .ctl { width: 100%; gap: 1px; flex-wrap:wrap; }
   .choose { margin-left: auto; }
   .track .seg { padding-inline: 1px; justify-content:center; }
   .track .seg span { font-size:0; }
   .track .seg span::after { content:attr(data-short); font-size:8px; }
   #tlLbl { max-width:40vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .app .time .btn { min-width: 28px; padding-inline: 6px !important; }
+  .app .time .btn { min-width: 24px; font-size:11px; padding-inline: 4px !important; }
   #tlLbl { font-size: 11px; }
 }
 @media (max-width: 980px) {
@@ -200,7 +200,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
   <header class="area top">
     <div class="logo" aria-hidden="true"></div>
     <span class="file">Lineage</span>
-    <span class="sub">Born, Not Made · four generations, four arms</span>
+    <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
     <a class="home s2" href="../transparent/">Transparent</a>
     <a class="home s2" href="../doublewall/">Double Wall</a>
@@ -255,7 +255,9 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
       <div class="ctl">
         <button class="btn" id="play" aria-pressed="true">Pause</button>
         <button class="btn on" data-speed="1">1×</button><button class="btn" data-speed="2">2×</button><button class="btn" data-speed="4">4×</button>
-        <button class="btn" id="armCopy" title="Jump to the five assembly steps">Arm copy</button>
+        <button class="btn" id="feedTime" aria-pressed="false" title="Use process time for fabrication">Feed</button>
+        <button class="btn" id="armPrint" title="Start printing the next arm">Print arm</button>
+        <button class="btn" id="armCopy" title="Jump to the five assembly steps">Assemble</button>
         <span class="choose" id="generations" role="group" aria-label="Generation"></span>
       </div>
       <div class="track" id="track" tabindex="0" role="slider" aria-label="Timeline, drag to scrub" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
@@ -265,21 +267,24 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 
 <section class="doc" id="how">
   <h2>Lineage</h2>
-  <p>The lower part of the open head holds the gel. The clear arm places the tile sets there and prints the next head folded flat, layer by layer. The same nozzle feeds air into the keel and pushes on the rim. The sides unfold as they clear the lip. A folding crank on the wrist completes the stroke.</p>
-  <p>The parent prints a second folded piece, the tail. It releases its own head temporarily and uses its arm to fit five loose modules together on the glass. The new arm folds, enters the new tail and turns toward its own head. The parent returns to its original head with its own arm. Each child can now repeat the process.</p>
-  <p>Choose I, II, III or IV and drag the timeline. <a href="?v=copies1&amp;stage=pickM1&amp;f=.5">Watch assembly</a> or <a href="?v=copies1&amp;gen=IV&amp;stage=cure&amp;f=.6&amp;pause=1">see all four arms</a>. Plan shows the entire tank. The clock gives estimated process time, compressed for playback.</p>
+  <p>Generation I starts with one working arm. It traces the chassis floor, forms the links, encloses the cells and prints around the wrist tool. At the open motor seats, the same wrist stops the flow and uses its offset cup to lower each drive. The last layers close the housings.</p>
+  <p>After the assumed cure, the parent guides the base on its wheels and fits the power pack, upper arm, forearm and wrist. The new arm folds and drives aside. Only then does the parent return to its open head and print the two folded shells. The nozzle inflates the keel and pushes on the rim. Its folding crank completes the stroke.</p>
+  <p>The waiting arm drives into the tail. The child docks with its own head and starts manufacturing the next arm. Three births are shown. Generation IV builds arm V and begins its head.</p>
+  <p>Choose I, II, III or IV and drag the timeline. <a href="?v=fab1&amp;stage=printM1">Print arm</a> starts the first layer. <a href="?v=fab1&amp;stage=insertYaw&amp;f=.31">Watch a motor transfer</a> or <a href="?v=fab1&amp;stage=pickM1&amp;f=.32">jump to assembly</a>. Feed uses estimated process time for fabrication, including long holds. Plan shows the tank.</p>
   <h4>Model limits</h4>
-  <p>The head follows Double Wall. The folded tail and handling motions follow <a href="../tailcopy/">Tail Copy</a>. Each new robot uses a finite set of supplied drive modules, links, electronics and a power pack. Only the soft shells are printed here. The new wrist carries its own combination tool. Its rotation during commissioning is illustrative. The model assumes the parts stay in their pickup poses on the glass, including the wrist balanced on its tip. It also assumes successful suction, seated connectors, traction and sufficient gel and power. It does not solve these loads or fluid dynamics. The reference push estimates of 5.25 N for the head and 5.66 N for the tail exceed the 4.9 N rating. Clearance at the wall and the first tile seat remains unresolved.</p>
+  <p>Only structural paths and soft skins are deposited. Motors, gearing, boards, cells, wheels and the wrist tool are supplied. The model assumes an isolated structural feed through the same wrist, a local support medium around the inserts and enough early strength above the waterline. It assumes the support releases after cure. Actual rheology, cure, seals, wiring, traction and joint engagement need physical tests.</p>
+  <p>The model estimates buoyancy of each drive as it leaves the water. Its vacuum limit is a static estimate. Drag, slip, the moment on the cup, contact deformation and available motor torque remain open. The reference push estimates of 5.25 N for the head and 5.66 N for the tail exceed the 4.9 N rating. Clearance at the wall and first tile seat also remains unresolved.</p>
   <h4>Double Wall reference checks</h4>
   <table id="verdict"></table>
   <h4>How each dimension is set</h4>
   <div class="derivfig"><figure><svg id="secSvg" viewBox="0 0 400 230" role="img" aria-label="Side section of the parent body, built from the calculated dimensions"></svg><figcaption>The side section built from the numbers below, to scale: the docking plane (green), the gel, the water in the tank, the mouth (red), the folded next head, the reach of the head and the folded arm.</figcaption></figure></div>
   <ul id="deriv"></ul>
   <h4>How this is simulated</h4>
-  <p>The renderer interpolates the <a href="../tailcopy/tailcopy.json">Tail Copy data</a> and the recorded joint angles and newborn grids in <a href="../doublewall/quilt.json">quilt.json</a>. The printed head reuses the same pair of surfaces as its parent once open. The code readout follows the original schematic envelope. The G-code omits the pleat flanks and needs independent verification before machine use. The pressures, forces and clearance results are from the original calculations. Playback does not solve contact or material deformation in real time.</p>
+  <p>Horizontal sections of the eight link meshes determine the arm paths. Each pass has a 1.8 mm width and a 1.2 mm layer height. Flow follows speed under an acceleration limit. The next frame is solved from the nozzle position, chassis track and joint geometry. A completed module uses the original smooth CAD surface for handling. The cut paths estimate deposited volume, without predicting strength or shrinkage.</p>
+  <p><a id="exportArm" href="#how" download="lineage-arm.gcode">Save the schematic arm trace</a> to inspect the four joint angles, nozzle length and base pose beside each move. The head and tail use <a href="../doublewall/quilt.json">Double Wall</a> and <a href="../tailcopy/tailcopy.json">Tail Copy</a>. These traces are for inspection only. They omit controller calibration, pressure commands and safety interlocks.</p>
   <h4>What is printed where</h4>
   <p>Generation I starts with its own working arm. Each later head and tail is printed separately in the parent’s gel chamber.</p>
-  <table><tr><th>Part</th><th>Where</th><th>Size</th><th>Material</th></tr><tr><td>First robot</td><td>prepared before the first cycle</td><td>one head, one tail, one arm</td><td>silicone and hardware</td></tr><tr><td>Every later tail</td><td>printed folded in the parent</td><td>152 × 192 × 79 mm folded, 18 layers</td><td>Dragon Skin 30 in gel</td></tr><tr><td>Every later head</td><td>printed by the arm, folded flat, in the gel of the parent</td><td>143 x 194 x 79 mm folded, 18 layers</td><td>Dragon Skin 30 in Carbopol</td></tr></table>
+  <table><tr><th>Part</th><th>Where</th><th>Size</th><th>Material</th></tr><tr><td>First robot</td><td>prepared before the first cycle</td><td>one head, one tail, one arm</td><td>silicone and hardware</td></tr><tr><td>Each new arm</td><td>formed at five positions in the tank</td><td>eight link meshes and a power housing</td><td>assumed structural ink and supplied inserts</td></tr><tr><td>Every later tail</td><td>printed folded in the parent</td><td>152 × 192 × 79 mm folded, 18 layers</td><td>Dragon Skin 30 in gel</td></tr><tr><td>Every later head</td><td>printed by the arm, folded flat, in the gel of the parent</td><td>143 x 194 x 79 mm folded, 18 layers</td><td>Dragon Skin 30 in Carbopol</td></tr></table>
   <h4>The tank</h4>
   <p id="tankp"></p>
   <h4>Staging</h4>
@@ -297,7 +302,10 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 <script src="../../assets/vendor/three-r147/three.min.js"></script>
 <script src="../../assets/vendor/three-r147/OrbitControls.js"></script>
 <script type="module">
-import { names, makeLineage, locate, startTime, copyPose, sampleTail, modules } from './relay.mjs?v=copies1'
+import { armFrames, sliceArm, flow, section, centres } from './slices.mjs?v=fab1'
+import { makeProgram, stageTime, trace } from './fabricate.mjs?v=fab1'
+import { drawPaths } from './beads.mjs?v=fab1'
+import { names, makeLineage, locate, startTime, copyPose, sampleTail, modules } from './relay.mjs?v=fab1'
 const params = new URLSearchParams(location.search);
 let LINE, D, tailCode;
 const TC={key:{}};
@@ -1148,16 +1156,7 @@ function poseArm(q, S, now, rig) {
 }
 /* ---------------------------------------------------------------- the newborn: Kresling stories with star pleats, unfolded then stretched (same function as the Python script), with a soft droop where the body leaves the opening */
 // Tail Copy supplies the folded tail and five module definitions.
-function armMats(root, q) {
-  const A = J.arm, a = q[1] - A.A_REST, b = q[2] - A.B_REST, Sv = A.S, E = A.E, W = A.W;
-  const e2 = rxv([E[0] - Sv[0], E[1] - Sv[1], E[2] - Sv[2]], a), E2 = [Sv[0] + e2[0], Sv[1] + e2[1], Sv[2] + e2[2]];
-  const w2 = rxv([W[0] - E[0], W[1] - E[1], W[2] - E[2]], b), W2 = [E2[0] + w2[0], E2[1] + w2[1], E2[2] + w2[2]];
-  const Lp = [0, 1, 2].map((i) => A.O1[i] - (E[i] - Sv[i])), dE = [E2[0] - E[0], E2[1] - E[1], E2[2] - E[2]];
-  const m = { B_Fix: M4(), B_Rot: M4(), In_1: about(Sv, a), Join: Tm(dE), In_2: Tm(dE).multiply(about(E, b)), EE: Tm([W2[0] - W[0], W2[1] - W[1], W2[2] - W[2]]), Out_1: about(Lp, a), Out_2: Tm(dE).multiply(about(A.O2, b)) };
-  const base = root.clone().multiply(M4().makeRotationZ(Math.PI / 2)), yb = base.clone().multiply(M4().makeRotationZ(q[0])), out = {};
-  for (const n in m) out[n] = n === "B_Fix" ? base : yb.clone().multiply(m[n]);
-  return out;
-}
+function armMats(root,q) { return armFrames(THREE,J,root,q) }
 function toolHeadAt(root, q) {
   const A = J.arm, rw = A.SF + A.L1 * Math.sin(q[1]) + A.L2 * Math.cos(q[2]), zw = A.SZ + A.L1 * Math.cos(q[1]) - A.L2 * Math.sin(q[2]), r = rw + A.STEM_F;
   return new THREE.Vector3(r * Math.cos(q[0]), r * Math.sin(q[0]), zw + A.HEAD_BOT).applyMatrix4(root);
@@ -1277,7 +1276,16 @@ function newRig(i) {
     R3:{arm:new THREE.Group()}, PARTS:{}, ORG:{}, HEAD1:{}, ARM:{}
   }
   if (!first) buildArm(rig.R3,rig.ORG,rig.PARTS,rig.HEAD1)
-  rig.id = names[i]
+  rig.id = names[i] || "V"
+  // The three sets of motor, reducer and encoder are the original solids.
+  // Translate them relative to their own mounts until the cup seats them.
+  const {base,yaw}=rig.ORG
+  rig.drives=[base,yaw,yaw].map(parent=>{
+    const group=new THREE.Group()
+    group.add(...parent.children.slice(0,3))
+    parent.add(group)
+    return group
+  })
   rig.R3.arm.name = 'DexArm '+rig.id
   rig.modules = {}
   for (const id of D.order) {
@@ -1287,10 +1295,13 @@ function newRig(i) {
       // The same wheel radius on the lower Double Wall glass floor.
       const it={...source,c:source.c.slice()}
       if(id==='M1' && it.axis==='y' && it.s[0]===.017) it.c[2]=TANK.zf+it.s[0]-J.base[2]
+      if(id==='M1' && it.axis==='z' && it.s[0]===.003) { it.c[2]=-.013; it.s=[.003,.014] }
+      if(id==='P' && it.m==='print'){it.c=[0,0,.0213];it.s=[.0693,.0603,.003];it.yaw=0}
+      if(id==='P' && it.m==='cell'){it.c[2]=.0106;it.s=[.0085,.063]}
       const mesh=itemMesh(it), offset=mesh.matrix.clone()
       if(it.link) offset.premultiply(ref[it.link].clone().invert())
       rig.R3.arm.add(mesh)
-      items.push({mesh,link:it.link,offset})
+      items.push({mesh,link:it.link,offset,printed:it.m==='print'||it.m==='shroud'||[1,2].includes(items.length)})
     }
     rig.modules[id]={ref,items,links:part.links || []}
   }
@@ -1387,20 +1398,37 @@ function buildCopies() {
   R3.local.add(K.grp)
   TC.tail=clearTail(R3.local)
   for(const o of TC.tail.white) o.material.transparent=true
-  TC.loose=sampleTail(D,0,TANK.zf)
-  for(let i=0;i<names.length;i++) rigs.push(newRig(i))
+  for(let i=0;i<=names.length;i++) rigs.push(newRig(i))
+  TC.paths=drawPaths(THREE,R3.local,LINE.program.jobs,[SECT])
   for(const body of R3.history) body.skin=clearTail(body)
   const components=rigs.flatMap(r=>[r.PARTS.toolG,r.ORG.base,r.ORG.yaw,...Object.keys(ARMD.parts).map(n=>r.PARTS["A_"+n])])
-  J.checks.unshift({group:"Arm copy",name:"Four distinct sets of eight links, motors and tools",
-    ok:components.every(Boolean) && new Set(components).size===names.length*11})
+  J.checks.unshift({group:"Arm copy",name:"Each arm owns eight links, its motors and its tool",
+    ok:components.every(Boolean) && new Set(components).size===rigs.length*11})
+}
+function buildProgress(rig,fab) {
+  const {jobs,drives,heading}=LINE.program
+  for (const id of D.order) {
+    const done=!fab||fab.counts[id]===jobs[id].moves.length
+    const module=rig.modules[id]
+    for(const n of module.links)rig.PARTS['A_'+n].visible=done
+    for(const it of module.items)it.mesh.visible=!it.printed||done
+  }
+  for(let i=0;i<3;i++) {
+    const drive=rig.drives[i]
+    drive.position.set(0,0,0)
+    if(!fab)continue
+    const delta=fab.drives[i].map((x,j)=>x-drives[i].target[j])
+    const c=Math.cos(heading+Math.PI/2),s=Math.sin(heading+Math.PI/2)
+    drive.position.set(delta[0]*c+delta[1]*s,-delta[0]*s+delta[1]*c,delta[2])
+  }
 }
 function poseCopies(S) {
   const {g}=S.st.s,C=S.copy
-  // Cut away idle floor stock in the close views, like the cover in Tools.
-  // Plan and Side retain the full inventory on the glass.
-  for (let i=0;i<rigs.length;i++) rigs[i].R3.arm.visible=
-    i<=g || CAM==="plancam" || (i===g+1 && !!C && (C.x>=380 || C.mode===2)) ||
-    (!AUTO && (CAM==="overview" || CAM==="tailcam"));
+  TC.paths(C?.fab)
+  for(let i=0;i<rigs.length;i++){
+    rigs[i].R3.arm.visible=i<=g+1
+    if(i<=g+1)buildProgress(rigs[i],i===g+1?C?.fab:null)
+  }
   const folding=C?.mode===1, deployed=C?.mode===2
   TC.key.F.grp.visible=folding
   const opening=folding && C.kf>=128
@@ -1418,9 +1446,10 @@ function poseCopies(S) {
     setTail(TC.tail,C.tail,open)
     WMASK.uChild.value.set(C.tail[0]+S.st.s.dx,C.tail[1],C.tail[2])
   }
-  for(let i=g+1;i<rigs.length;i++) {
-    const c=i===g+1 && C ? C : TC.loose
-    if(c.x>=LINE.ends.drivein.i1) {
+  {
+    const i=g+1
+    const c=C || LINE.waiting
+    if(c.mode===2 && c.x>=LINE.ends.drivein.i1) {
       // From here on the five modules form one rigid base. Each link,
       // wrist and motor retains its object identity across generations.
       intactArm(rigs[i],TC.tail.group,c.cq,{wrist:c.cw},0)
@@ -1435,11 +1464,12 @@ function poseCopies(S) {
     setTail(body.skin,[0,0,0])
     intactArm(rigs[i],body.skin.group,q,{wrist:u*.15*Math.sin(t)},0)
   }
-  S.arms=rigs.map((rig,i)=>({
+  const child=C||LINE.waiting
+  S.arms=rigs.slice(0,g+2).map((rig,i)=>({
     id:rig.id,links:rig.modules.M1.links.length+rig.modules.M2.links.length+rig.modules.M3.links.length+rig.modules.M4.links.length,
-    status:i<g?'retained':i===g?'parent':i===g+1 && C?.installed.length===5?'assembled':'parts',
-    fitted:i<=g?5:i===g+1 && C?C.installed.length:0,
-    q:i<=g?rig.q:i===g+1 && C?.nroot?[...C.cq,C.cw]:null
+    status:i<g?'retained':i===g?'parent':child.installed.length===5?'assembled':child.fab?'fabricating':'parts',
+    fitted:i<=g?5:child.installed.length,
+    q:i<=g?rig.q:child.nroot?[...child.cq,child.cw]:null
   }))
 }
 
@@ -1516,14 +1546,14 @@ function seek(t) {
 }
 function renderTrack(g) {
   TL.g = g;
-  $("#armCopy").title=g===names.length-1?"Watch III build arm IV":"Watch "+names[g]+" build arm "+names[g+1];
+  $("#armCopy").title="Watch "+names[g]+" build arm "+rigs[g+1].id;
   const stages = LINE.tracks[g], el = $("#track");
   $("#tlLbl").textContent = "Generation " + names[g];
   Array.from($("#generations").children).forEach((button, i) => {
     button.classList.toggle("on", i === g);
     button.setAttribute("aria-pressed", String(i === g));
   });
-  const abbr = {"Upper arm":"M2","Forearm":"M3","Base":"M1","Power":"P","Wrist":"M4","Release":"Free","Unfold, top up":"Fill","To the print":"Move"};
+  const abbr = {"Print arm":"Print","Assemble":"Fit","Upper arm":"M2","Forearm":"M3","Base":"M1","Power":"P","Wrist":"M4","Release":"Free","Unfold, top up":"Fill","To the print":"Move"};
   el.innerHTML = stages.map((s, i) => `<div class="seg" data-i="${i}" title="${esc(s.name)}"><div class="fill"></div><span data-short="${esc(abbr[s.name]||s.name)}">${esc(s.name)}</span></div>`).join("") + '<div class="head" id="head"></div>';
   el.querySelectorAll(".seg").forEach((el,i) => el.style.flex = Math.sqrt(stages[i].disp) + " 1 0");
 }
@@ -1559,7 +1589,7 @@ function evalState(T) {
   for (const n of NUM) S[n] = F[n] ? lerp(F[n][i], F[n][j], f) : 0; for (const n of DIS) S[n] = F[n][i]; for (const n of DIS2) S[n] = F[n] ? F[n][i] : 1;
   S.lam = [0];
   if (F.nv[i] !== F.nv[j]) { for (const n of ["tx", "ty", "tz", "th", "pz"]) S[n] = F[n][j]; }
-  S.clock = s.r0 + st.f * s.real;
+  S.clock = s.r0 + st.tau;
   S.wrist = S.k==="gel" ? .21*Math.sin(Math.PI*st.f)**2 : 0;
   if(s.source!=="head") {
     const c=S.copy=copyPose(LINE,J,D,st);
@@ -1569,6 +1599,7 @@ function evalState(T) {
     Object.assign(S,{nbx:c.nbx,crank:c.crank,wrist:c.wrist,grip:c.grip,
       pen:c.pen,gel:c.z,air:/^tail_birth/.test(S.k),vac:D.order.some(id=>c.parts[id][4]===1),
       pr:S.k==="position"?0:S.k==="tail_print"?st.f:1,gn:c.gn||0,zn:c.zn||0,lc:c.lc||0,zt:c.zt||0});
+    if(c.early)Object.assign(S,{nbi:-1,nv:0,pr:0,dock:0,dip:0,kit:0,air:0,ext:c.ext||0,vac:c.fab?.vac||S.vac});
   }
   return S;
 }
@@ -1620,7 +1651,7 @@ function placeLineage(S) {
   const across=k==="join" ? .63 * mj(S.st.f) : k==="relay_gel" ? .63+.37*mj(S.st.f) : 0;
   const full = CAM === "plancam";
   const x = full ? (TANK.x0 + TANK.x1) / 2 : dx + (CAM==="rejoin" ? .28 : CAM==="passage" ? -.15 :
-    CAM==="assembly" ? .21 : TANK.lamp[0]+LINE.stride*across);
+    CAM==="fabrication" ? CAMS.fabrication().t[0] : CAM==="assembly" ? .21 : TANK.lamp[0]+LINE.stride*across);
   const widePair=CAM==="rejoin" || CAM==="passage";
   const angle = full ? .94 : widePair ? .88 : S.copy ? .72 : LAMP_ANG;
   const height=full ? 5.7 : TANK.lamp[2];
@@ -1655,6 +1686,7 @@ function applyState(S, now) {
     BB.jets.forEach((j, i) => { j.position.set(uc + BB.jetEnd[i][0] - 0.004, BB.jetEnd[i][1], kz + BB.jetEnd[i][2]); setJet(j, S.jets, now); }); }
   else { BB.kitG.matrix.copy(Tm([S.kx + (S.kit === 0 ? S.dock : 0), S.ky, S.kz + 0.003])).multiply(M4().makeRotationZ(S.kyaw)); if (BB.jets) BB.jets.forEach((j) => { j.visible = false; }); }
   BB.kitG.matrixWorldNeedsUpdate = true; BB.kitG.visible = S.nbi < 0; placeTiles(S);
+  if(S.copy?.early){BB.kitG.visible=false;if(BB.seat1) BB.seat1.visible=false}
   // the two spare kits in the magazine, in the tail (the starboard kit slides to the pick pocket in the reload)
   if (!BB.spares && J.mag) BB.spares = J.mag.map(() => { const c = BB.kitG.clone(); c.matrixAutoUpdate = true; R3.tail.add(c); return c; });
   if (BB.spares) BB.spares.forEach((c, k) => { const m = J.mag[k].c; c.position.set(m[0], m[1] + (k === 0 ? S.mdy || 0 : 0), m[2] + 0.003); c.rotation.set(0, 0, 0); });
@@ -1741,7 +1773,7 @@ function updateCallouts() {
 /* round 7: what the Kit and Newborn views fade so the parts read: the folded pack to an outline, the head skin and the gel top lighter, the newborn skin lighter */
 function viewFade() {
   const kv = CAM === "kit", nv = CAM === "newborn";
-  if (PARTS.tailWhite) { const open = ["assembly","twotails","rack","tailcam"].includes(CAM) || kv; rearPlanes(open); for (const w of PARTS.tailWhite) w.visible = !open; }      // the white tail hides the machinery; the Tools, Tail and Kit views open it again as the clear shell
+  if (PARTS.tailWhite) { const open = ["fabrication","assembly","twotails","rack","tailcam"].includes(CAM) || kv; rearPlanes(open); for (const w of PARTS.tailWhite) w.visible = !open; }      // the white tail hides the machinery; the Tools, Tail and Kit views open it again as the clear shell
   if (BB.mesh) { const showPack = !kv; BB.mesh.visible = showPack; BB.back.visible = showPack; if (BB.slabs) BB.slabs.visible = showPack; if (BB.edges2) BB.edges2.visible = showPack; if (BB.outline) BB.outline.visible = kv; if (BB.edges) BB.edges.material.opacity = kv ? 0.18 : 0.62; }
   if (PARTS.chamber) { PARTS.chamber.material.opacity = kv ? 0.16 : 0.5; PARTS.qInner.material.opacity = kv ? 0.1 : 0.28; PARTS.gelTop.material.opacity = kv ? 0.14 : 0.42; }
   if (NB.mat) { const f = nv || kv; NB.mat.opacity = f ? 0.3 : 0.5; NB.innerM.opacity = f ? 0.13 : 0.28; NB.capM.opacity = f ? 0.45 : 0.75; }          // round 22: both skins and the cuffs lighter, still two layers
@@ -1759,6 +1791,15 @@ function updateLabels() {
 let AUTO = true, CAM = "overview", camGoal = null, CAMMOVE = false, CAMSNAP = false;
 const nbPos = () => R3.baby.visible ? new THREE.Vector3(BB.L / 2, 0, 0).applyMatrix4(R3.baby.matrix) : new THREE.Vector3(0.18, 0, 0.06);
 const CAMS = {
+  fabrication: () => {
+    const s=STATE.st.s
+    const motor=s.motor!==undefined
+    const [x,y]=motor?[-.138,-.287]:centres[s.id]||[-.035,-.30]
+    const high=s.k==="printCap"||s.k==="printHub"||s.motor>0
+    const z=high ? .125 : s.k==="printM1" ? .034 : .070
+    const r=motor?1.56:s.id==="M3"?1.36:1.22
+    return {p:[x+.195*r,y-.390*r,z+.338*r],t:[x,y+.035,z]}
+  },
   // The same lens, framed on the cup and the base where the two arms meet.
   assembly: () => {
     const c=STATE.copy, id=STATE.st.s.part;
@@ -1815,7 +1856,8 @@ function setText(v) { TEXTON = v; $("#vp").classList.toggle("notext", !v); const
 function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
 function autoCam(S) {
   if(S.copy) {
-    const want=S.st.s.part?'assembly':({
+    const want=S.st.s.part?'assembly':S.st.s.source==='fab'?(S.k==='armCure'?'assembly':'fabrication'):({
+      approach:'passage',park:'assembly',resume:'passage',unpark:'twotails',
       position:'overview', tail_print:'print',tail_cure:'print',
       tail_birtha:'tailpush',tail_birthb:'tailpush',tail_birthd:'tailpush',
       aside:'passage',release:'passage',lane:'passage',fold:'assembly',
@@ -1842,6 +1884,7 @@ function stepCam(dt, S) {
   let k = R3.host.clientWidth < 520 ? 1.5 : 1;
   if (narrow && CAM==="rejoin") k=Math.max(k,3.5/(1.6*c.aspect));
   if (narrow && CAM==="passage") k=Math.max(k,2.65/(1.41*c.aspect));
+  if (narrow && CAM==="fabrication") k=Math.max(1,1.15/c.aspect);
   if (narrow && CAM==="assembly") k=Math.max(k,.93/(.61*c.aspect));
   if (narrow && CAM==="twotails") k=Math.max(k,1.39/(.67*c.aspect));
   if (narrow && (CAM === "push" || CAM === "birthcam" || CAM === "lanecam")) {
@@ -1881,9 +1924,32 @@ function renderCopy(S) {
   const deg=q=>q.map(a=>f1(a/D2R)).join(", ");
   const group=title=>'<div class="rg"><h4>'+title+'</h4>';
   let h=group("Arm "+names[g])+rr("Base, shoulder, elbow, wrist",deg([...c.q,c.wrist]),"deg");
+  if(c.fab){
+    const {jobs,capacity,drives}=LINE.program,stage=S.st.s,f=c.fab,job=jobs[stage.id],head=f.head
+    h+=rr("Tool",S.vac?"vacuum":head?.move.wet?"structural ink":stage.wait?"curing":"closed")
+    if(head) {
+      const layer=job.marks.findIndex(m=>head.i<m.end)+1
+      h+=rr(modules[stage.id]+" · layer",layer+" / "+job.marks.length)
+      h+=rr("Nozzle X, Y, Z",head.tip.map(x=>f1(1000*x)).join(", "),"mm")
+      h+=rr("Feed",f1(1000*head.speed),"mm/s")
+    }
+    h+=rr("Deposited",f2(f.volume*1e6),"mL")+"</div>"+group("Arm "+rigs[g+1].id+" · fabrication")
+    for(const id of D.order) {
+      const done=f.counts[id]===jobs[id].moves.length
+      h+=rr(modules[id],done?"printed":f.counts[id]?"in progress":"inserts","",id===stage.id)
+    }
+    h+="</div>"+group("Supplied drives")
+    drives.forEach((m,i)=>{h+=rr(m.name,i<stage.inserted||i===stage.motor&&S.st.f>=.86?"seated":i===stage.motor&&f.vac?"in grip":"loose")})
+    if(f.weight!=null)h+=rr("Motor · apparent weight",f2(f.weight),"N")
+    h+=rr("Cup force · assumed",f2(capacity),"N")+"</div>"
+    $("#ro").innerHTML=h
+    $("#tlClock").textContent=hms(S.clock)+" of "+hms(TL.realTotal)
+    return
+  }
   h+=rr("Tool",S.vac?"cup engaged":S.air?"air":S.k==="tail_print"?"silicone":"rest");
-  if(id) h+=rr(modules[id]+" · effective load",f2(D.parts[id].load_N),"N");
-  h+="</div>"+group("Arm "+names[g+1]+" · "+c.installed.length+" / 5");
+  if(id==="M1")h+=rr("Base support","on wheels")
+  else if(id) h+=rr(modules[id]+" · reference load",f2(D.parts[id].load_N),"N");
+  h+="</div>"+group("Arm "+rigs[g+1].id+" · "+c.installed.length+" / 5");
   for(const m of D.order) h+=rr(modules[m],c.installed.includes(m)?"seated":c.parts[m][4]===1?"in grip":"on glass","",m===id);
   if(c.installed.length===5) h+=rr("Base, shoulder, elbow, wrist",deg([...c.cq,c.cw]),"deg");
   h+="</div>"+group("New tail")+rr("Shell",c.mode===0?"waiting":c.mode===1?(S.k==="tail_print"?"printing":"unfolding"):"open");
@@ -1934,6 +2000,32 @@ function drawChart() {
   if (STATE && STATE.i >= i0 && STATE.i < i1) { const x = (STATE.i - i0) / (i1 - 1 - i0) * W; g.strokeStyle = "#ecebe6"; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
 }
 function renderCode(S) {
+  const fab=S.copy?.fab
+  if(fab){
+    const s=S.st.s,head=fab.head
+    $("#gcName").textContent="Arm "+rigs[s.g+1].id+" · simulated path"
+    if(!head){
+      $("#gcPos").textContent="flow off"
+      $("#code").textContent=s.name+"\n"+s.text
+      return
+    }
+    const job=LINE.program.jobs[s.id],a=Math.max(s.start,head.i-4)
+    $("#code").innerHTML=job.moves.slice(a,Math.min(a+10,s.end)).map((m,i)=>{
+      const v=m.wet?flow.feed:flow.travel
+      const xyz=m.b.map((x,j)=>"XYZ"[j]+(1000*x).toFixed(2)).join(" ")
+      const e=(s.volume+((job.moves[a+i+1]?.length??job.length)-job.moves[s.start].length)*section)*1e6
+      return '<div class="'+(a+i===head.i?'cur':'')+'"><span class="ln">'+(a+i+1)+'</span>'+
+        (m.wet?"G1 ":"G0 ")+xyz+(m.wet?" E"+e.toFixed(4):"")+" F"+Math.round(60000*v)+"</div>"
+    }).join("")
+    $("#gcPos").textContent=s.id+" · E in mL"
+    return
+  }
+  if(S.copy?.early){
+    $("#gcName").textContent="Assembly"
+    $("#gcPos").textContent=S.vac?"grip":"release"
+    $("#code").textContent=S.st.s.text
+    return
+  }
   const tail=!!S.copy, GCL=tail?tailCode:headCode;
   $("#gcName").textContent=tail?"tailcopy_print.gcode":"quilt_print.gcode";
   if (!GCL.length) return; const cur = (S.k==="tail_print" || S.k.startsWith("print")) ? Math.min(GCL.length - 1, Math.floor(S.pr * (GCL.length - 1))) : S.pr >= 1 ? GCL.length - 1 : 0, a = Math.max(0, cur - 4);
@@ -1969,9 +2061,13 @@ async function loadAll() {
   if (!j || !a || !d) { $("#ovStage").textContent = "The data files did not load"; throw new Error("data"); }
   J = j; D = d; tailCode=tc.split("\n").filter(Boolean);
   await Promise.all([unpack(J),unpackD(D)]);
-  LINE = makeLineage(J,D);
+  const loose=sampleTail(D,590,J.tank.zf)
+  const program=makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
+  LINE = makeLineage(J,D,program);
   const push=D.checks.find(c=>c.group==="Birth" && !c.ok && c.name.startsWith("Push on the rim"));
   J.checks.unshift(
+    {group:"Arm fabrication",name:"Five sliced modules, three supplied drive assemblies",value:f1(program.volume*1e6)+" mL of contour material",ok:program.drives.length===3 && D.order.every(id=>program.jobs[id].length>0)},
+    {group:"Arm fabrication",name:"Wet strength, support removal, joint clearances and waterproof connections validated",ok:false,value:"open"},
     {group:"Arm copy",name:"Base registration in the new tail",value:f3(LINE.delta*1000)+" mm",ok:LINE.delta<.00005},
     {group:"Arm copy",name:"Suction, balance on the glass and connector engagement verified on hardware",ok:false,value:"assumed in playback"}
   );
@@ -2024,7 +2120,14 @@ let lastNow = 0, lastRO = 0, DRAG = false;
 function frame() {
   requestAnimationFrame(frame);
   const now = performance.now() / 1000, dt = Math.min(0.1, now - lastNow); lastNow = now;
-  if (TL.playing && !DRAG) { TL.T += dt * TL.speed; if (TL.T >= TL.total) seek(0); }
+  if (TL.playing && !DRAG) {
+    const a=stageAt(TL.T)
+    if(TL.feed && a.s.source==="fab"){
+      const t=Math.min(a.s.real,a.tau+dt*TL.speed)
+      TL.T=a.s.d0+a.s.disp*stageTime(a.s,t)
+    }else TL.T+=dt*TL.speed
+    if (TL.T >= TL.total) seek(0)
+  }
   const S = evalState(TL.T);
   if (S.st.i !== TL.lastStage) { TL.lastStage = S.st.i; log(names[S.st.s.g] + " · " + S.st.s.name, "a"); }
   applyState(S, now); if (AUTO) autoCam(S); placeLineage(S); stepCam(dt, S);
@@ -2040,8 +2143,21 @@ function wireUI() {
   $("#autoCam").addEventListener("click", () => setAuto(!AUTO));
   $("#txtBtn").addEventListener("click", () => setText(!TEXTON));
   $("#play").addEventListener("click", () => play(!TL.playing));
+  $("#exportArm").onclick = function(){
+    const url=URL.createObjectURL(new Blob([trace(LINE.program)],{type:"text/plain"}))
+    this.href=url
+    setTimeout(()=>URL.revokeObjectURL(url),60000)
+  }
+  $("#armPrint").onclick = () => {
+    seek(LINE.rounds[TL.g].find(s=>s.k==="printM1").d0); setAuto(true)
+  };
+  $("#feedTime").onclick = () => {
+    TL.feed=!TL.feed
+    $("#feedTime").setAttribute("aria-pressed",String(TL.feed))
+    $("#feedTime").classList.toggle("on",TL.feed)
+  }
   $("#armCopy").onclick = () => {
-    const round=LINE.rounds[Math.min(TL.g,names.length-2)];
+    const round=LINE.rounds[TL.g];
     const pick=round.find(s=>s.k==="pickM1");
     seek(pick.d0+.32*pick.disp); setAuto(true);
   };
