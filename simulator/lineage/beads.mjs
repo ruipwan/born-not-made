@@ -1,6 +1,6 @@
 // Z-up tank coordinates. Feed only the deposited prefix to the GPU.
 // The small moving segment shares its endpoint with the IK target.
-import { flow } from './slices.mjs?v=fab1'
+import { flow } from './slices.mjs?v=well1'
 export function drawPaths(THREE,group,jobs,clippingPlanes) {
   const geometry=new THREE.CylinderGeometry(1,1,1,8).rotateX(Math.PI/2)
   const clear=new THREE.MeshStandardMaterial({color:0xeef2f4,roughness:.24,transparent:true,
@@ -26,8 +26,17 @@ export function drawPaths(THREE,group,jobs,clippingPlanes) {
   return fab=>{
     for(const [id,job] of Object.entries(jobs)){
       const i=fab?.counts[id]||0
-      job.path.visible=i>0 && i<job.moves.length
-      job.path.count=job.path.visible?job.moves[i].bead/6:0
+      const path=job.path
+      path.visible=i>0&&!fab?.done.includes(job.module)
+      if(!path.visible)continue
+      path.count=i===job.moves.length?job.beads.length/6:job.moves[i].bead/6
+      const dest=fab.landed.includes(id)?[...job.target,job.yaw]:fab.piece===id?fab.carried:null
+      path.rotation.z=dest?.[3]||0
+      path.position.set(0,0,0)
+      if(dest) {
+        const [x,y,z]=job.origin,c=Math.cos(dest[3]),s=Math.sin(dest[3])
+        path.position.set(dest[0]-x*c+y*s,dest[1]-x*s-y*c,dest[2]-z)
+      }
     }
     const cursor=fab?.head
     active.visible=!!(cursor?.move.wet && cursor.t>.000001)

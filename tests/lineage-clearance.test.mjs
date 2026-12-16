@@ -47,12 +47,15 @@ test('sampled nozzle and pickup cup clear the three arm drives except for intend
     // Independently evaluate the tool in tank coordinates. In particular,
     // interpolating two valid joint poses can cut through a seated motor.
     const { red, q, wrist, ext } = pose
+    const deg = Math.PI/180
+    assert.ok(abs(q[0])<=110*deg && q[1]>=0 && q[1]<=110*deg &&
+      q[2]>=0 && q[2]<=85*deg && abs(wrist)<=Math.PI, key+' joint limit at '+step)
     const h = red[2]+q[0], r = A.SF+A.STEM_F+A.L1*sin(q[1])+A.L2*cos(q[2])
     const x = red[0]+J.base[0]*cos(red[2])+r*cos(h)
     const y = red[1]+J.base[0]*sin(red[2])+r*sin(h)
     const z = J.base[2]+A.SZ+A.HEAD_BOT+A.L1*cos(q[1])-A.L2*sin(q[2])
     const stem = A.tools.cup + (A.tools.needle-A.tools.cup)*ext
-    const lip = A.tools.cup-A.MAG.P  // module handling configuration, grip=1
+    const lip = A.tools.cup-.008-.007*(pose.grip??1)
     const cupX = x-A.MAG.off*cos(h+wrist), cupY = y-A.MAG.off*sin(h+wrist)
     if (target) worstTracking = max(worstTracking,hypot(x-target[0],y-target[1],z-stem-target[2]))
     if (held) {
@@ -102,7 +105,7 @@ test('sampled nozzle and pickup cup clear the three arm drives except for intend
     for (let k=0; k<=1000; k++) {
       const f = (stage.approach ? .2 : 1)*k/1000
       const pose = sampleProgram(J,program,stage,f), { fab } = pose
-      check(pose,fab.drives,key,f,fab.cup ? stage.motor : undefined,undefined,fab.vac)
+      check(pose,fab.drives,key,f,fab.cup ? stage.motor : undefined,undefined,fab.vac && stage.motor!==undefined)
     }
   }
   assert.equal(contacts.size,3)

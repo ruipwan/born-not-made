@@ -58,7 +58,7 @@ test('four arms fabricated and assembled, three births, four head prints, one co
   const head = data.stages.slice(0,11)
   const tail = copy.stages.slice(0,28)
   assert.equal(names.length,4)
-  assert.equal(line.sequence.length,213)
+  assert.equal(line.sequence.length,402)
   let n=0,seconds=0,total=0
   for (const [g,round] of line.rounds.entries()){
     const stages = round.filter(s=>s.source==='head')
@@ -280,7 +280,8 @@ test('every drive travels with the same physical cup, then remains seated while 
 test('every parent starts with raw inserts, finishes all strokes, assembles, parks and only then prints the head',()=>{
   for(const [g,round] of line.rounds.entries()){
     const keys=round.map(s=>s.k)
-    const order=['printM1','printM2','printP','printM4','printM3','printSeat','green','insertYaw','printHub','insertLeft','insertRight','printCap','armCure','pickM1','placeP','placeM2','placeM3','placeM4','fold','park','resume','gel','print','cure']
+    const order=['approach','printM4','setM4','liftM4','placeBatchM4','redockM4','printM3','printM3b','printM3c','printM2',
+      'printP','printSeat','printM1','green','placeBatchM1','insertYaw','printHub','printCap','placeBatchCap','insertLeft','insertRight','printLid','armCure','openWork','pickM1','placeP','placeM2','placeM3','placeM4','fold','park','resume','gel','print','cure']
     if(g<3)order.push('birth_b','tail_print','tail_birthb','unpark','drivein','join')
     for(const [i,k] of order.entries())assert.ok(keys.indexOf(k)>(i?keys.indexOf(order[i-1]):-1))
     let counts=program.empty,volume=0
@@ -350,4 +351,28 @@ test('schematic path exports four joints, base and cumulative volume through all
     e=v
   }
   near(e,program.volume*1e6,1e-6)
+})
+
+test('a normal-force check alone misses three off-centre lifts',()=>{
+  const checks=program.checks
+  assert.deepEqual(Object.keys(checks).filter(id=>!checks[id].balanced),['M2','M1','Cap'])
+  for(const j of Object.values(jobs)){
+    const c=checks[j.id]
+    assert.ok(c.weight < program.capacity && c.cover>0 && c.wall>0)
+    near(c.limit,(program.capacity-c.weight)*flow.radius)
+    near(c.moment,c.weight*c.offset)
+  }
+  assert.ok(checks.M1.moment>.170 && checks.M1.limit<.019)
+  assert.ok(checks.P.moment<.001)
+})
+
+test('flush lands do not cross the adjoining section plane in the assembled frame',()=>{
+  for(const [lower,upper] of [['M1','Hub'],['Hub','Cap'],['Cap','Lid'],['M3','M3b'],['M3b','M3c']]){
+    const a=jobs[lower],b=jobs[upper]
+    near(a.target[2],b.target[2]-b.thickness)
+  }
+  for(const job of Object.values(jobs)){
+    const last=job.marks.at(-1)
+    near(job.origin[2],last.z+flow.height/2)
+  }
 })

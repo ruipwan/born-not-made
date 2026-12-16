@@ -24,15 +24,14 @@ export const section = flow.height*(flow.width-flow.height)+Math.PI*(flow.height
 const {sin,cos,min,max,round,hypot,abs,PI}=Math
 const mix=(a,b,t)=>a+(b-a)*t
 const distance=(a,b)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
-export const centres={M1:[-.035,-.30],M2:[.162,-.410],P:[.085,-.357],M4:[.355,-.344],M3:[.277,-.367]}
 export const atPart=(p,x,y,z)=>[p[0]+x*cos(p[3])-y*sin(p[3]),p[1]+x*sin(p[3])+y*cos(p[3]),p[2]+z]
 export function motors(p,floor) {
   // Three sealed drives, as represented by the motor solids of buildOrgans.
   // The pickup reference is the centre of the highest flat face.
   return [
-    {name:'Yaw',target:atPart(p,.004,0,.071),stock:[-.264,-.297,floor+.059],mass:.245},
-    {name:'Left',target:atPart(p,.022,-.062,.148),stock:[-.243,-.212,floor+.045],mass:.257},
-    {name:'Right',target:atPart(p,.022,.062,.148),stock:[-.157,-.238,floor+.045],mass:.257}
+    {name:'Yaw',target:atPart(p,.004,0,.071),stock:[-.36,-.592,floor+.059],mass:.245},
+    {name:'Left',target:atPart(p,.022,-.062,.148),stock:[-.275,-.592,floor+.045],mass:.257},
+    {name:'Right',target:atPart(p,.022,.062,.148),stock:[-.19,-.592,floor+.045],mass:.257}
   ]
 }
 // A sealed case, encoder and reducer. Vertical cylinders on yaw,
@@ -125,7 +124,15 @@ function trim(chains,base,boxes){
       let spans=[[0,1]]
       for(const box of boxes){
         let low=0,high=1
-        for(let j=0;j<2;j++){
+        if(box.length===3) {
+          // Circular keep-out for the flush suction land. Clip each
+          // polyline analytically so the final pass remains one layer.
+          const x=A[0]-box[0],y=A[1]-box[1],u=B[0]-A[0],v=B[1]-A[1]
+          const g=u*u+v*v,d=x*u+y*v,r=d*d-g*(x*x+y*y-box[2]**2)
+          if(r<=0 || g<1e-20)continue
+          low=max(0,(-d-Math.sqrt(r))/g)
+          high=min(1,(-d+Math.sqrt(r))/g)
+        }else for(let j=0;j<2;j++){
           const d=B[j]-A[j], l=box[j]-box[j+2],r=box[j]+box[j+2]
           if(abs(d)<1e-10) {if(A[j]<l||A[j]>r)high=-1;continue}
           const u=(l-A[j])/d,v=(r-A[j])/d
@@ -175,15 +182,90 @@ function seating(base,z,n) {
   if(h>=0&&h<.0115){ring(.0085,0);ring(.0068,0)}
   if(h>=0&&h<.066)ring(.033,.15)
   for(const sign of [-1,1]){
-    if(z>.099&&z<.107)zig(.022,sign*.049,.025,.018,.0036)
-    if(z>.107&&z<.150) {
+    if(h>.094&&h<.102)zig(.022,sign*.049,.025,.018,.0036)
+    if(h>.102&&h<.145) {
       const xy=[[.051,.055],[.051,.024],[-.007,.024],[-.007,.089],[.051,.089],[.051,.069]]
       rows.push(xy.map(([x,y])=>pt(x,sign*y)))
     }
   }
   return rows
 }
-function toolpaths(layers,id,base) {
+// Section planes in module coordinates. Each solid is printed at 1:1.
+// Split at physical interfaces or horizontal bond lines. The bracket
+// accounts for the part of the 226 mm base outside the floor plate.
+export const pieces = [
+  ['M4','M4',.1476,.1968, PI/2,'Wrist collar'],
+  ['M3','M3',.0654,.123, PI/2,'Forearm foot'],
+  ['M3b','M3',.123,.1806, PI/2,'Forearm span'],
+  ['M3c','M3',.1806,.2394, PI/2,'Forearm joint'],
+  ['M2','M2',.110,.1652, PI*122/180,'Upper arm'],
+  ['P','P',0,.0228, PI,'Power housing'],
+  ['Tab','M1',0,.0408, PI/2,'Battery bracket'],
+  ['M1','M1',-.006,.0576, PI/2,'Base and yaw seat'],
+  ['Hub','M1',.0576,.0936, PI/2,'Bearing housing'],
+  ['Cap','M1',.0936,.1356, 0,'Opposed drive seats'],
+  ['Lid','M1',.1356,.1596, 0,'Drive covers']
+]
+const angle=h=>Math.atan2(sin(h),cos(h))
+export const gelLevel=.096
+function outlines(layers,key,id,base) {
+  const stack=[]
+  for(let n=0;n<layers.length;n++) {
+    const {lines,z}=layers[n]
+    const h=z-base[2],holes=[]
+    let chains=joinLines(lines)
+    if(id==='M1'&&key!=='Tab'){
+      if(h>.011 && h<.075)holes.push([.004,0,.0275,.0275],[.032,0,.004,.004])
+      if(h>.101)for(const side of [-1,1]) holes.push([.022,side*.057,.0265,.033],[.050,side*.062,.004,.004])
+    }
+    if(id==='M4')holes.push([.222056,0,.023,.028])
+    if(holes.length)chains=trim(chains,base,holes)
+    if(id==='M1'&&key!=='Tab')chains.push(...seating(base,z,n))
+    if(layers[n].lid)chains.push(layers[n].lid)
+    if(chains.length)stack.push({z,chains})
+  }
+  return stack
+}
+// Centre a rigid batch on the flat part of the parent's actual gel well.
+// The same rotation and translation are inverted once the cup seats it.
+function locateBatch(stack,yaw,stock,key) {
+  const c=cos(yaw),s=sin(yaw)
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
+  for(const l of stack)for(const row of l.chains)for(const p of row){
+    x0=min(x0,p[0]);x1=max(x1,p[0]);y0=min(y0,p[1]);y1=max(y1,p[1])
+  }
+  const x=(x0+x1)/2,y=(y0+y1)/2, bottom=stack[0].z
+  const mid=.178, first=.017
+  const map=([a,b,z])=>[mid+(a-x)*c-(b-y)*s,(a-x)*s+(b-y)*c,first+z-bottom]
+  const last=stack.at(-1)
+  // Make an integral vacuum land at a real contour of the top slice.
+  // Project onto a real rail. Offset the two drive housings toward the
+  // rear flange to leave the reducer seats and insertion paths open.
+  const [gx,gy]=key==='M1'?[-.071,.014255]:key==='Cap'?[-.030,-.0006]:key==='Tab'?[.094,.037]:[x,y]
+  let best=Infinity,pick
+  for(const chain of last.chains)for(let i=1;i<chain.length;i++){
+    const [a,b]=chain[i-1],dx=chain[i][0]-a,dy=chain[i][1]-b
+    const u=max(0,min(1,((gx-a)*dx+(gy-b)*dy)/(dx*dx+dy*dy||1)))
+    const px=a+u*dx,py=b+u*dy,d=hypot(px-gx,py-gy)
+    if(d<best){pick=[px,py,last.z];best=d}
+  }
+  const land=[]
+  for(let k=0;k<=90;k++){
+    const t=k*PI/9,r=.0087*t/(10*PI)
+    land.push([pick[0]+r*cos(t),pick[1]+r*sin(t),last.z])
+  }
+  last.chains=trim(last.chains,[0,0,0,0],[[pick[0],pick[1],.0089]])
+  last.chains.push(land)
+  pick[2]=last.z+.5*flow.height
+  const origin=map(pick),target=atPart(stock,...pick)
+  for(const l of stack){
+    l.z=first+l.z-bottom
+    l.chains=l.chains.map(path=>path.map(map))
+  }
+  return {origin,target,yaw:angle(stock[3]-yaw),bottom:first-flow.height/2,
+    thickness:origin[2]-first+flow.height/2,centre:[mid,0],flat:[x1-x0,y1-y0]}
+}
+function toolpaths(layers,id) {
   const moves=[],beads=[],marks=[]
   let last=null,clock=0,length=0,travel=0
   // The bead profile is a flattened stadium. Distance is integrated only
@@ -203,19 +285,7 @@ function toolpaths(layers,id,base) {
     clock+=time;last=p
   }
   for(let n=0;n<layers.length;n++) {
-    const {lines,z}=layers[n]
-    if(!lines.length)continue
-    const h=z-base[2], holes=[]
-    if(id==='M1'){
-      if(h>.011 && h<.075) holes.push([.004,0,.0275,.0275],[.032,0,.004,.004])
-      if(h>.101 && h<.152) for(const side of [-1,1])holes.push([.022,side*.057,.0265,.033],[.050,side*.062,.004,.004])
-    }
-    if(id==='M4' && h<.196) holes.push([.222056,0,.023,.028])
-    let chains=joinLines(lines)
-    if(holes.length)chains=trim(chains,base,holes)
-    if(id==="M1")chains.push(...seating(base,z,n))
-    if(layers[n].lid)chains.push(layers[n].lid)
-    if(!chains.length)continue
+    const {chains,z}=layers[n]
     const start=moves.length
     while(chains.length){
       // Nearest open end in this slice. Neither the layer nor the
@@ -229,13 +299,7 @@ function toolpaths(layers,id,base) {
       if(rev)chain.reverse()
       const p=chain[0]
       if(last && distance(last,p)>.0003){
-        let top=max(last[2],z)+flow.clearance
-        if(id==='M1'){
-          if(h>.011 && h<.075)top=max(top,base[2]+.076)
-          if(h>.101 && h<.152)top=max(top,base[2]+.154)
-        }
-        if(id==='M4')top=max(top,.14)
-        if(id==='P')top=max(top,.011)
+        const top=max(last[2],z)+flow.clearance
         move([last[0],last[1],top],false,n)
         move([p[0],p[1],top],false,n)
       }
@@ -250,10 +314,10 @@ function toolpaths(layers,id,base) {
 export function sliceArm(THREE,J,D,armData,loose) {
   const jobs={}
   const T=(p,h)=>new THREE.Matrix4().makeTranslation(...p).multiply(new THREE.Matrix4().makeRotationZ(h))
-  for(const id of D.order){
-    const p=loose.parts[id], part=D.parts[id], G=T(p.slice(0,3),p[3])
-    const layers=Array.from({length:155},(_,k)=>({z:J.tank.zf+(k+.5)*flow.height,lines:[]}))
-    if(part.links){
+  for(const [key,id,lo,hi,yaw,name] of pieces){
+    const p=[0,0,0,0],part=D.parts[id],G=T([0,0,0],0)
+    const layers=Array.from({length:round((hi-lo)/flow.height)},(_,k)=>({z:lo+(k+.5)*flow.height,lines:[]}))
+    if(part.links && key!=="Tab"){
       const W=armFrames(THREE,J,G,part.q)
       for(const n of part.links){
         const source=armData.parts[n]
@@ -265,8 +329,16 @@ export function sliceArm(THREE,J,D,armData,loose) {
       // that face, not a rectangular solid driven through the cells.
       if(id==='P' && item.m==='print')continue
       if(!['print','shroud'].includes(item.m) || item.g!=='box')continue
-      const box=new THREE.BoxGeometry(...item.s)
-      slice(box.attributes.position.array,box.index.array,G.clone().multiply(T(item.c,item.yaw||0)),layers)
+      if(id==='M1' && (key==='Tab')!==(item.c[0]>.08))continue
+      const size=[...item.s],centre=[...item.c]
+      if(key==='Tab' && size[0]>.06) {
+        // Two 0.9 mm bead radii meet at the shoulder. The render CAD
+        // overlaps by 1 mm at this seam because it was a single module.
+        size[0]-=.0028
+        centre[0]+=.0014
+      }
+      const box=new THREE.BoxGeometry(...size)
+      slice(box.attributes.position.array,box.index.array,G.clone().multiply(T(centre,item.yaw||0)),layers)
       box.dispose()
     }
     if(id==='P'){
@@ -279,7 +351,9 @@ export function sliceArm(THREE,J,D,armData,loose) {
         layer.lid=path
       }
     }
-    jobs[id]=toolpaths(layers,id,p)
+    const stack=outlines(layers,key,id,p)
+    const pose=locateBatch(stack,yaw,loose.parts[id],key)
+    jobs[key]={...toolpaths(stack,key),...pose,module:id,name}
   }
   return jobs
 }

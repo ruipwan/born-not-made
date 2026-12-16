@@ -1,8 +1,10 @@
 # Lineage
 
-[Start on the first layer](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fab1) · [Place the yaw motor](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fab1&stage=insertYaw&f=.25) · [Assemble arm II](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fab1&stage=pickM1&f=.32) · [II makes III](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fab1&gen=II&stage=printSeat&f=.5)
+[Start with head and tail joined](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=well1) · [First part in gel](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=well1&stage=printM4&f=.65&pause=1) · [Place the yaw motor](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=well1&stage=insertYaw&f=.25) · [Assemble arm II](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=well1&stage=pickM1&f=.32) · [II makes III](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=well1&gen=II&stage=printSeat&f=.5)
 
-Generation I starts with its own working four-axis arm. Its head is parked beside it. The wrist traces the base floor, prints the other modules and returns to form the three motor seats. The same wrist takes sealed drives from the tank floor with its offset cup and resumes printing around each set of inserts.
+Each generation starts with its head and tail joined. Its own four-axis arm reaches into the head. A full base standing about 165 mm tall cannot fit under the gel surface. The parent makes eleven batches at full scale in the same well, starting with the wrist collar. The arm valve opens only while docked.
+
+Each part sets inside the gel. The wrist cup lifts it above the rear sill. The tail backs out, places the solid piece, fits any drives due at this stage, then returns to the same head. The base is built up in sections around a yaw drive and two opposed drives. The fourth axis comes with the supplied wrist hardware. All transfers and assembly outside the head occur with flow off.
 
 After cure, the parent guides the wheeled base along the glass. It fits the pack, upper arm, forearm and wrist in sequence. The separate arm tests its fourth axis, folds and moves aside on its wheels.
 
@@ -26,23 +28,50 @@ Below the viewport, **Save the schematic arm trace** exports the local tool path
 
 [Transparent](../transparent/) provides the clear arm and tail treatment. [Double Wall](../doublewall/) supplies the [link meshes](../doublewall/arm.json), [head motion](../doublewall/quilt.json), skins, opening and [schematic head trace](../doublewall/quilt_print.gcode). [Tail Copy](../tailcopy/) provides the [folded tail and handling data](../tailcopy/tailcopy.json) and [schematic tail trace](../tailcopy/tailcopy_print.gcode). No other arm, rack or overhead mechanism participates.
 
-- [slices.mjs](slices.mjs) sections the eight meshes in the same coordinate frames used by the renderer. It joins contour fragments, reserves space for drives and the tool, adds infill and selects nearby contour endpoints. The floor is 15 mm below the datum. Each working position is 1.5 m farther along the tank.
-- [reach.mjs](reach.mjs) solves base yaw, shoulder and elbow for a level tool on a moving chassis. [fabricate.mjs](fabricate.mjs) rotates the wrist to preserve drive orientation, carries each insert through the waterline and resumes at the next layer. [beads.mjs](beads.mjs) draws the deposited part of each path up to the current tip. On completion the original smooth CAD envelope represents the printed part for assembly.
+- [slices.mjs](slices.mjs) sections the eight meshes in the same coordinate frames used by the renderer. It joins contour fragments, reserves space for drives and the tool and adds flush suction lands on the last slice. The battery bracket lip is shortened by 2.8 mm so the two beads meet at the base instead of overlapping. The floor is 15 mm below the datum. Each working position is 1.5 m farther along the tank.
+- [reach.mjs](reach.mjs) solves yaw, shoulder and elbow for a level tool. The chassis stays fixed during deposition. [fabricate.mjs](fabricate.mjs) checks the envelope of each batch against the head gel grid, rotates the wrist to preserve drive orientation and models each transfer through the waterline. [beads.mjs](beads.mjs) draws the deposited part of each path up to the current tip. On completion the original smooth CAD envelope represents the printed part for assembly.
 - [pickup.mjs](pickup.mjs) keeps each handling pad on the cup between recorded frames. The heavy drive base remains on the glass. [relay.mjs](relay.mjs) parks the new arm clear of the opening, brings it back for docking and preserves every arm across generations and reverse seeks.
 
 ## Numerical assumptions
 
 Lengths are in metres and times in seconds in the solver. The assumed bead is 1.8 mm wide and 1.2 mm high with a stadium section. Volume is the open-valve path length times the section area. Only deposited contours and explicit infill count. Overlap and shrinkage are unresolved. Each straight move starts and ends at rest, with a triangular or trapezoidal velocity profile capped at 18 mm/s for deposition and 45 mm/s for travel, at 110 mm/s². Material flow scales with speed. The green hold is 20 minutes and the final hold four hours. These are scenario inputs.
 
-The model assigns 245 g to the yaw drive and 257 g to each opposed drive. The instantaneous apparent weight is gravity times mass minus displaced water mass, using the submerged portions of the case, reducer and encoder. A 7.5 mm radius cup at an assumed 41 kPa pressure differential and 65% effective seal gives about 4.71 N of normal holding force. The dry mass and an acceleration allowance bound the single-drive check. The enclosure weight stays on its wheels. Grip shear, bending moment, floor slip, steering, hose drag and motor torque still need measurement.
+The model assigns 245 g to the yaw drive and 257 g to each opposed drive. The instantaneous apparent weight is gravity times mass minus displaced water mass, using the submerged portions of the case, reducer and encoder. A 7.5 mm radius cup at an assumed 41 kPa pressure differential and 65% effective seal gives about 4.71 N of normal holding force. The dry mass and an acceleration allowance bound the single-drive check. The assembled base travels on wheels. The model assumes 18 mm of cup travel, from 15 mm above the short needle tip to 3 mm below it. Grip shear, floor slip, steering, hose drag and motor torque need measurement.
+
+The critical step is lifting a part out of the well. A single cup can hold the estimated weight axially but can still tip. For weight W, horizontal offset e, centred suction F and cup radius r, the simplified dry static check compares W × e with (F − W) × r. The latter assumes the full rim reaction can move to the cup edge. This optimistic model omits acceleration, gel adhesion and hose forces. It uses the deposited length centroid and uniform density. Three moves exceed the estimate and remain visible for inspection.
+
+| Batch | Required moment (N·mm) | Estimated available (N·mm) |
+| --- | ---: | ---: |
+| Base plate | 171.1 | 18.7 |
+| Upper arm | 45.9 | 29.8 |
+| Drive seats | 37.9 | 27.7 |
+
+The gel level rises from 80.5 to 96 mm before fabrication. This is a prescribed level. It does not model displacement or flow. The first pass uses the same well as the others.
 
 ## What needs a physical test
 
-The case study assumes finite stock, an isolated feed for the structural ink, local support medium around the inserts, sufficient green strength for exposed layers, release of the support, sealing of the rotary interfaces and working electrical connections. The loose tool and small inserts are assumed to stay in register. No material formulation, curing process or fluid-structure interaction has been validated for this tank. Accumulating the printed paths does not establish that a joint will turn after cure.
+The case study assumes finite stock, an isolated feed for the structural ink, sufficient green strength for extraction, release from the gel, successful bonding between sections, sealing of the rotary interfaces and working electrical connections. The loose tool and small inserts are assumed to stay in register. No material formulation, curing process or fluid-structure interaction has been validated for this tank. Accumulating the printed paths does not establish that a joint will turn after cure.
 
-[Print and Place](https://hpi.de/baudisch/projects/print-and-place.html) is a precedent for alternating deposition and placement. [Nonplanar 3D Printing of Epoxy Using Freeform Reversible Embedding](https://doi.org/10.1002/admt.202201542) describes a support bath and thermal cure. The open tank would require a compatible process for the electronics, seals and structural ink. The flexible skins retain the original silicone model.
+The clear appearance follows the Transparent reference. [MIT’s rapid liquid printing research](https://dspace.mit.edu/entities/publication/de325c0b-56d2-4aa3-8156-40aa86f6c380) describes photo- and chemically cured materials. [Embedded epoxy](https://pmc.ncbi.nlm.nih.gov/articles/PMC10508874/) has produced stiff lattices in Carbopol. That experiment used about 12 hours at 65 °C and a salt wash. Neither that cycle nor solvent precipitation of [PLA](https://doi.org/10.1021/acsami.3c00149) or [PMMA](https://doi.org/10.1016/j.addma.2020.101358) establishes a clear, load-bearing part in this robot’s open gel. The flexible skins retain the original silicone model.
 
 The reference estimates for the head and tail push are 5.25 N and 5.66 N against approximately 4.9 N available. The reference wall and first tile seat clearances also remain open. The motion continues to show the intended sequence even at these unresolved loads.
+
+## Dry printing study
+
+This alternative is a design study. The playback above keeps the original single parent. A specialist body could have the same four-axis mechanism over a small dry print bed above the waterline. Its gel-printing partner would make the compliant skins. Both types would need a route to producing a successor of either type, including the dry chamber and each tool. A fixed supply of specialised robots leaves a dependency on that founding stock.
+
+The first test uses the actual outer forearm link, Out_2, in [arm.json](../doublewall/arm.json). Put its local +X axis up and align the length across the body. [The geometry test](../../tests/lineage-dry.test.mjs) compares both orientations, summing the horizontal projections of downward triangles whose normal falls within 45° of vertical down, excluding triangles entirely within the first 0.25 mm. This screens faces for inspection. It does not predict support volume or certify printability.
+
+| Orientation | Flagged projection | Highest flagged point |
+| --- | ---: | ---: |
+| Stored mesh, Z up | 3,434.5 mm² | 65.02 mm |
+| Side, X up | 41.9 mm² | 0.50 mm |
+
+The side orientation occupies 27.08 × 161.98 × 24.50 mm. A trial area of 45 × 180 mm at z = 110 mm stands 29.5 mm above the model’s still water. With the original short tip offset, all 216,476 samples on a 1 mm grid across 25 mm of build height are reachable. This omits the hot end envelope, wiring, head shell, splashing, thermal isolation, accuracy and bed release. These tests apply to one link.
+
+1. Slice the flat link first with supports off. Inspect the bottom half millimetre and both bores. Compare fit on pins, deflection under the intended load and layer separation after immersion.
+2. Test a removable shipping restraint on a dummy joint in a dry head. Use [PVA or BVOH](https://help.prusa3d.com/article/water-soluble-materials-pva-bvoh_162860) sparingly. If only the interface dissolves, the solid support still needs a removal path. Provide an open rinse path and keep the filament dry.
+3. Transfer the restrained part while dry, seat it mechanically and admit water to an isolated rinse pocket. Capture the spent solution. Compare against an unrestrained part at the same temperature and flow. Measure drift, release time and joint breakaway torque. Confirm that the joint moves freely before loading it. [Sequential Support](https://hcie.csail.mit.edu/research/sequential-support/sequential-support.html) demonstrates time-dependent dissolution. A load-bearing robot joint still needs its own tests.
 
 ## Verification
 

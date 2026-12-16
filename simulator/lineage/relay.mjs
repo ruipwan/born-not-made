@@ -1,8 +1,9 @@
 // The Double Wall track is end-exclusive. Tail Copy includes its last frame.
 // Each child gets a permanent arm ID before it ever becomes the active parent.
-import { adjustGrip } from './pickup.mjs?v=fab1'
+import { adjustGrip } from './pickup.mjs?v=well1'
 
-import { sampleProgram, elapsed } from './fabricate.mjs?v=fab1'
+import { gelLevel } from './slices.mjs?v=well1'
+import { sampleProgram, elapsed } from './fabricate.mjs?v=well1'
 
 export const names = ['I', 'II', 'III', 'IV']
 export const modules = { M1: 'Base', P: 'Power', M2: 'Upper arm', M3: 'Forearm', M4: 'Wrist' }
@@ -80,8 +81,9 @@ export function makeLineage(data, copy, program) {
     for(const s of copy.stages.slice(start,end))
       cycle.push(copyStage(rename[s.key]||s.key,s.disp/speed,s.real,s))
   }
-  add('approach','Prepare the next build','Print arm',9,280,'The new parent parks its own head and turns its arm towards fresh inserts.')
+  add('approach','Fill the joined head','Print arm',4,24,'The head and tail start locked together. The onboard arm reaches into the gel behind the head opening.')
   cycle.push(...program.stages)
+  add('openWork','Move to assembly','Assemble',8,260,'All structural passes are complete. The parent moves its head aside and takes its arm to the cured modules.')
   replay(8,24,2)
   add('park','Move the arm clear','Assemble',6,36,'The assembled arm rolls aside under its own power to clear the opening.')
   add('resume','Return to the chamber','Head',8,260,'The parent docks with its own head. The new arm waits beside it.')
@@ -97,7 +99,6 @@ export function makeLineage(data, copy, program) {
   for(let g=0;g<names.length;g++){
     const round=[], track=[]
     for(const s of cycle){
-      if(!g && s.key==='approach') continue
       const label = s.group || (s.part ? 'Assemble' : groups[s.key])
       if(track.at(-1)?.name !== label) track.push({name:label,d0:total,disp:0})
       const stage = {...s,n:sequence.length+1,k:s.key,g,dx:g*stride,d0:total,r0:real,local:track.length-1}
@@ -173,29 +174,31 @@ function prepare(line,J,D,s,f) {
   let c=sampleTail(D,590,floor)
   if(s.source==='fab')Object.assign(c,sampleProgram(J,line.program,s,f))
   else if(k==='park')c=park(D,floor,f)
-  else if(k==='approach'||k==='resume'){
-    const entering=k==='approach',loose=c.parts
-    const u=entering?Math.min(1,f/.77):1-f
+  else if(k==='approach'){
+    const t=smooth(f)
+    c={...c,head:[0,0,0],red:[0,0,0],q:blend(line.home,line.program.first.q,t),grip:t,
+      level:mix(J.fr.gel[line.ref.gel.i0],gelLevel,t),fab:{docked:true,counts:line.program.empty,done:[],landed:[],volume:0,
+      drives:line.program.drives.map(m=>m.stock)}}
+  }
+  else if(k==='openWork'||k==='resume'){
+    const entering=k==='openWork',loose=c.parts
+    const u=entering?f:1-f
     const x=380+209*u
     c=sampleTail(D,x,floor)
     const correction=.092*(1-smooth((x-380)/79))
     c.red[0]-=correction;c.head[0]-=correction
-    c.red[0]-=.035*smooth((x-574)/15)
-    c.q=blend(line.home,c.q,smooth(u*4))
-    c.grip=smooth(u*4)
+    if(!entering)c.red[0]-=.035*smooth((x-574)/15)
+    c.q=blend(entering?line.program.first.q:line.home,c.q,smooth(u*4))
+    c.grip=entering?1:smooth(u*4)
     if(entering){
-      const first=line.program.first,a=smooth((f-.77)/.23)
-      c.red=pose(c.red,first.red,a)
-      c.q=blend(c.q,first.q,a)
       c.parts=loose
-      c.fab={counts:line.program.empty,volume:0,drives:line.program.drives.map(m=>m.stock)}
     }else waitingArm(c,line.waiting)
   }else c=sampleTail(D,mix(s.i0,s.i1,f),floor)
-  return Object.assign(c,{mode:0,z:J.fr.gel[line.free],nbx:0,early:true,gel:0,pen:0})
+  return Object.assign(c,{mode:0,z:c.level??J.fr.gel[line.free],nbx:0,early:true,gel:0,pen:0})
 }
 export function copyPose(line,J,D,st) {
   const {s,f}=st, k=s.k, F=J.fr, {ends,last,free,stride,home}=line
-  if(s.source==='fab'||['approach','park','resume'].includes(k)||s.part||k==='fold')
+  if(s.source==='fab'||['approach','openWork','park','resume'].includes(k)||s.part||k==='fold')
     return prepare(line,J,D,s,f)
   if(k==='unpark'){
     const c=park(D,J.tank.zf,1-smooth(Math.max(0,(f-.1)/.9)))
@@ -246,7 +249,7 @@ export function locate(line, t) {
   let i = line.sequence.findIndex(s => t < s.d0 + s.disp)
   if (i < 0) i = line.sequence.length - 1
   const s = line.sequence[i]
-  const f = Math.max(0, Math.min(1, (t - s.d0) / s.disp))
+  const f = t >= line.total ? 1 : Math.max(0, Math.min(1, (t - s.d0) / s.disp))
   return { i, s, f, tau: elapsed(s,f) }
 }
 
