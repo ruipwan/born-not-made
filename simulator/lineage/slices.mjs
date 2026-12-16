@@ -265,7 +265,7 @@ function locateBatch(stack,yaw,stock,key) {
   return {origin,target,yaw:angle(stock[3]-yaw),bottom:first-flow.height/2,
     thickness:origin[2]-first+flow.height/2,centre:[mid,0],flat:[x1-x0,y1-y0]}
 }
-function toolpaths(layers,id) {
+export function toolpaths(layers,id) {
   const moves=[],beads=[],marks=[]
   let last=null,clock=0,length=0,travel=0
   // The bead profile is a flattened stadium. Distance is integrated only

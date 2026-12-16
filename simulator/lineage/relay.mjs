@@ -2,8 +2,8 @@
 // Each child gets a permanent arm ID before it ever becomes the active parent.
 import { adjustGrip } from './pickup.mjs?v=well1'
 
-import { gelLevel } from './slices.mjs?v=well1'
-import { sampleProgram, elapsed } from './fabricate.mjs?v=well1'
+import { gelLevel } from './slices.mjs?v=fold1'
+import { sampleProgram, elapsed } from './fabricate.mjs?v=fold1'
 
 export const names = ['I', 'II', 'III', 'IV']
 export const modules = { M1: 'Base', P: 'Power', M2: 'Upper arm', M3: 'Forearm', M4: 'Wrist' }
@@ -81,12 +81,15 @@ export function makeLineage(data, copy, program) {
     for(const s of copy.stages.slice(start,end))
       cycle.push(copyStage(rename[s.key]||s.key,s.disp/speed,s.real,s))
   }
-  add('approach','Fill the joined head','Print arm',4,24,'The head and tail start locked together. The onboard arm reaches into the gel behind the head opening.')
-  cycle.push(...program.stages)
-  add('openWork','Move to assembly','Assemble',8,260,'All structural passes are complete. The parent moves its head aside and takes its arm to the cured modules.')
-  replay(8,24,2)
-  add('park','Move the arm clear','Assemble',6,36,'The assembled arm rolls aside under its own power to clear the opening.')
-  add('resume','Return to the chamber','Head',8,260,'The parent docks with its own head. The new arm waits beside it.')
+  if(program.sample) cycle.push(...program.stages)
+  else {
+    add('approach','Fill the joined head','Print arm',4,24,'The head and tail start locked together. The onboard arm reaches into the gel behind the head opening.')
+    cycle.push(...program.stages)
+    add('openWork','Move to assembly','Assemble',8,260,'All structural passes are complete. The parent moves its head aside and takes its arm to the cured modules.')
+    replay(8,24,2)
+    add('park','Move the arm clear','Assemble',6,36,'The assembled arm rolls aside under its own power to clear the opening.')
+    add('resume','Return to the chamber','Head',8,260,'The parent docks with its own head. The new arm waits beside it.')
+  }
   cycle.push(...data.stages.slice(1,data.stages.indexOf(ref.free)+1).map(s=>({...s,source:'head'})))
   cycle.push(copyStage('position',6,160))
   replay(0,8,1.35)
@@ -198,6 +201,7 @@ function prepare(line,J,D,s,f) {
 }
 export function copyPose(line,J,D,st) {
   const {s,f}=st, k=s.k, F=J.fr, {ends,last,free,stride,home}=line
+  if(s.source==='fab' && line.program.sample) return line.program.sample(s,f)
   if(s.source==='fab'||['approach','openWork','park','resume'].includes(k)||s.part||k==='fold')
     return prepare(line,J,D,s,f)
   if(k==='unpark'){

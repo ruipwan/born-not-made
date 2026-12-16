@@ -1,5 +1,33 @@
 # Lineage
 
+## Folded linkage
+
+[Start in the joined parent](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fold1) · [Print inside the gel](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fold1&stage=printLinkage&f=.72&pause=1) · [Extract](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fold1&stage=liftLinkage&f=.32) · [Turn the shoulder](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fold1&stage=raiseLinkage) · [First movement](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fold1&stage=unfold) · [II makes III](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fold1&gen=II&stage=printLinkage&f=.52)
+
+The parent deposits the whole linkage in one gel bath. Its head and tail stay together for printing, curing and the initial lift. A single departure takes the folded assembly to a supplied wheeled base. After the mother withdraws its cup, the shoulder rolls upright in the socket. The mother seats two sealed drives. The new arm opens under its own power, turns on its wheels and collects its own wrist from the glass. It folds to wait for the two double-walled shells. Each child carries this same mechanism into the next cycle.
+
+Use **Print arm**, **Assemble** and **Unfold** to jump to the three actions. The **Original** link switches to the earlier fabrication sequence. The generation selector, cameras, timeline, Feed clock and downloadable schematic trace work in either sequence.
+
+### What is made
+
+| In the gel | Already at each station |
+| --- | --- |
+| Two upper beams, two forearm beams, shoulder plate, elbow plate and wrist plate. Captive pins belong to their respective plates. | Battery, yaw motor, wheels, controller, spring socket and base as one unit. Two separate sealed drives and a combined rotary wrist, cup, valve, crank and nozzle. |
+| The original folded head and folded tail with openings, webs and pneumatic channels | Stock inserts and the material and energy needed to start the next cycle. |
+
+The station has no external arm or lifting frame. Its parts lie on the tank floor. The model assumes supplies at each generation’s working position. Only the supplies for the active build are drawn.
+
+### Mechanical model
+
+- [linkage.mjs](linkage.mjs) uses the original Double Wall axes. In the 7° / 83° pose the envelope is 109.71 × 199.70 × 57.60 mm. The separation between beam and plate is 3.6 mm, between beam and retaining cap 2.4 mm. A 10 mm shaft inside a 14 mm bore leaves 2 mm of radial clearance. A 16 mm cap overlaps the bore by just 1 mm on each side. Backlash, shrinkage, shaft strength and gel removal are open questions.
+- The deposition path uses 48 layers, 1.2 mm high and 1.8 mm wide, with the valve closed between separate contours. The estimated deposited volume is 144 mL. The seven solids in [linkmesh.mjs](linkmesh.mjs) enclose about 148 mL. These differ because the path estimate omits bead spreading and full corner fill. The reference beam centre lines stay with the same arm through extraction, deployment and later generations.
+- The assumed 1,150 kg/m³ density gives 166 g from the print path. With a rigid fold, a 7.93 mm pickup offset needs 12.9 N·mm against an optimistic 23.1 N·mm static limit. Gel adhesion, fluid drag and a way to hold the joints folded remain unverified. The cup rises by 103.2 mm before the tail backs away. The conservative swept envelope clears the sampled Double Wall shell by 11.55 mm. This measures clearance to the fixed shell only.
+- [folded.mjs](folded.mjs) integrates a proposed passive socket at 1 ms steps. The gravitational moment comes from the printed centre of mass, inertia from the open-valve segments. A 0.205 N·m initial preload, 0.068 N·m/rad spring rate and 0.090 N·m·s/rad damping are design inputs. The predicted rotation takes 2.65 s. A latch stops the turn at 90°. The two motor pads clear the turning links and receive the drives after rotation. The motor transmission and latch engagement are assumptions.
+- The wrist starts with its own cup on the glass. After unfolding, the child turns its base 110° and lowers the wrist plate vertically onto the tool. The child lifts the tool, tests wrist rotation and folds into the original waiting pose. This sequence assumes coupling, power, traction, a primed vacuum supply and a retractable wrist cup. The wheels and housing are supplied, so this mode replicates a mechanical linkage and body with finite hardware stock.
+- The clear material is a visualization. The model prescribes curing time and gel level. It cannot establish wet modulus, sealing, motor torque, fatigue life, support release or a safe material process. Reference limits on the original soft-shell stroke remain visible in Checks. The exported trace is for review only.
+
+## Original eleven-batch sequence
+
 [Start with head and tail joined](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=well1) · [First part in gel](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=well1&stage=printM4&f=.65&pause=1) · [Place the yaw motor](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=well1&stage=insertYaw&f=.25) · [Assemble arm II](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=well1&stage=pickM1&f=.32) · [II makes III](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=well1&gen=II&stage=printSeat&f=.5)
 
 Each generation starts with its head and tail joined. Its own four-axis arm reaches into the head. A full base standing about 165 mm tall cannot fit under the gel surface. The parent makes eleven batches at full scale in the same well, starting with the wrist collar. The arm valve opens only while docked.

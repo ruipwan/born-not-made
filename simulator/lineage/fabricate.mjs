@@ -224,6 +224,9 @@ export function trace(program) {
     '; Q = yaw shoulder elbow wrist in degrees, B = chassis x y yaw in mm mm deg.',
     '; L = needle length in mm. Manual stops separate the deposition blocks.',
     '; Pose comments sample each approach, hold and motor transfer. V = cup on/off.']
+  if(program.sample)out.push(
+    '; A = printed shoulder XYZ in mm, R = socket angle in degrees.',
+    '; Child B = base x y yaw. Child Q appears once both drives are installed.')
   const fix=x=>x.toFixed(4),degrees=x=>fix(x*180/Math.PI)
   for(const s of program.stages) {
     out.push('; '+s.name)
@@ -231,10 +234,18 @@ export function trace(program) {
       const steps=s.motor!==undefined?100:20
       for(let j=0;j<=steps;j++){
         const f=(s.id ? .2 : 1)*j/steps
-        const {q,wrist,red,ext,fab}=sampleProgram(program.geometry,program,s,f)
+        const pose=program.sample ? program.sample(s,f) : sampleProgram(program.geometry,program,s,f)
+        const {q,wrist,red,ext,fab}=pose
         const Q=[...q,wrist].map(degrees).join(' ')
         const B=[fix(red[0]*1e3),fix(red[1]*1e3),degrees(red[2])].join(' ')
-        out.push('; '+s.key+' t '+fix(elapsed(s,f))+' Q '+Q+' B '+B+' L '+fix(55+35*ext)+' V '+Number(fab.vac))
+        let mark='; '+s.key+' t '+fix(elapsed(s,f))+' Q '+Q+' B '+B+' L '+fix(55+35*ext)+' V '+Number(fab.vac)
+        if(pose.link?.ready){
+          const {a,tilt}=pose.link,[x,y,yaw]=pose.nroot
+          mark+=' A '+a.map(v=>fix(v*1e3)).join(' ')+' R '+degrees(tilt)
+          mark+=' Child B '+[fix(x*1e3),fix(y*1e3),degrees(yaw)].join(' ')
+          if(pose.installed.includes('M2'))mark+=' Child Q '+[...pose.cq,pose.cw].map(degrees).join(' ')
+        }
+        out.push(mark)
       }
     }
     if(!s.id){out.push('M0 ; '+s.key+'   '+s.real+' s');continue}

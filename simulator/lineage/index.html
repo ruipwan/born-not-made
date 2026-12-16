@@ -192,6 +192,14 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 @media (max-width: 980px) {
   html.bnm-embed .app { grid-template-columns: minmax(0,1fr); grid-template-rows: 38px 490px auto auto auto; grid-template-areas: "top" "view" "time" "side" "bottom"; }
 }
+.folded .oldStudy, .original .newStudy { display:none }
+@media (max-width: 1240px) {
+  .app .time .ctl { gap: 2px }
+  .app .time .ctl .btn { padding-inline: 5px }
+  .track .seg { padding-inline: 2px; justify-content:center }
+  .track .seg span { font-size:0 }
+  .track .seg span::after { content:attr(data-short); font-size:9px }
+}
 </style>
 <link rel="stylesheet" href="../../assets/css/monochrome.css">
 </head><body>
@@ -202,6 +210,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <span class="file">Lineage</span>
     <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
+    <a class="home" id="modeLink" href="?v=well1">Original</a>
     <a class="home s2" href="../transparent/">Transparent</a>
     <a class="home s2" href="../doublewall/">Double Wall</a>
     <a class="home" href="../../">Home</a>
@@ -257,7 +266,8 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
         <button class="btn on" data-speed="1">1×</button><button class="btn" data-speed="2">2×</button><button class="btn" data-speed="4">4×</button>
         <button class="btn" id="feedTime" aria-pressed="false" title="Use process time for fabrication">Feed</button>
         <button class="btn" id="armPrint" title="Start printing the next arm">Print arm</button>
-        <button class="btn" id="armCopy" title="Jump to the five assembly steps">Assemble</button>
+        <button class="btn" id="armCopy" title="Jump to shoulder assembly">Assemble</button>
+        <button class="btn" id="deployArm" title="First powered movement">Unfold</button>
         <span class="choose" id="generations" role="group" aria-label="Generation"></span>
       </div>
       <div class="track" id="track" tabindex="0" role="slider" aria-label="Timeline, drag to scrub" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
@@ -267,6 +277,18 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 
 <section class="doc" id="how">
   <h2>Lineage</h2>
+  <div class="newStudy">
+    <p>One arm takes shape inside another robot. The head stays attached to the tail as the four-axis wrist lays down a folded mechanism in the gel. The lower beams, three connector plates and upper beams interlock at their pivots. One lift carries all seven parts out together.</p>
+    <p>After the parent seats the shoulder and releases the cup, a spring in the drive base turns the assembly upright. The parent fits two sealed drives. The new arm opens, turns on its wheels and lowers its wrist onto its own nozzle. It waits while the parent returns to print and open both double walls.</p>
+    <p>The child drives into its tail, joins its head and repeats the same build. Three complete births are shown. Generation IV builds arm V and begins its head.</p>
+    <p><a href="?v=fold1&amp;stage=printLinkage&amp;f=.78">Inside the gel</a> · <a href="?v=fold1&amp;stage=liftLinkage&amp;f=.32">One lift</a> · <a href="?v=fold1&amp;stage=raiseLinkage">Shoulder turn</a> · <a href="?v=fold1&amp;stage=unfold">First movement</a> · <a href="?v=fold1&amp;gen=II&amp;stage=printLinkage&amp;f=.48">II makes III</a> · <a href="?v=well1">Original sequence</a></p>
+    <p>Use I–IV to select the parent. Scrub the timeline, or use Feed for the estimated fabrication clock. Text shows the action in the viewport. Plan shows the whole basin.</p>
+    <h4>What the model assumes</h4>
+    <p>Each station supplies a wheeled base with a charged battery, yaw drive, controller and preloaded shoulder socket, two loose drives and a rotary wrist tool. The simulation tracks their positions through assembly. The original sequence explores fabricating the chassis shells separately.</p>
+    <p>The linkage is 110 × 200 × 58 mm folded. Each 10 mm pin turns in a 14 mm hole. This 2 mm radial gap allows room for gel but may give excessive play. The material must cure without fusing the moving parts, keep its stiffness when wet and release from the bath. The clear finish illustrates an intended appearance. The demonstration assumes the links hold their folded angles during lifting.</p>
+    <p>The hinge calculation includes gravity, a torsion spring and damping. It assumes a latch at the stop. The grip estimate omits drag, gel adhesion and suction leakage. Drive couplings, power and fluid connections, wheel traction and tool pickup need bench tests. The original head and tail push estimates also exceed the assumed available force.</p>
+  </div>
+  <div class="oldStudy">
   <p>Generation I begins with its head and tail joined. The arm reaches into the gel inside its own head. It prints the wrist collar first. Eleven batches fit the long links and tall base into the same chamber at full scale.</p>
   <p>After each batch sets, the wrist cup lifts it above the rear sill. The tail backs out, places the solid part and returns. The same arm seats the supplied motors between batches. Flow stays off until the tail docks again.</p>
   <p>After the assumed cure, the parent guides the base on its wheels and fits the power pack, upper arm, forearm and wrist. The new arm folds and drives aside. Only then does the parent return to its open head and print the two folded shells. The nozzle inflates the keel and pushes on the rim. Its folding crank completes the stroke.</p>
@@ -275,17 +297,19 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
   <h4>Model limits</h4>
   <p>Only structural paths and soft skins are deposited. Motors, gearing, boards, cells, wheels and the wrist tool are supplied. The clear finish is a visual reference. Printing load-bearing transparent PLA or PMMA in this bath remains unverified. The model assumes a separate structural feed in the wrist, enough strength for extraction, release from the gel, bonding between sections and 18 mm of cup travel. Gel displacement, sealing, wiring, traction and joint engagement need physical tests.</p>
   <p>The model estimates buoyancy of each drive as it leaves the water. The single cup falls short in a static moment estimate for the base plate, upper arm and drive seats. Playback shows their intended paths. Drag, slip, sealing and motor torque remain open. The reference push estimates of 5.25 N for the head and 5.66 N for the tail exceed the 4.9 N rating. Clearance at the wall and first tile seat also remains unresolved.</p>
+  </div>
   <h4>Double Wall reference checks</h4>
   <table id="verdict"></table>
   <h4>How each dimension is set</h4>
   <div class="derivfig"><figure><svg id="secSvg" viewBox="0 0 400 230" role="img" aria-label="Side section of the parent body, built from the calculated dimensions"></svg><figcaption>The side section built from the numbers below, to scale: the docking plane (green), the gel, the water in the tank, the mouth (red), the folded next head, the reach of the head and the folded arm.</figcaption></figure></div>
   <ul id="deriv"></ul>
   <h4>How this is simulated</h4>
-  <p>Horizontal sections of the eight link meshes determine the arm paths. Each pass has a 1.8 mm width and a 1.2 mm layer height. Flow follows speed under an acceleration limit. The next frame is solved from the nozzle position, chassis track and joint geometry. A completed module uses the original smooth CAD surface for handling. The cut paths estimate deposited volume, without predicting strength or shrinkage.</p>
+  <p class="newStudy">The nozzle follows 48 layers at 1.2 mm spacing with a nominal bead width of 1.8 mm. Travel moves lift the tip and close the valve between separate paths. At cure the model changes from the deposited paths to seven solids that share the same pivot centres. The code solves each arm pose and estimates volume from the open-valve distance.</p>
+  <p class="oldStudy">Horizontal sections of the eight link meshes determine the arm paths. Each pass has a 1.8 mm width and a 1.2 mm layer height. Flow follows speed under an acceleration limit. The next frame is solved from the nozzle position, chassis track and joint geometry. A completed module uses the original smooth CAD surface for handling. The cut paths estimate deposited volume, without predicting strength or shrinkage.</p>
   <p><a id="exportArm" href="#how" download="lineage-arm.gcode">Save the schematic arm trace</a> to inspect the four joint angles, nozzle length and base pose beside each move. The head and tail use <a href="../doublewall/quilt.json">Double Wall</a> and <a href="../tailcopy/tailcopy.json">Tail Copy</a>. These traces are for inspection only. They omit controller calibration, pressure commands and safety interlocks.</p>
   <h4>What is printed where</h4>
   <p>Generation I starts with its own working arm. Each later head and tail is printed separately in the parent’s gel chamber.</p>
-  <table><tr><th>Part</th><th>Where</th><th>Size</th><th>Material</th></tr><tr><td>First robot</td><td>prepared before the first cycle</td><td>one head, one tail, one arm</td><td>silicone and hardware</td></tr><tr><td>Each new arm</td><td>11 batches in the joined parent’s head gel</td><td>eight link meshes and a power housing</td><td>candidate structural ink and supplied inserts</td></tr><tr><td>Every later tail</td><td>printed folded in the parent</td><td>152 × 192 × 79 mm folded, 18 layers</td><td>Dragon Skin 30 in gel</td></tr><tr><td>Every later head</td><td>printed by the arm, folded flat, in the gel of the parent</td><td>143 x 194 x 79 mm folded, 18 layers</td><td>Dragon Skin 30 in Carbopol</td></tr></table>
+  <table><tr><th>Part</th><th>Where</th><th>Size</th><th>Material</th></tr><tr><td>First robot</td><td>prepared before the first cycle</td><td>one head, one tail, one arm</td><td>silicone and hardware</td></tr><tr class="newStudy"><td>Arm linkage</td><td>one build in the joined head</td><td>four beams, three plates and captive pins</td><td>candidate rigid ink</td></tr><tr class="newStudy"><td>Drive and tool set</td><td>supplied on the glass</td><td>one base, two drives, one wrist</td><td>sealed hardware</td></tr><tr class="oldStudy"><td>Each new arm</td><td>11 batches in the joined parent’s head gel</td><td>eight link meshes and a power housing</td><td>candidate structural ink and supplied inserts</td></tr><tr><td>Every later tail</td><td>printed folded in the parent</td><td>152 × 192 × 79 mm folded, 18 layers</td><td>Dragon Skin 30 in gel</td></tr><tr><td>Every later head</td><td>printed by the arm, folded flat, in the gel of the parent</td><td>143 x 194 x 79 mm folded, 18 layers</td><td>Dragon Skin 30 in Carbopol</td></tr></table>
   <h4>The tank</h4>
   <p id="tankp"></p>
   <h4>Staging</h4>
@@ -303,11 +327,22 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 <script src="../../assets/vendor/three-r147/three.min.js"></script>
 <script src="../../assets/vendor/three-r147/OrbitControls.js"></script>
 <script type="module">
-import { armFrames, sliceArm, flow, section } from './slices.mjs?v=well1'
-import { makeProgram, stageTime, trace } from './fabricate.mjs?v=well1'
-import { drawPaths } from './beads.mjs?v=well1'
-import { names, makeLineage, locate, startTime, copyPose, sampleTail, modules } from './relay.mjs?v=well1'
+import { armFrames, sliceArm, flow, section } from './slices.mjs?v=fold1'
+import { makeProgram, stageTime, trace } from './fabricate.mjs?v=fold1'
+import { drawPaths } from './beads.mjs?v=fold1'
+import { names, makeLineage, locate, startTime, copyPose, sampleTail, modules } from './relay.mjs?v=fold1'
+import { makeFolded } from './folded.mjs?v=fold1'
+import { fitFolded, foldCamera } from './foldview.mjs?v=fold1'
 const params = new URLSearchParams(location.search);
+const FOLDED=params.get('v')!=='well1' && params.get('mode')!=='original'
+document.documentElement.classList.add(FOLDED?'folded':'original')
+if(!FOLDED){
+  const link=document.getElementById('modeLink')
+  link.textContent='Folded arm'
+  link.href='?v=fold1'
+  document.getElementById('deployArm').remove()
+}else document.querySelector('.top .sub').textContent='Folded arm · four generations'
+
 let LINE, D, tailCode;
 const TC={key:{}};
 const $ = (s) => document.querySelector(s);
@@ -1306,6 +1341,7 @@ function newRig(i) {
     }
     rig.modules[id]={ref,items,links:part.links || []}
   }
+  if(FOLDED)rig.updateLinks=fitFolded(THREE,rig,J,LINE.program,PARTS.A_In_1.material,edgeLines)
   return rig
 }
 function setWorld(m,mat) {
@@ -1344,7 +1380,7 @@ function splitArm(rig,C,x) {
     const W=armMats(root,C.cq)
     for (const n in W) setWorld(P['A_'+n],W[n])
   }
-  attachEquipment(rig,root,C)
+  attachEquipment(rig,root,C.link?null:C)
   setWorld(rig.ORG.base,P.A_B_Fix.matrix)
   setWorld(rig.ORG.yaw,P.A_B_Rot.matrix)
   // The last loose part includes its own combination nozzle and cup.
@@ -1354,11 +1390,13 @@ function splitArm(rig,C,x) {
   P.toolG.position.copy(toolHeadAt(H,q))
   P.toolG.rotation.z=(seated ? C.nroot[2]+C.cw : p[3])+q[0]
   rig.HEAD1.h.set(0,0)
+  rig.updateLinks?.(C.cq,C)
 }
 function intactArm(rig,parent,q,S,now) {
   addTo(parent,rig.R3.arm)
   poseArm(q,S,now,rig)
   attachEquipment(rig,Tm(J.base))
+  rig.updateLinks?.(q)
 }
 function clearTail(parent) {
   const group=new THREE.Group(), planes={}
@@ -1403,7 +1441,12 @@ function buildCopies() {
   TC.paths=drawPaths(THREE,R3.local,LINE.program.jobs,[SECT])
   for(const body of R3.history) body.skin=clearTail(body)
   const components=rigs.flatMap(r=>[r.PARTS.toolG,r.ORG.base,r.ORG.yaw,...Object.keys(ARMD.parts).map(n=>r.PARTS["A_"+n])])
-  J.checks.unshift({group:"Arm copy",name:"Each arm owns eight links, its motors and its tool",
+  if(FOLDED){
+    const sets=rigs.map(r=>r.R3.arm.getObjectByName("Articulated linkage"))
+    J.checks.unshift({group:"Arm copy",name:"Each generation retains its own linkage, drives and wrist",
+      ok:sets.every(g=>g?.children.length===7) && new Set(sets).size===rigs.length &&
+          new Set(rigs.flatMap(r=>[...r.drives,r.PARTS.toolG])).size===rigs.length*4})
+  }else J.checks.unshift({group:"Arm copy",name:"Each arm owns eight links, its motors and its tool",
     ok:components.every(Boolean) && new Set(components).size===rigs.length*11})
 }
 function buildProgress(rig,fab) {
@@ -1428,7 +1471,7 @@ function poseCopies(S) {
   TC.paths(C?.fab)
   for(let i=0;i<rigs.length;i++){
     rigs[i].R3.arm.visible=i<=g+1
-    if(i<=g+1)buildProgress(rigs[i],i===g+1?C?.fab:null)
+    if(!FOLDED&&i<=g+1)buildProgress(rigs[i],i===g+1?C?.fab:null)
   }
   const folding=C?.mode===1, deployed=C?.mode===2
   TC.key.F.grp.visible=folding
@@ -1554,7 +1597,7 @@ function renderTrack(g) {
     button.classList.toggle("on", i === g);
     button.setAttribute("aria-pressed", String(i === g));
   });
-  const abbr = {"Print arm":"Print","Assemble":"Fit","Upper arm":"M2","Forearm":"M3","Base":"M1","Power":"P","Wrist":"M4","Release":"Free","Unfold, top up":"Fill","To the print":"Move"};
+  const abbr = {"Unfold":"Arm","Print arm":"Print","Assemble":"Fit","Upper arm":"M2","Forearm":"M3","Base":"M1","Power":"P","Wrist":"M4","Release":"Free","Unfold, top up":"Fill","To the print":"Move"};
   el.innerHTML = stages.map((s, i) => `<div class="seg" data-i="${i}" title="${esc(s.name)}"><div class="fill"></div><span data-short="${esc(abbr[s.name]||s.name)}">${esc(s.name)}</span></div>`).join("") + '<div class="head" id="head"></div>';
   el.querySelectorAll(".seg").forEach((el,i) => el.style.flex = Math.sqrt(stages[i].disp) + " 1 0");
 }
@@ -1773,7 +1816,7 @@ function updateCallouts() {
 }
 /* round 7: what the Kit and Newborn views fade so the parts read: the folded pack to an outline, the head skin and the gel top lighter, the newborn skin lighter */
 function viewFade() {
-  const inWell=CAM==="fabrication"&&STATE.copy?.fab?.docked
+  const inWell=CAM==="fabrication"&&(STATE.copy?.fab?.docked || STATE.copy?.link)
   const kv = CAM === "kit", nv = CAM === "newborn";
   if (PARTS.tailWhite) { const open = ["fabrication","assembly","twotails","rack","tailcam"].includes(CAM) || kv; rearPlanes(open); for (const w of PARTS.tailWhite) w.visible = !open; }      // the white tail hides the machinery; the Tools, Tail and Kit views open it again as the clear shell
   if (BB.mesh) { const showPack = !kv; BB.mesh.visible = showPack; BB.back.visible = showPack; if (BB.slabs) BB.slabs.visible = showPack; if (BB.edges2) BB.edges2.visible = showPack; if (BB.outline) BB.outline.visible = kv; if (BB.edges) BB.edges.material.opacity = kv ? 0.18 : 0.62; }
@@ -1796,6 +1839,7 @@ const CAMS = {
   fabrication: () => {
     const {s,f}=STATE.st,c=STATE.copy,work=c?.fab
     if(!work)return CAMS.overview()
+    if(c.link)return foldCamera(STATE)
     if(s.k==='approach'||s.k==='armCure')
       return {p:[.24,-1.46,.64],t:[0,0,.14]}
     if(s.motor!==undefined)return {p:[.05,-1.02,.54],t:[-.145,-.40,.092]}
@@ -1900,6 +1944,7 @@ function stepCam(dt, S) {
     const s=S.st.s
     const wide=s.k==='approach'||s.k==='armCure'||s.redock
     k=Math.max(1,(wide?1.41:1.0)/c.aspect)
+    if(S.copy?.link&&!wide && !s.redock)k=Math.max(1,1.10/c.aspect)
   }
   if (narrow && CAM==="assembly") k=Math.max(k,.93/(.61*c.aspect));
   if (narrow && CAM==="twotails") k=Math.max(k,1.39/(.67*c.aspect));
@@ -1911,7 +1956,10 @@ function stepCam(dt, S) {
   V.gt.set(...camGoal.t); V.gp.set(camGoal.t[0] + (camGoal.p[0] - camGoal.t[0]) * k, camGoal.t[1] + (camGoal.p[1] - camGoal.t[1]) * k, camGoal.t[2] + (camGoal.p[2] - camGoal.t[2]) * k);
   if (AUTO && CAM !== "wide" && CAM !== "plancam") { const u = S.st.f - 0.5; V.d.subVectors(V.gt, V.gp); const len = V.d.length(); V.gp.addScaledVector(V.d, 0.08 * u); V.gp.x += 0.04 * len * u; V.gp.z += 0.03 * len * u; }
   if (CAMSNAP) { c.position.copy(V.gp); tg.copy(V.gt); V.p.set(0, 0, 0); V.t.set(0, 0, 0); CAMSNAP = false; CINE.focus = c.position.distanceTo(tg); return; }
-  damp(c.position, V.gp, V.p, 1.4, dt); damp(tg, V.gt, V.t, 1.1, dt);
+  const tracking=CAM==="fabrication" && S.copy?.link
+  const carrying=tracking && (S.st.s.lift || S.st.s.place)
+  damp(c.position,V.gp,V.p,carrying ? .27 : tracking ? .73 : 1.4,dt)
+  damp(tg,V.gt,V.t,carrying ? .24 : tracking ? .56 : 1.1,dt)
   if (CAMMOVE && !AUTO && c.position.distanceTo(V.gp) < 0.003 && V.p.length() < 0.003) CAMMOVE = false;
 }
 /* ---------------------------------------------------------------- inner lights (off by default): three in the parent body, one in the newborn, slow breathing */
@@ -1960,14 +2008,24 @@ function renderCopy(S) {
       h+=rr("Feed",f1(1000*head.speed),"mm/s")
     }
     h+=rr("Deposited",f2(f.volume*1e6),"mL")+"</div>"+group("Arm "+rigs[g+1].id+" · fabrication")
-    for(const id of D.order) {
+    if(c.link){
+      const l=c.link
+      const v=!l.ready?(head?"printing":"waiting"):f.vac&&stage.motor===undefined?"in grip":!f.landed.length?"in gel":l.tilt<1.57079?"in socket":"upright"
+      h+=rr("Folded linkage",v)
+      h+=rr("Length × width × height","200 × 110 × 58","mm")
+      h+=rr("Shoulder rotation",f1(l.tilt/D2R),"deg")
+      if(stage.k==="raiseLinkage")h+=rr("Spring torque",f3(LINE.program.roll.preload-LINE.program.roll.rate*l.tilt),"N·m")
+      h+=rr("Base and battery","supplied")
+      h+=rr("Combined tool",c.toolOn?"seated":"on glass")
+      if(c.installed.includes("M2"))h+=rr("Child axes",deg([...c.cq,c.cw]),"deg")
+    }else for(const id of D.order) {
       const parts=Object.values(jobs).filter(j=>j.module===id)
       const count=parts.filter(j=>f.landed.includes(j.id)).length
       h+=rr(modules[id],count===parts.length?"placed":job?.module===id&&f.carried?"in grip":
         job?.module===id&&head?"printing":count+" / "+parts.length,"",id===job?.module)
     }
     h+="</div>"+group("Supplied drives")
-    drives.forEach((m,i)=>{h+=rr(m.name,i<stage.inserted||i===stage.motor&&S.st.f>=.76?"seated":i===stage.motor&&f.vac?"in grip":"loose")})
+    drives.forEach((m,i)=>{h+=rr(m.name,i<stage.inserted||i===stage.motor&&S.st.f>=(c.link ? .74 : .76)?"seated":i===stage.motor&&f.vac?"in grip":"loose")})
     if(f.weight!=null)h+=rr("Motor · apparent weight",f2(f.weight),"N")
     h+=rr("Cup force · assumed",f2(capacity),"N")+"</div>"
     $("#ro").innerHTML=h
@@ -2090,11 +2148,12 @@ async function loadAll() {
   J = j; D = d; tailCode=tc.split("\n").filter(Boolean);
   await Promise.all([unpack(J),unpackD(D)]);
   const loose=sampleTail(D,590,J.tank.zf)
-  const program=makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
+  const program=FOLDED?makeFolded(J,D):makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
   LINE = makeLineage(J,D,program);
   const unbalanced=Object.keys(program.checks).filter(id=>!program.checks[id].balanced)
   const push=D.checks.find(c=>c.group==="Birth" && !c.ok && c.name.startsWith("Push on the rim"));
   J.checks.unshift(
+    FOLDED?{group:"Arm fabrication",name:"One folded linkage in 48 layers",value:f1(program.volume*1e6)+" mL of structural ink",ok:program.jobs.Linkage.marks.length===48}:
     {group:"Arm fabrication",name:"Eleven gel batches, five modules and three supplied drives",value:f1(program.volume*1e6)+" mL of contour material",ok:program.drives.length===3 && Object.values(program.jobs).length===11 && Object.values(program.jobs).every(job=>job.length>0)},
     {group:"Arm fabrication",name:"All batches inside the head gel",value:f1(Math.min(...Object.values(program.checks).map(x=>x.cover))*1000)+" mm minimum cover",ok:true},
     {group:"Arm fabrication",name:"Lifts within the estimated single-cup moment",ok:!unbalanced.length,value:unbalanced.length?"Exceeds estimate for "+unbalanced.join(", "):"within estimate"},
@@ -2102,6 +2161,12 @@ async function loadAll() {
     {group:"Arm copy",name:"Base registration in the new tail",value:f3(LINE.delta*1000)+" mm",ok:LINE.delta<.00005},
     {group:"Arm copy",name:"Suction, balance on the glass and connector engagement verified on hardware",ok:false,value:"assumed in playback"}
   );
+  if(FOLDED) {
+    const spring=program.roll
+    J.checks.splice(3,0,
+      {group:"Arm fabrication",name:"Estimated spring torque at release",value:f3(spring.preload)+" N·m against "+f3(spring.load)+" N·m gravity",ok:spring.preload>spring.load},
+      {group:"Arm fabrication",name:"Fold retention, bearing latch and wet connectors tested",value:"assumed",ok:false})
+  }
   if(push) J.checks.splice(3,0,{group:"Tail Copy reference",name:push.name,ok:false});
   Object.assign(J.tank,{x0:LINE.x0,x1:LINE.x1,y1:LINE.y1});
   TANK.y0=-LINE.y1; TANK.y1=LINE.y1;
@@ -2189,9 +2254,12 @@ function wireUI() {
   }
   $("#armCopy").onclick = () => {
     const round=LINE.rounds[TL.g];
-    const pick=round.find(s=>s.k==="pickM1");
-    seek(pick.d0+.32*pick.disp); setAuto(true);
+    const pick=round.find(s=>s.k===(FOLDED ? "seatLinkage":"pickM1"));
+    seek(pick.d0+(FOLDED ? .43 : .32)*pick.disp); setAuto(true);
   };
+  if(FOLDED)$("#deployArm").onclick=()=>{
+    seek(LINE.rounds[TL.g].find(s=>s.k==="unfold").d0);setAuto(true)
+  }
   for (const [g, name] of names.entries()) {
     const b = document.createElement("button"); b.className = "btn"; b.textContent = name;
     b.setAttribute("aria-label", "Generation " + name);
