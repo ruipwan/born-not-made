@@ -1,24 +1,35 @@
 # Lineage
 
-[Run the simulation](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=relay1) · [Inspect the push](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=relay1&gen=I&stage=birth_c&f=0.65&pause=1) · [See all four heads](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=relay1&gen=IV&stage=cure&f=0.8&pause=1)
+[Full cycle](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=copies1) · [Assemble arm II](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=copies1&gen=I&stage=pickM1&f=.32) · [See the two arms](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=copies1&gen=I&stage=leave&f=.97&pause=1) · [Watch II build III](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=copies1&gen=II&stage=placeM4&f=.5) · [All four robots](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=copies1&gen=IV&stage=cure&f=.8&pause=1)
 
-The clear arm places the electronic tiles and prints a folded head in the gel held by the lower lobe. Air enters the keel first. The same tool pushes on the rim and its folding crank finishes the stroke. The double wall opens beyond the lip. The tail then releases the parent, moves around it and docks with the new head.
+The parent uses its own arm to print a folded head in the gel held by its lower lobe. The nozzle inflates the keel and pushes the rim through the mouth. A folding crank finishes the stroke. The same arm prints and releases a second piece, the new tail.
 
-This version follows the [Double Wall](../doublewall/) relay. Each new generation inherits **one shared tail and arm**. Three heads remain at the side of the tank while the fourth prints again. The animation stops short of a fifth birth and loops.
-
-## Reference data
-
-- [Transparent](../transparent/) supplies the transition from white to clear at the tail. Both original pages use the same clear material for the arm links.
-- [Double Wall](../doublewall/) supplies the renderer, camera views, geometry, cuff, nozzle, folding crank and single-cycle motion. The page loads its [arm meshes](../doublewall/arm.json), [quilt and frame data](../doublewall/quilt.json), [surface texture](../doublewall/quilt_tex.png) and [schematic print envelope](../doublewall/quilt_print.gcode) directly.
-- [relay.mjs](relay.mjs) indexes each recorded cycle from the position of the previous docking face. Subsequent cycles start with the original unfolding motion because the preceding relay has already docked the tail. The six pressure circuits, two skins, lip and articulated arm retain the recorded dimensions. No external support or additional pusher participates.
-- The basin keeps its width, water depth and section. The far wall moves by two docking intervals to fit four generations. The original light follows the active station. Plan shows the full tank. The clock shows compressed process time.
+The parent briefly uncouples its head and assembles a separate arm on the glass. The child tests its wrist, folds and drives its own base into the new tail. After the ballast transfer, the original tail goes back to the parent's head. The new tail turns to meet the printed head. Generation II repeats the process for III, then III builds IV. IV starts another print before the sequence loops.
 
 ## Controls
 
-Choose I, II, III or IV to move between generations. Drag within the current cycle or use the left and right arrow keys. Auto follows the recorded action. Side, Section, Tools, Print, Mouth, Tail, Plan, Newborn and Kit retain the original views. Text toggles annotations. Deep links accept `gen=II`, `stage=birth_b`, `f=0.6`, `pause=1` and `view=section`. A numeric `t` in playback seconds takes precedence.
+Choose a generation with I, II, III or IV. Arm copy jumps to the first pickup. In IV it shows how III assembled IV. Drag within the timeline or use the arrow keys. Auto follows the camera framing of the reference simulations. Plan shows the entire tank and its inventory. Close views hide unused foreground parts. The Tools and assembly views reveal the mechanism through the original clear skin. Text toggles annotations. A link can specify `gen`, `stage`, stage fraction `f`, `view` and `pause=1`. A numeric `t` in playback seconds takes precedence.
 
-## Limits
+## Model
 
-The replay assumes sufficient silicone, gel, electronics and power for each print. It does not model a supply system, a new motor or a copy of the tail. Recorded forces and pressures come from the reference calculation. The Checks panel retains its open results, including a 5.25 N initial push against a 4.9 N rating, interference at the docking wall and the first tile seat. The downloaded G-code describes a folded envelope and omits the pleat flanks. It is unsuitable for direct machine control.
+- [Transparent](../transparent/) supplies the clear link treatment and the white-to-clear transition on the tail.
+- [Double Wall](../doublewall/) supplies the [eight link meshes](../doublewall/arm.json), [recorded head cycle](../doublewall/quilt.json), two skins, open mouth, cuff, combination tool and [schematic head print](../doublewall/quilt_print.gcode).
+- [Tail Copy](../tailcopy/) supplies the [folded tail, motion and parts](../tailcopy/tailcopy.json) and [schematic tail print](../tailcopy/tailcopy_print.gcode). The last inflation frames settle onto the Double Wall outline. No separate support, pickup tray, external arm or pusher is present.
+- [relay.mjs](relay.mjs) combines the two recorded sequences. It replaces the original return to the old head with two separate docking paths. The glass floor is 15 mm below the reference plane. Each station is 1.5 m beyond the last. The waterline follows the head cycle.
+- [pickup.mjs](pickup.mjs) solves the approach height, keeps the contact pad bound to the moving cup, smooths missing drive intervals and adjusts the path for loose components and the complete wrist. Each generation owns eight link nodes, motors, a battery and a combination tool. The transforms persist from loose parts to full assembly and throughout subsequent cycles.
 
-Serve the repository root over HTTP. Run `node --test tests/lineage.test.mjs` from that root to check reference fidelity, frame indexing, docking continuity, head positions, tank clearance and direct links. These checks cover the replay and its geometry. They cannot establish actuator performance or reliable material behaviour in a physical prototype.
+| Pickup | Assembly | Link meshes |
+| --- | --- | --- |
+| M1 | Base with motors and drive | B_Fix, B_Rot |
+| P | Power pack | Mount on M1 |
+| M2 | Upper arm | In_1, Out_1, Join |
+| M3 | Forearm | In_2, Out_2 |
+| M4 | Wrist with cup, nozzle and crank | EE |
+
+## Scope and verification
+
+This kinematic simulation assumes one prepared set of mechanical and electrical modules per child, a supply of gel and silicone, and sufficient energy. The printed parts are soft shells. Motors, cells and electronics come from the inventory. The source records base, shoulder and elbow angles. The fourth axis is tool rotation, illustrated during commissioning and kept aligned with the pad during pickup. The timing of positioning and the two independent return paths is estimated.
+
+The model assumes the loose parts remain in their pickup poses on glass, including the wrist resting on its tip. Grip, traction, balance, sealing, fluid behaviour and connector engagement need physical tests. The two reference estimates for the initial push are 5.25 N and 5.66 N against a rating of about 4.9 N. The original wall and tile clearance issues remain visible under Checks. The G-code files describe print envelopes and omit the detailed pleats. They are unsuitable for machine control.
+
+Serve the repository root over HTTP. Run `node --test tests/lineage.test.mjs` to check the recorded head sequence, all five pickups, between-frame contact, ground clearance, base and pack placement, head and tail ownership at each docking, tank bounds and reverse seeks.

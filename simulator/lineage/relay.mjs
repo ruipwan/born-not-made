@@ -1,43 +1,180 @@
-// A lineage indexes the recorded Double Wall frames. Each cycle's reference
-// plane is the previous newborn's docking face, in metres along the tank.
-export const names = ['I', 'II', 'III', 'IV']
+// The Double Wall track is end-exclusive. Tail Copy includes its last frame.
+// Each child gets a permanent arm ID before it ever becomes the active parent.
+import { adjustGrip } from './pickup.mjs?v=copies1'
 
-export function makeLineage(data) {
-  const { stages, fr, read } = data
-  const byKey = new Map(stages.map(s => [s.key, s]))
-  const cycle = stages.slice(0, stages.indexOf(byKey.get('relay_gel')) + 1)
-  const mount = byKey.get('relay_gel').i1 - 1
-  const stride = read.nb_dock_tdx + fr.nbx[mount]
-  const parked = [fr.hdx[mount], fr.hdy[mount]]
-  const first = byKey.get('gel').i0
-  const delta = Math.hypot(fr.tdx[mount] - stride, fr.tdy[mount])
-  if (delta > 0.00005 || ['q0','q1','q2','crank','ext'].some(k =>
-      Math.abs(fr[k][mount] - fr[k][first]) > 0.0001)) {
-    throw new Error('The final docking pose does not match the next arm start')
+export const names = ['I', 'II', 'III', 'IV']
+export const modules = { M1: 'Base', P: 'Power', M2: 'Upper arm', M3: 'Forearm', M4: 'Wrist' }
+const clamp = x => Math.min(1, Math.max(0, x))
+const smooth = u => { const v = clamp(u); return v**3 * (10 - 15*v + 6*v*v) }
+const mix = (a,b,t) => a + (b-a)*t
+const angle = (a,b,t) => a + Math.atan2(Math.sin(b-a),Math.cos(b-a))*t
+const blend = (a,b,t,r=-1) => a.map((v,k) => (k===r ? angle : mix)(v,b[k],t))
+const pose = (a,b,t) => blend(a,b,t,2)
+const extend = (p, d) => [p[0]+d*Math.cos(p[2]),p[1]+d*Math.sin(p[2]),p[2]]
+const joint = (F,i) => [F.q0[i],F.q1[i],F.q2[i]]
+
+const groups = {
+  dock:'Dock', gel:'Dock', kit:'Kit', change:'Kit', print:'Head', cure:'Head',
+  birth_a:'Birth', birth_b:'Birth', birth_c:'Birth', birth_d:'Birth', free:'Birth',
+  position:'Tail', tail_print:'Tail', tail_cure:'Tail',
+  tail_birtha:'Open', tail_birthb:'Open', tail_birthd:'Open',
+  aside:'Release', release:'Release', lane:'Release',
+  fold:'Seat', drivein:'Seat', prime:'Seat', ballast:'Seat', leave:'Seat',
+  return:'Pair', join:'Pair', relay_gel:'Pair'
+}
+const copyText = {
+  position:['Clear the mouth','The newborn head moves clear. The parent retracts its crank and starts a second print.'],
+  tail_print:['Print the tail','The same nozzle lays down the two folded skins of the new tail in the gel.'],
+  tail_cure:['Cure the tail','The webs between the skins leave channels for inflation.'],
+  tail_birtha:['Open the folds','The nozzle switches to air. The keel lifts the folded tail.'],
+  tail_birthb:['Push the tail','The wrist pushes as air opens the two walls beyond the lip.'],
+  tail_birthd:['Clear the lip','The parent backs away. The new tail opens with its empty cuff facing the parent.'],
+  aside:['Move aside','The parent moves its own head to the far side of the tank.'],
+  release:['Release the cuff','The parent releases its head temporarily. Its arm stays in its own tail.'],
+  lane:['Approach the parts','The parent moves around its head to the loose modules on the glass.'],
+  fold:['Fold the new arm','The child tests wrist rotation and folds its own links to enter the cuff.'],
+  drivein:['Seat the arm','The new arm drives its own base into the printed tail.'],
+  prime:['Align the two tails','The parent lines up with the open cuff of the new tail.'],
+  ballast:['Fill the ballast','Gel passes into the new base. The two arms remain on separate mounts.'],
+  leave:['Separate','The two tails move apart, each with its own working arm.'],
+  return:['Return to the parent','The original tail returns to its own head. The new tail turns to face its own head.'],
+  join:['Dock the child','The child closes the last gap under its own drive. Both arms stay with their owners.'],
+  relay_gel:['Fill the new head','The child fills its own print chamber. The parent remains intact.']
+}
+function copyStage(key, disp, real, source) {
+  const part = key.match(/^(pick|carry|place)(M[1-4]|P)$/)
+  const id = part?.[2], word = modules[id]?.toLowerCase()
+  const [name,text] = part ? ({
+    pick: ['Pick up the '+word, 'The parent centres its cup on the '+word+' and lifts it from the glass.'],
+    carry:['Carry the '+word, 'The cup keeps the '+word+' attached throughout the move.'],
+    place:['Fit the '+word, id==='M1' ? 'The new base comes to rest on its own wheels.' :
+      id==='M4' ? 'The wrist locks onto the forearm with its own nozzle, cup and folding crank.' :
+        'The parent seats the '+word+' on the new arm before releasing the cup.']
+  })[part[1]] : copyText[key]
+  return {key, name, text, part:id, disp, real, source:source?'tail':'connect',
+    i0:source?.i0, i1:source ? source.i1+1 : undefined}
+}
+export function makeLineage(data, copy) {
+  const F = data.fr, ref = Object.fromEntries(data.stages.map(s=>[s.key,s]))
+  const ends = Object.fromEntries(copy.stages.map(s=>[s.key,s]))
+  const last = ends.leave.i1, final = copy.fr[last]
+  const stride = 1.50, free = ref.free.i1-1, home = joint(F,ref.gel.i0)
+  const delta = Math.hypot(...extend(final.F.slice(2,5),data.base[0]).slice(0,2).map((v,i)=>v-final.nroot[i]))
+  if(delta > .00005 || copy.order.some(id=>final.parts[id][4] !== (id==='P' ? 5 : 3)))
+    throw new Error('The independently assembled arm must seat in the new tail')
+  const cycle = data.stages.slice(0, data.stages.indexOf(ref.free)+1).map(s=>({...s,source:'head'}))
+  cycle.push(copyStage('position',6,160))
+  const rename = {print:'tail_print', cure:'tail_cure', birtha:'tail_birtha',
+    birthb:'tail_birthb', birthd:'tail_birthd', relay:'aside', dock:'prime'}
+  for (const s of copy.stages) {
+    const speed = /^(pick|place|carry)/.test(s.key) ? 2 : 1.35
+    cycle.push(copyStage(rename[s.key] || s.key,s.disp/speed,s.real,s))
+    // The original Tail Copy endpoint would aim the new tail at the OLD head.
+    if(s === ends.leave) break
   }
-  const sequence = [], rounds = []
-  let total = 0, real = 0
-  for (let g = 0; g < names.length; ++g) {
-    const round = []
-    for (const s of cycle) {
-      if (g && s.key === 'dock') continue // the previous relay already docked
-      const stage = { ...s, n: sequence.length + 1, k: s.key, g,
-        dx: g * stride, d0: total, r0: real, local: round.length }
+  cycle.push(copyStage('return',11,360),copyStage('join',6,120),
+    copyStage('relay_gel',ref.relay_gel.disp,ref.relay_gel.real))
+  const sequence=[], rounds=[], tracks=[]
+  let total=0, real=0
+  for(let g=0;g<names.length;g++){
+    const round=[], track=[]
+    for(const s of cycle){
+      if(g && s.key==='dock') continue
+      const label = s.source==='head' && g===3 ? s.name : modules[s.part] || groups[s.key]
+      if(track.at(-1)?.name !== label) track.push({name:label,d0:total,disp:0})
+      const stage = {...s,n:sequence.length+1,k:s.key,g,dx:g*stride,d0:total,r0:real,local:track.length-1}
       round.push(stage)
       sequence.push(stage)
-      total += s.disp
-      real += s.real
-      // Show that IV can print. Leave its folded successor inside.
-      if (g === names.length - 1 && s.key === 'cure') break
+      track.at(-1).disp+=s.disp
+      total+=s.disp
+      real+=s.real
+      if(g===names.length-1 && s.key==='cure') break
     }
     rounds.push(round)
+    tracks.push(track)
   }
-  const old = names.slice(1).map((_, g) => [g * stride + parked[0], parked[1]])
-  return { sequence, rounds, total, real, stride, old, mount, delta,
-    // Extend only the far end to keep the recorded distances and clearance.
-    x1: data.tank.x1 + stride * (names.length - 2) }
+  const old=names.slice(1).map((_,g)=>[g*stride+final.head[0],final.head[1]])
+  return {sequence, rounds, tracks, total, real, stride, old, delta,
+    x0:-1.50, x1:stride*(names.length-1)+.615, y1:.635,
+    home, free, last, ends, ref, mount:ref.relay_gel.i1-1}
 }
 
+// All transformations are evaluated from the playhead. Seeking in either
+// direction must never change which arm owns a link or which parts are loose.
+function clearBase(red,x) {
+  // Curve around the loose drive base on the way to the parts and back.
+  if(x>550 && x<571) red[1]+=.080*Math.sin(Math.PI*(x-550)/21)**2
+}
+export function sampleTail(D,x,floor) {
+  const i = Math.floor(x), u = x-i, a=D.fr[i], b=D.fr[i+1] || a
+  const red = pose(a.red,b.red,u), head = pose(a.head,b.head,u)
+  const q=blend(a.q,b.q,u), cq=blend(a.cq,b.cq,u)
+  const parts={}
+  for(const id of D.order){
+    const p=a.parts[id] || D.fr[590].parts[id], next=b.parts[id] || p
+    parts[id]=[...blend(p.slice(0,4),next,u,3),p[4]]
+  }
+  adjustGrip(D,x,red,q,parts,floor)
+  clearBase(red,x)
+  const installed=D.order.filter(id=>parts[id][4] === (id==='P'?5:3))
+  // Keep the full short nozzle clear of the base during the folded transit.
+  if(installed.includes('M4')) cq[2]=Math.min(cq[2],71.5*Math.PI/180)
+  // The original bare flange had no nozzle. Stow both equipped wrists
+  // during ballast transfer so neither tool crosses the opposite shell.
+  if(x>=1849){
+    const u=smooth((x-1849)/15)*(1-smooth((x-1990)/19))
+    const a=blend(q,[-.55,.1726,1.3694],u)
+    const b=blend(cq,[0,0,71.5*Math.PI/180],1-smooth((x-1990)/19))
+    for (let j=0;j<3;j++){q[j]=a[j]; cq[j]=b[j]}
+  }
+  const tail=a.F.slice(2,5), kf=mix(a.F[1],b.F[1],u)
+  const nroot=x>=1849 ? extend(tail,-.115) : a.nroot && pose(a.nroot,b.nroot||a.nroot,u)
+  const clip = b.F[5]>1 ? a.F[5] : mix(a.F[5],b.F[5],u)
+  const wristTest=smooth((x-1740)/16)-smooth((x-1760)/28)
+  return {x,red,head,q,cq,nroot,parts,installed,tail,kf,clip,mode:a.F[0],
+    crank:mix(a.crank,b.crank,u),gel:mix(a.gel,b.gel,u),pen:mix(a.pen,b.pen,u),
+    grip:smooth((x-575)/15)*(1-smooth((x-1730)/15)),cw:wristTest*.32,wrist:0}
+}
+export function copyPose(line,J,D,st) {
+  const {s,f}=st, k=s.k, F=J.fr, {ends,last,free,stride,home}=line
+  const ix=s.source==='tail' ? mix(s.i0,Math.min(last,s.i1),f) : k==='position'?0:last
+  const C=sampleTail(D,ix,J.tank.zf)
+  C.nbx=stride-J.read.nb_dock_tdx
+  C.z=J.fr.gel[free]
+  if(k==='position'){
+    const a=smooth(f)
+    C.q=blend(joint(F,free),C.q,a)
+    C.red=C.head=pose([F.hdx[free],F.hdy[free],0],C.head,a)
+    C.crank=mix(F.crank[free],0,smooth(2*f))
+    C.nbx=mix(F.nbx[free],C.nbx,smooth(f*1.4))
+    C.z=mix(C.z,D.gel,a)
+  }else if(s.source==='tail'){
+    C.z=mix(D.gel,C.z,smooth((ix-ends.birthd.i0)/(ends.birthd.i1-ends.birthd.i0)))
+  }else{
+    const t=k==='return'?f:1
+    const v=mix(ends.lane.i1,ends.relay.i1,t), i=Math.floor(v)
+    C.red=pose(D.fr[i].red,D.fr[i+1].red,v-i)
+    clearBase(C.red,v)
+    C.red[0]+=(D.fr[last].red[0]-D.fr[ends.lane.i1].red[0])*(1-smooth(t*5))
+    // Drop the tiny 2π rounding residue before both bodies park.
+    C.head[2]=angle(C.head[2],0,smooth(t))
+    C.red[2]=angle(C.red[2],0,smooth((t-.95)/.05))
+    // Keep the parent's tool folded clear of the cuff as it returns.
+    C.q=blend(C.q,home,smooth((t-.76)/.24))
+    C.cq=blend(C.cq,home,smooth(t*3))
+    const yaw=mix(C.nroot[2],0,smooth((t-.32)/.66))
+    const join=k==='return'?0:k==='join'?smooth(f):1
+    C.nroot=[mix(C.nroot[0],stride+J.base[0],join),0,yaw]
+    C.tail=extend(C.nroot,-J.base[0])
+    const pack=extend(C.nroot,.113)
+    C.parts.P=[pack[0],pack[1],J.base[2]+.04,pack[2]+Math.PI/2,5]
+    if(k==='relay_gel'){
+      const {i0,i1}=line.ref.relay_gel,x=mix(i0,i1-1,f),i=Math.floor(x)
+      for(const key of ['gn','zn','lc','zt']) C[key]=mix(F[key][i],F[key][Math.min(i+1,i1-1)],x-i)
+    }
+  }
+  return C
+}
 export function locate(line, t) {
   let i = line.sequence.findIndex(s => t < s.d0 + s.disp)
   if (i < 0) i = line.sequence.length - 1

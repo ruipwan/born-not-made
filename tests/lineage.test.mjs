@@ -2,19 +2,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { names, makeLineage, locate, startTime } from '../simulator/lineage/relay.mjs'
+import { names, makeLineage, locate, startTime, sampleTail, copyPose } from '../simulator/lineage/relay.mjs'
 
 const read = file => readFileSync(new URL('../simulator/' + file, import.meta.url), 'utf8')
 const data = JSON.parse(read('doublewall/quilt.json'))
 const page = read('lineage/index.html')
 const quilt = read('doublewall/index.html')
 const clear = read('transparent/index.html')
-const line = makeLineage(data)
+const copy = JSON.parse(read('tailcopy/tailcopy.json'))
+const line = makeLineage(data,copy)
 const near = (x,y,eps=1e-9) => assert.ok(Math.abs(x-y) <= eps, x + ' vs ' + y)
 const stage = (g,k) => line.rounds[g].find(s=>s.k===k)
 
 test('the two original skins, cuff, texture, arm meshes and G-code are used directly', () => {
   for (const f of ['arm.json','quilt.json','quilt_print.gcode']) assert.ok(page.includes('("../doublewall/'+f+'")'))
+  for (const f of ['tailcopy.json','tailcopy_print.gcode']) assert.ok(page.includes('("../tailcopy/'+f+'")'))
+  assert.ok(read('tailcopy/tailcopy_print.gcode').includes('SCHEMATIC'))
   assert.ok(page.includes('img.src = "../doublewall/" + Q.tex'))
   assert.ok(read('doublewall/quilt_print.gcode').includes('SCHEMATIC'))
   assert.deepEqual(Object.keys(JSON.parse(read('doublewall/arm.json')).parts).sort(),
@@ -28,44 +31,57 @@ test('the two original skins, cuff, texture, arm meshes and G-code are used dire
 
 test('the visible arm and individual drives use the reference materials and the recorded mechanism', () => {
   const between = (s,a,b) => s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)))
-  const arm = s => between(s,'function oneHead()','function buildBaby()')
-  assert.ok(arm(page).length > 4000)
+  const arm = s => between(s,'function oneHead()','  const low = new THREE.Group();')
+  assert.ok(arm(page).length > 1200)
   assert.equal(arm(page),arm(quilt))
-  const material = s => s.match(/function buildArm\(\) \{\s*(const mat = .*?;)/)[1]
+  const material = s => s.match(/function buildArm\([^)]*\) \{\s*(const mat = .*?;)/)[1]
   assert.equal(material(page),material(clear))
   const fade = s => s.match(/const REAR = \{ k: (.+?), c: (.+?), band: ([\d.]+)/).slice(1)
   assert.deepEqual(fade(page),fade(clear))
   const body = s => between(s,'function buildQuilt()', 'function buildNewborn()')
   assert.equal(body(page).replace('"../doublewall/" + Q.tex','Q.tex'),body(quilt))
-  assert.equal(between(page,'function evalState(T)', 'return S;'), between(quilt,'function evalState(T)', 'return S;'))
+  assert.ok(page.includes('const link = rigs[0].PARTS["A_"+n].clone()'))
+  assert.ok(page.includes("setWorld(P['A_'+n],W[n])"))
+  assert.ok(!page.includes('D.tray') && !page.includes('TC.tray'))
+  assert.deepEqual(copy.order.flatMap(k=>copy.parts[k].links||[]).sort(),
+    Object.keys(JSON.parse(read('doublewall/arm.json')).parts).sort())
 })
 
-test('all four print sequences retain the timing and original frames', () => {
-  const keys = data.stages.slice(0,16).map(s=>s.key)
+test('three complete copies, four head prints, one continuous clock and grouped timeline', () => {
+  const head = data.stages.slice(0,11)
+  const tail = copy.stages.slice(0,28)
   assert.equal(names.length,4)
-  assert.equal(line.sequence.length,51)
-  assert.deepEqual(line.rounds.map(row => row.map(s=>s.k)),
-    [keys,keys.slice(1),keys.slice(1),keys.slice(1,6)])
-  let total=0, seconds=0, n=0
-  for (const s of line.sequence) {
-    const source=data.stages.find(x=>x.key===s.k)
-    for (const p of ['i0','i1','real','disp']) assert.equal(s[p],source[p])
-    near(s.d0,total); near(s.r0,seconds)
-    for (let i=s.i0;i<s.i1;i++) {
-      const f=(i-s.i0)/(s.i1-s.i0)
-      const hit=locate(line,total+s.disp*f)
-      assert.equal(hit.s,s); near(hit.f,f)
-      for (const k of ['q0','q1','q2','crank','nbi','rimx','pbar','ext','pr','gel','front'])
-        assert.ok(Number.isFinite(data.fr[k][i]))
-      n++
+  assert.equal(line.sequence.length,132)
+  let n=0,seconds=0,total=0
+  for (const [g,round] of line.rounds.entries()){
+    const stages = round.filter(s=>s.source==='head')
+    assert.deepEqual(stages.map(s=>s.key),head.slice(g?1:0,g===3?6:11).map(s=>s.key))
+    assert.deepEqual(round.filter(s=>s.source==='tail').map(s=>[s.i0,s.i1,s.real]),
+      g===3?[]:tail.map(s=>[s.i0,s.i1+1,s.real]))
+    for(const s of round){
+      const slot=line.tracks[g][s.local]
+      assert.ok(s.d0>=slot.d0 && s.d0+s.disp<=slot.d0+slot.disp+1e-8)
+      near(s.d0,total); near(s.r0,seconds)
+      if(s.source==='head'){
+        const src=head.find(h=>h.key===s.key)
+        for(const k of ['disp','real','i0','i1']) near(s[k],src[k])
+        for(let i=s.i0;i<s.i1;i++){
+          const f=(i-s.i0)/(s.i1-s.i0), hit=locate(line,s.d0+s.disp*f)
+          assert.equal(hit.s,s); near(hit.f,f)
+          for(const k of ['q0','q1','q2','crank','nbi','rimx','pbar','ext','pr','gel','front'])
+            assert.ok(Number.isFinite(data.fr[k][i]))
+          n++
+        }
+      }
+      total+=s.disp; seconds+=s.real
     }
-    total+=s.disp; seconds+=s.real
   }
-  assert.equal(n, 3092 + 2*(3092-120) + 1486-120)
-  near(total,line.total); near(seconds,line.real)
+  assert.equal(n,2376+2*(2376-120)+1486-120)
+  near(line.total,total); near(line.real,seconds)
 })
 
-test('three deliveries follow the original keel, rim stroke, folding crank, withdrawal and relay', () => {
+const at=(g,k,f)=>copyPose(line,data,copy,{s:stage(g,k),f})
+test('three deliveries follow the original keel, rim stroke, folding crank, withdrawal and independent docking', () => {
   const F=data.fr
   for (let g=0;g<3;g++) {
     const push=stage(g,'birth_b'), extension=stage(g,'birth_c'), retreat=stage(g,'birth_d')
@@ -78,38 +94,109 @@ test('three deliveries follow the original keel, rim stroke, folding crank, with
     assert.ok(F.rimx[retreat.i1-1]>data.mouth.lip[0])
     const next=line.rounds[g+1][0], end=stage(g,'relay_gel')
     near(end.d0+end.disp,next.d0)
-    near(end.dx+F.tdx[end.i1-1],next.dx,.00005)
-    near(end.dx+data.read.nb_dock_tdx+F.nbx[end.i1-1],next.dx)
-    for(const k of ['q0','q1','q2','ext','crank']) near(F[k][end.i1-1], F[k][next.i0],.0001)
-    assert.deepEqual(line.old[g],[end.dx+F.hdx[end.i1-1],F.hdy[end.i1-1]])
+    const before=at(g,'relay_gel',1)
+    assert.deepEqual(before.installed,copy.order)
+    near(before.tail[0]+end.dx,next.dx)
+    near(before.nroot[0]+end.dx,next.dx+data.base[0])
+    near(end.dx+data.read.nb_dock_tdx+before.nbx,next.dx)
+    near(before.head[0],before.red[0]); near(before.head[1],before.red[1])
+    assert.deepEqual(line.old[g],[end.dx+before.red[0],before.red[1]])
+    assert.ok(before.tail[0]-before.red[0]>2)
+    for(const j of [0,1,2]) near(before.cq[j],F['q'+j][next.i0])
+    near(before.gn,F.gn[line.mount])
   }
 })
 
-test('an inconsistent terminal docking pose is rejected', () => {
-  const fr={...data.fr,tdx:data.fr.tdx.slice()}
-  fr.tdx[line.mount]+=.005
-  assert.throws(()=>makeLineage({...data,fr}),/docking pose/)
+test('reject a missing wrist or misaligned child base', () => {
+  const last=copy.fr[line.last], fr=copy.fr.slice()
+  fr[line.last]={...last,nroot:[last.nroot[0]+.005,...last.nroot.slice(1)]}
+  assert.throws(()=>makeLineage(data,{...copy,fr}),/independently assembled/)
+  fr[line.last]={...last,parts:{...last.parts,M4:[...last.parts.M4.slice(0,4),1]}}
+  assert.throws(()=>makeLineage(data,{...copy,fr}),/independently assembled/)
 })
 
-test('the swept tail stays ahead of older parked heads in later cycles and in the basin', () => {
+test('separate arm, permanent power pack and non-overlapping parked bodies on every return', () => {
   const q=data.quilt, raw=gunzipSync(Buffer.from(q.outer,'base64'))
   let right=-Infinity, halfWidth=0
-  for(let i=0;i<raw.length;i+=6) {
+  for(let i=0;i<raw.length;i+=6){
     right=Math.max(right,raw.readInt16LE(i)*q.scale)
-    halfWidth=Math.max(halfWidth,Math.abs(raw.readInt16LE(i+2))*q.scale)
+    halfWidth=Math.max(halfWidth,Math.abs(raw.readInt16LE(i+2)*q.scale))
   }
-  const tailMin=Math.min(...data.hull.tail.v.filter((_,i)=>i%3===0))
-  for(const s of line.sequence) {
+  const {hypot,cos,sin}=Math
+  for(const [x,y] of line.old){
+    assert.ok(x+right<line.x1 && y+halfWidth<line.y1)
+  }
+  const hull=data.hull.tail.v
+  const contour=[]
+  for(let i=0;i<hull.length;i+=3*110) for(const j of [0,27,55,83])
+    contour.push(hull.slice(i+j*3,i+j*3+2))
+  for(const s of line.sequence){
     assert.ok(s.dx+right<line.x1)
-    for(let i=s.i0;i<s.i1;i++){
-      const x=s.dx+data.fr.tdx[i]+data.fr.dock[i]+tailMin
-      assert.ok(x>data.tank.x0)
-      if(s.g) assert.ok(x>line.old[s.g-1][0]+right)
+    if(s.source==='head')continue
+    for(let i=0;i<=24;i++){
+      const c=at(s.g,s.k,i/24)
+      for(const [x,y,r] of c.mode===2?[c.red,c.tail]:[c.red]){
+        for(const [a,b] of contour){
+          const px=s.dx+x+a*cos(r)-b*sin(r), py=y+a*sin(r)+b*cos(r)
+          assert.ok(px>line.x0 && px<line.x1 && Math.abs(py)<line.y1)
+          if(s.g)assert.ok(px>line.old[s.g-1][0]+right)
+        }
+      }
+      if(c.installed.includes('P')){
+        const [x,y,r]=c.nroot
+        near(c.parts.P[0],x+.113*cos(r),.00001)
+        near(c.parts.P[1],y+.113*sin(r),.00001)
+        near(hypot(c.parts.P[0]-x,c.parts.P[1]-y),.113,.00001)
+      }
+      if(c.x>=1849){
+        near(c.nroot[0],c.tail[0]+data.base[0]*cos(c.tail[2]))
+        near(c.nroot[1],c.tail[1]+data.base[0]*sin(c.tail[2]))
+      }
     }
   }
-  for(const [x,y] of line.old) {
-    assert.ok(x+right<line.x1)
-    assert.ok(y+halfWidth<data.tank.y1)
+})
+
+test('all five pickups follow the same cup between frames and stay above the glass', () => {
+  const {hypot,cos,sin}=Math, A=data.arm, floor=data.tank.zf
+  const tip=(q,r)=>{
+    const [a,b,c]=q, reach=A.SF+A.L1*sin(b)+A.L2*cos(c)+A.STEM_F
+    return [r[0]+data.base[0]*cos(r[2])+reach*cos(a+r[2]),
+      r[1]+data.base[0]*sin(r[2])+reach*sin(a+r[2]),
+      data.base[2]+A.SZ+A.L1*cos(b)-A.L2*sin(c)+A.HEAD_BOT-A.tools.cup]
+  }
+  const bottom={M1:floor-data.base[2],P:0,M2:.1105013941,M3:.0658190569,
+    M4:tip(copy.parts.M4.q,[0,0,0])[2]-data.base[2]}
+  const seen=[],still=sampleTail(copy,0,floor),before=JSON.stringify(copy.fr)
+  let prev=still,held=0
+  for(let n=0;n<=2009*32;n++){
+    const c=sampleTail(copy,n/32,floor), t=tip(c.q,c.red),h=c.red[2]+c.q[0]
+    assert.ok(c.installed.length>=prev.installed.length)
+    if(c.installed.length>prev.installed.length)seen.push(c.installed.at(-1))
+    let count=0
+    for (const id of copy.order){
+      const [x,y,z,a,state]=c.parts[id],p=prev.parts[id]
+      if(state===0) for(const j of [0,1,2,3])near(c.parts[id][j],still.parts[id][j])
+      if(state<=1)assert.ok(z+bottom[id]>=floor-1e-8)
+      if(state!==p[4])assert.ok(hypot(x-p[0],y-p[1],z-p[2])<.000062)
+      if(state!==1)continue
+      held++;count++
+      const pad=copy.parts[id].items[1], [u,v,w]=pad.c
+      near(x+u*cos(a)-v*sin(a),t[0]-A.MAG.off*cos(h))
+      near(y+u*sin(a)+v*cos(a),t[1]-A.MAG.off*sin(h))
+      near(z+w+pad.s[1]/2,t[2]+A.MAG.P)
+    }
+    assert.ok(count<=1)
+    prev=c
+  }
+  assert.equal(held,5*135*32)
+  assert.deepEqual(seen,copy.order)
+  assert.equal(JSON.stringify(copy.fr),before)
+  for(let g=0;g<3;g++){
+    assert.ok(at(g,'fold',.45).cw>.30)
+    for(const id of copy.order){
+      assert.equal(at(g,'carry'+id,.4).parts[id][4],1)
+      assert.ok(at(g,'place'+id,.99).installed.includes(id))
+    }
   }
 })
 
