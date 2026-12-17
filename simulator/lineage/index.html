@@ -192,7 +192,9 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 @media (max-width: 980px) {
   html.bnm-embed .app { grid-template-columns: minmax(0,1fr); grid-template-rows: 38px 490px auto auto auto; grid-template-areas: "top" "view" "time" "side" "bottom"; }
 }
-.folded .oldStudy, .original .newStudy { display:none }
+.folded .oldStudy, .original .newStudy, .paired .newStudy, .paired .pairedLink, html:not(.paired) #forces, html:not(.paired) .pairStudy { display:none }
+.paired #forces[aria-pressed=true] { color:white;font-weight:700 }
+@media(max-width:700px){ .paired .view .ahead .opt {display:none} }
 @media (max-width: 1240px) {
   .app .time .ctl { gap: 2px }
   .app .time .ctl .btn { padding-inline: 5px }
@@ -210,6 +212,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <span class="file">Lineage</span>
     <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
+    <a class="home pairedLink" href="?v=pair1">Paired</a>
     <a class="home" id="modeLink" href="?v=well1">Original</a>
     <a class="home s2" href="../transparent/">Transparent</a>
     <a class="home s2" href="../doublewall/">Double Wall</a>
@@ -223,6 +226,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
         <button class="btn" data-cam="overview">Side</button><button class="btn" data-cam="section">Section</button><button class="btn" data-cam="rack">Tools</button><button class="btn" data-cam="print">Print</button><button class="btn" data-cam="mouthcam">Mouth</button><button class="btn" data-cam="tailcam">Tail</button><button class="btn" data-cam="plancam">Plan</button><button class="btn" data-cam="newborn">Newborn</button><button class="btn" data-cam="kit">Kit</button>
       </div>
       <button class="btn on" id="autoCam" aria-pressed="true" title="Camera follows the process">Auto</button>
+      <button class="btn" id="forces" aria-pressed="false">Forces</button>
       <button class="btn" id="txtBtn" aria-pressed="false" title="Show or hide the text over the 3D view">Text</button>
     </div>
     <div id="vp">
@@ -277,6 +281,16 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 
 <section class="doc" id="how">
   <h2>Lineage</h2>
+  <div class="pairStudy">
+    <p>Two four-axis arms print in separate gel chambers. A deposits the folded linkage. B makes a U-shaped yoke that leaves the shoulder bearing clear. Each robot takes one of the two sealed motors from the glass and seats it on the yoke. The new arm unfolds and picks up its wrist.</p>
+    <p><a href="?v=pair1&amp;stage=printLinkage&amp;f=.26">Yoke in gel</a> · <a href="?v=pair1&amp;stage=seatLinkage&amp;f=.6">Shoulder</a> · <a href="?v=pair1&amp;stage=insertRight&amp;f=.55">Both drives</a> · <a href="?v=pair1&amp;drop=link">Drop test</a> · <a href="?v=well1">Original</a></p>
+    <p>Open Forces to inspect mass, weight, buoyancy and support. Colliders shows the contact geometry of the active assembly. The four release tests interrupt suction with the parent arms stopped. Return restores the previous playhead.</p>
+    <h4>Model boundaries</h4>
+    <p>Rapier 3D integrates the loose rigid parts at 120 Hz offline. Drop tests use 480 Hz. The browser samples both recordings. Arm motion is prescribed by joint angles, with a damped spring at the shoulder. Gel yield, suction, drag, friction, material stiffness and seal integrity need bench tests.</p>
+    <p>The flexible walls follow the original Double Wall and Tail Copy motion with draft and load calculations. This is a reduced model of inflation and water displacement. Soft contact and full fluid flow remain open.</p>
+    <p>Before release, the head may demand about 17 N of vertical support. The load shared by the lip, gel and arm is unverified. The gliding head needs a separate passive intake to take on about 4.9 kg of water for trim. This valve and the water exchange have yet to be tested.</p>
+    <p>Each station supplies a partner, ink, gel, a ballasted drive base, battery, electronics, sealed drives and wrist. The base uses 600 g of the existing steel allowance. The printed pieces form the structural linkage and motor seats. Three births are followed by a fourth build.</p>
+  </div>
   <div class="newStudy">
     <p>One arm takes shape inside another robot. The head stays attached to the tail as the four-axis wrist lays down a folded mechanism in the gel. The lower beams, three connector plates and upper beams interlock at their pivots. One lift carries all seven parts out together.</p>
     <p>After the parent seats the shoulder and releases the cup, a spring in the drive base turns the assembly upright. The parent fits two sealed drives. The new arm opens, turns on its wheels and lowers its wrist onto its own nozzle. It waits while the parent returns to print and open both double walls.</p>
@@ -330,11 +344,19 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 import { armFrames, sliceArm, flow, section } from './slices.mjs?v=fold1'
 import { makeProgram, stageTime, trace } from './fabricate.mjs?v=fold1'
 import { drawPaths } from './beads.mjs?v=fold1'
-import { names, makeLineage, locate, startTime, copyPose, sampleTail, modules } from './relay.mjs?v=fold1'
-import { makeFolded } from './folded.mjs?v=fold1'
-import { fitFolded, foldCamera } from './foldview.mjs?v=fold1'
+import { names, makeLineage, locate, startTime, copyPose, sampleTail, modules } from './relay.mjs?v=pair1'
+import { makeFolded } from './folded.mjs?v=pair1'
+import { fitFolded, foldCamera } from './foldview.mjs?v=pair1'
+import {makePaired,pairTrace,applyDrop} from './paired.mjs?v=pair1'
+import {pairedKit,tileLap,kitMass} from './mate.mjs?v=pair1'
+import {pairCamera,collisionView,glassContact} from './pairview.mjs?v=pair1'
+import {createLedger} from './ledger.mjs?v=pair1'
+import {makeHydro} from './hydro.mjs?v=pair1'
+import {paceGlide,lateLoads} from './late.mjs?v=pair1'
 const params = new URLSearchParams(location.search);
 const FOLDED=params.get('v')!=='well1' && params.get('mode')!=='original'
+const PAIRED=FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
+if(PAIRED)document.documentElement.classList.add('paired')
 document.documentElement.classList.add(FOLDED?'folded':'original')
 if(!FOLDED){
   const link=document.getElementById('modeLink')
@@ -343,7 +365,12 @@ if(!FOLDED){
   document.getElementById('deployArm').remove()
 }else document.querySelector('.top .sub').textContent='Folded arm · four generations'
 
-let LINE, D, tailCode;
+if(PAIRED){
+  document.querySelector('.top .sub').textContent='Two tails · four generations'
+  const mode=document.getElementById('modeLink')
+  mode.href='?v=fold1'; mode.textContent='Solo'
+}
+let LINE, D, tailCode, updateForces, dropRun=null;
 const TC={key:{}};
 const $ = (s) => document.querySelector(s);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -474,7 +501,7 @@ function torusAt(c, n, R, r, mat, parent) {     // thin rim on a circle (center 
   m.quaternion.copy(q); m.position.set(...c); parent.add(m); return m;
 }
 let WATER = null;
-const WMASK = { uChild:{value:new THREE.Vector3(-20,0,0)}, uYaw:{value:new THREE.Vector2()}, uOld: { value: Array.from({length: names.length - 1}, () => new THREE.Vector2(-10,0)) }, uMB: { value: new Array(64).fill(-1) }, uTB: { value: new Array(64).fill(-1) }, uMF: { value: new THREE.Vector4(0, 0, 0, 1) }, uTF: { value: new THREE.Vector4(0, 0, 0, 1) }, uNB: { value: new Array(64).fill(-1) }, uNF: { value: new THREE.Vector4(0, 0, 0, 1) } };
+const WMASK = { uMate:{value:new THREE.Vector2(-20,0)}, uPair:{value:new THREE.Vector2(-20,0)}, uChild:{value:new THREE.Vector3(-20,0,0)}, uYaw:{value:new THREE.Vector2()}, uOld: { value: Array.from({length: names.length - 1}, () => new THREE.Vector2(-10,0)) }, uMB: { value: new Array(64).fill(-1) }, uTB: { value: new Array(64).fill(-1) }, uMF: { value: new THREE.Vector4(0, 0, 0, 1) }, uTF: { value: new THREE.Vector4(0, 0, 0, 1) }, uNB: { value: new Array(64).fill(-1) }, uNF: { value: new THREE.Vector4(0, 0, 0, 1) } };
 function buildWater() {      // the water fills the tank to the waterline; the surface keeps the two waterplane cut outs and the drawn swell, and gets ripples, Fresnel and the mirror image of what stands above
   const WL = J.WL, T = TANK, W = T.x1 - T.x0, Hh = T.y1 - T.y0;
   const m0 = J.scene.wp_womb, t0 = J.scene.wp_tail; WMASK.uMB.value = m0.b.slice(); WMASK.uTB.value = t0.b.slice(); WMASK.uMF.value.set(0, 0, m0.x0, m0.dx); WMASK.uTF.value.set(0, 0, t0.x0, t0.dx);
@@ -482,7 +509,7 @@ function buildWater() {      // the water fills the tank to the waterline; the s
   const m = new THREE.ShaderMaterial({ uniforms: Object.assign({ tRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } }, UW, CU, WMASK), transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: "varying vec2 vXY; varying vec3 vW; varying vec4 vRf; uniform mat4 uReflM;\n" + GLSL_ETA + "void main() { vec3 p = vec3(position.xy, uWL + etaB(position.xy)); vXY = position.xy; vW = p; vRf = uReflM * vec4(p.xy, uWL, 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }",
-    fragmentShader: "uniform vec2 uOld[3]; uniform vec3 uChild; uniform vec2 uYaw; uniform float uMB[64]; uniform float uTB[64]; uniform vec4 uMF; uniform vec4 uTF; uniform float uNB[64]; uniform vec4 uNF; uniform sampler2D tRefl; uniform float uReflOn; varying vec2 vXY; varying vec3 vW; varying vec4 vRf;\n" + GLSL_ETA + GLSL_CINE + `
+    fragmentShader: "uniform vec2 uMate; uniform vec2 uPair; uniform vec2 uOld[3]; uniform vec3 uChild; uniform vec2 uYaw; uniform float uMB[64]; uniform float uTB[64]; uniform vec4 uMF; uniform vec4 uTF; uniform float uNB[64]; uniform vec4 uNF; uniform sampler2D tRefl; uniform float uReflOn; varying vec2 vXY; varying vec3 vW; varying vec4 vRf;\n" + GLSL_ETA + GLSL_CINE + `
 vec2 localP(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x+s*p.y,c*p.y-s*p.x);}
 float hbM(float x) { float u = (x - uMF.z) / uMF.w; if (u < 0.0 || u > 63.0) return -1.0; int i = int(floor(u)); return mix(uMB[i], uMB[min(i + 1, 63)], u - float(i)); }
 float hbN(float x) { float u = (x - uNF.z) / uNF.w; if (u < 0.0 || u > 63.0) return -1.0; int i = int(floor(u)); return mix(uNB[i], uNB[min(i + 1, 63)], u - float(i)); }
@@ -491,6 +518,7 @@ void main() {
   for (int j = 0; j < 3; j++) {
     if (abs(vXY.y - uOld[j].y) < max(hbM(vXY.x - uOld[j].x),hbT(vXY.x-uOld[j].x)) - 0.002) discard;
   }
+  if(abs(vXY.y-uPair.y)<hbM(uPair.x-vXY.x)-.002 || abs(vXY.y-uMate.y)<hbT(uMate.x-vXY.x)-.002)discard;
   vec2 gc=localP(vXY-uChild.xy,uChild.z), gh=localP(vXY-uMF.xy,uYaw.x), gt=localP(vXY-uTF.xy,uYaw.y);
   if(abs(gc.y)<hbT(gc.x)-0.002) discard;
   float eM=abs(gh.y)-hbM(gh.x)+.002,eT=abs(gt.y)-hbT(gt.x)+.002;
@@ -956,8 +984,8 @@ function setNewborn(nbi) {
   const Fc = nbFrame((i, j, c) => P(i, j % nv, c)), Fr = NB.Fr, dir = Fc.ex.clone().multiplyScalar(Fr.ex.z).add(Fc.ey.clone().multiplyScalar(Fr.ey.z)).add(Fc.ez.clone().multiplyScalar(Fr.ez.z)).normalize();
   NB.F = Fc; NB.dir = dir;
   let zmin = 9; for (let d = 2; d < A.length; d += 3) zmin = Math.min(zmin, A[d]);
-  NB.dz = 0;          // outline round 2: the newborn rests on the floor at the parent's height (keel cells flooded); sillDraft keeps the draft of a closed bowl, unused
-  if (NB.dz > 0) for (let d = 2; d < A.length; d += 3) A[d] += NB.dz;
+  NB.dz = NB.trim || 0;          // outline round 2: the newborn rests on the floor at the parent's height (keel cells flooded); sillDraft keeps the draft of a closed bowl, unused
+  if (NB.dz !== 0) for (let d = 2; d < A.length; d += 3) A[d] += NB.dz;
   // normals by central differences on the grid, j wrapping (the seam j = 0 / j = nv gets one normal), one sided at the two end rows; the open fraction of each row from its enclosed area
   for (let i = 0; i < na; i++) { const ip = Math.min(na - 1, i + 1), im = Math.max(0, i - 1); let ax = 0, ay = 0, az = 0, cx = 0, cy = 0, cz = 0;
     for (let j = 0; j < nv; j++) { cx += P(i, j, 0); cy += P(i, j, 1); cz += P(i, j, 2); } cx /= nv; cy /= nv; cz /= nv;
@@ -1054,7 +1082,7 @@ function buildBody() {
   const white = clayMat(0xe9e7e1, { sub: 0.4, clip }), soft = clayMat(0xe4e9ee, { opacity: 0.5, sub: 0.4, clip, side: THREE.DoubleSide });
   // rack forks and kit store: printed with the tail; kit seat bumps: printed with the gel chamber
   const steelM = clayMat(0x8f959c, { rough: 0.35, clip });
-  for (const b of J.boxes) { const m = boxMesh(b, /steel/.test(b.name) ? steelM : white, (b.grp === "seat" || b.grp === "bowl") ? R3.chamber : R3.tail); edgeLines(m, 30, 0.3, 0xdfe3ea, clip); }
+  for (const b of J.boxes) { if(PAIRED&&b.grp==="rack")continue; const m = boxMesh(b, /steel/.test(b.name) ? steelM : white, (b.grp === "seat" || b.grp === "bowl") ? R3.chamber : R3.tail); edgeLines(m, 30, 0.3, 0xdfe3ea, clip); }
   // the two pockets: swellings of the side walls of the tail, with the parts of the tail inside
   // drawn like the shell: clear printed wall that swells inward; the parts inside are light, a little translucent, at real size
   for (const p of J.pods) { const m = meshOf(p.v, p.t, shellMat(0.16, 0.75, clip)); m.renderOrder = 6.5; R3.tail.add(m); const mi = meshOf(p.v, p.t, clayMat(0xf2f3f0, { opacity: 0.1, side: THREE.DoubleSide, sub: 0.3, clip, rough: 0.4 })); mi.renderOrder = 6.2; R3.tail.add(mi); }
@@ -1439,6 +1467,34 @@ function buildCopies() {
   for(const o of TC.tail.white) o.material.transparent=true
   for(let i=0;i<=names.length;i++) rigs.push(newRig(i))
   TC.paths=drawPaths(THREE,R3.local,LINE.program.jobs,[SECT])
+  if(PAIRED){
+    const B=LINE.program.mate
+    TC.bIdle=B.sample({key:'resume'},1)
+    TC.bStart=B.sample({key:'approach'},0)
+    TC.wire=collisionView(THREE,R3.local,J,LINE.program)
+    TC.contact=glassContact(THREE,R3.local,J)
+    TC.partners=names.map((_,i)=>{
+      const station=new THREE.Group()
+      station.position.x=LINE.stride*i;R3.scene.add(station)
+      const head=R3.history[0].clone()
+      head.position.set(B.dock[0],B.dock[1],0);head.rotation.z=Math.PI;head.visible=true
+      const top=head.children[TC.bTop],body=head.children[TC.bBody]
+      top.geometry=top.geometry.clone()
+      body.material=body.material.clone()
+      const model=PARTS.gelBody.material
+      body.material.onBeforeCompile=model.onBeforeCompile
+      const plane=new THREE.Plane(new THREE.Vector3(0,0,-1),TC.bIdle.level)
+      body.material.clippingPlanes=[plane,SECT]
+      station.add(head)
+      const tail=clearTail(station)
+      if(PARTS.tailFloor)tail.group.add(PARTS.tailFloor.clone())
+      const rig=newRig(rigs.length+i);rig.id='B '+names[i]
+      return {station,head,top,tail,rig,plane}
+    })
+    const dock=new THREE.Group();dock.position.set(B.dock[0],B.dock[1],0);dock.rotation.z=Math.PI
+    R3.local.add(dock)
+    TC.pathsB=drawPaths(THREE,dock,B.jobs,[SECT])
+  }
   for(const body of R3.history) body.skin=clearTail(body)
   const components=rigs.flatMap(r=>[r.PARTS.toolG,r.ORG.base,r.ORG.yaw,...Object.keys(ARMD.parts).map(n=>r.PARTS["A_"+n])])
   if(FOLDED){
@@ -1469,6 +1525,30 @@ function buildProgress(rig,fab) {
 function poseCopies(S) {
   const {g}=S.st.s,C=S.copy
   TC.paths(C?.fab)
+  if(PAIRED) {
+    const active=C?.mate??TC.bIdle
+    TC.key.F.grp.position.z=TC.tail.group.position.z=S.late?.tailDz||0
+    TC.pathsB(C?.mate?.fab)
+    WMASK.uPair.value.set(S.st.s.dx+active.head[0],active.head[1])
+    WMASK.uMate.value.set(S.st.s.dx+active.red[0],active.red[1])
+    TC.partners.forEach((p,i)=>{
+      const b=i===g?active:i<g?TC.bIdle:TC.bStart
+      const open=i===g&&['fabrication','assembly','twotails','rack','tailcam'].includes(CAM)
+      if(i!==g&&p.last===b&&!p.wasOpen)return
+      p.wasOpen=open
+      p.head.position.z=b.headDz||0
+      setTail(p.tail,b.red,open)
+      if(p.level!==b.level){
+        p.level=b.level
+        gelStrip(p.top.geometry.attributes.position,b.level,b.level,0,0,false,true,true)
+        p.top.geometry.computeVertexNormals()
+      }
+      p.plane.constant=b.level+p.head.position.z
+      intactArm(p.rig,p.tail.group,b.q,b,0);p.last=b
+    })
+    TC.wire.update(S,active)
+    TC.contact(S)
+  }
   for(let i=0;i<rigs.length;i++){
     rigs[i].R3.arm.visible=i<=g+1
     if(!FOLDED&&i<=g+1)buildProgress(rigs[i],i===g+1?C?.fab:null)
@@ -1504,7 +1584,7 @@ function poseCopies(S) {
   for(let i=0;i<g;i++) {
     const body=R3.history[i], elapsed=S.st.s.d0+S.st.f*S.st.s.disp-LINE.rounds[i+1][0].d0
     const u=mj(elapsed/6), t=.35*elapsed+i*1.7
-    const q=LINE.home.map((v,j)=>v+u*[.35*(1+Math.sin(t)),.09*(1+Math.sin(.7*t)),-.19*(1+Math.cos(1.1*t))][j])
+    const q=LINE.home.map((v,j)=>v+u*(PAIRED?.1:1)*[.35*(1+Math.sin(t)),.09*(1+Math.sin(.7*t)),-.19*(1+Math.cos(1.1*t))][j])
     setTail(body.skin,[0,0,0])
     intactArm(rigs[i],body.skin.group,q,{wrist:u*.15*Math.sin(t)},0)
   }
@@ -1558,7 +1638,7 @@ function buildBaby() {
   BB.partMats = []; const glowMat = (hex, op, e) => { const m = clayMat(hex, { rough: 0.45, sub: 0.2, opacity: op, depthWrite: true }); m.emissive = new THREE.Color(hex).convertSRGBToLinear().multiplyScalar(e); BB.partMats.push(m); return m; };
   BB.tileSets = [1, 2].map((k) => { const g = new THREE.Group(); const S = K.sets[k - 1];
     for (const p of K.parts.filter((q) => q.set === k)) { const z = p.size; const c = new THREE.Vector3(p.rel[0], p.rel[1], p.rel[2]);
-      const wet = p.id === "mp6", tile = new THREE.Mesh(new THREE.BoxGeometry(z[0] + 0.012, z[1] + 0.012, 0.0012), glowMat(wet ? 0x9cc8ec : 0xe3d2a6, 0.55, 0.35)); tile.position.set(c.x, c.y, -S.half[2] + 0.0006); tile.renderOrder = 9.85; tile.userData.tile = p.id; tile.userData.size = [z[0] + 0.012, z[1] + 0.012]; g.add(tile);
+      const wet = p.id === "mp6", tile = new THREE.Mesh(new THREE.BoxGeometry(z[0] + 0.012, z[1] + (PAIRED?tileLap(p):.012), 0.0012), glowMat(wet ? 0x9cc8ec : 0xe3d2a6, 0.55, 0.35)); tile.position.set(c.x, c.y, -S.half[2] + 0.0006); tile.renderOrder = 9.85; tile.userData.tile = p.id; tile.userData.size = [z[0] + 0.012, z[1] + 0.012]; g.add(tile);
       const hex = { mp6: 0xf4f4f0, driver: 0x8cc4a0, lipo: 0xdfe3e8, codecell: 0x9fc0dc }[p.id] || 0xdddddd;
       const m = new THREE.Mesh(new THREE.BoxGeometry(z[0], z[1], z[2]), glowMat(hex, 0.97, 0.7)); m.position.copy(c); m.renderOrder = 9.9; m.userData.pid = p.id; m.userData.size = z; g.add(m); BB.partMats.push(edgeLines(m, 30, 0.6, 0x2a3138).material);
       if (wet) { for (const [dx, nm] of [[-0.011, "out"], [0.011, "in"]]) { const port = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 0.006, 10), glowMat(0x9cc8ec, 0.97, 0.5)); port.rotation.x = Math.PI / 2; port.position.set(c.x + dx, c.y, c.z - z[2] / 2 - 0.003); port.renderOrder = 9.88; port.userData.port = nm; g.add(port);
@@ -1578,11 +1658,28 @@ function buildStages() {
 const stageAt = T => locate(LINE, T);
 
 function play(playing) {
+  if(dropRun&&playing&&dropRun.time===dropRun.clip.seconds)dropRun.time=0
   TL.playing = playing;
   $("#play").textContent = playing ? "Pause" : "Play";
   $("#play").setAttribute("aria-pressed", String(playing));
 }
+function release(key){
+  const clip=LINE.program.replay.drops[key]
+  if(!clip)return
+  const back=dropRun?.back??{t:TL.T,playing:TL.playing,auto:AUTO,cam:CAM}
+  const s=LINE.rounds[TL.g].find(s=>s.key===clip.stage)
+  seek(s.d0+s.disp*clip.f)
+  setAuto(true)
+  dropRun={clip,time:0,back}
+  play(true)
+}
+function resumeRun(){
+  if(!dropRun)return
+  const {back}=dropRun
+  seek(back.t);setAuto(back.auto);setCam(back.cam,true);play(back.playing)
+}
 function seek(t) {
+  dropRun=null;
   TL.T = clamp(t, 0, TL.total - .0001);
   CAMSNAP = true;
   lastRO = -1;
@@ -1645,6 +1742,26 @@ function evalState(T) {
       pr:S.k==="position"?0:S.k==="tail_print"?st.f:1,gn:c.gn||0,zn:c.zn||0,lc:c.lc||0,zt:c.zt||0});
     if(c.early)Object.assign(S,{nbi:-1,nv:0,pr:0,dock:0,dip:0,kit:0,air:0,ext:c.ext||0,vac:c.fab?.vac||S.vac});
   }
+  if(PAIRED){
+    if(s.source!=='fab'){
+      S.late=lateLoads(LINE,J,D,st,S.copy,LINE.program.hydro)
+      S.nbx=S.late.glideX??S.nbx
+    }
+    if(s.key==='gel')[S.q0,S.q1,S.q2]=LINE.program.gel(st.f)
+    if(s.source==='fab'||['gel','kit','change','print','cure'].includes(s.key))
+      Object.assign(S,pairedKit(J,s.key,st.f))
+    if(s.key==='kit'){
+      S.tiles=LINE.program.replay.tiles.paths.map(path=>{
+        const t=st.f*(path.length-1),i=Math.floor(t)
+        return path[i].map((v,k)=>lerp(v,path[i+1]?.[k]??v,t-i))
+      })
+    }
+    if(dropRun){
+      S.drop={key:dropRun.clip.key,seconds:dropRun.time,duration:dropRun.clip.seconds}
+      applyDrop(S.copy,dropRun.clip,dropRun.time)
+      S.vac=S.copy.fab.vac
+    }
+  }
   return S;
 }
 // Keep the original recorded coordinates for the arm, folded pack, two
@@ -1671,6 +1788,8 @@ function assembleLineage() {
       copy.material.onBeforeCompile = o.material.onBeforeCompile;
       copy.material.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0,0,-1), level), SECT, SILLCLIP];
     }
+    if(o===PARTS.gelTop)TC.bTop=sample.children.length
+    if(o===PARTS.gelBody)TC.bBody=sample.children.length
     sample.add(copy);
   }
   R3.history = LINE.old.map(([x,y]) => {
@@ -1696,7 +1815,7 @@ function placeLineage(S) {
   const full = CAM === "plancam";
   const x = full ? (TANK.x0 + TANK.x1) / 2 : dx + (CAM==="rejoin" ? .28 : CAM==="passage" ? -.15 :
     CAM==="fabrication" ? CAMS.fabrication().t[0] : CAM==="assembly" ? .21 : TANK.lamp[0]+LINE.stride*across);
-  const widePair=CAM==="rejoin" || CAM==="passage";
+  const widePair=CAM==="rejoin" || CAM==="passage" || PAIRED&&CAM==="fabrication";
   const angle = full ? .94 : widePair ? .88 : S.copy ? .72 : LAMP_ANG;
   const height=full ? 5.7 : TANK.lamp[2];
   CINE.haze.uniforms.uAir.value=full ? .0018 : widePair ? .010 : .030;
@@ -1712,7 +1831,7 @@ function placeLineage(S) {
 
 function applyState(S, now) {
   if (R3.local) R3.local.position.x = S.st.s.dx;
-  CLOCK = S.clock; R3.tail.position.x = S.dock + (S.tdx || 0); R3.tail.position.y = S.tdy || 0; R3.chamber.position.set(S.hdx || 0, S.hdy || 0, 0); const wl = J.read.wl[S.i]; UW.uWL.value = wl; J.WL = Math.max(wl, 0.002); WATER.surf.visible = wl > 0.003;
+  CLOCK = S.clock; R3.tail.position.x = S.dock + (S.tdx || 0); R3.tail.position.y = S.tdy || 0; R3.chamber.position.set(S.hdx || 0, S.hdy || 0, S.copy?.headDz??S.late?.headDz??0); const wl = J.read.wl[S.i]; UW.uWL.value = wl; J.WL = Math.max(wl, 0.002); WATER.surf.visible = wl > 0.003;
   R3.tail.rotation.z=S.tailYaw||0; R3.chamber.rotation.z=S.headYaw||0;
   if(rigs.length) intactArm(rigs[S.st.s.g],R3.tail,[S.q0,S.q1,S.q2],S,now);
   const SS = sillStates(S); S.sill = SS; applySill(SS.uh); NB.u = SS.un; NB.fl = SS.fl; NB.mask = SS.un > 0.5 || /^relay_dock|^relay_gel|^next/.test(S.k);          // round 23
@@ -1721,7 +1840,7 @@ function applyState(S, now) {
   WMASK.uMF.value.x += S.st.s.dx; WMASK.uTF.value.x += S.st.s.dx;
   setGel(S.gel, S);
   { const f = S.st.f, sst = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, tilt = S.k === "release" ? 0.35 * sst(f / 0.3) * (1 - sst((f - 0.75) / 0.25)) : 0; if (PARTS.tmag) PARTS.tmag.forEach((g) => { g.rotation.y = tilt; }); }          // the tabs tilt about their upper edge (the lower edge swings back off the disk), then return
-  NB.ox = S.nbx || 0;
+  NB.trim=S.late?.dz||0; NB.ox = S.nbx || 0;
   setNewborn(S.nbi); applyDip(S.dip || 0); const nb = S.nv > 0.5; R3.baby.visible = nb;
   if (nb) { R3.baby.matrix.copy(Tm([S.tx, S.ty, S.tz])).multiply(M4().makeRotationZ(S.yaw)).multiply(M4().makeRotationY(-S.th)).multiply(M4().makeRotationX(S.roll)); R3.baby.matrixWorldNeedsUpdate = true;
     PRINTCLIP.constant = S.k.startsWith("print") ? S.pz + 0.0008 : 100; }
@@ -1732,8 +1851,15 @@ function applyState(S, now) {
   BB.kitG.matrixWorldNeedsUpdate = true; BB.kitG.visible = S.nbi < 0; placeTiles(S);
   if(S.copy?.early){BB.kitG.visible=false;if(BB.seat1) BB.seat1.visible=false}
   // the two spare kits in the magazine, in the tail (the starboard kit slides to the pick pocket in the reload)
-  if (!BB.spares && J.mag) BB.spares = J.mag.map(() => { const c = BB.kitG.clone(); c.matrixAutoUpdate = true; R3.tail.add(c); return c; });
+  if (!PAIRED && !BB.spares && J.mag) BB.spares = J.mag.map(() => { const c = BB.kitG.clone(); c.matrixAutoUpdate = true; R3.tail.add(c); return c; });
   if (BB.spares) BB.spares.forEach((c, k) => { const m = J.mag[k].c; c.position.set(m[0], m[1] + (k === 0 ? S.mdy || 0 : 0), m[2] + 0.003); c.rotation.set(0, 0, 0); });
+  if(PAIRED&&BB.tileSets){
+    if(S.tiles){
+      BB.kitG.visible=true; BB.kitG.matrix.makeTranslation(0,0,S.copy?.headDz||0);BB.kitG.matrixWorldNeedsUpdate=true
+      BB.seat1.visible=false
+      BB.tileSets.forEach((g,i)=>{g.visible=true;g.position.set(...S.tiles[i])})
+    }else BB.tileSets.forEach(g=>g.position.set(0,0,0))
+  }
   UW.uTime.value = now; STATE = S;
 }
 /* ---------------------------------------------------------------- labels */
@@ -1839,6 +1965,7 @@ const CAMS = {
   fabrication: () => {
     const {s,f}=STATE.st,c=STATE.copy,work=c?.fab
     if(!work)return CAMS.overview()
+    if(c.mate)return pairCamera(STATE)
     if(c.link)return foldCamera(STATE)
     if(s.k==='approach'||s.k==='armCure')
       return {p:[.24,-1.46,.64],t:[0,0,.14]}
@@ -1942,7 +2069,7 @@ function stepCam(dt, S) {
   if (narrow && CAM==="passage") k=Math.max(k,2.65/(1.41*c.aspect));
   if (narrow && CAM==="fabrication") {
     const s=S.st.s
-    const wide=s.k==='approach'||s.k==='armCure'||s.redock
+    const wide=s.k==='approach'||PAIRED&&['printLinkage','setLinkage'].includes(s.k)||s.k==='armCure'||s.redock
     k=Math.max(1,(wide?1.41:1.0)/c.aspect)
     if(S.copy?.link&&!wide && !s.redock)k=Math.max(1,1.10/c.aspect)
   }
@@ -1995,6 +2122,12 @@ function renderCopy(S) {
     h+=rr("Structural ink","unverified")
     h+=rr("Tool",S.vac?"vacuum":head?.move.wet?"structural ink":stage.wait?"curing":"closed")
     const lift=LINE.program.checks[stage.piece]
+    if(c.mate){
+      const b=c.mate
+      h+=rr("Tail B",b.fab.docked?"joined":"separated")
+      h+=rr("B · deposited",f2(b.fab.volume*1e6),"mL")
+      h+=rr("U-shaped yoke",c.yokeReady?c.physics.yoke.contact:b.fab.head?"printing":"waiting")
+    }
     if(lift && (stage.lift||stage.place)) {
       h+=rr("Dry load moment",f1(lift.moment*1000),"N·mm")
       h+=rr("Cup estimate",f1(lift.limit*1000),"N·mm")
@@ -2011,7 +2144,7 @@ function renderCopy(S) {
     if(c.link){
       const l=c.link
       const v=!l.ready?(head?"printing":"waiting"):f.vac&&stage.motor===undefined?"in grip":!f.landed.length?"in gel":l.tilt<1.57079?"in socket":"upright"
-      h+=rr("Folded linkage",v)
+      h+=rr("Folded linkage",PAIRED&&l.ready?c.physics.link.contact:v)
       h+=rr("Length × width × height","200 × 110 × 58","mm")
       h+=rr("Shoulder rotation",f1(l.tilt/D2R),"deg")
       if(stage.k==="raiseLinkage")h+=rr("Spring torque",f3(LINE.program.roll.preload-LINE.program.roll.rate*l.tilt),"N·m")
@@ -2025,7 +2158,7 @@ function renderCopy(S) {
         job?.module===id&&head?"printing":count+" / "+parts.length,"",id===job?.module)
     }
     h+="</div>"+group("Supplied drives")
-    drives.forEach((m,i)=>{h+=rr(m.name,i<stage.inserted||i===stage.motor&&S.st.f>=(c.link ? .74 : .76)?"seated":i===stage.motor&&f.vac?"in grip":"loose")})
+    drives.forEach((m,i)=>{h+=rr(m.name,PAIRED&&i?c.physics[i===1?'left':'right'].contact:i<stage.inserted||i===stage.motor&&S.st.f>=(c.link ? .74 : .76)?"seated":i===stage.motor&&f.vac?"in grip":"loose")})
     if(f.weight!=null)h+=rr("Motor · apparent weight",f2(f.weight),"N")
     h+=rr("Cup force · assumed",f2(capacity),"N")+"</div>"
     $("#ro").innerHTML=h
@@ -2064,7 +2197,13 @@ function sillTxt(u, flat) { return `a fixed wall, ${f0(SILL.H * 1000)} mm`; }
 function nbFloat(S) { const D = J.read.sill; if (/^free|^relay_back|^relay_release|^relay_lane/.test(S.k)) return "on the tank floor"; if (S.sill.fl > 0.02 && !/^relay_dock|^relay_gel|^next/.test(S.k)) return "on the tank floor, keel cells flooded"; if (/^relay_dock|^relay_gel|^next/.test(S.k)) return D.onFloor ? "on the floor, docked" : "docked"; return S.k === "birth_d" ? "on the parent's lip" : "in the parent's head"; }
 function gelFrac(z) { return clamp(z / J.read.gel_z, 0, 1) ** 1.25; }
 function renderOverlay(S) {
-  $("#ovStage").textContent = names[S.st.s.g] + " · " + S.st.s.name; $("#ovStep").textContent = S.copy ? S.st.s.text : J.notes[S.note] || S.st.s.text; $("#ovClock").innerHTML = hms(S.clock) + " <span>process time</span>";
+  if(S.drop){
+    $("#ovStage").textContent="Suction released"
+    $("#ovStep").textContent=S.copy.physics[S.drop.key].contact
+    $("#ovClock").textContent=S.drop.seconds.toFixed(2)+" s"
+    return
+  }
+  $("#ovStage").textContent = names[S.st.s.g] + " · " + S.st.s.name; $("#ovStep").textContent = S.late?.review||(S.copy||PAIRED&&["gel","kit","free"].includes(S.k)?S.st.s.text:J.notes[S.note]||S.st.s.text); $("#ovClock").innerHTML = hms(S.clock) + " <span>process time</span>";
 }
 let TAB = "checks";
 function renderProps() {
@@ -2087,9 +2226,25 @@ function drawChart() {
 }
 function renderCode(S) {
   const fab=S.copy?.fab
+  if(S.drop){
+    const b=S.copy.physics[S.drop.key]
+    $("#gcName").textContent="Drop test · suction off"
+    $("#gcPos").textContent=S.drop.seconds.toFixed(2)+" s"
+    $("#code").textContent="Support   "+b.contact+"\nXYZ mm    "+b.p.map(n=>f2(1000*n)).join("   ")+"\nVZ m/s    "+f3(b.v[2])
+    return
+  }
   if(fab){
     const s=S.st.s,head=fab.head
     $("#gcName").textContent="Arm "+rigs[s.g+1].id+" · simulated path"
+    const b=S.copy.mate?.fab?.head
+    if(b&&head){
+      $("#gcPos").textContent="A + B · mm"
+      $("#code").textContent=[["A",head,S.copy],["B",b,S.copy.mate]].map(([id,h,c])=>{
+        const m=h.move,xyz=h.tip.map((x,i)=>"XYZ"[i]+f2(x*1000)).join(" ")
+        return id+"  "+(m.wet?"G1":"G0")+" "+xyz+"  E"+f3(c.fab.volume*1e6)+"\n   Q  "+[...c.q,c.wrist].map(n=>f2(n/D2R)).join("  ")+"°"
+      }).join("\n")
+      return
+    }
     if(!head){
       $("#gcPos").textContent="flow off"
       $("#code").textContent=s.name+"\n"+s.text
@@ -2148,8 +2303,17 @@ async function loadAll() {
   J = j; D = d; tailCode=tc.split("\n").filter(Boolean);
   await Promise.all([unpack(J),unpackD(D)]);
   const loose=sampleTail(D,590,J.tank.zf)
-  const program=FOLDED?makeFolded(J,D):makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
+  const program=PAIRED?makePaired(J,D,await getJSON('./physics/replay.json?v=pair1')):FOLDED?makeFolded(J,D):makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
   LINE = makeLineage(J,D,program);
+  if(PAIRED){
+    for(const s of LINE.sequence)if(s.key==="kit")s.text="The first arm lifts the pump and controller sets from the bottom of its own chamber to their pockets in the gel."
+    for(const check of J.checks)if(!check.ok)check.group="Double Wall reference · "+check.group
+    if(!program.replay?.drops?.link)throw Error("Physics recording unavailable")
+    program.hydro=makeHydro(J,D,program,program.mate.job)
+    program.kit=kitMass(J)
+    program.waiting=LINE.waiting
+    paceGlide(LINE)
+  }
   const unbalanced=Object.keys(program.checks).filter(id=>!program.checks[id].balanced)
   const push=D.checks.find(c=>c.group==="Birth" && !c.ok && c.name.startsWith("Push on the rim"));
   J.checks.unshift(
@@ -2167,6 +2331,17 @@ async function loadAll() {
       {group:"Arm fabrication",name:"Estimated spring torque at release",value:f3(spring.preload)+" N·m against "+f3(spring.load)+" N·m gravity",ok:spring.preload>spring.load},
       {group:"Arm fabrication",name:"Fold retention, bearing latch and wet connectors tested",value:"assumed",ok:false})
   }
+  if(PAIRED){
+    const {summary:r,hz}=program.replay
+    J.checks.unshift(
+      {group:'Paired assembly',name:'Second tail prints the U-shaped motor seat',value:f1(1e6*program.mate.job.volume)+' mL',ok:program.mate.job.volume>0},
+      {group:'Paired assembly',name:'Loose rigid parts · Rapier 3D',value:hz+' Hz · '+program.replay.impactHz+' Hz drops',ok:hz>=120},
+      {group:'Paired assembly',name:'Maximum grip load including acceleration',value:f2(r.maxLoad)+' N',ok:r.maxGripRatio<1},
+      {group:'Paired assembly',name:'Largest pickup error',value:f3(1000*r.worstGripGap)+' mm',ok:r.worstGripGap<.00045},
+      {group:'Paired assembly',name:'Peak sampled contact overlap',value:f3(1000*r.maxPenetration)+' mm',ok:r.maxPenetration<.0005},
+      {group:'Paired assembly',name:'Drop tests ending on the glass',value:'four releases',ok:Object.values(program.replay.drops).every(d=>d.contacts.at(-1)==='Glass')},
+      {group:'Paired assembly',name:'Soft shell contact and seal strength validated on hardware',value:'open',ok:false})
+  }
   if(push) J.checks.splice(3,0,{group:"Tail Copy reference",name:push.name,ok:false});
   Object.assign(J.tank,{x0:LINE.x0,x1:LINE.x1,y1:LINE.y1});
   TANK.y0=-LINE.y1; TANK.y1=LINE.y1;
@@ -2176,8 +2351,15 @@ async function loadAll() {
   buildWater(); buildBody(); buildArm(R3,ORG,PARTS,HEAD1); buildBaby(); buildNewbornGel(); buildGallery(); setShadows(); buildLabels(); buildCallouts(); renderDoc();
   seatOnWalls();
 
-  log("Double Wall + Tail Copy · " + J.checks.length + " checks", "a"); const bad = J.checks.filter((c) => !c.ok); for (const c of bad) log("fails: " + c.name, "w");
-  log("penetration test: worst pair " + f2(J.read.pen_max * 1000) + " mm over " + J.fr.pen.length + " frames", J.read.pen_max > 0.001 ? "w" : "a");
+  log("Double Wall + Tail Copy · " + J.checks.length + " checks", "a"); const bad = J.checks.filter((c) => !c.ok);
+  if(PAIRED) {
+    const r=program.replay
+    log("Reference studies and outstanding assumptions in Checks","w")
+    log("Two gel chambers · "+f1((program.volume+program.mate.job.volume)*1e6)+" mL structural ink","a")
+    log(r.solver+" · "+r.hz+" Hz · "+r.summary.steps+" steps","a")
+    log("Forces opens mass, buoyancy, contact and drop tests.","a")
+  }else for (const c of bad) log("fails: " + c.name, "w");
+  if(!PAIRED)log("penetration test: worst pair " + f2(J.read.pen_max * 1000) + " mm over " + J.fr.pen.length + " frames", J.read.pen_max > 0.001 ? "w" : "a");
 }
 // outline round 3: check the first head cycle at 8 points per stage; every drawn head mesh (outer skin, inner skin, cuff, rolled lip) of the parent,
 // the old head and the newborn at rest, in its own frame, against the parent's head as built at stage 1; the tail shell likewise; and the height of each body
@@ -2216,7 +2398,10 @@ let lastNow = 0, lastRO = 0, DRAG = false;
 function frame() {
   requestAnimationFrame(frame);
   const now = performance.now() / 1000, dt = Math.min(0.1, now - lastNow); lastNow = now;
-  if (TL.playing && !DRAG) {
+  if(dropRun&&TL.playing){
+    dropRun.time=Math.min(dropRun.clip.seconds,dropRun.time+dt*.5*TL.speed)
+    if(dropRun.time>=dropRun.clip.seconds)play(false)
+  }else if (TL.playing && !DRAG) {
     const a=stageAt(TL.T)
     if(TL.feed && a.s.source==="fab"){
       const t=Math.min(a.s.real,a.tau+dt*TL.speed)
@@ -2225,11 +2410,12 @@ function frame() {
     if (TL.T >= TL.total) seek(0)
   }
   const S = evalState(TL.T);
+  if(S.late?.review&&TL.review!==S.k){TL.review=S.k;log(S.late.review,"w")}
   if (S.st.i !== TL.lastStage) { TL.lastStage = S.st.i; log(names[S.st.s.g] + " · " + S.st.s.name, "a"); }
   applyState(S, now); if (AUTO) autoCam(S); placeLineage(S); stepCam(dt, S);
   for (const lamp of GAL.lamp) lamp.visible = R3.camera.position.z < TANK.lamp[2];
   R3.controls.update(); viewFade(); stepInner(S, now, dt); cineRender(now, dt); updateCallouts(); updateLabels();
-  if (now - lastRO > 0.12) { lastRO = now; renderReadouts(S); renderOverlay(S); renderCode(S); updateTrack(S.st); if (TAB === "birth") drawChart(); }
+  if (now - lastRO > (S.drop?.03:.12)) { lastRO = now; renderReadouts(S); updateForces?.(S); renderOverlay(S); renderCode(S); updateTrack(S.st); if (TAB === "birth") drawChart(); }
 }
 function wireUI() {
   document.querySelectorAll("[data-cam]").forEach((b) => b.addEventListener("click", () => { setAuto(false); setCam(b.dataset.cam); CAMMOVE = true; }));
@@ -2240,7 +2426,7 @@ function wireUI() {
   $("#txtBtn").addEventListener("click", () => setText(!TEXTON));
   $("#play").addEventListener("click", () => play(!TL.playing));
   $("#exportArm").onclick = function(){
-    const url=URL.createObjectURL(new Blob([trace(LINE.program)],{type:"text/plain"}))
+    const url=URL.createObjectURL(new Blob([PAIRED?pairTrace(LINE.program):trace(LINE.program)],{type:"text/plain"}))
     this.href=url
     setTimeout(()=>URL.revokeObjectURL(url),60000)
   }
@@ -2281,6 +2467,7 @@ window.BNM = {
     const stage = LINE.rounds[g]?.find(s => s.key === k);
     if (stage) { play(false); seek(stage.d0 + stage.disp * clamp(f,0,.99999)); }
   },
+  drop: key=>PAIRED&&release(key), returnToBuild:resumeRun,
   stages: () => TL.stages.map(s => s.k), state: () => STATE, setAuto, setText, setCam, setInner,
   settle: () => { CAMSNAP = true; }, quality: () => CINE.q
 };
@@ -2296,6 +2483,8 @@ window.lineage = {
     initThree(); await loadAll(); wireUI(); buildStages();
     STATE = evalState(0); applyState(STATE, 0);
     assembleLineage();
+    if(PAIRED)updateForces=createLedger(LINE.program.hydro,LINE.program,
+      {wire:on=>TC.wire.set(on),drop:release,reset:resumeRun},J)
     // Repeated generations use the same local coordinates. Check each
     // distinct head pose once here. Browser tests exercise all four arms.
     shapeAudit();
@@ -2309,6 +2498,8 @@ window.lineage = {
     setText(params.get("text") === "1");
     play(params.get("pause") !== "1");
     renderProps();
+    if(PAIRED&&params.has('drop'))release(params.get('drop'))
+    if(PAIRED&&params.get('forces')==='1')$('#forces').click()
     requestAnimationFrame(frame);
   }
   catch (e) { console.error(e); $("#ovStage").textContent = "The simulator did not start"; $("#ovStep").textContent = String(e.message || e); }

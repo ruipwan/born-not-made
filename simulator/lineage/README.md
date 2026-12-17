@@ -1,6 +1,35 @@
 # Lineage
 
-## Folded linkage
+## Paired tails
+
+[Start](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=pair1) · [Print in both chambers](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=pair1&stage=printLinkage&f=.26&pause=1) · [Seat the motors](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=pair1&stage=insertRight&f=.48&forces=1&pause=1) · [Lose suction](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=pair1&drop=link)
+
+Each parent stays joined to its own gel chamber during deposition. A prints the linkage in its folded pose. B prints a U-shaped yoke in a second chamber. The yoke goes onto the supplied drive base first, leaving room for the shoulder. A seats the linkage. Both arms pick up a drive from the glass and install the pair together. The child unfolds and retrieves its own wrist. The double-walled head and tail follow. Each new generation meets a prepared partner at the next station.
+
+Each station also supplies the base, battery, drives, wrist, electronics, ink and gel. Moving 600 g of the steel allowance into the base keeps its wheels on the glass before the drives are fitted. This is a design assumption. The structural parts are printed. The motors and electronics come from stock.
+
+### Inspect the model
+
+**Forces** displays mass, weight, displaced water or gel, buoyancy and support. **Colliders** overlays the contact shapes during assembly. Each **Drop test** stops the parent arms at one specific transfer and releases one part. **Return** restores the timeline. The downloadable trace records two local frames for inspection. It is unsuitable for driving hardware.
+
+- [paired.mjs](paired.mjs) and [mate.mjs](mate.mjs) coordinate the two four-axis arms. Joint motion is prescribed. A spring model turns the shoulder. [arm-shapes.mjs](arm-shapes.mjs) and [shell-shapes.mjs](shell-shapes.mjs) define collision geometry for the rigid assemblies and chamber surfaces.
+- [hydro.mjs](hydro.mjs) estimates mass, buoyant force and moment, fluid resistance and gel support. Gravity is 9.81 m/s². Adhesion, gel yield, seal quality, drag and friction require measurements.
+- [physics/bake.mjs](physics/bake.mjs) and [physics/tiles.mjs](physics/tiles.mjs) run Rapier 3D offline. The browser interpolates [replay.json](physics/replay.json) for scrubbing and playback. The recording includes 29,718 assembly steps at 120 Hz, 9,000 insert steps and 7,680 drop steps at 480 Hz. All four released parts settle on the glass. Peak sampled overlap in the rigid solver is 0.057 mm, including the wet inserts. The browser interpolation has its own contact tests. These samples cannot exclude every collision between frames.
+- [late.mjs](late.mjs) checks the later stages with a reduced buoyancy, support and drag model. Inflation and wheel paths follow the reference motion. The head may need about 17 N of vertical support just before release. How the lip, arm and gel share that load remains unresolved. The glide assumes a passive intake admits about 4.9 kg of trim water. Full fluid flow, soft-wall contact, motor torque and the valve still need validation.
+
+### Reproduce the recording
+
+From the repository root, with Node.js 24 and npm installed, run the following commands. The static site only needs the committed recording.
+
+```sh
+cd simulator/lineage/physics
+npm ci --ignore-scripts
+npm run bake
+cd ../../..
+node --test --test-concurrency=2 tests/*.mjs tests/*.cjs
+```
+
+## Folded linkage (single parent)
 
 [Start in the joined parent](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fold1) · [Print inside the gel](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fold1&stage=printLinkage&f=.72&pause=1) · [Extract](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fold1&stage=liftLinkage&f=.32) · [Turn the shoulder](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fold1&stage=raiseLinkage) · [First movement](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fold1&stage=unfold) · [II makes III](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=fold1&gen=II&stage=printLinkage&f=.52)
 

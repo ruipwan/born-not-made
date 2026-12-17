@@ -69,7 +69,7 @@ export function makeLineage(data, copy, program) {
   const F = data.fr, ref = Object.fromEntries(data.stages.map(s=>[s.key,s]))
   const ends = Object.fromEntries(copy.stages.map(s=>[s.key,s]))
   const last = ends.leave.i1, final = copy.fr[last]
-  const stride = 1.50, free = ref.free.i1-1, home = joint(F,ref.gel.i0)
+  const stride = 1.50, free = ref.free.i1-1, home = program.home?.q ?? joint(F,ref.gel.i0)
   const delta = Math.hypot(...extend(final.F.slice(2,5),data.base[0]).slice(0,2).map((v,i)=>v-final.nroot[i]))
   if(delta > .00005 || copy.order.some(id=>final.parts[id][4] !== (id==='P' ? 5 : 3)))
     throw new Error('The independently assembled arm must seat in the new tail')
@@ -118,7 +118,7 @@ export function makeLineage(data, copy, program) {
   const old=names.slice(1).map((_,g)=>[g*stride+final.head[0],final.head[1]])
   const waiting=park(copy,data.tank.zf,1)
   return {sequence, rounds, tracks, total, real, stride, old, delta, program,waiting,
-    x0:-1.50, x1:stride*(names.length-1)+.615, y1:.635,
+    x0:-1.50, x1:stride*(names.length-1)+(program.mate?1.68:.615), y1:program.mate?1.17:.635,
     home, free, last, ends, ref, mount:ref.relay_gel.i1-1}
 }
 
@@ -246,7 +246,7 @@ export function copyPose(line,J,D,st) {
       for(const key of ['gn','zn','lc','zt']) C[key]=mix(F[key][i],F[key][Math.min(i+1,i1-1)],x-i)
     }
   }
-  if(k==='position'||ix<590)waitingArm(C,line.waiting)
+  if(k==='position'||ix<=590)waitingArm(C,line.waiting)
   return C
 }
 export function locate(line, t) {

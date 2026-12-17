@@ -1,7 +1,25 @@
 // One set of mesh instances per generation. A folded arm uses the same
 // Double Wall pivot locations as the recorded head and tail poses.
 import { createLinkMesh } from './linkmesh.mjs?v=fold1'
+import { motorShafts } from './arm-shapes.mjs?v=pair1'
 const {PI,sin,cos}=Math
+// The supplied motor cases share axles with their encoders, reducers
+// and mating faces. All parts follow their own drive during pickup.
+function addShafts(T,rig,J,add,box) {
+  for(const i of [1,2]) {
+    const s=i===1?-1:1, drive=rig.drives[i], base=rig.ORG.base
+    const steel=drive.children[1].material
+    function shaft(g,x,y,z,r,length) {
+      const geom=new T.CylinderGeometry(r,r,length,20).rotateZ(PI/2)
+      add(g,geom,[x,y,z],steel)
+    }
+    for(const {p,half} of motorShafts(i))
+      shaft(drive,s*.062+p[1],-.022,.148+p[2],half[0],2*half[1])
+    shaft(base,s*.072,-.005,J.tank.zf+.017-J.base[2],.003,.016)
+    // Close the original 1 mm gap between each battery post and shelf.
+    box(base,s*.033,-.142,.0345,.006,.006,.001)
+  }
+}
 export function fitFolded(T,rig,J,program,material,edgeLines) {
   const P=rig.PARTS,arm=rig.R3.arm,yoke=rig.ORG.yaw
   const links=createLinkMesh(T,material,J,edgeLines)
@@ -22,9 +40,23 @@ export function fitFolded(T,rig,J,program,material,edgeLines) {
   }
   const box=(p,x,y,z,w,d,h)=>add(p,new T.BoxGeometry(w,d,h),[x,y,z])
   const disc=(p,x,y,z,r,h)=>add(p,new T.CylinderGeometry(r,r,h,32).rotateX(PI/2),[x,y,z])
-  disc(yoke,0,0,.095,.053,.002)
+  if(program.mate)addShafts(T,rig,J,add,box)
+  const carrier=program.mate?new T.Group():null
+  if(carrier) {
+    arm.add(carrier)
+    carrier.name="Printed yoke"
+    const resin=material.clone()
+    resin.opacity=.31
+    resin.onBeforeCompile=material.onBeforeCompile
+    for(const {offset,size} of program.mate.yoke.boxes)
+      add(carrier,new T.BoxGeometry(...size),offset,resin)
+    disc(yoke,0,0,.0945,.053,.001)
+    // Shift existing ballast into the supplied drive base.
+    box(rig.ORG.base,0,-.005,.004,.110,.130,.600/(7850*.110*.130))
+  }else disc(yoke,0,0,.095,.053,.002)
   for(const sign of [-1,1]) {
     box(rig.drives[sign<0?1:2],sign*.062,-.022,.1035,.038,.042,.005)
+    if(carrier)continue
     box(yoke,sign*.066,-.022,.0965,.041,.046,.009)
     box(yoke,sign*.049,-.011,.096,.031,.042,.004)
   }
@@ -36,8 +68,15 @@ export function fitFolded(T,rig,J,program,material,edgeLines) {
   arm.add(bridge)
   // Socket on the supplied wrist. Its anchor stays level as the wrist
   // rotates around the nozzle axis. The fourth axis turns only the tool.
-  box(bridge,-.040,0,.020,.048,.012,.009)
-  box(bridge,-.067,0,.016,.017,.012,.009)
+  if(program.mate){
+    // The bottom of the F eye is 12 mm above the head datum. The
+    // stepped tab meets it from below when the wrist comes down.
+    box(bridge,-.040,0,.0165,.048,.012,.009)
+    box(bridge,-.070,0,.008,.022,.012,.008)
+  }else{
+    box(bridge,-.040,0,.020,.048,.012,.009)
+    box(bridge,-.067,0,.016,.017,.012,.009)
+  }
   disc(bridge,0,0,.020,.017,.013)
   const m=new T.Matrix4()
   const installed=new T.Matrix4().set(
@@ -59,18 +98,38 @@ export function fitFolded(T,rig,J,program,material,edgeLines) {
       // Horizontal print is along +X,+Y. Roll around local +X at A,
       // then the child's own base turns from a heading of pi radians.
       m.makeRotationZ(link.heading-PI).multiply(new T.Matrix4().makeRotationX(link.tilt))
+      if(link.rotation)m.makeRotationFromQuaternion(new T.Quaternion(...link.rotation))
       m.setPosition(...link.a)
     }else m.multiplyMatrices(yoke.matrix,installed)
     links.group.matrix.copy(m)
     links.group.matrixWorldNeedsUpdate=true
+    if(carrier) {
+      carrier.visible=!link||C.yokeReady
+      if(link){
+        carrier.position.set(...C.physics.yoke.p)
+        carrier.quaternion.fromArray(C.physics.yoke.q)
+      }else{
+        const anchor=new T.Matrix4().makeRotationZ(PI/2).setPosition(0,-.024,.098)
+        m.multiplyMatrices(yoke.matrix,anchor).decompose(carrier.position,carrier.quaternion,carrier.scale)
+      }
+    }
     key.rotation.y=link?.tilt??PI/2
     for(const i of [1,2]){
       const drive=rig.drives[i],sign=i===1?-1:1
       // Move both reducers out 4 mm for clearance at the new pin caps.
+      drive.quaternion.identity()
       drive.position.set(sign*.004,0,0)
       if(link){
         const p=C.fab.drives[i],a=C.nroot[2],x=p[0]-C.nroot[0],y=p[1]-C.nroot[1]
         drive.position.set(-sin(a)*x+cos(a)*y-sign*.062,-cos(a)*x-sin(a)*y+.022,p[2]-.153)
+        if(C.physics&&!C.fixed[i===1?'left':'right']){
+          // Rotate about the pickup face, even on a failed transfer.
+          const p=C.physics[i===1?'left':'right'],axis=new T.Vector3(0,0,1)
+          drive.quaternion.setFromAxisAngle(axis,-a-PI/2)
+            .multiply(new T.Quaternion(...p.q)).multiply(new T.Quaternion().setFromAxisAngle(axis,PI/2))
+          const pivot=new T.Vector3(sign*.062,-.022,.148)
+          drive.position.add(pivot).sub(pivot.applyQuaternion(drive.quaternion))
+        }
       }
     }
   }

@@ -70,9 +70,9 @@ function toolApproach(J,seat,t) {
   const d=hypot(u,v),a=atan2(u,v)-acos((A.L1**2+d*d-A.L2**2)/(2*A.L1*d))
   return [0,a,atan2(A.L1*cos(a)-v,u-A.L1*sin(a))]
 }
-function gripAt(cup,red,extend=1) {
-  const p=minus(plus(cup,[.028,0,.003]),red)
-  return solveTip(p,0,0,mix(1,short,extend),red)
+function gripAt(cup,red,extend=1,angle=0) {
+  const p=minus(plus(cup,[.028*cos(angle),.028*sin(angle),.003]),red)
+  return solveTip(p,0,angle,mix(1,short,extend),red)
 }
 function makeJob(J,layout) {
   const layers=linkageLayers(J).map(layer=>({
@@ -82,12 +82,12 @@ function makeJob(J,layout) {
   return {...toolpaths(layers,'Linkage'),module:'Linkage',name:'Folded arm',
     origin:plus(layout.origin,layout.pickup),target:plus(hinge,layout.pickup),yaw:0}
 }
-export function makeFolded(J,D) {
+export function makeFolded(J,D,homePose=null) {
   const layout=linkageLayout(J),job=makeJob(J,layout),roll=spring(job,layout)
   const seat=toolSeat(J),hover=toolApproach(J,seat,0)
   const capacity=flow.pressure*PI*flow.radius**2*flow.seal,check=inspectBatch(J,job,capacity)
   const home=J.stages.find(s=>s.key==='gel').i0
-  const idle={...poised(),q:['q0','q1','q2'].map(k=>J.fr[k][home]),grip:0}
+  const idle=homePose??{...poised(),q:['q0','q1','q2'].map(k=>J.fr[k][home]),grip:0}
   const drives=[
     {name:'Yaw',mass:.245,target:[.396,.420,.076],stock:[.396,.420,.076]},
     {name:'Left',mass:.257,target:[.378,.486,.153],stock:[.260,.573,J.tank.zf+.047]},
@@ -183,10 +183,22 @@ export function makeFolded(J,D) {
         f<.45?blend(m.stock,a,phase(f,.30,.45)):
         f<.62?blend(a,b,phase(f,.45,.62)):
         blend(b,m.target,phase(f,.62,.72)-phase(f,.76,.85))
-      const red=[cup[0]-.167,i===1 ? .444 : .385,0]
-      pos=gripAt(cup,red,phase(f,.13,.22)-phase(f,.76,.85))
+      // Travel past the long CF member before the input shaft enters
+      // the central space between the two drive seats.
+      if(i===2&&f>=.45&&f<.62)cup[1]=mix(a[1],b[1],phase(f,.49,.62))
+      // Line up the right drive with the approach axis. An offset tail
+      // sweeps the moving G cap too close to C when the cup withdraws.
+      const red=[cup[0]-.167,i===1 ? .444 : m.target[1],0]
+      // Move the cup toward the heavier reducer on the paired build.
+      pos=gripAt(homePose&&i===2?plus(cup,[0,.006,0]):cup,red,phase(f,.13,.22)-phase(f,.76,.85),homePose&&i===2?-asin(.006/.028):0)
       if(f<.13)pos=change(rest(),pos,f/.13)
-      if(f>=.85)pos=change(pos,rest(),(f-.85)/.15)
+      if(f>=.85){
+        const parked=rest()
+        pos=change(pos,parked,(f-.85)/.15)
+        // The right approach runs beside the upper EG flange. Start the
+        // longitudinal retreat before steering back across its plane.
+        if(i===2)pos.red[1]=mix(red[1],parked.red[1],phase(f,.915,1))
+      }
       fab.vac=f>=.28&&f<.74
       fab.drives[i]=f<.28?m.stock:fab.vac?cup:m.target
       fab.weight=motorLoad(i,fab.drives[i][2],J.read.wl[0],m.mass)
