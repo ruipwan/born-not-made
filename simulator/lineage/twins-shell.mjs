@@ -2,7 +2,7 @@
 // the reference cuff, so the two existing tails dock without an adapter.
 // The only material on the glass is the seal joining the two membranes.
 import {env,immersion} from './hydro.mjs?v=pair2'
-import {opening} from './twins-gate.mjs?v=shared4'
+import {opening} from './twins-gate.mjs?v=shared5'
 const {PI,cos,sin,abs,max,min,round}=Math
 const centre=.240, level=.0805, neck=.1114, lip=.088
 const mix=(a,b,t)=>a+(b-a)*t
@@ -85,29 +85,37 @@ function skin(q,key){
   return q[key+'F']=Float32Array.from(raw,x=>x*q.scale)
 }
 
-// Cut the two original skins on the transverse midplane. The opposite
-// dock is the reflection of this cut, including the original rib relief.
-// The wheeled version retains its floor seal below the cuff shoulders.
+// A Double Wall head has a vertical magnetic dock at row 0 and a
+// sloping open lip at the last row. Use the mouth end of each wall,
+// keeping the original 28° XZ cut and the roll between both skins.
+// The shared arm sweep needs more lateral clearance than a single tip.
 function crown(J,cuts) {
-  const q=J.quilt,n=cuts.at(-1).length,outer=skin(q,'outer'),inner=skin(q,'inner')
-  const start=cuts.at(-1)
+  const q=J.quilt,last=q.na-1,lip=J.mouth.lip[0]
+  const mid=lip-(centre-J.hull.dock[0]),start=cuts.at(-1)
+  const outer=skin(q,'outer'),inner=skin(q,'inner')
   for(let j=70;j>=-1;j--){
-    function strip(data) {
-      const at=(i,k)=>data[(i*q.nv+max(0,j))*3+k]
-      let last=1
-      while(last<q.na-1&&at(last,0)<centre)last++
-      const cut=last-1+(centre-at(last-1,0))/(at(last,0)-at(last-1,0))
+    const column=max(0,j)
+    function strip(data){
+      const at=(i,k)=>data[3*(i*q.nv+column)+k]
+      let b=1
+      while(b<last&&at(b,0)<mid)b++
+      const cut=b-1+(mid-at(b-1,0))/(at(b,0)-at(b-1,0))
       return t=>{
-        const a=t*cut,i=Math.floor(a),v=k=>mix(at(i,k),at(i+1,k),a-i)
-        return {pos:[t===1?centre:max(J.hull.dock[0],v(0)),j<0?0:abs(v(1)),v(2)],u:a/(q.na-1)}
+        const row=mix(last,cut,t),a=Math.floor(row),f=row-a
+        const v=k=>mix(at(a,k),at(min(last,a+1),k),f)
+        const x=t===1?centre:centre+mid-v(0)
+        const y=j<0?0:abs(v(1))*(1+.425*(1-t))
+        // Preserve the original quilt's material coordinates at the cut.
+        const trim=q.cut&&row>q.cut.k0?(q.cut.t[column]-last)*ease((row-q.cut.k0)/(last-q.cut.k0)):0
+        return {pos:[x,y,v(2)],u:(row+trim)/last}
       }
     }
     const p=strip(outer),b=strip(inner)
-    const row=start.map((pt,k)=>{
-      const t=k/(n-1),a=p(t),c=b(t)
+    const row=start.map((_,k)=>{
+      const t=k/(start.length-1),a=p(t),c=b(t)
       return {p:a.pos,q:c.pos,uv:[a.u,1-(j+.5)/q.nv]}
     })
-    // Match the glass seal to the original two side walls.
+    // The low sill seals against the glass and lets the wheels exit.
     if(j===70)for(let i=1;i<6;i++){
       const blend=(a,b)=>a.map((x,k)=>mix(x,b[k],i/6))
       cuts.push(start.map((s,k)=>({p:blend(s.p,row[k].p),q:blend(s.q,row[k].q),uv:blend(s.uv,row[k].uv)})))
@@ -123,8 +131,8 @@ export function sharedShellShape(J,gate=0) {
   const {rows,sill}=layers(dock,base)
   const cuts=rows.map(row=>section(row,sill,base,dock[0]))
   crown(J,cuts)
-  const p=[],q=[],uv=[],i=[],rim=[],seen=new Map(),border=new Map()
-  function vertex({p:a,q:b,uv:[u,v]},sx,sy){
+  const p=[],q=[],uv=[],pattern=[],i=[],rim=[],seen=new Map(),border=new Map()
+  function vertex({p:a,q:b,uv:[u,v]},sx,sy,t,j){
     const x=sx<0?2*centre-a[0]:a[0], y=sy*a[1], z=a[2]
     const key=round(x*1e8)+','+round(y*1e8)+','+round(z*1e8)
     if(seen.has(key))return seen.get(key)
@@ -133,6 +141,13 @@ export function sharedShellShape(J,gate=0) {
     p.push(x,y,z)
     q.push(sx<0?2*centre-b[0]:b[0],sy*b[1],b[2])
     uv.push(u,v)
+    // Register both mirrored halves on one continuous fold pattern.
+    // Angular samples run from the crown, down either side to the keel.
+    const theta=j<rows.length+5 ?
+      .5-(.5-70.5/J.quilt.nv)*(.56*(z-base)/(.2-base)+.44*min(1,a[1]/.164)):
+      max(0,(cuts.length-j-1.5)/J.quilt.nv)
+    const angle=y===0?(z<.2?.5:0):sy<0?theta:1-theta
+    pattern.push(sx===1?t*.5:1-t*.5,angle)
     return id
   }
   function boundary(a,b) {
@@ -143,8 +158,8 @@ export function sharedShellShape(J,gate=0) {
     const flip=sx*sy<0
     const edge=(a,b)=>flip?boundary(b,a):boundary(a,b)
     let prev
-    for(const pts of cuts){
-      const row=pts.map(pt=>vertex(pt,sx,sy))
+    for(const [j,pts] of cuts.entries()){
+      const row=pts.map((pt,k)=>vertex(pt,sx,sy,k/(pts.length-1),j))
       if(prev){
         const offset=prev.length-row.length
         for(let j=0;j<row.length-1;j++){
@@ -176,7 +191,7 @@ export function sharedShellShape(J,gate=0) {
     }
   }
   return opening(J,{v:Float32Array.from(p.concat(q)),i:indices,t:indices,
-    uv:Float32Array.from(uv.concat(uv)),outer,loop,level,seal:seal.length},gate)
+    uv:Float32Array.from(uv.concat(uv)),pattern:Float32Array.from(pattern),outer,loop,level,seal:seal.length},gate)
 }
 
 export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
@@ -295,7 +310,8 @@ export function sharedLoad(J,H,program,loads,fill) {
 export function sharedWaterMask(J,stride=1.8) {
   const dock=J.hull.dock[0]
   return `{
-    float dx = vXY.x - ${stride}*clamp(floor((vXY.x-${centre})/${stride}+.5),0.,3.);
+    float dx = vXY.x - ${stride}*clamp(floor((vXY.x-${centre})/${stride}+.5),0.,uLineage.x);
+    if(abs(vXY.x-uLineage.y-${centre}) < abs(dx-${centre})) dx=vXY.x-uLineage.y;
     float x = min(dx, ${2*centre}-dx)-${dock};
     if (x >= 0.) {
       float f = x/${centre-dock};

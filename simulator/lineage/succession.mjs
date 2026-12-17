@@ -1,11 +1,12 @@
 // The same partner and each newly assembled four-axis arm continue to
-// the next prepared bath. Coordinates are local to the departing cuff.
-import {childMotion} from './descend.mjs?v=shared4'
-import {partnerMotion} from './partner-run.mjs?v=shared4'
+// the next printed bath. Coordinates are local to the departing cuff.
+import {childMotion} from './descend.mjs?v=shared5'
+import {partnerMotion,pitch} from './partner-run.mjs?v=shared5'
 import {solveTip} from './reach.mjs?v=fold1'
 import {linkageNodes} from './linkage.mjs?v=fold1'
 import {clearanceCrank} from './wrist-clearance.mjs?v=pair2'
-import {gelLevel,sharedTrace} from './twins.mjs?v=shared4'
+import {sharedLoad} from './twins-shell.mjs?v=shared5'
+import {gelLevel,sharedTrace} from './twins.mjs?v=shared5'
 
 const {cos,sin,PI,min,max}=Math
 const lerp=(a,b,t)=>a+(b-a)*t
@@ -14,7 +15,7 @@ const phase=(x,a=0,b=1)=>{
   return u*u*u*(10+u*(-15+6*u))
 }
 const rz=a=>[0,0,sin(a/2),cos(a/2)]
-export const pitch=1.8
+export {pitch}
 export const shellDock=.80
 const hold=[.123,0,.130]
 const mix=(a,b,t)=>a.map((x,i)=>lerp(x,b[i],t))
@@ -51,7 +52,7 @@ function hand(c,p,ext){
 }
 // Keep the cup high until the needle is over the first bead. Lift
 // straight away from the last bead before retreating to the air port.
-function printFold(c,path,f){
+function printFold(c,path,f,head=false){
   const u=min(1,max(0,(f-.12)/.80))
   const r=c.pass.stroke=atFold(path,u),p=r.tip,high=[p[0],p[1],.112]
   const across=phase(f,0,.06)-phase(f,.965,1)
@@ -60,6 +61,11 @@ function printFold(c,path,f){
   hand(c,q,down)
   r.flow=r.move.wet&&f>=.12&&f<=.92
   r.tip=q
+  if(head){
+    c.pass.dome.print=r.e/path.extrusion
+    c.pass.dome.clip=c.pass.dome.print ? Math.min(.087,r.tip[2]+.00075) : 0
+    return
+  }
   c.pass.ink=r.e/path.extrusion
   // The file contains equally spaced layer centres, at 2.7 to 77.5 mm.
   c.pass.clip=c.pass.ink?lerp(.0005,.0797,c.pass.ink):0
@@ -88,27 +94,84 @@ function moveChild(c,J,motion){
   }
 }
 
-export function followGenerations(program,J,D,lines){
-  const path=readFold(lines),park=program.stages.at(-1)
+// Both cup and nozzle operate in the local frame of their own tail.
+// The packet stays level in the gel, then settles to the glass as the
+// partner tows it out. Inflation starts only after B has let go.
+const berth=1.24, centre=.24, foldedX=.1875, travel=berth+centre-foldedX
+function pull(c,J,f){
+  const b=c.mate,p=c.pass,h=p.dome
+  const out=phase(f,.20,.57),drop=phase(out,.11,.25)
+  h.x=travel*out
+  h.z=(J.tank.zf-.0037)*drop
+  h.out=phase(h.x,.188,.333)
+  h.open=phase(f,.685,.90)
+  const seat=phase(f,0,.105)-phase(f,.137,.20)
+  hand(c,mix(hold,[.132,0,.0785],seat),0)
+  c.air=seat>.99999
+  p.gate=phase(f,0,.11)-phase(out,.274,.39)
+  const grasp=phase(f,0,.12)-phase(f,.57,.65)
+  const retreat=phase(f,.635,.68),back=phase(f,.90,1)
+  b.red=[.51+h.x+.1175*retreat-.20*back,0,PI]
+  // The cup is eccentric by 28 mm. Keep its face on the same top
+  // patch through the whole horizontal stroke, including the descent.
+  const z=h.z+.0815
+  const arm=solveTip(mix(hold,[.257,0,z],grasp),0,PI*grasp,-11/7*grasp,b.red)
+  Object.assign(b,arm)
+  // Lift the linkage slightly while passing the cap of the front pin.
+  const arc=min(1,max(0,(b.wrist*180/PI-120)/45))
+  b.crank=clearanceCrank(b.wrist)+.03*sin(PI*arc)**2
+  b.fab.vac=grasp>.99999
+  b.holding=b.fab.vac?'Head':null
+}
+export function followGenerations(program,J,D,lines,contours){
+  const path=readFold(lines),headPath=readFold(contours),park=program.stages.at(-1)
+  const shell=sharedLoad(J,program.hydro,program)
+  const inkVolume=shell.volumes.wall-shell.volumes.air
   const stages=[
-    ['clear','Birth','Right cuff releases','The partner backs out and travels around the next head.',5,70],
-    ['exit','Birth','First drive','The lower seal opens. The new arm rolls through the right cuff on its own wheels.',9,100],
-    ['tail_print','Tail','Print the tail','The left arm prints the two folded skins in the vacated gel chamber.',15,path.time/.8],
-    ['tail_cure','Tail','Cure in gel','The new arm waits on the glass. The partner docks at the next chamber.',3,60],
+    ['clear','Exit','Right cuff releases','B backs away to give the child room to turn.',5,70],
+    ['exit','Exit','First drive','The lower seal opens. The assembled arm leaves on its own wheels.',9,100],
+    ['head_print','Head','Print the next head','A traces the folded Double Wall contours inside its own gel.',16,headPath.time/.8],
+    ['head_cure','Head','Cure in gel','The folded skins stay in the bath. B rolls back to the open side.',5,57600],
+    ['head_pull','Open','Release and inflate','A charges the folded cells. B takes the opposite end, draws the packet out and releases it on the glass.',21,310],
+    ['head_clear','Open','Clear the new head','B backs away and circles the next set of drives. The empty head stays on the glass.',9,300],
+    ['tail_print','Tail','Print the tail','A prints the two folded skins in the same gel chamber.',15,path.time/.8],
+    ['tail_cure','Tail','Cure in gel','The printed tail cures. The child waits beside the opening.',3,57600],
     ['tail_birth','Tail','Open the folds','Air opens the tail through the same cuff. The keel settles on the glass.',10,70],
-    ['drivein','Dock','Seat the child','The child reverses through the opening and engages the two faces of the deck.',9,100],
-    ['join','Dock','Take the next turn','The new arm turns with its tail and docks opposite the same partner.',11,120]
+    ['drivein','Seat','Seat the child','The child reverses into the open tail and latches to the deck.',9,100],
+    ['join','Seat','Dock to the new head','The new arm turns with its tail and docks to the left mouth.',9,120],
+    ['push','Relay','Place the head','The child drives its empty head over the next set of parts. The raised front lip settles around them.',13,150],
+    ['meet','Relay','Close the pair','B approaches the opposite mouth of the new head.',6,60],
+    ['flood','Relay','Refill and take over','The two arms share the newly filled chamber. The child takes over the print.',6,J.stages.find(s=>s.key==='relay_gel').real]
   ].map(([key,group,name,text,disp,real],i)=>({key,k:key,group,name,text,disp,real,
-    pass:true,step:9+i,source:'fab',piece:'Linkage'}))
+    pass:true,step:program.stages.length+i,source:'fab',piece:'Linkage'}))
   function sample(stage,f){
     if(!stage.pass)return program.sample(stage,f)
     const c=program.sample(park,1),b=c.mate,k=stage.key
     const motion=childMotion(J,k,f),[x,y,h]=motion.root
     const pass=c.pass={...motion,gate:0,ink:0,kf:-1,clip:1,tail:null}
     b.red=partnerMotion(J,k,f)
-    b.fab.docked=k==='clear'?f===0:k==='tail_cure'?f===1:stage.step>12
+    b.fab.docked=k==='clear'?f===0:k==='meet'?f===1:k==='flood'
     moveChild(c,J,motion)
     if(k==='exit')pass.gate=phase(f,0,.12)-phase(f,.88,1)
+    if(k!=='clear'&&k!=='exit'){
+      const packed=['head_print','head_cure','head_pull'].includes(k)
+      const dome=pass.dome={x:packed?0:travel,z:packed?0:J.tank.zf-.0037,
+        open:packed?0:1,out:packed?0:1,print:1,clip:1,lift:0,fill:0}
+      // The schematic covers 55 x 1.5 mm. Register the envelope here,
+      // then settle to the measured compressed shape before either pickup.
+      dome.loft=k==='head_print'?1:k==='head_cure'?1-phase(f,.05,.88):0
+      if(k==='head_print')printFold(c,headPath,f,true)
+      if(k==='head_pull')pull(c,J,f)
+      if(k==='push'){
+        dome.x=travel+(x-J.base[0]-berth)
+        dome.lift=phase(f,.03,.28)-phase(f,.84,1)
+      }
+      if(k==='meet'||k==='flood')dome.x=travel+pitch-berth
+      if(k==='flood')dome.fill=phase(f,.06,.93)
+      dome.dx=dome.x+foldedX-centre
+      dome.volume=dome.print*inkVolume
+      dome.dryMass=shell.parts[0].mass*dome.print
+    }
     if(k==='tail_print')printFold(c,path,f)
     if(k==='tail_cure')Object.assign(pass,{kf:0,ink:1})
     if(k==='tail_birth'){
@@ -117,25 +180,25 @@ export function followGenerations(program,J,D,lines){
       pass.ink=1
       pass.released=phase(kf,54,77)
       const inject=phase(f,0,.13)-phase(f,.32,.49)
-      hand(c,mix(hold,[.118,0,.081],inject),0)
-      c.air=inject>.98
+      hand(c,mix(hold,[.118,0,.075467],inject),0)
+      c.air=inject>.99999
       if(kf>=113)pass.tail=[shellDock,0,PI]
     }
-    if(k==='drivein'||k==='join'){
+    if(k==='drivein'||motion.mounted){
       pass.ink=pass.released=1
       pass.tail=motion.mounted?[x-J.base[0]*cos(h),y-J.base[0]*sin(h),h]:[shellDock,0,PI]
     }
-    // Tail Copy's E is a relative progress counter. Take actual material
-    // volume from the two skins, and let excess liquid spill over the lip.
+    // Only the portion of either print still inside displaces the bath.
     pass.released??=0
     pass.volume=(pass.ink-pass.released)*program.hydro.bareShell.parts[0].volume
+    const head=pass.dome?pass.dome.volume*(1-pass.dome.out):0
     const level=k==='clear'?c.level:k==='exit'?lerp(c.level,gelLevel,phase(f,0,.12)):
-      min(.088,gelLevel+pass.volume/program.area)
-    c.level=c.z=b.level=level
+      min(.088,gelLevel+(pass.volume+head)/program.area)
+    c.level=c.z=b.level=b.z=level
     for(const v of Object.values(c.physics))if(v.fluid==='gel')v.level=level
     return c
   }
-  return {...program,successions:stages,stride:pitch,foldPath:path,sample}
+  return {...program,successions:stages,stride:pitch,foldPath:path,headPath,shell,sample}
 }
 
 // Register the existing tail animation in the active chamber. The
@@ -155,16 +218,27 @@ export function settleFold(J,O,k){
   const dz=(J.tank.zf-keel)*phase(k,40,81)
   for(let i=2;i<O.length;i+=3)O[i]+=dz
 }
+// Cutting the wheel slot leaves unused source vertices below the deck.
+// Only triangles that survived clipping can touch the glass.
+export function slotContact(floor,meshes,k){
+  let z=Infinity
+  for(const {geometry} of meshes){
+    const positions=geometry.attributes.position.array,indices=geometry.index.array
+    for(let i=0;i<indices.length;i++)z=min(z,positions[3*indices[i]+2])
+  }
+  return Number.isFinite(z)?(k<81?max(0,floor-z):floor-z):0
+}
 export function fourTrace(program){
   const assembly=sharedTrace(program)
   const rows=['; FOUR GENERATIONS · shared double wall · schematic only',
-    '; Repeat this local arm program at X = 0, 1800, 3600, 5400 mm. The fourth round ends at the wrist test.',
-    assembly,'; Transfers after rounds I to III. Absolute local XYZ in metres, angles in radians.']
+    '; Repeat assembly and transfer at X = 0, 2400, 4800, 7200 mm.',
+    assembly,'; Transfers in all four rounds. Absolute local XYZ in metres, angles in radians.']
   for(const s of program.successions){
     rows.push('M0 ; '+s.name)
-    if(s.key==='tail_print'){
-      rows.push('; Tail Copy schematic · XYZ mm. New extrusion counter.','G92 E0')
-      for(const {line,b} of program.foldPath.moves){
+    if(s.key==='tail_print'||s.key==='head_print'){
+      const head=s.key==='head_print'
+      rows.push('; '+(head?'Double Wall':'Tail Copy')+' schematic · XYZ mm. New extrusion counter.','G92 E0')
+      for(const {line,b} of (head?program.headPath:program.foldPath).moves){
         const t=solveTip(b,1,0,1)
         rows.push(line+' ; Q '+[...t.q,t.wrist].map(x=>x.toFixed(6)).join(' '))
       }

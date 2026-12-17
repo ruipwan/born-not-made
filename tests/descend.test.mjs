@@ -7,7 +7,7 @@ import {armShapes,obbDepth} from '../simulator/lineage/arm-shapes.mjs'
 import {equipmentSolids} from '../simulator/lineage/fixtures.mjs'
 import {makeTwins} from '../simulator/lineage/twins.mjs'
 import {childSolids} from '../simulator/lineage/paired.mjs'
-import {followGenerations} from '../simulator/lineage/succession.mjs'
+import {followGenerations,pitch} from '../simulator/lineage/succession.mjs'
 import {immersion} from '../simulator/lineage/hydro.mjs'
 import {sharedShellShape} from '../simulator/lineage/twins-shell.mjs'
 import {shellShapes} from '../simulator/lineage/shell-shapes.mjs'
@@ -22,12 +22,13 @@ const program=makeTwins(J,D)
 const n=500,home=solveTip([.123,0,.130],0,0,0).q
 const near=(a,b)=>assert.ok(abs(a-b)<1e-9,a+' vs '+b)
 const axle=([x,y,h])=>[x+.005*cos(h),y+.005*sin(h),h]
-const still=['clear','tail_print','tail_cure','tail_birth']
+const printing=['head_print','head_cure','head_pull','head_clear','tail_print','tail_cure','tail_birth']
+const still=['clear',...printing,'meet','flood']
 
 test('each travel leg starts at the previous pose and rolls around the wheel axle',t=>{
   const park=makeTwinWrist(J).sample(1)
   let prev={root:park.nroot,q:park.cq,mounted:false},peak=0
-  for(const k of ['clear','exit','tail_print','tail_cure','tail_birth','drivein','join']){
+  for(const k of ['clear','exit',...printing,'drivein','join','push','meet','flood']){
     const start=childMotion(J,k,0)
     start.q.forEach((v,j)=>near(v,prev.q[j]))
     start.root.forEach((v,j)=>near(v,prev.root[j]))
@@ -42,7 +43,7 @@ test('each travel leg starts at the previous pose and rolls around the wheel axl
       const advance=(x-u)*cos(h)+(y-v)*sin(h)
       for(const side of [-1,1]){
         const roll=advance+side*.080*(h-a)
-        peak=max(peak,abs(roll)*n/(k==='join'?120:100))
+        peak=max(peak,abs(roll)*n/(k==='push'?150:k==='join'?120:100))
       }
       assert.ok(c.q[1]>=0&&c.q[1]<=110*PI/180&&c.q[2]>=0&&c.q[2]<=85*PI/180)
       c.q.forEach((q,j)=>assert.ok(abs(q-prev.q[j])<.04))
@@ -51,7 +52,7 @@ test('each travel leg starts at the previous pose and rolls around the wheel axl
   }
   assert.ok(peak<.030)
   assert.deepEqual(prev.q,home)
-  assert.deepEqual(prev.root,[1.80+J.base[0],0,0])
+  prev.root.forEach((v,j)=>near(v,[pitch+J.base[0],0,0][j]))
   t.diagnostic('Peak tyre speed '+(1000*peak).toFixed(2)+' mm/s')
 })
 
@@ -73,7 +74,7 @@ test('all arm solids pass the open lip, the arched roof and the next chamber',()
   const closed=checkMesh([sharedShellShape(J)]),open=checkMesh([sharedShellShape(J,1)])
   const parent=armShapes(J,[J.base[0],0,0],home).map(bounds)
   const stock=childSolids(J,program.plan(program.stages[0],0)).map(bounds)
-  for(const k of ['exit','drivein','join'])for(let i=0;i<=n;i++){
+  for(const k of ['exit','drivein','join','push','meet','flood'])for(let i=0;i<=n;i++){
     const f=i/n,{root,q}=childMotion(J,k,f)
     const arm=armShapes(J,root,q).map(bounds),gate=k==='exit'&&f>=.12&&f<=.88
     const at=k+' '+f
@@ -85,10 +86,10 @@ test('all arm solids pass the open lip, the arched roof and the next chamber',()
       if(b.id.endsWith('.wheel'))near(z-b.dz,J.tank.zf)
       const padded={...b,half:b.half.map(d=>d+.001)}
       if((gate?open:closed)(padded))assert.fail(b.id+' hit departing chamber at '+at)
-      if(k==='join'){
-        const arriving={...b,p:[x-1.8,y,z]}
-        if(closed(arriving))assert.fail(b.id+' hit next chamber at '+at)
-        checkClearance([arriving],stock)
+      if(k==='join'||k==='push'||k==='meet'||k==='flood'){
+        const headX=k==='join'?1.24:root[0]-J.base[0]
+        if(closed({...b,p:[x-headX,y,z]}))assert.fail(b.id+' hit next chamber at '+at)
+        checkClearance([{...b,p:[x-pitch,y,z]}],stock)
       }
       // Until both leaves have folded, stay clear of their entire sweep.
       if(k==='exit'&&!gate&&z-b.dz<=J.hull.dock[29])assert.ok(x+b.dx<.386||x-b.dx>.448,at+' '+b.id)
@@ -125,7 +126,9 @@ test('the arm bows under the new tail magnets and the rear plate lifts the deck'
 
 test('the moving collision bodies follow the arm and its static load stays inside the skids',t=>{
   const file=new URL('../simulator/tailcopy/tailcopy_print.gcode',import.meta.url)
-  const P=followGenerations(program,J,D,readFileSync(file,'utf8').trim().split(/\r?\n/))
+  const contours=new URL('../simulator/doublewall/quilt_print.gcode',import.meta.url)
+  const paths=[file,contours].map(u=>readFileSync(u,'utf8').trim().split(/\r?\n/))
+  const P=followGenerations(program,J,D,...paths)
   let margin=Infinity,normal=Infinity
   for(const s of P.successions)for(let i=0;i<=100;i++){
     const c=P.sample(s,i/100),[x,y,h]=c.nroot

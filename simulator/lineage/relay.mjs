@@ -99,14 +99,19 @@ export function makeLineage(data, copy, program) {
   cycle.push(copyStage('return',11,360),copyStage('join',6,120),
     copyStage('relay_gel',ref.relay_gel.disp,ref.relay_gel.real))
   if(program.shared)cycle.splice(program.stages.length)
+  // Keep short substeps in the score. Group adjacent steps on the scrubber
+  // so the full run is also legible on a phone.
+  const chapters={approach:'Print',printLinkage:'Print',setLinkage:'Print',
+    seatYoke:'Assemble',seatLinkage:'Assemble',raiseLinkage:'Assemble',insertRight:'Assemble',
+    unfold:'Test',park:'Test'}
   const pass=program.successions
   const count=program.shared&&!pass?1:names.length
   const sequence=[], rounds=[], tracks=[]
   let total=0, real=0
   for(let g=0;g<count;g++){
     const round=[], track=[]
-    for(const s of pass&&g<count-1?[...cycle,...pass]:cycle){
-      const label = s.group || (s.part ? 'Assemble' : groups[s.key])
+    for(const s of pass?[...cycle,...pass]:cycle){
+      const label = (pass&&chapters[s.key]) || s.group || (s.part ? 'Assemble' : groups[s.key])
       if(track.at(-1)?.name !== label) track.push({name:label,d0:total,disp:0})
       const stage = {...s,n:sequence.length+1,k:s.key,g,dx:g*stride,d0:total,r0:real,local:track.length-1}
       round.push(stage)
@@ -122,7 +127,7 @@ export function makeLineage(data, copy, program) {
   const old=program.shared?[]:names.slice(1).map((_,g)=>[g*stride+final.head[0],final.head[1]])
   const waiting=park(copy,data.tank.zf,1)
   return {sequence, rounds, tracks, total, real, stride, old, delta, program,waiting,
-    x0:program.shared?-.78:-1.50, x1:pass?stride*(count-1)+1.72:program.shared?1.26:stride*(names.length-1)+(program.mate?1.68:.615), y1:pass?1.10:program.shared?.61:program.mate?1.17:.635,
+    x0:program.shared?-.78:-1.50, x1:pass?stride*count+1.72:program.shared?1.26:stride*(names.length-1)+(program.mate?1.68:.615), y1:pass?1.10:program.shared?.61:program.mate?1.17:.635,
     home, free, last, ends, ref, mount:ref.relay_gel.i1-1}
 }
 

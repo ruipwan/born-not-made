@@ -8,9 +8,9 @@ import {solveTip} from './reach.mjs?v=fold1'
 import {section,flow} from './slices.mjs?v=fold1'
 import {makeHydro,immersion} from './hydro.mjs?v=pair2'
 import {linkageNodes} from './linkage.mjs?v=fold1'
-import {twinDrives,twinDrivePose} from './twins-drives.mjs?v=shared4'
-import {sharedArea} from './twins-shell.mjs?v=shared4'
-import {makeTwinWrist,axleY} from './twins-wrist.mjs?v=shared4'
+import {twinDrives,twinDrivePose} from './twins-drives.mjs?v=shared5'
+import {sharedArea} from './twins-shell.mjs?v=shared5'
+import {makeTwinWrist,axleY} from './twins-wrist.mjs?v=shared5'
 const {max,min,PI,sin,cos}=Math
 export const gelLevel=.0805
 const left=[0,0,0],right=[.48,0,PI],root=[.24,axleY,-PI/2]

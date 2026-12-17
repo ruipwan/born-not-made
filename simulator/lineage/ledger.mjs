@@ -1,6 +1,6 @@
 // Read-only view of the same masses, displaced volumes and motion used by
 // the solver. Pose samples are in metres. The numbers in the panel are SI.
-import {sharedLoad} from './twins-shell.mjs?v=shared4'
+import {sharedLoad} from './twins-shell.mjs?v=shared5'
 import {env,heads,immersion} from './hydro.mjs?v=pair2'
 
 const labels={link:'Linkage',yoke:'Yoke',left:'Left drive',right:'Right drive',wrist:'Wrist',base:'Base'}
@@ -31,8 +31,27 @@ function assemblyRows(H,program,J,S){
     rows.push({id:'print',name:'Tail skins',mass,weight:mass*env.g,fluid:'gel',contact:'Gel',
       buoyancy:volume*env.gelDensity*env.g,displaced:volume,fraction:1,parts:[{name:skin.name,mass}]})
   }
+  const dome=c.pass?.dome
+  if(dome?.print>0&&dome.out<1){
+    const mass=dome.dryMass*(1-dome.out),displaced=dome.volume*(1-dome.out)
+    rows.push({id:'headPrint',name:'Head skins',mass,weight:mass*env.g,fluid:'gel',
+      contact:c.mate.holding==='Head'?'Cup B':'Gel',displaced,fraction:1,
+      buoyancy:displaced*env.gelDensity*env.g})
+  }
   if(c.shared)rows.push({id:'head',name:'Shared head',contact:'Glass',
     ...sharedLoad(J,H,program,rows,c.pass?c.level:undefined)})
+  if(dome?.out>0){
+    // Interpolate submerged volume between the two measured endpoints.
+    // Material in the departing gel is already accounted for above.
+    const {parts,volumes:v}=program.shell
+    const {open,out,fill}=dome
+    const wet=parts.map((p,i)=>({...p,mass:p.mass*[out,open,fill][i]}))
+    const mass=wet.reduce((a,p)=>a+p.mass,0)
+    const displaced=out*((1-open)*dome.volume+open*(v.outside-v.inside))+v.gel*fill
+    const contact=c.mate.holding==='Head'?'Cup B':dome.lift?'Cuff':'Glass'
+    rows.push({id:'newHead',name:'New head',mass,weight:mass*env.g,fluid:'water',contact,
+      displaced,parts:wet,buoyancy:displaced*env.waterDensity*env.g})
+  }
   if(c.pass?.released){
     // Split the skin across the two media during release. Approximate
     // the emerging fraction by the same fraction of the open shell.

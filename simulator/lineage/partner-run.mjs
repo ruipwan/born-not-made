@@ -1,23 +1,36 @@
-// Pose of the right partner's dock in the departing chamber's frame.
-// The body drives backwards on both bends, then forwards to dock.
+// Pose of the same right partner, relative to the departing chamber.
+// Coordinates are in metres, the third component is yaw in radians.
 const {PI,atan2,cos,sin,min,max}=Math
-const start=.48,next=start+1.80,lane=.59,clear=1.38,wait=2.90
+export const pitch=2.40
+const dock=.48,standby=1.12,pickup=.51,release=1.24+dock
+const wait=pitch+1.06,next=pitch+dock
+const clamp=t=>min(1,max(0,t))
 const ease=t=>t*t*t*(10+t*(-15+6*t))
+const slope=t=>30*t*t*(1-t)**2
+const straight=x=>[x,0,PI]
 
 export function partnerMotion(J,k,f){
-  const u=ease(min(1,max(0,f)))
-  if(k==='tail_print')return [wait,0,PI]
-  if(k==='tail_cure')return [wait+(next-wait)*u,0,PI]
-  if(k==='tail_birth'||k==='drivein'||k==='join')return [next,0,PI]
-  if(k!=='clear'&&k!=='exit')return [start,0,PI]
+  const u=ease(clamp(f))
+  switch(k){
+    case 'clear':return straight(dock+(standby-dock)*u)
+    case 'exit':case 'head_print':return straight(standby)
+    case 'head_cure':return straight(standby+(pickup-standby)*u)
+    case 'head_pull':return straight(pickup+(release-pickup)*u)
+    case 'head_clear':break
+    case 'tail_print':case 'tail_cure':case 'tail_birth':
+    case 'drivein':case 'join':case 'push':return straight(wait)
+    case 'meet':return straight(wait+(next-wait)*u)
+    case 'flood':return straight(next)
+    default:return straight(dock)
+  }
 
-  // Begin each bend after the whole arm clears the port. Prescribe the
-  // axle path y(x) and take its tangent so neither wheel slides sideways.
-  const leaving=k==='clear',end=leaving?clear:wait,begin=leaving?start:clear
-  const lead=-(J.base[0]+.005),span=.63
-  const x=begin+lead+(end-begin)*u
-  const t=min(1,max(0,1+(x-end-lead)/span))
-  const dy=leaving?lane:-lane,y=(leaving?0:lane)+dy*ease(t)
-  const a=atan2(dy*30*t*t*(1-t)**2,span)
-  return [x-lead*cos(a),y-lead*sin(a),PI+a]
+  // Reverse straight until the tool clears the newly released head.
+  // Two smooth bends take the axle past the next set of parts on +Y.
+  // The tangent determines the wheel heading. Convert back to the cuff.
+  const lead=-(J.base[0]+.005),lane=.59,span=.40
+  const x=release+(wait-release)*u
+  const out=clamp((x-release-.18)/span),back=clamp(1+(x-wait)/span)
+  const y=lane*(ease(out)-ease(back))
+  const a=atan2(lane*(slope(out)-slope(back)),span)
+  return [x+lead*(1-cos(a)),y-lead*sin(a),PI+a]
 }

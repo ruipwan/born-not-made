@@ -1,4 +1,4 @@
-import {sharedShellShape} from './twins-shell.mjs?v=shared4'
+import {sharedShellShape} from './twins-shell.mjs?v=shared5'
 import {kitSolids} from './mate.mjs?v=pair2'
 import {parentSolids,childSolids} from './paired.mjs?v=pair2'
 import {armShapes} from './arm-shapes.mjs?v=pair2'
@@ -49,15 +49,17 @@ export function pairCamera(S){
 
 // Wire inspection uses the very same OBB centres and shell triangle indices
 // as the offline solver. No outline is drawn unless explicitly requested.
-export function collisionView(T,parent,J,program,activeHead) {
+export function collisionView(T,parent,J,program,activeHead,childHead) {
   const g=new T.Group();parent.add(g);g.visible=false
   const cube=new T.EdgesGeometry(new T.BoxGeometry(2,2,2)),pool=[]
   const lines=new T.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.61,
     depthTest:false,depthWrite:false})
   const shellMat=new T.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,
     opacity:.019,side:T.DoubleSide,depthWrite:false})
-  let loading
+  let loading,moving
   const shellNodes=[]
+  const stock=program.shared&&program.stride ?
+    childSolids(J,program.plan(program.stages[0],0)).map(s=>({...s,p:[s.p[0]+program.stride,...s.p.slice(1)]})):[]
   async function load(){
     const sets=await shellShapes(J)
     if(program.shared)sets.head=activeHead??sharedShellShape(J)
@@ -71,9 +73,24 @@ export function collisionView(T,parent,J,program,activeHead) {
         m.renderOrder=14;g.add(m);shellNodes.push(m)
       }
     }
+    if(childHead){
+      // Reuse the deformed buffer and the current extrusion plane.
+      const src=childHead.body.children[0]
+      const geo=new T.BufferGeometry()
+      geo.setAttribute('position',src.geometry.attributes.position)
+      geo.setIndex(new T.BufferAttribute(childHead.shape.i,1))
+      moving=new T.Mesh(geo,shellMat.clone())
+      moving.material.clippingPlanes=src.material.clippingPlanes
+      moving.frustumCulled=false;moving.renderOrder=14
+      g.add(moving)
+    }
   }
   function update(S,b){
     if(!g.visible)return
+    if(moving){
+      moving.visible=childHead.group.visible
+      moving.position.copy(childHead.group.position)
+    }
     const c=S.copy
     const a=c??{red:[S.tdx||0,S.tdy||0,0],head:[S.hdx||0,S.hdy||0,0],
       q:[S.q0,S.q1,S.q2],wrist:S.wrist,grip:S.grip,ext:S.ext,crank:S.crank}
@@ -93,7 +110,7 @@ export function collisionView(T,parent,J,program,activeHead) {
       }
       m.position.set(p[0],p[1],program.shared?(i===3?c.pass.tailDz:0):i===0?(a.headDz??S.late?.headDz??0):i===1?b.headDz||0:0);m.rotation.z=p[2]
     })
-    const list=[...parentSolids(J,a),...parentSolids(J,b)]
+    const list=[...parentSolids(J,a),...parentSolids(J,b),...stock]
     if(S.tiles)list.push(...kitSolids(J,S.tiles.map(p=>shift(p,[0,0,a.headDz||0]))).flat())
     if(c?.link)list.push(...childSolids(J,c))
     else {

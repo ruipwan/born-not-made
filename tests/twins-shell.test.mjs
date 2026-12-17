@@ -89,27 +89,30 @@ test('fill level follows the immersed assembly without gaining or losing gel',()
   assert.ok(hi>gelLevel+.0007&&lo<gelLevel-.0005)
 })
 
-test('both cuffs match the actual Double Wall arch and the two half shells meet without a top rim',()=>{
+test('both openings follow the 28 degree cut on the last ring of each Double Wall skin',()=>{
   const {v,i,outer}=sharedShellShape(J)
-  const n=v.length/6,seen=new Set()
-  const point=(x,y,z)=>[x,y,z].map(a=>Math.round(a*1e6)).join(',')
-  for(let k=0;k<v.length;k+=3)seen.add(point(v[k],v[k+1],v[k+2]))
+  const n=v.length/6,seen=new Set(),rim=i.subarray(2*outer)
+  const point=(x,y,z)=>[x,y,z].map(a=>Math.round(Math.fround(a)*1e6)).join(',')
+  for(const k of rim)seen.add(point(v[k*3],v[k*3+1],v[k*3+2]))
+  const {na,nv}=J.quilt,first=3*(na-1)*nv
   for(const [side,key] of [[0,'outerF'],[1,'innerF']]){
     const grid=J.quilt[key]
     for(let j=0;j<=70;j++){
-      const [x,y,z]=grid.slice(3*j,3*j+3)
-      for(const a of [x,.48-x])assert.ok(seen.has(point(a,y,z)),key+' '+j)
+      const pt=first+3*j
+      const [x,y,z]=grid.slice(pt,pt+3)
+      for(const a of [x+.005,.475-x])for(const b of [y*1.425,-y*1.425])
+        assert.ok(seen.has(point(a,b,z)),key+' '+j+' at '+[a,b,z])
     }
-    const top=[]
+    // A vertical dock row, a flat cap or a cut through the centre will fail.
+    let high=0
     for(let k=n*side;k<n*(side+1);k++){
       const [x,y,z]=v.subarray(3*k,3*k+3)
-      if(z>.20&&Math.abs(y)<.00001)top.push(z)
+      if(z>.20&&Math.abs(y)<.00001){assert.ok(z>(side ? .327 : .338));high++}
     }
-    assert.ok(top.length>100&&Math.min(...top)>.328)
+    assert.ok(high>100)
   }
-  // Above the working volume only the left and right ports have a hem.
-  for(const vtx of i.subarray(2*outer)){
-    const x=v[vtx*3],z=v[vtx*3+2]
-    if(z>.20)assert.ok(x<.039||x>.441)
+  for(const k of rim){
+    const x=v[k*3],z=v[k*3+2]
+    if(z>.32)assert.ok(Math.abs(x-.24)<.125&&Math.abs(x-.24)>.10)
   }
 })

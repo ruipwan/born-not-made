@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {obbDepth} from '../simulator/lineage/arm-shapes.mjs'
 import {makeTwins} from '../simulator/lineage/twins.mjs'
 import {followGenerations,pitch} from '../simulator/lineage/succession.mjs'
 import {makeLineage,copyPose,locate,startTime} from '../simulator/lineage/relay.mjs'
@@ -9,7 +10,8 @@ const file=n=>readFileSync(new URL('../simulator/'+n,import.meta.url),'utf8')
 const J=JSON.parse(file('doublewall/quilt.json')),D=JSON.parse(file('tailcopy/tailcopy.json'))
 const replay=JSON.parse(file('lineage/physics/shared.json'))
 const code=file('tailcopy/tailcopy_print.gcode').split('\n')
-const program=followGenerations(makeTwins(J,D,replay),J,D,code)
+const contours=file('doublewall/quilt_print.gcode').split('\n')
+const program=followGenerations(makeTwins(J,D,replay),J,D,code,contours)
 const line=makeLineage(J,D,program)
 const sample=(s,f)=>copyPose(line,J,D,{s,f})
 
@@ -29,16 +31,19 @@ function match(prior,next){
     assert.ok(Math.abs(Math.abs(dot)-1)<1e-8,a.id+' orientation '+dot)
   }
 }
-test('three transfers, each assembled child continues as the next printer with the same partner',()=>{
-  assert.deepEqual(line.rounds.map(r=>r.length),[16,16,16,9])
+test('four transfers, each assembled child continues as the next printer with the same partner',()=>{
+  assert.deepEqual(line.rounds.map(r=>r.length),[23,23,23,23])
   for(const [g,round] of line.rounds.entries()){
     const end=round.at(-1),a=sample(end,1)
     assert.equal(a.installed.length,5)
-    if(g===3){assert.equal(end.k,'park');break}
-    assert.equal(end.k,'join')
+    assert.equal(end.k,'flood')
+    assert.equal(a.pass.dome.open,1)
+    assert.equal(a.pass.dome.fill,1)
+    close([a.pass.dome.dx,a.pass.dome.lift],[pitch,0])
     assert.equal(a.pass.mounted,true)
-    const next=locate(line,end.d0+end.disp)
-    assert.equal(next.s.g,g+1)
+    // The final pair also has to match the starting pose of a fresh cycle.
+    const next=locate(line,g===3?0:end.d0+end.disp)
+    assert.equal(next.s.g,(g+1)%4)
     assert.equal(next.s.k,'approach')
     const b=copyPose(line,J,D,next)
     close(a.pass.tail,[pitch,0,0])
@@ -93,4 +98,90 @@ test('the deposited tail passes through the open cuff without losing material',(
     close([pass.volume/skin.volume+pass.released],[1])
     if(pass.released>0&&pass.released<1)assert.equal(pass.gate,1)
   }
+})
+
+test('each chamber is printed after the child exits, released, seated and filled in order',()=>{
+  for(const round of line.rounds){
+    const pose=(k,f)=>sample(round.find(s=>s.k===k),f)
+    for(const k of ['approach','unfold','park','clear','exit'])assert.ok(!pose(k,.8).pass?.dome)
+    assert.equal(pose('head_print',0).pass.dome.print,0)
+    assert.equal(pose('head_cure',.3).pass.dome.print,1)
+    let progress=0
+    for(const k of ['head_print','head_cure','head_pull','head_clear','tail_print','tail_cure',
+      'tail_birth','drivein','join','push','meet','flood']){
+      for(let i=0;i<=30;i++){
+        const c=pose(k,i/30),p=c.pass,h=p.dome
+        assert.ok(h.print>=progress)
+        progress=h.print
+        if(h.out>0&&h.out<1)assert.equal(p.gate,1)
+        if(h.open>0){
+          assert.equal(h.out,1)
+          assert.notEqual(c.mate.holding,'Head')
+        }
+        if(p.ink>0)assert.equal(h.open,1)
+        if(k!=='flood')assert.equal(h.fill,0)
+        if(h.fill>0){
+          assert.ok(p.mounted&&c.mate.fab.docked)
+          close([h.dx,h.lift],[pitch,0])
+        }
+      }
+    }
+    assert.equal(pose('flood',1).pass.dome.fill,1)
+  }
+})
+
+test('all 55 head layers trace the original envelope with the nozzle below the gel',()=>{
+  const {moves,layers,time}=program.headPath
+  assert.equal(layers,55)
+  const stage=line.rounds[0].find(s=>s.k==='head_print')
+  let count=0
+  for(const m of moves){
+    if(!m.wet)continue
+    const c=sample(stage,.12+.8*(m.t+m.end)/(2*time))
+    assert.ok(c.pass.stroke.flow)
+    assert.ok(c.pass.dome.clip<=c.level&&c.level<=.088)
+    assert.ok(c.nroot[1]<-.3)
+    close(c.pass.stroke.tip,m.a.map((v,i)=>(v+m.b[i])/2))
+    count++
+  }
+  assert.equal(count,4970)
+  close([sample(stage,1).pass.dome.volume],[program.shell.volumes.wall-program.shell.volumes.air])
+})
+
+test('B clears the pin cap on both rotations and holds the same patch through withdrawal',()=>{
+  const stage=line.rounds[0].find(s=>s.k==='head_pull')
+  let passes=0,prev=false,holds=0
+  for(let i=0;i<=850;i++){
+    const c=sample(stage,i/850),h=c.pass.dome,b=c.mate
+    const angle=b.wrist*180/Math.PI
+    const raised=angle>=120&&angle<=165
+    if(!prev&&raised)passes++
+    prev=raised
+    if(!raised&&!b.fab.vac)continue
+    const solids=parentSolids(J,b)
+    const part=id=>solids.find(a=>a.id===id)
+    if(raised)assert.ok(obbDepth(part('tool.crank'),part('link.F+.cap'))<-.001)
+    if(b.fab.vac){
+      const lip=part('tool.lip')
+      close(lip.p,[h.x+.225,0,h.z+.0785+lip.half[2]],.000003)
+      holds++
+    }
+  }
+  assert.equal(passes,2)
+  assert.ok(holds>350)
+})
+
+test('the scrubber covers every step up to the final refill',()=>{
+  for(const [g,round] of line.rounds.entries()){
+    const chapters=line.tracks[g]
+    assert.deepEqual(chapters.map(s=>s.name),['Print','Assemble','Test','Exit','Head','Open','Tail','Seat','Relay'])
+    for(const s of round){
+      const chapter=chapters[s.local]
+      assert.ok(s.d0>=chapter.d0&&s.d0+s.disp<=chapter.d0+chapter.disp)
+      const mid=locate(line,s.d0+s.disp/2)
+      assert.equal(mid.s,s)
+      close([mid.f],[.5])
+    }
+  }
+  assert.equal(locate(line,line.total-.0001).s.k,'flood')
 })
