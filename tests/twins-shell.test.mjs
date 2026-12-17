@@ -100,7 +100,7 @@ test('both openings follow the 28 degree cut on the last ring of each Double Wal
     for(let j=0;j<=70;j++){
       const pt=first+3*j
       const [x,y,z]=grid.slice(pt,pt+3)
-      for(const a of [x+.005,.475-x])for(const b of [y*1.425,-y*1.425])
+      for(const a of [x+.039,.441-x])for(const b of [y*1.425,-y*1.425])
         assert.ok(seen.has(point(a,b,z)),key+' '+j+' at '+[a,b,z])
     }
     // A vertical dock row, a flat cap or a cut through the centre will fail.
@@ -113,6 +113,39 @@ test('both openings follow the 28 degree cut on the last ring of each Double Wal
   }
   for(const k of rim){
     const x=v[k*3],z=v[k*3+2]
-    if(z>.32)assert.ok(Math.abs(x-.24)<.125&&Math.abs(x-.24)>.10)
+    if(z>.32)assert.ok(Math.abs(x-.24)<.151&&Math.abs(x-.24)>.139)
   }
+})
+
+test('both tail rims follow the opposing cut and leave the lower wheel opening unchanged',async()=>{
+  const {sharedPorts}=await import('../simulator/lineage/twin-ports.mjs')
+  const {shellShapes}=await import('../simulator/lineage/shell-shapes.mjs')
+  const cut=sharedPorts(J),{tail,tailRim,dock}=cut.hull
+  assert.equal(sharedPorts(cut),cut)
+  assert.equal(J.hull.tailRim,undefined)
+  assert.equal(cut.magnets.length,4)
+  const slope=Math.tan(28*Math.PI/180),z0=.143+.034/slope
+  const edge=z=>.032-Math.max(z-z0,0)*slope
+  const n=tail.v.length-dock.length
+  let tilted=0
+  for(let i=0;i<dock.length;i+=3){
+    const z=dock[i+2]
+    near(tailRim[i]+.00225,edge(z))
+    near(tail.v[n+i],edge(tail.v[n+i+2]))
+    if(z>z0){
+      assert.ok(tailRim[i]<.032-.00225)
+      tilted++
+    }
+  }
+  assert.ok(tilted>70)
+  for(let i=0;i<tail.v.length;i+=3){
+    const z=tail.v[i+2]
+    if(z<=z0)near(tail.v[i],J.hull.tail.v[i])
+    near(z,J.hull.tail.v[i+2])
+    near(tail.v[i+1],J.hull.tail.v[i+1])
+  }
+  // The decimated collision surface must not close the new aperture.
+  const {tail:proxy}=await shellShapes(cut)
+  for(let p=0;p<proxy.v.length;p+=3)assert.ok(proxy.v[p]<edge(proxy.v[p+2])+1e-7)
+  for(const {c} of cut.magnets)assert.ok(c[2]+.0095<z0)
 })

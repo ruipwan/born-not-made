@@ -2,6 +2,7 @@
 // rate of the phone or on the direction in which the viewer scrubs time.
 import R from '@dimforge/rapier3d-compat'
 import {readFileSync,writeFileSync} from 'node:fs'
+import {sharedPorts} from '../twin-ports.mjs'
 import {makeTwins,sharedDrops} from '../twins.mjs'
 import {makePaired,parentSolids,localSolids,drops as separateDrops,inside} from '../paired.mjs'
 import {makeHydro,immersion,env} from '../hydro.mjs'
@@ -11,8 +12,9 @@ import {pairedKit,kitMass,kitSolids} from '../mate.mjs'
 import {flow} from '../slices.mjs'
 await R.init()
 const read=name=>JSON.parse(readFileSync(new URL('../../'+name, import.meta.url)))
-const J=read('doublewall/quilt.json'),D=read('tailcopy/tailcopy.json')
+const reference=read('doublewall/quilt.json'),D=read('tailcopy/tailcopy.json')
 const shared=process.argv.includes('--shared')
+const J=shared?sharedPorts(reference):reference
 const drops=shared?sharedDrops:separateDrops
 const A=(shared?makeTwins:makePaired)(J,D),B=A.mate,H=A.hydro??makeHydro(J,D,A,B.job)
 const shells=await shellShapes(J)

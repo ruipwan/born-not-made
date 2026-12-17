@@ -214,7 +214,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <span class="file">Lineage</span>
     <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
-    <a class="home" id="sharedLink" href="?v=shared5">Shared head</a>
+    <a class="home" id="sharedLink" href="?v=shared6">Shared head</a>
     <a class="home pairedLink" href="?v=pair2">Paired</a>
     <a class="home" id="modeLink" href="?v=well1">Original</a>
     <a class="home s2" href="../transparent/">Transparent</a>
@@ -347,25 +347,26 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 import { armFrames, sliceArm, flow, section } from './slices.mjs?v=fold1'
 import { makeProgram, stageTime, trace } from './fabricate.mjs?v=fold1'
 import { drawPaths } from './beads.mjs?v=pair2'
-import { names, makeLineage, locate, startTime, copyPose, sampleTail, modules } from './relay.mjs?v=shared5'
+import { names, makeLineage, locate, startTime, copyPose, sampleTail, modules } from './relay.mjs?v=shared6'
 import { makeFolded } from './folded.mjs?v=pair2'
 import { fitFolded, foldCamera } from './foldview.mjs?v=pair2'
 import {clearHead,correctedLevel} from './postures.mjs?v=pair2'
 import {buildWrist,buildBellows} from './wrist-clearance.mjs?v=pair2'
 import {driveSlot,slot,slotOnFold,dockCentre} from './drive-slot.mjs?v=pair2'
 import {stores} from './fixtures.mjs?v=pair2'
-import {buildOffspring} from './offspring.mjs?v=shared5'
-import {followGenerations,launch,settleFold,slotContact,fourTrace} from './succession.mjs?v=shared5'
-import {makeTwins} from './twins.mjs?v=shared5'
-import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=shared5'
+import {buildOffspring} from './offspring.mjs?v=shared6'
+import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=shared6'
+import {makeTwins} from './twins.mjs?v=shared6'
+import {sharedPorts,tailX} from './twin-ports.mjs?v=shared6'
+import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=shared6'
 import {makePaired,pairTrace,applyDrop} from './paired.mjs?v=pair2'
 import {pairedKit,tileLap,kitMass} from './mate.mjs?v=pair2'
-import {pairCamera,collisionView,glassContact} from './pairview.mjs?v=shared5'
-import {createLedger} from './ledger.mjs?v=shared5'
+import {pairCamera,collisionView,glassContact} from './pairview.mjs?v=shared6'
+import {createLedger} from './ledger.mjs?v=shared6'
 import {makeHydro} from './hydro.mjs?v=pair2'
 import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
-const SHARED=['shared1','shared2','shared4','shared5'].includes(params.get('v'))||params.get('mode')==='shared'
+const SHARED=['shared1','shared2','shared4','shared5','shared6'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
 const PAIRED=SHARED||FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
 if(PAIRED)document.documentElement.classList.add('paired')
@@ -1125,7 +1126,7 @@ function buildBody() {
       for (let i = 0; i < T.length; i += 3) { const r = [ring(T[i]), ring(T[i + 1]), ring(T[i + 2])]; if (r.every(keep) && Math.max(...r) - Math.min(...r) <= 1) idx.push(T[i], T[i + 1], T[i + 2]); if (r.every((q) => q === 125 || q === 126)) pat.push([T[i], T[i + 1], T[i + 2]].map((q) => [ring(q) - 125, q % n])); }
       const bridge = (ra, rb) => { for (const tr of pat) idx.push(...tr.map(([d, j]) => (d ? rb : ra) * n + j)); };
       bridge(126, 136); let last = 146;
-      for (const x of [0.0232, 0.032]) { const base = pos.length / 3; for (let j = 0; j < n; j++) pos.push(x, V[(146 * n + j) * 3 + 1], V[(146 * n + j) * 3 + 2]); for (const tr of pat) idx.push(...tr.map(([d, j]) => (d ? base : last * n) + j)); last = base / n; }
+      for (const x of [0.0232, 0.032]) { const base = pos.length / 3; for (let j = 0; j < n; j++) pos.push(SHARED ? tailX(x,V[(146 * n + j) * 3 + 2]) : x, V[(146 * n + j) * 3 + 1], V[(146 * n + j) * 3 + 2]); for (const tr of pat) idx.push(...tr.map(([d, j]) => (d ? base : last * n) + j)); last = base / n; }
       // Registration uses the ordered source rings, before cutting
       // and re-indexing the triangle mesh for the underside opening.
       if(PAIRED)PARTS.tailLoft=pos
@@ -1139,7 +1140,7 @@ function buildBody() {
   // outline round: the floor plate of the tail stays at z = 0; the keel shell is below it
   const rimM = clayMat(0xe6e4dd, { sub: 0.5 });
   PARTS.rim = loopTube(H.rim, 0.0015, rimM, R3.chamber); if (H.cut) loopTube(H.cut, 0.0012, rimM, R3.chamber);
-  const dk = H.dock.slice(), dk2 = H.dock.slice(), XD = J.read.dock_x; for (let i = 0; i < dk.length; i += 3) { dk[i] = PAIRED ? dockCentre(XD,dk[i+1],dk[i+2]) : XD + 0.002; dk2[i] = XD - 0.002; }
+  const dk = H.dock.slice(), dk2 = H.dock.slice(), XD = J.read.dock_x; for (let i = 0; i < dk.length; i += 3) { dk[i] = PAIRED ? dockCentre(XD,dk[i+1],dk[i+2]) : XD + 0.002; dk2[i] = SHARED ? H.tailRim[i] : XD - 0.002; }
   loopTube(dk, 0.002, rimM, R3.chamber); const rim=[]
   for(let i=0;i<dk2.length;i+=3)
     if(!PAIRED||Math.abs(dk2[i+1])>=slot.half+.002||dk2[i+2]>=slot.height+.002)
@@ -1385,7 +1386,9 @@ function registerOpenTail(K) {
       const t=(j/K.nv+.5)%1*n, j0=Math.floor(t),j1=(j0+1)%n
       const on=(row,k)=>lerp(V[3*(n*row+j0)+k],V[3*(n*row+j1)+k],t-j0)
       const y=lerp(on(lo,1),on(hi,1),u),z=lerp(on(lo,2),on(hi,2),u),p=3*(i*K.nv+j)
-      goal[p]=px+c*x-s*y; goal[p+1]=py+s*x+c*y; goal[p+2]=z
+      // Cut in the local frame before rotating the unfolded tail.
+      const endX=SHARED?tailX(x,z):x
+      goal[p]=px+c*endX-s*y; goal[p+1]=py+s*endX+c*y; goal[p+2]=z
     }
   }
   K.goal=goal
@@ -2478,13 +2481,14 @@ function renderCopy(S) {
     h+=rr(SHARED?"Tail A":"Head and tail",f.docked?"joined":"separated")
     h+=rr(SHARED?"Shared gel level":"Gel in parent head",f1(S.gel*1e3),"mm")
     h+=rr("Structural ink","unverified")
-    h+=rr("Tool",c.pass?.stroke?.flow?"silicone":c.pass&&S.air?"air":S.vac?"vacuum":head?.move.wet?"structural ink":stage.wait?"curing":"closed")
+    if(SHARED)h+=rr("A · tool",toolMode(c))
+    else h+=rr("Tool",c.pass?.stroke?.flow?"silicone":c.pass&&S.air?"air":S.vac?"vacuum":head?.move.wet?"structural ink":stage.wait?"curing":"closed")
     const lift=LINE.program.checks[stage.piece]
     if(c.mate){
       const b=c.mate
       h+=rr("Tail B",b.fab.docked?"joined":"separated")
-      if(SHARED)h+=rr("B · four axes",deg([...b.q,b.wrist]),"deg")
-      h+=rr("B · deposited",f2(b.fab.volume*1e6),"mL")
+      if(SHARED)h+=rr("B · four axes",deg([...b.q,b.wrist]),"deg")+rr("B · tool",toolMode(b))
+      if(!c.pass)h+=rr(SHARED?"B · yoke":"B · deposited",f2(b.fab.volume*1e6),"mL")
       h+=rr("U-shaped yoke",c.yokeReady?c.physics.yoke.contact:b.fab.head?"printing":"waiting")
     }
     if(lift && (stage.lift||stage.place)) {
@@ -2513,7 +2517,8 @@ function renderCopy(S) {
       h+=rr("Below gel surface",f1((S.gel-head.tip[2])*1e3),"mm")
       h+=rr("Feed",f1(1000*head.speed),"mm/s")
     }
-    h+=rr("Deposited",f2(f.volume*1e6),"mL")+"</div>"+group("Arm "+rigs[g+1].id+" · fabrication")
+    if(!c.pass)h+=rr(SHARED?"A · linkage":"Deposited",f2(f.volume*1e6),"mL")
+    h+="</div>"+group("Arm "+rigs[g+1].id+" · fabrication")
     if(c.link){
       const l=c.link
       const v=!l.ready?(head?"printing":"waiting"):f.vac&&stage.motor===undefined?"in grip":!f.landed.length?"in gel":l.tilt<1.57079?"in socket":"upright"
@@ -2609,7 +2614,7 @@ function renderCode(S) {
   if(S.copy?.pass?.stroke){
     const r=S.copy.pass.stroke
     const head=S.k==='head_print'
-    $("#gcName").textContent=(head?'Double Wall':'Tail Copy')+' · schematic'
+    $("#gcName").textContent=r.arm+' · '+(head?'Double Wall':'Tail Copy')+' · schematic'
     $("#gcPos").textContent=r.layer+' / '+(head?LINE.program.headPath:LINE.program.foldPath).layers
     $("#code").textContent=r.flow?r.move.line:"Travel · flow off"
     return
@@ -2631,6 +2636,7 @@ function renderCode(S) {
       $("#code").textContent=s.name+"\n"+s.text
       return
     }
+    if(SHARED)$("#gcName").textContent="A · linkage"
     const job=LINE.program.jobs[s.id],a=Math.max(s.start,head.i-4)
     $("#code").innerHTML=job.moves.slice(a,Math.min(a+10,s.end)).map((m,i)=>{
       const v=m.wet?flow.feed:flow.travel
@@ -2656,10 +2662,10 @@ function renderCode(S) {
 function renderDoc() {
   if(SHARED){
     $("#how").innerHTML=`<h2>Shared head</h2>
-      <p>Two arms print the linkage and motor seat in one bath. The assembled child picks up its wrist and drives out. A prints the next head and B draws it out through the open lip. A prints the tail. The child backs in, latches and drives the new head to the next set of parts. B rejoins it.</p>
-      <p><a href="?v=shared5&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared5&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared5&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared5&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared5&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared5&amp;stage=push&amp;f=.63">Handoff</a></p>
+      <p>Two arms print the linkage and motor seat in one bath. The assembled child picks up its wrist and drives out. A alone prints both the head and the tail. B returns between prints to draw out the cured head. The child backs in, latches and drives the new head to the next set of parts. B rejoins it.</p>
+      <p><a href="?v=shared6&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared6&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared6&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared6&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared6&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared6&amp;stage=push&amp;f=.63">Handoff</a></p>
       <p>Forces shows estimated loads. Choose a part to interrupt suction during its transfer, or turn on Colliders to inspect the contact geometry. Feed uses the planned process clock.</p>
-      <p>Only the founders have a chamber at the start. All four rounds include the arm, the folded head, both tail skins and a refill. Each next base, battery, drive pair and wrist starts on the glass. Feedstock and gel supplies are assumed. The head uses both 28° mouth edges from Double Wall with added lateral arm clearance. The gel seal, pressure release and wheel paths are prescribed. The arm transfers use rigid-body replay. Both G-code files trace schematic envelopes. The skins use the original fold data, with a transition from printed height to packed height during cure. Curing, fluid exchange, tyre grip and shell pressure need physical tests.</p>
+      <p>Only the founders have a chamber at the start. All four rounds include the arm, the folded head, both tail skins and a refill. Each next base, battery, drive pair and wrist starts on the glass. Feedstock and gel supplies are assumed. The head and both tails have matching 28° cuts. Each end of the crown extends 34 mm toward the tail. The lower seal and arm bases stay in place. The gel seal, pressure release and wheel paths are prescribed. The arm transfers use rigid-body replay. Both G-code files trace schematic envelopes. The skins use the original fold data, with a transition from printed height to packed height during cure. Curing, fluid exchange, tyre grip and shell pressure need physical tests.</p>
       <p><a id="exportArm" href="#how" download="shared-head.gcode">Save the synchronized four-axis trace</a> for review only. A and B have separate coordinate frames and extrusion counters.</p>
       <p><a href="?v=pair2">Four generations in separate heads</a> · <a href="../doublewall/?v=clean1">Double Wall</a> · <a href="../transparent/">Transparent</a></p>`
     return
@@ -2691,10 +2697,10 @@ async function loadAll() {
   const [j, a, g, d, tc] = await Promise.all([getJSON("../doublewall/quilt.json"), getJSON("../doublewall/arm.json"), fetch("../doublewall/quilt_print.gcode").then(r=>r.text()),
     getJSON("../tailcopy/tailcopy.json"), fetch("../tailcopy/tailcopy_print.gcode").then(r=>r.text())]);
   if (!j || !a || !d) { $("#ovStage").textContent = "The data files did not load"; throw new Error("data"); }
-  J = j; D = d; tailCode=tc.split("\n").filter(Boolean);
+  J = SHARED ? sharedPorts(j) : j; D = d; tailCode=tc.split("\n").filter(Boolean);
   await Promise.all([unpack(J),unpackD(D)]);
   const loose=sampleTail(D,590,J.tank.zf)
-  const program=SHARED?followGenerations(makeTwins(J,D,await getJSON('./physics/shared.json?v=shared5')),J,D,tailCode,g.split('\n')):PAIRED?makePaired(J,D,await getJSON('./physics/replay.json?v=pair2')):FOLDED?makeFolded(J,D):makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
+  const program=SHARED?followGenerations(makeTwins(J,D,await getJSON('./physics/shared.json?v=shared6')),J,D,tailCode,g.split('\n')):PAIRED?makePaired(J,D,await getJSON('./physics/replay.json?v=pair2')):FOLDED?makeFolded(J,D):makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
   LINE = makeLineage(J,D,program);
   if(PAIRED){
     for(const s of LINE.sequence)if(s.key==="kit")s.text="The first arm lifts the pump and controller sets from the bottom of its own chamber to their pockets in the gel."

@@ -2,12 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {obbDepth} from '../simulator/lineage/arm-shapes.mjs'
+import {sharedPorts} from '../simulator/lineage/twin-ports.mjs'
 import {makeTwins} from '../simulator/lineage/twins.mjs'
-import {followGenerations,pitch} from '../simulator/lineage/succession.mjs'
+import {followGenerations,pitch,fourTrace,toolMode} from '../simulator/lineage/succession.mjs'
 import {makeLineage,copyPose,locate,startTime} from '../simulator/lineage/relay.mjs'
 import {childSolids,parentSolids} from '../simulator/lineage/paired.mjs'
 const file=n=>readFileSync(new URL('../simulator/'+n,import.meta.url),'utf8')
-const J=JSON.parse(file('doublewall/quilt.json')),D=JSON.parse(file('tailcopy/tailcopy.json'))
+const J=sharedPorts(JSON.parse(file('doublewall/quilt.json'))),D=JSON.parse(file('tailcopy/tailcopy.json'))
 const replay=JSON.parse(file('lineage/physics/shared.json'))
 const code=file('tailcopy/tailcopy_print.gcode').split('\n')
 const contours=file('doublewall/quilt_print.gcode').split('\n')
@@ -184,4 +185,41 @@ test('the scrubber covers every step up to the final refill',()=>{
     }
   }
   assert.equal(locate(line,line.total-.0001).s.k,'flood')
+})
+
+test('only the linkage and yoke run together, and B is parked for both shell prints',()=>{
+  for(const round of line.rounds){
+    let together=false
+    const shells=new Set()
+    for(const s of round)for(let i=0;i<=48;i++){
+      const c=sample(s,i/48),b=c.mate
+      const aMode=toolMode(c),bMode=toolMode(b)
+      if(bMode==='structural ink'){
+        assert.equal(s.k,'printLinkage')
+        if(aMode==='structural ink')together=true
+      }
+      if(s.k==='head_print'||s.k==='tail_print'){
+        assert.equal(bMode,'closed')
+        assert.equal(b.fab.docked,false)
+        assert.equal(b.ext,0)
+        assert.ok(!b.fab.head&&!c.fab.head)
+        assert.equal(c.pass.stroke.arm,'A')
+        assert.equal(aMode,c.pass.stroke.flow?'silicone':'closed')
+        if(c.pass.stroke.flow)shells.add(s.k)
+      }else assert.notEqual(aMode,'silicone')
+    }
+    assert.ok(together)
+    assert.deepEqual([...shells],['head_print','tail_print'])
+  }
+})
+
+test('the exported head and tail paths have exactly one extrusion owner',()=>{
+  const trace=fourTrace(program)
+  for(const [key,path] of [['head_print',program.headPath],['tail_print',program.foldPath]]){
+    const stage=program.successions.find(s=>s.key===key)
+    const block=trace.split('M0 ; '+stage.name+'\n')[1].split('M0 ;')[0]
+    const lines=block.split('\n').filter(s=>/^G[01] /.test(s))
+    assert.equal(lines.length,path.moves.length)
+    assert.ok(lines.every(l=>l.includes(' ; A Q ')&&!l.includes(' ; B ')))
+  }
 })

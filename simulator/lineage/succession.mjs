@@ -1,12 +1,12 @@
 // The same partner and each newly assembled four-axis arm continue to
 // the next printed bath. Coordinates are local to the departing cuff.
-import {childMotion} from './descend.mjs?v=shared5'
-import {partnerMotion,pitch} from './partner-run.mjs?v=shared5'
+import {childMotion} from './descend.mjs?v=shared6'
+import {partnerMotion,pitch} from './partner-run.mjs?v=shared6'
 import {solveTip} from './reach.mjs?v=fold1'
 import {linkageNodes} from './linkage.mjs?v=fold1'
 import {clearanceCrank} from './wrist-clearance.mjs?v=pair2'
-import {sharedLoad} from './twins-shell.mjs?v=shared5'
-import {gelLevel,sharedTrace} from './twins.mjs?v=shared5'
+import {sharedLoad} from './twins-shell.mjs?v=shared6'
+import {gelLevel,sharedTrace} from './twins.mjs?v=shared6'
 
 const {cos,sin,PI,min,max}=Math
 const lerp=(a,b,t)=>a+(b-a)*t
@@ -50,11 +50,24 @@ function hand(c,p,ext){
   Object.assign(c,solveTip(p,ext,0,ext))
   c.crank=clearanceCrank(c.wrist)
 }
+// Each arm's live valve is distinct from its cumulative material count.
+export function toolMode(arm){
+  if(arm.fab.vac)return 'vacuum'
+  if(arm.air)return 'air'
+  if(arm.pass?.stroke?.flow)return 'silicone'
+  return arm.fab.head?.move?.wet?'structural ink':'closed'
+}
 // Keep the cup high until the needle is over the first bead. Lift
 // straight away from the last bead before retreating to the air port.
 function printFold(c,path,f,head=false){
   const u=min(1,max(0,(f-.12)/.80))
+  // The two-arm job ends with the linkage. A alone owns both shell
+  // paths. Do not advance an extrusion counter while B is still engaged.
+  const b=c.mate
+  if(!c.fab.docked||b.fab.docked||b.ext||b.fab.head||toolMode(b)!=='closed')
+    throw Error('Shell printing requires A in the gel and B retracted')
   const r=c.pass.stroke=atFold(path,u),p=r.tip,high=[p[0],p[1],.112]
+  r.arm='A'
   const across=phase(f,0,.06)-phase(f,.965,1)
   const down=phase(f,.06,.12)-phase(f,.92,.965)
   const q=mix(mix(hold,high,across),p,down)
@@ -130,11 +143,11 @@ export function followGenerations(program,J,D,lines,contours){
   const stages=[
     ['clear','Exit','Right cuff releases','B backs away to give the child room to turn.',5,70],
     ['exit','Exit','First drive','The lower seal opens. The assembled arm leaves on its own wheels.',9,100],
-    ['head_print','Head','Print the next head','A traces the folded Double Wall contours inside its own gel.',16,headPath.time/.8],
+    ['head_print','Head','Print the next head','A alone prints the folded double wall in the gel. B waits clear of the opening.',16,headPath.time/.8],
     ['head_cure','Head','Cure in gel','The folded skins stay in the bath. B rolls back to the open side.',5,57600],
     ['head_pull','Open','Release and inflate','A charges the folded cells. B takes the opposite end, draws the packet out and releases it on the glass.',21,310],
     ['head_clear','Open','Clear the new head','B backs away and circles the next set of drives. The empty head stays on the glass.',9,300],
-    ['tail_print','Tail','Print the tail','A prints the two folded skins in the same gel chamber.',15,path.time/.8],
+    ['tail_print','Tail','Print the tail','A alone prints both tail skins in the same gel. B remains parked.',15,path.time/.8],
     ['tail_cure','Tail','Cure in gel','The printed tail cures. The child waits beside the opening.',3,57600],
     ['tail_birth','Tail','Open the folds','Air opens the tail through the same cuff. The keel settles on the glass.',10,70],
     ['drivein','Seat','Seat the child','The child reverses into the open tail and latches to the deck.',9,100],
@@ -237,10 +250,12 @@ export function fourTrace(program){
     rows.push('M0 ; '+s.name)
     if(s.key==='tail_print'||s.key==='head_print'){
       const head=s.key==='head_print'
-      rows.push('; '+(head?'Double Wall':'Tail Copy')+' schematic · XYZ mm. New extrusion counter.','G92 E0')
+      rows.push('; A only · B parked with flow off',
+        '; '+(head?'Double Wall · E mm³':'Tail Copy · E schematic units')+' · XYZ mm · Q radians',
+        'G92 E0 ; A reset')
       for(const {line,b} of (head?program.headPath:program.foldPath).moves){
         const t=solveTip(b,1,0,1)
-        rows.push(line+' ; Q '+[...t.q,t.wrist].map(x=>x.toFixed(6)).join(' '))
+        rows.push(line+' ; A Q '+[...t.q,t.wrist].map(x=>x.toFixed(6)).join(' '))
       }
     }else for(let i=0;i<=80;i++){
       const c=program.sample(s,i/80)

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import T from '../assets/vendor/three-r147/three.min.js'
 import {liftLead} from '../simulator/lineage/lead-lip.mjs'
 import {sharedShellShape} from '../simulator/lineage/twins-shell.mjs'
+import {sharedPorts} from '../simulator/lineage/twin-ports.mjs'
 import {makeTwins} from '../simulator/lineage/twins.mjs'
 import {childSolids,parentSolids} from '../simulator/lineage/paired.mjs'
 import {equipmentSolids} from '../simulator/lineage/fixtures.mjs'
@@ -11,7 +12,7 @@ import {driveSlot} from '../simulator/lineage/drive-slot.mjs'
 import {checkMesh,rimSurfaces} from './support/check-mesh.mjs'
 
 const read=n=>JSON.parse(readFileSync(new URL('../simulator/'+n,import.meta.url)))
-const J=read('doublewall/quilt.json'),D=read('tailcopy/tailcopy.json')
+const J=sharedPorts(read('doublewall/quilt.json')),D=read('tailcopy/tailcopy.json')
 const program=makeTwins(J,D),start=program.plan(program.stages[0],0)
 const stock=childSolids(J,start),shell=sharedShellShape(J),rest=shell.v
 const up=liftLead(new Float32Array(rest.length),rest,1)

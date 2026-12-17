@@ -1,6 +1,6 @@
 // Read-only view of the same masses, displaced volumes and motion used by
 // the solver. Pose samples are in metres. The numbers in the panel are SI.
-import {sharedLoad} from './twins-shell.mjs?v=shared5'
+import {sharedLoad} from './twins-shell.mjs?v=shared6'
 import {env,heads,immersion} from './hydro.mjs?v=pair2'
 
 const labels={link:'Linkage',yoke:'Yoke',left:'Left drive',right:'Right drive',wrist:'Wrist',base:'Base'}

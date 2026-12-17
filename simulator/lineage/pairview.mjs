@@ -1,4 +1,4 @@
-import {sharedShellShape} from './twins-shell.mjs?v=shared5'
+import {sharedShellShape} from './twins-shell.mjs?v=shared6'
 import {kitSolids} from './mate.mjs?v=pair2'
 import {parentSolids,childSolids} from './paired.mjs?v=pair2'
 import {armShapes} from './arm-shapes.mjs?v=pair2'

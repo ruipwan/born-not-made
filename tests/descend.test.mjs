@@ -5,6 +5,7 @@ import {childMotion} from '../simulator/lineage/descend.mjs'
 import {makeTwinWrist} from '../simulator/lineage/twins-wrist.mjs'
 import {armShapes,obbDepth} from '../simulator/lineage/arm-shapes.mjs'
 import {equipmentSolids} from '../simulator/lineage/fixtures.mjs'
+import {sharedPorts} from '../simulator/lineage/twin-ports.mjs'
 import {makeTwins} from '../simulator/lineage/twins.mjs'
 import {childSolids} from '../simulator/lineage/paired.mjs'
 import {followGenerations,pitch} from '../simulator/lineage/succession.mjs'
@@ -16,7 +17,7 @@ import {checkMesh,rimSurfaces} from './support/check-mesh.mjs'
 import {solveTip} from '../simulator/lineage/reach.mjs'
 
 const load=name=>JSON.parse(readFileSync(new URL('../simulator/'+name,import.meta.url)))
-const J=load('doublewall/quilt.json'),D=load('tailcopy/tailcopy.json')
+const J=sharedPorts(load('doublewall/quilt.json')),D=load('tailcopy/tailcopy.json')
 const {PI,sin,cos,hypot,abs,min,max}=Math
 const program=makeTwins(J,D)
 const n=500,home=solveTip([.123,0,.130],0,0,0).q

@@ -2,7 +2,8 @@
 // the reference cuff, so the two existing tails dock without an adapter.
 // The only material on the glass is the seal joining the two membranes.
 import {env,immersion} from './hydro.mjs?v=pair2'
-import {opening} from './twins-gate.mjs?v=shared5'
+import {crownExtension} from './twin-ports.mjs?v=shared6'
+import {opening} from './twins-gate.mjs?v=shared6'
 const {PI,cos,sin,abs,max,min,round}=Math
 const centre=.240, level=.0805, neck=.1114, lip=.088
 const mix=(a,b,t)=>a+(b-a)*t
@@ -91,7 +92,9 @@ function skin(q,key){
 // The shared arm sweep needs more lateral clearance than a single tip.
 function crown(J,cuts) {
   const q=J.quilt,last=q.na-1,lip=J.mouth.lip[0]
-  const mid=lip-(centre-J.hull.dock[0]),start=cuts.at(-1)
+  // Extend the crown into the spare 34.3 mm at each shoulder. The
+  // waterline, arm bases and working coordinates stay where they were.
+  const mid=lip-(centre-J.hull.dock[0])-crownExtension,start=cuts.at(-1)
   const outer=skin(q,'outer'),inner=skin(q,'inner')
   for(let j=70;j>=-1;j--){
     const column=max(0,j)

@@ -51,7 +51,7 @@ export function rimSurfaces(J,head=false){
     const points=[]
     for(let k=0;k<path.length;k+=3){
       const y=path[k+1],z=path[k+2]
-      const x=atDock?(head?dockCentre(J.read.dock_x,y,z):J.read.dock_x-.002):path[k]
+      const x=atDock?(head?dockCentre(J.read.dock_x,y,z):(J.hull.tailRim?.[k]??J.read.dock_x-.002)):path[k]
       if(head||Math.abs(y)>=slot.half+radius||z>=slot.height+radius)
         points.push(new T.Vector3(x,y,z))
     }
