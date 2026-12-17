@@ -31,15 +31,17 @@ function section(z,sill,base,gate){
   const point=(x,y,X,Y,h,u)=>pts.push({p:[x,y,h],q:[X,Y,h],uv:[u,.57+.18*(h-base)/(.141-base)]})
   if(z<=sill){
     for(let k=0;k<16;k++){
-      const f=k/16,top=mix(lip,sill,ease((f-.65)/.35))
+      const f=k/16,top=mix(lip,sill-.012,ease((f-.65)/.35))
       const h=z<=level?z:mix(level,top,(z-level)/(sill-level))
       point(gate,neck*f,gate+gap,neck*f,h,.14*neck*f/shoulder)
     }
     // Turn the low gel seal back into each flank, entirely outside the
     // moving gate. Its far edge is shared by both mating surfaces.
     for(let k=0;k<10;k++){
-      const f=k/10,y=mix(neck,stop,f),x=mix(gate,x0,ease(f))
-      point(x,y,x+gap,y,z,.14*y/shoulder)
+      const a=PI*k/20,r=z<=level?0:(z-level)/(sill-level),f=mix(k/10,1-(1-sin(a))**1.5,r)
+      const h=z-.012*cos(a)*r
+      const y=mix(neck,edge(h),f),x=mix(gate,cutX(h),ease(f))
+      point(x,y,x+gap,y,h,.14*y/shoulder)
     }
   }
   const span=x=>(x-x0)/(centre-x0)

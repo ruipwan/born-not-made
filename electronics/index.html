@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Who makes the chip? · Born, Not Made</title>
+<meta name="description" content="Compare laser fabrication and modular electronics in a two-tailed robot. Move a sensing strip across the release gate and measure what changes.">
+<link rel="stylesheet" href="study.css">
+<script>if(self!==top)document.documentElement.classList.add('inside')</script>
+</head>
+<body>
+<main>
+<header><a href="../#lineage" target="_top">Born, Not Made</a><a href="../simulator/lineage/?mode=shared" target="_top">Lineage ↗</a></header>
+<article>
+<div class="intro">
+  <div><p class="eyebrow">Lineage &nbsp; / &nbsp; Electronics</p>
+  <h1>Who makes the chip?</h1></div>
+  <p class="lede">Each generation builds an arm. Its controller still comes from a factory. Could the robot make the part that lets its successor feel the gate opening?</p>
+</div>
+<figure id="anatomy">
+  <div class="stage">
+    <canvas id="model" tabindex="0" aria-label="Shared head and two mirrored tails at rest. Drag or use arrow keys to rotate. Home resets the view."></canvas>
+    <svg id="standin" viewBox="0 0 800 245" role="img" aria-label="Schematic of two fitted tails around a common chamber">
+      <defs>
+        <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#bbb"/><stop offset=".2" stop-color="#333"/><stop offset=".7" stop-color="#111"/><stop offset="1" stop-color="#555"/></linearGradient>
+        <g id="half" stroke="#aaa" stroke-width="1.1">
+          <path fill="url(#shade)" d="M36 156Q92 26 210 25L319 20 244 212H122Q66 208 36 156Z"/>
+          <g stroke="#ddd" fill="#181818">
+            <path d="M186 179v-18l-5-88 16-2 7 91 26 16z M181 73l15-5 87 54-7 11Z M272 122h48v15h-48Z M309 137h6v22h-6Z"/>
+            <circle cx="190" cy="74" r="13"/><circle cx="277" cy="127" r="9"/>
+            <path d="M155 207v-26h83v26Z M102 93h47v25h-47Z M103 125h49v60h-49Z"/>
+          </g>
+        </g>
+      </defs>
+      <path d="M244 212 319 20Q400 10 481 20L556 212Z" fill="url(#shade)" opacity=".55"/>
+      <use href="#half"/><use href="#half" transform="translate(800,0) scale(-1,1)"/>
+    </svg>
+  </div>
+  <div class="switches">
+    <div role="group" aria-label="Anatomy view" id="views">
+      <button type="button" data-view="body" aria-pressed="true">Whole body</button>
+      <button type="button" data-view="core" aria-pressed="false">Compute module</button>
+      <button type="button" data-view="film" aria-pressed="false">Sensing film</button>
+    </div>
+    <span id="hint">Side section</span>
+  </div>
+  <figcaption id="caption" aria-live="polite">Two tails share the chamber during arm fabrication. A and B print the arm parts together. A alone prints the new head and tail.</figcaption>
+</figure>
+
+<section class="split paths">
+  <div><p class="eyebrow">01 &nbsp; / &nbsp; Fabrication</p><h2>What can the arm<br> actually build?</h2>
+    <p class="aside">Let the arm place a sealed computer. Let a laser pattern the sensing film that changes with each generation.</p>
+    <figure class="process" data-route="hybrid">
+      <svg viewBox="0 0 340 242" role="img" aria-label="Fabrication options. Select a method to inspect its parts.">
+        <defs>
+          <linearGradient id="coating" x1="0" x2="0.8" y1="0" y2="1">
+            <stop offset="0" stop-color="#141414"/><stop offset=".52" stop-color="#525252"/><stop offset="1" stop-color="#111"/>
+          </linearGradient>
+          <linearGradient id="film" x1="0" x2="1" y1="0" y2=".25">
+            <stop offset="0" stop-color="#353535"/><stop offset=".43" stop-color="#bfbfbf"/><stop offset=".7" stop-color="#4f4f4f"/><stop offset="1" stop-color="#202020"/>
+          </linearGradient>
+          <g id="package">
+            <path fill="#101010" stroke="#888" d="M0 0H51V44H0Z"/>
+            <path fill="none" stroke="#ddd" stroke-width="5" stroke-dasharray="1.8 4.8" d="M4 0H49 M4 44H49 M0 4V42 M51 4V42"/>
+            <circle cx="6" cy="6" r="1.6" fill="#ccc"/>
+            <path fill="#252525" d="M11 8H41V36H11Z"/>
+          </g>
+        </defs>
+        <g class="laser" fill="none">
+          <g transform="matrix(.86 .32 -.61 .43 124 83)">
+            <path fill="url(#coating)" stroke="#888" d="M0 0H210V139H0Z"/>
+            <path stroke="#656565" d="M0 0v7l0 139h210v-7 M0 139v7"/>
+            <g stroke="#666" stroke-width=".7" stroke-dasharray="3 6">
+              <path d="M10 20H200 M10 40H200 M10 60H200 M10 80H200 M10 100H200 M10 120H200"/>
+            </g>
+            <path stroke="#aaa" stroke-width="5" d="M18 19H34V104H18Z M42 19H58V104H42Z M66 19H82V104H66Z M90 19H106V104H90Z"/>
+            <path class="scan" pathLength="1" stroke="white" stroke-width="5" d="M114 19H130V104H114V19"/>
+          </g>
+          <g class="lightbeam" stroke="#fafafa">
+            <path d="M210.45 10V127.65"/><path d="M202.45 10 210.45 127.65 218.45 10" opacity=".42"/>
+            <circle cx="210.45" cy="127.65" r="3" fill="white"/>
+          </g>
+          <path stroke="#999" d="M23 94H86L112 115"/>
+          <text x="23" y="85">Precursor film</text><text x="246" y="36">Laser</text>
+        </g>
+        <g class="module">
+          <g transform="matrix(.86 .32 -.61 .43 122 84)">
+            <path fill="url(#coating)" stroke="#aaa" d="M0 0H210V117L188 139H0Z"/>
+            <g fill="none" stroke="#aaa" stroke-width="1.3">
+              <path d="M48 44H98L121 21H188 M48 52H103L126 29H188 M48 60H107L130 37H188 M48 68H146L173 95 M48 76H142L169 103 M48 84H138L165 111"/>
+              <path d="M75 31H125V89H75Z" stroke-dasharray="3 4"/>
+            </g>
+            <use href="#package" x="14" y="39"/><use href="#package" x="142" y="22"/>
+            <path stroke="#aaa" stroke-width="8" stroke-dasharray="3 4" d="M24 130H166"/>
+          </g>
+          <path d="M149 44V135 M194 57V148" stroke="#aaa" stroke-dasharray="2 5"/>
+          <g class="place"><path d="M155 14V44L164 51 171 47V14" fill="url(#film)"/><use href="#package" transform="matrix(.86 .32 -.61 .43 165 41)"/></g>
+          <text x="27" y="54">Packaged IC</text><text x="228" y="226">Carrier</text>
+        </g>
+        <g class="hybrid">
+          <path fill="url(#film)" stroke="#8a8a8a" d="M27 145Q77 173 131 140C177 113 173 30 232 40Q281 49 313 122L275 157Q254 77 208 82C168 99 184 174 118 192Q67 205 27 177Z"/>
+          <g fill="none" stroke="#141414" stroke-width="3">
+            <path d="M81 155C156 161 157 106 183 73S247 51 269 92L263 98C237 52 212 60 191 82S162 168 100 170H73"/>
+            <path d="M81 160C147 168 161 110 187 78S242 56 266 95" stroke-width="1.3"/>
+          </g>
+          <path fill="#3e3e3e" stroke="#ccc" d="M22 103 91 126 112 177 48 157Z"/>
+          <use href="#package" transform="matrix(.85 .30 .32 .79 34 115)"/>
+          <path fill="none" stroke="#aaa" d="M33 76H57L61 118 M287 190H247L226 74"/>
+          <text x="30" y="66">Reader</text><text x="180" y="211">Resistive strip</text>
+        </g>
+      </svg>
+      <div role="group" aria-label="Compare fabrication methods" id="methods">
+        <button data-method="laser" aria-pressed="false">Laser</button>
+        <button data-method="module" aria-pressed="false">Assembly</button>
+        <button data-method="hybrid" aria-pressed="true">Hybrid</button>
+      </div>
+      <figcaption id="routeNote" aria-live="polite">Pattern a flexible resistor. A rigid reader measures its change as the gate folds.</figcaption>
+    </figure>
+  </div>
+  <div class="routes">
+    <div><h3>Write a chip with light</h3>
+      <p>Gao and colleagues used femtosecond laser pulses and silver nanowires to form metal-oxide films. They built transistor arrays and logic gates.<sup><a href="https://www.nature.com/articles/s41563-025-02268-w">1</a></sup> That leaves the processor, memory, interconnects, testing and packaging of a complete computer beyond the gel chamber.</p>
+      <p class="decision">Research target &nbsp;·&nbsp; A single thin-film switch on a dry test strip.</p>
+    </div>
+    <div><h3>Assemble existing chips</h3>
+      <p>Industrial chiplets connect bare dies within one package.<sup><a href="https://www.uciexpress.org/specifications">2</a></sup> At the scale of this arm, put packaged chips on tested boards. Combine a compute board with a separate sensor interface in one sealed carrier. Give the suction cup a flat lid and key one corner. A guide takes the final alignment load.</p>
+      <p class="decision">First build &nbsp;·&nbsp; Dock one unpowered carrier, then check its identity.</p>
+    </div>
+    <div><h3>Combine a standard core with a unique skin</h3>
+      <p>At MIT, Babatain and colleagues patterned graphene and plated copper on a flexible circuit. A separately made SAMD11 read the strain sensor.<sup><a href="https://cba.mit.edu/docs/papers/25.04.LIG.pdf#page=8">3</a></sup> A soft gripper has also sensed finger bending with graphene embedded in silicone.<sup><a href="https://doi.org/10.1002/aisy.202401071">4</a></sup></p>
+      <p>For Baby Robot, fabricate and seal the sensor at a dry station. Bring the leads to a sealed reader on the fixed edge. Give it local power and test whether it can send readings through the seam to the tail’s optical receiver. Cloudy gel and misalignment could interrupt the signal.</p>
+      <p class="decision">Longer term &nbsp;·&nbsp; A laser could also place prefabricated devices. Researchers have already transferred microLEDs onto silicone this way.<sup><a href="https://www.nature.com/articles/s41377-025-02170-9#Fig5">5</a></sup></p>
+    </div>
+  </div>
+</section>
+
+<section id="experiment">
+  <p class="eyebrow">02 &nbsp; / &nbsp; A test on the release gate</p>
+  <h2>Where should the next robot feel?</h2>
+  <p>Set the opening, then move the white sensing strip from the fold to the edge. Both positions cover the same length of material. Only the bending changes.</p>
+  <div class="bench">
+    <div>
+      <svg id="plot" viewBox="0 0 560 258" role="img" aria-label="Top section through the paired flexible gate leaves. The dashed outline is the closed state.">
+        <line x1="54" y1="193" x2="506" y2="193" class="guide"/>
+        <path class="anchor" d="M26 176H57v33H26 M534 176H503v33H534"/>
+        <path id="leaves" fill="none" stroke="#707070" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/>
+        <path id="patch" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+        <path id="dim" class="guide" style="stroke-dasharray:none"/>
+        <text id="space" x="280" y="244" text-anchor="middle"></text>
+        <text x="280" y="23" text-anchor="middle" class="light">Inside the chamber</text>
+      </svg>
+      <div class="slider"><label for="travel">Gate travel</label><input type="range" min="0" max="100" value="50" step="1" id="travel"><output for="travel" id="travelValue">50%</output></div>
+      <div class="switches">
+        <div role="group" aria-label="Sensor position" id="sites">
+          <button data-site="bend" aria-pressed="true">Across the fold</button>
+          <button data-site="edge" aria-pressed="false">Near the edge</button>
+        </div>
+        <button id="cycle">Run cycle</button>
+      </div>
+    </div>
+    <div class="reading">
+      <span>Local turn over a 27.85 mm strip</span>
+      <strong id="degrees">—</strong>
+      <p id="result"></p>
+      <a href="../simulator/lineage/?mode=shared&amp;stage=head_pull&amp;f=.24&amp;pause=1" target="_top">See the gate in Lineage ↗</a>
+    </div>
+  </div>
+  <details><summary>How the geometry is measured</summary>
+    <p id="measureInfo">The section uses the right gate of the shared head, sampled 80.5 mm above the model datum. The leaf is 111.4 mm wide when flat. Each strip covers four equal segments of the closed mesh. Local turn adds the three changes in direction between these segments. The opening slider follows the prescribed hinge motion.</p>
+    <p>The readout describes shape. Electrical resistance, stress, fatigue, sensing accuracy and available clearance under load require separate tests. The large rotation at the crease could break a trace or change the way the gate folds.</p>
+  </details>
+</section>
+
+<section class="split end">
+  <div><p class="eyebrow">03 &nbsp; / &nbsp; Inheritance</p><h2>What could change<br> in one generation?</h2></div>
+  <div>
+    <p class="lead">Suppose a release fails because one leaf catches. The next robot receives the same processor, but its sensing strip sits closer to the fold that failed.</p>
+    <p>Let the parent choose between two prepared sensor layouts using its release history. Keep the controller and code identical. A change in placement gives the offspring a different view of the same movement. It can learn when to pause from its own gate cycles.</p>
+    <h3>First physical trial</h3>
+    <ol>
+      <li><b>Dry assembly.</b> Use a mass-matched dummy first. Try 20 keyed insertions. Count clean seats, missed grips and false confirmations. A partially seated carrier must keep motion disabled.</li>
+      <li><b>Gate sensing.</b> Film identical movements with a strip at the fold, near the edge, and with no strip. Compare actual gap, normalized resistance change, drift and added stiffness. Repeat after encapsulation. Discard a layout if it prevents closure.</li>
+      <li><b>Independence.</b> Disconnect the teacher. Have the successor detect a deliberately incomplete opening on a benchtop replica. Then let it choose a strip for the third robot. Compare its choice with a random layout over repeated trials.</li>
+    </ol>
+    <p>MIT assemblers provide a precedent for the handoff. A partially built robot moved to help its maker fit its final two modules. People still supplied modules and connected power.<sup><a href="https://cba.mit.edu/docs/papers/24.05.ICRA.pdf#page=5">6</a></sup> In a separate RoboFab trial, only 11 of 20 assemblies succeeded.<sup><a href="https://www.mdpi.com/2218-6581/13/11/157">7</a></sup> That makes the grip and connector the first things to test here.</p>
+    <p class="decision">The simulation supplies the drive base, controller, battery, motors and wrist. The carrier and film are proposals. A third generation would show that the assembly process can repeat while the robots still depend on a dry station and factory-made parts.</p>
+  </div>
+</section>
+<details class="sources">
+  <summary>Research papers and specifications</summary>
+  <ol>
+    <li><a href="https://www.nature.com/articles/s41563-025-02268-w">Gao et al. · Laser fabrication of metal-oxide electronics</a> · Nature Materials, 2025. <a href="https://www.nature.com/articles/s41563-026-02698-0">Author correction, 2026</a></li>
+    <li><a href="https://www.uciexpress.org/specifications">UCIe Consortium · Die-to-die interconnect specifications</a></li>
+    <li><a href="https://doi.org/10.1002/advs.202415272">Babatain et al. · Flexible printed electronics</a> · Advanced Science, 2025, Fig. 5</li>
+    <li><a href="https://doi.org/10.1002/aisy.202401071">De Luca et al. · Stretchable sensors for soft robots</a> · Advanced Intelligent Systems, 2025</li>
+    <li><a href="https://www.nature.com/articles/s41377-025-02170-9">Gai et al. · Laser transfer printing</a> · Light: Science &amp; Applications, 2026, Fig. 5</li>
+    <li><a href="https://cba.mit.edu/docs/papers/24.05.ICRA.pdf">Smith, Abdel-Rahman and Gershenfeld · Collaborative lattice assembly</a> · ICRA, 2024, Fig. 11</li>
+    <li><a href="https://www.mdpi.com/2218-6581/13/11/157">Buchanan et al. · RoboFab integration trials</a> · Robotics, 2024, Table 2</li>
+  </ol>
+</details>
+<footer><a target="_top" href="../#inheritance">Inheritance ↗</a><a target="_top" href="../simulator/lineage/?mode=shared&amp;gen=II&amp;stage=printLinkage&amp;f=.48">Watch the next generation build ↗</a></footer>
+</article>
+</main>
+<script src="../assets/vendor/three-r147/three.min.js"></script>
+<script type="module" src="page.mjs"></script>
+</body>
+</html>
