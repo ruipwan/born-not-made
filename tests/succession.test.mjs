@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {obbDepth} from '../simulator/lineage/arm-shapes.mjs'
+import {engagement} from '../simulator/lineage/dock-finish.mjs'
+import {lensSites,progress,cellsPerSide} from '../simulator/lineage/gel-lenses.mjs'
 import {sharedPorts} from '../simulator/lineage/twin-ports.mjs'
 import {makeTwins} from '../simulator/lineage/twins.mjs'
 import {followGenerations,pitch,fourTrace,toolMode} from '../simulator/lineage/succession.mjs'
@@ -221,5 +223,55 @@ test('the exported head and tail paths have exactly one extrusion owner',()=>{
     const lines=block.split('\n').filter(s=>/^G[01] /.test(s))
     assert.equal(lines.length,path.moves.length)
     assert.ok(lines.every(l=>l.includes(' ; A Q ')&&!l.includes(' ; B ')))
+  }
+})
+
+
+test('only a seated tail covers a cuff, including the brief contact after extraction',()=>{
+  for(const round of line.rounds){
+    const contact=(key,f)=>{
+      const c=sample(round.find(s=>s.key===key),f)
+      const {parent,left,right}=engagement(c.mate.red,c.pass)
+      return [parent,left,right]
+    }
+    close(contact('printLinkage',.26),[1,0,0])
+    close(contact('clear',1),[0,0,0])
+    close(contact('head_pull',1),[0,0,1])
+    close(contact('head_clear',0),[0,0,1])
+    close(contact('tail_print',.8),[0,0,0])
+    close(contact('push',.5),[0,1,0])
+    close(contact('flood',.9),[0,1,1])
+    close(contact('approach',0),[1,0,0])
+  }
+  const pass={dome:{open:1,dx:1.24},tail:[1.24,0,2*Math.PI]}
+  assert.equal(engagement([0,0,0],pass).left,1)
+  assert.equal(engagement([0,0,0],{...pass,tailDz:.012}).left,0)
+  assert.equal(engagement([0,0,0],{...pass,tail:[1.24,0,Math.PI]}).left,0)
+  close([engagement([.4845,0,Math.PI]).parent],[.5])
+})
+
+test('the compound skin follows each print path and the generations inherit one pair of cells at a time',()=>{
+  const sites=lensSites(J.hull.tail.v)
+  assert.equal(sites.length,cellsPerSide(4))
+  assert.equal(sites.length,new Set(sites.map(p=>p.slice(0,3).join())).size)
+  for(const [x,y,z,r] of sites){
+    assert.ok(z>.065&&x<-.094&&y>=-1e-6&&r>.004&&r<.03)
+  }
+  for(const [g,round] of line.rounds.entries()){
+    assert.equal(cellsPerSide(g+1),cellsPerSide(g)+1)
+    for(const k of ['printLinkage','head_print','tail_print']){
+      const stage=round.find(s=>s.key===k)
+      const peak=[0,0]
+      for(let i=0;i<=48;i++){
+        const c=sample(stage,i/48)
+        const a=progress(c,program.jobs.Linkage.volume),b=progress(c.mate,program.mate.job.volume)
+        assert.ok(a>=0&&a<=1.000001&&b>=0&&b<=1.000001)
+        if(k!=='printLinkage')assert.equal(b,0)
+        peak[0]=Math.max(peak[0],a)
+        peak[1]=Math.max(peak[1],b)
+      }
+      assert.ok(peak[0]>.75)
+      if(k==='printLinkage')assert.ok(peak[1]>.6)
+    }
   }
 })

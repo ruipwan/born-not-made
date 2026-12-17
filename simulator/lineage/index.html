@@ -30,6 +30,9 @@ body { font: 12.5px/1.45 var(--sans); -webkit-font-smoothing: antialiased; overf
 .top .sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top .sp { flex: 1; }
 .home { font: 500 12px var(--sans); color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: 4px 11px; border-radius: 999px; text-decoration: none; white-space: nowrap; }
+[data-cam=skin][hidden] { display:none }
+#lens { cursor:pointer; white-space:nowrap }
+#lens[aria-pressed=true] { font-weight:700; color:white; border-color:currentColor }
 .home:hover { background: #26262a; }
 .view { grid-area: view; position: relative; }
 #vp { position: relative; flex: 1; min-height: 0; background: #070708; overflow: hidden; }
@@ -214,7 +217,8 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <span class="file">Lineage</span>
     <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
-    <a class="home" id="sharedLink" href="?v=shared9">Shared head</a>
+    <button type="button" class="home" id="lens" hidden aria-pressed="false">Compound eye</button>
+    <a class="home" id="sharedLink" href="?v=shared10">Shared head</a>
     <a class="home pairedLink" href="?v=pair2">Paired</a>
     <a class="home" id="modeLink" href="?v=well1">Original</a>
     <a class="home s2" href="../transparent/">Transparent</a>
@@ -226,7 +230,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <div class="ahead"><b>3D Viewport</b><span class="opt">glass tank, one lamp above</span><span class="sp"></span>
       <div class="cams inner" role="group" aria-label="Inner light"><span class="tl2" id="innerLbl">Inner light:</span><button class="btn on" data-inner="off" aria-pressed="true" aria-describedby="innerLbl">off</button><span class="bar2" aria-hidden="true">|</span><button class="btn" data-inner="on" aria-pressed="false" aria-describedby="innerLbl">on</button></div>
       <div class="cams" role="group" aria-label="Camera">
-        <button class="btn" data-cam="overview">Side</button><button class="btn" data-cam="section">Section</button><button class="btn" data-cam="rack">Tools</button><button class="btn" data-cam="print">Print</button><button class="btn" data-cam="mouthcam">Mouth</button><button class="btn" data-cam="tailcam">Tail</button><button class="btn" data-cam="plancam">Plan</button><button class="btn" data-cam="newborn">Newborn</button><button class="btn" data-cam="kit">Kit</button>
+        <button class="btn" data-cam="overview">Side</button><button class="btn" data-cam="skin" hidden>Skin</button><button class="btn" data-cam="section">Section</button><button class="btn" data-cam="rack">Tools</button><button class="btn" data-cam="print">Print</button><button class="btn" data-cam="mouthcam">Mouth</button><button class="btn" data-cam="tailcam">Tail</button><button class="btn" data-cam="plancam">Plan</button><button class="btn" data-cam="newborn">Newborn</button><button class="btn" data-cam="kit">Kit</button>
       </div>
       <button class="btn on" id="autoCam" aria-pressed="true" title="Camera follows the process">Auto</button>
       <button class="btn" id="forces" aria-pressed="false">Forces</button>
@@ -357,6 +361,8 @@ import {stores} from './fixtures.mjs?v=pair2'
 import {buildOffspring} from './offspring.mjs?v=shared8'
 import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=shared8'
 import {makeTwins} from './twins.mjs?v=shared8'
+import {lensFinish} from './gel-lenses.mjs?v=shared10'
+import {fitJoints} from './dock-finish.mjs?v=shared10'
 import {sharedPorts} from './twin-ports.mjs?v=shared8'
 import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=shared8'
 import {makePaired,pairTrace,applyDrop} from './paired.mjs?v=pair2'
@@ -366,7 +372,7 @@ import {createLedger} from './ledger.mjs?v=shared8'
 import {makeHydro} from './hydro.mjs?v=pair2'
 import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
-const SHARED=['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9'].includes(params.get('v'))||params.get('mode')==='shared'
+const SHARED=['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9','shared10'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
 const PAIRED=SHARED||FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
 if(PAIRED)document.documentElement.classList.add('paired')
@@ -462,18 +468,20 @@ function addWater(sh, opt) {
   Object.assign(sh.uniforms, UW, CU); sh.uniforms.uLine = { value: opt.line ?? 0.9 }; sh.uniforms.uSub = { value: opt.sub ?? 0 }; sh.uniforms.uSSS = { value: opt.sss ?? 0.08 }; sh.uniforms.uSSSi = { value: opt.sssi ?? 0.1 }; sh.uniforms.uGrain = { value: opt.grain ?? 0.16 };
   sh.vertexShader = "varying vec3 vWPw; varying vec3 vOPw;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvWPw = (modelMatrix * vec4(transformed, 1.0)).xyz; vOPw = transformed;");
   // under water the direct light is redistributed by the caustics; thin translucent parts also pass some light to the side turned away from the lamp, and glow a little round the inner lights
+  const weight = opt.weight || '1.';
   const light = `#include <lights_fragment_end>
   { float dWc = vWPw.z - uWL; float und = smoothstep(0.004, -0.02, dWc) * inTank(vWPw); float dep = clamp(-dWc / 0.4, 0.0, 1.0);
     float cm = mix(1.0, causW(vWPw.xy, uTime, 0.75 + 0.8 * dep), und * uCaus);
-    reflectedLight.directDiffuse *= cm; reflectedLight.directSpecular *= cm;
+    reflectedLight.directDiffuse *= mix(1.,cm,${weight}); reflectedLight.directSpecular *= mix(1.,cm,${weight});
     vec3 Lv = normalize((viewMatrix * vec4(normalize(uLP - vWPw), 0.0)).xyz);
     float back = clamp(0.4 - 0.6 * dot(normal, Lv), 0.0, 1.0);
-    reflectedLight.directDiffuse += diffuseColor.rgb * RECIPROCAL_PI * (uSSS * back * spotK(vWPw) * uLI * cm + uSSSi * innerLit(vWPw, normal)); }\n`;
+    reflectedLight.directDiffuse += ${weight} * diffuseColor.rgb * RECIPROCAL_PI * (uSSS * back * spotK(vWPw) * uLI * cm + uSSSi * innerLit(vWPw, normal)); }\n`;
   const grain = "#include <color_fragment>\n if (uGrain > 0.0) { float gn = fbm(vOPw.xy * 3.1 + vOPw.z * 2.3) * 0.6 + fbm(vOPw.xy * 37.0 + vOPw.z * 29.0) * 0.4; diffuseColor.rgb *= 1.0 + uGrain * (gn - 0.47) * 2.0; }\n";
   const tail = "{ float dW = vWPw.z - (uWL + etaB(vWPw.xy)); float fwW = max(fwidth(dW), 1e-5);\n float lineW = (1.0 - smoothstep(0.7, 1.9, abs(dW) / fwW)) * inTank(vWPw); float belowW = smoothstep(0.0, 0.006, -dW) * inTank(vWPw);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(0.62, 0.76, 0.84), belowW * uSub);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.80, 0.92, 1.0) * (0.02 + uLineK * spotK(vWPw) * uLI), lineW * uLine); gl_FragColor.a = max(gl_FragColor.a, lineW * uLine * 0.85); }\n";
   let fs = sh.fragmentShader;
   if (opt.rip) fs = fs.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n normal = normalize(normal + " + opt.rip.toFixed(3) + " * (viewMatrix * vec4(ripN(vWPw, uTime), 0.0)).xyz);\n");
-  fs = fs.replace("#include <color_fragment>", grain).replace("#include <lights_fragment_end>", light).replace("#include <output_fragment>", "#include <output_fragment>\n" + (opt.pre || "") + tail);
+  const water = opt.weight ? "{vec4 dry=gl_FragColor;"+tail+"gl_FragColor=mix(dry,gl_FragColor,"+opt.weight+");}" : tail;
+  fs = fs.replace("#include <color_fragment>", grain).replace("#include <lights_fragment_end>", light).replace("#include <output_fragment>", "#include <output_fragment>\n" + (opt.pre || "") + water);
   sh.fragmentShader = "varying vec3 vWPw; varying vec3 vOPw; uniform float uLine; uniform float uSub; uniform float uSSS; uniform float uSSSi; uniform float uGrain;\n" + GLSL_ETA + GLSL_CINE + fs;
 }
 const SECT = new THREE.Plane(new THREE.Vector3(0, 1, 0), 100);      // section view: hides the near half (y < 0) when the constant is 0
@@ -1579,6 +1587,7 @@ function clearTail(parent,original=false) {
   parent.add(group)
   if (PARTS.tailWhite.length) for (const k of ['opq','clr','end']) planes[k]=new THREE.Plane()
   const white=[]
+  let wall,rim
   for(const mesh of [PARTS.tail,...PARTS.tailWhite]) {
     const m=mesh.clone(), mat=m.material=mesh.material.clone()
     mat.onBeforeCompile=mesh.material.onBeforeCompile
@@ -1588,15 +1597,17 @@ function clearTail(parent,original=false) {
       return k ? planes[k] : p
     })
     group.add(m)
-    if(mesh!==PARTS.tail) white.push(m)
+    if(mesh===PARTS.tail)wall=m
+    else white.push(m)
   }
   if(PAIRED) {
     if(PARTS.tailFloor)group.add(PARTS.tailFloor.clone())
-    group.add(PARTS.tailRim.clone())
+    rim=PARTS.tailRim.clone()
+    group.add(rim)
     for(const tab of PARTS.tmag)group.add(tab.clone())
     if(original)group.add(PARTS.stores.clone())
   }
-  return {group,planes,white}
+  return {group,planes,white,wall,rim}
 }
 function setTail(t,pose,open=false,dz=0) {
   const {group,planes,white}=t
@@ -1747,6 +1758,8 @@ function poseCopies(S) {
       setTail(TC.tail,pass.tail,true,pass.tailDz)
       WMASK.uChild.value.set(dx+pass.tail[0],pass.tail[1],pass.tail[2])
     }
+    TC.joints.pose(b.red,pass)
+    TC.finish.pose(C,g)
     TC.wire.update(S,b)
     TC.contact(S)
     S.arms=rigs.slice(0,g+2).map((rig,i)=>({
@@ -2047,13 +2060,17 @@ function assembleLineage() {
     splitArm(TC.endStock,TC.stock,names.length*LINE.stride)
     const stationary=TC.common.body.clone()
     stationary.children.forEach(m=>{m.geometry=m.geometry.clone()})
+    TC.partner={tail:clearTail(local,true),rig}
+    TC.joints=fitJoints(THREE,TC,PARTS,stationary,addWater)
     TC.sites=names.map((name,i)=>{
       const group=new THREE.Group()
       group.position.x=i*LINE.stride;R3.scene.add(group)
       group.add(stationary.clone(),TC.common.gel.clone())
-      return {group,skin:clearTail(group,i===0),state:null}
+      const skin=clearTail(group,i===0)
+      TC.joints.retained(skin)
+      return {group,skin,state:null}
     })
-    TC.partner={tail:clearTail(local,true),rig}
+    TC.finish=lensFinish(THREE,J.hull.tail.v,PARTS,TC,LINE.program)
     const dock=new THREE.Group()
     dock.position.x=.48;dock.rotation.z=Math.PI;local.add(dock)
     TC.paths=drawPaths(THREE,local,LINE.program.jobs,[SECT])
@@ -2248,6 +2265,7 @@ function viewFade() {
     TC.common.outer.material.opacity=near?.16:.32
     TC.common.inner.material.opacity=near?.10:.16
     TC.offspring.fade()
+    TC.joints.fade()
   }
   if (PARTS.chamber) { PARTS.chamber.material.opacity = inWell||kv ? 0.16 : 0.5; PARTS.qInner.material.opacity = inWell||kv ? 0.1 : 0.28; PARTS.gelTop.material.opacity = inWell ? 0.24 : kv ? 0.14 : 0.42; }
   if (NB.mat) { const f = nv || kv; NB.mat.opacity = f ? 0.3 : 0.5; NB.innerM.opacity = f ? 0.13 : 0.28; NB.capM.opacity = f ? 0.45 : 0.75; }          // round 22: both skins and the cuffs lighter, still two layers
@@ -2339,6 +2357,7 @@ const CAMS = {
   kit: () => { const gs = callGroups(), b = new THREE.Vector3(); if (gs.length) { for (const g of gs) { g.updateWorldMatrix(true, false); b.add(new THREE.Vector3().setFromMatrixPosition(g.matrixWorld)); } b.multiplyScalar(1 / gs.length); } else b.setFromMatrixPosition(BB.kitG.matrix); return { p: [b.x - 0.04, b.y - 0.26, b.z + 0.13], t: [b.x, b.y, b.z] }; },
 };
 if(SHARED)Object.assign(CAMS,{
+  skin:()=>({p:[-.642,-.465,.406],t:[-.216,0,.182]}),
   overview:()=>({p:[.24,-1.585,.44],t:[.24,0,.153]}),
   section:()=>({p:[.24,-1.465,.172],t:[.24,0,.145]}),
   print:()=>({p:[.145,-.445,.765],t:[.235,0,.064]}),
@@ -2445,7 +2464,7 @@ function stepCam(dt, S) {
   const fixed=!(AUTO || CAMMOVE || CAMSNAP)
   if(SHARED){
     // Keep the chosen orbit when a child drives to the next chamber.
-    const focus=S.st.s.dx+sharedFocus(S)
+    const focus=S.st.s.dx+(CAM==="skin" ? .24 : sharedFocus(S))
     if(fixed){c.position.x+=focus-lastFocus;tg.x+=focus-lastFocus}
     lastFocus=focus
   }
@@ -2472,7 +2491,7 @@ function stepCam(dt, S) {
     const span = { push: 1.52, birthcam: 1.95, lanecam: 2.25 }[CAM];
     k = Math.max(k, span / (2 * d * Math.tan(c.fov * D2R / 2) * Math.max(.1,c.aspect)));
   }
-  if(SHARED&&CAM!=='fabrication'){
+  if(SHARED&&CAM!=='fabrication'&&CAM!=='skin'){
     const shift=sharedFocus(S)-.24
     camGoal.p[0]+=shift;camGoal.t[0]+=shift
   }
@@ -2705,7 +2724,8 @@ function renderDoc() {
   if(SHARED){
     $("#how").innerHTML=`<h2>Shared head</h2>
       <p>Two arms print the linkage and motor seat in one bath. The assembled child picks up its wrist and drives out. A alone prints both the head and the tail. B returns between prints to draw out the cured head. The child backs in, latches and drives the new head to the next set of parts. B rejoins it.</p>
-      <p><a href="?v=shared9&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared9&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared9&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared9&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared9&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared9&amp;stage=push&amp;f=.63">Handoff</a></p>
+      <p><a href="?v=shared10&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared10&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared10&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared10&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared10&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared10&amp;stage=push&amp;f=.63">Handoff</a></p>
+      <p>Compound eye gives the white membrane a field of small lenses. Each child inherits the pattern and adds one lens on either side. Select Skin for a close view. The wave follows deposited volume. Local pressure and refraction are visual estimates.</p>
       <p>Forces shows estimated loads. Choose a part to interrupt suction during its transfer, or turn on Colliders to inspect the contact geometry. Feed uses the planned process clock.</p>
       <p>Only the founders have a chamber at the start. All four rounds include the arm, the folded head, both tail skins and a refill. Each next base, battery, drive pair and wrist starts on the glass. Feedstock and gel supplies are assumed. The head and both tails meet along mirrored seams, each running at 23° to the vertical all the way down to the keel. The crown spans 296.2 mm. The gel gate sits inside the flanks so the wheels can pass. The gel seal, pressure release and wheel paths are prescribed. The arm transfers use rigid-body replay. Both G-code files trace schematic envelopes. The skins use the original fold data, with a transition from printed height to packed height during cure. Curing, fluid exchange, tyre grip and shell pressure need physical tests.</p>
       <p><a id="exportArm" href="#how" download="shared-head.gcode">Save the synchronized four-axis trace</a> for review only. A and B have separate coordinate frames and extrusion counters.</p>
@@ -2932,6 +2952,30 @@ window.lineage = {
     initThree(); await loadAll(); wireUI(); buildStages();
     STATE = evalState(0); applyState(STATE, 0);
     assembleLineage();
+    if(SHARED){
+      const button=$('#lens')
+      const apply=()=>{
+        const on=params.get('skin')==='compound'
+        TC.finish.set(on)
+        $('[data-cam=skin]').hidden=!on
+        button.setAttribute('aria-pressed',String(on))
+        button.title=on?'Show smooth membrane':'Show gel lenses on the tails'
+        for(const link of document.querySelectorAll('a[href^="?v=shared10&"]')){
+          const u=new URL(link.href)
+          if(on)u.searchParams.set('skin','compound')
+          else u.searchParams.delete('skin')
+          link.href=u.search
+        }
+      }
+      button.hidden=false
+      button.addEventListener('click',()=>{
+        if(params.get('skin')==='compound')params.delete('skin')
+        else params.set('skin','compound')
+        apply()
+        history.replaceState(null,'','?'+params+location.hash)
+      })
+      apply()
+    }
     if(PAIRED)updateForces=createLedger(LINE.program.hydro,LINE.program,
       {wire:on=>TC.wire.set(on),drop:release,reset:resumeRun},J)
     // Repeated generations use the same local coordinates. Check each
