@@ -6,7 +6,7 @@ import {partnerMotion,pitch} from '../simulator/lineage/partner-run.mjs'
 import {childMotion} from '../simulator/lineage/descend.mjs'
 import {sharedPorts} from '../simulator/lineage/twin-ports.mjs'
 import {makeTwins} from '../simulator/lineage/twins.mjs'
-import {sharedShellShape} from '../simulator/lineage/twins-shell.mjs'
+import {angle,sharedShellShape} from '../simulator/lineage/twins-shell.mjs'
 import {parentSolids,childSolids} from '../simulator/lineage/paired.mjs'
 import {armShapes,obbDepth} from '../simulator/lineage/arm-shapes.mjs'
 import {equipmentSolids} from '../simulator/lineage/fixtures.mjs'
@@ -92,7 +92,25 @@ test('B clears the waiting child, the released head, each kit and the glass',t=>
   const robot=hull.clone().union(bounds(home))
   const parked=childSolids(J,park),loaded=childSolids(J,stock)
   const left=place(hull,park.red).union(bounds(parentSolids(J,park)))
-  const parts=bounds(loaded),kit=oriented(parts,[pitch,0,0]),newHead=oriented(chamber,[1.24,0,0])
+  const parts=bounds(loaded),kit=oriented(parts,[pitch,0,0])
+  // The enclosing box fills the cutaway under the crown. Project all
+  // hull vertices and equipment corners onto the new right cuff normal.
+  const nx=cos(angle),nz=sin(angle)
+  let support=-Infinity
+  for(let i=0;i<shell.v.length;i+=3)
+    support=max(support,(1.24+shell.v[i])*nx+shell.v[i+2]*nz)
+  const points=surfaces.flatMap(m=>Array.from(m.v))
+  for(const {p,r,half} of [...home,...stores]){
+    const q=new T.Quaternion(...r),c=new T.Vector3(...p)
+    for(const a of [-1,1])for(const b of [-1,1])for(const d of [-1,1])
+      points.push(...new T.Vector3(a*half[0],b*half[1],d*half[2]).applyQuaternion(q).add(c).toArray())
+  }
+  function planeGap([x,,h]){
+    const u=nx*cos(h),w=-nx*sin(h)
+    let d=Infinity
+    for(let i=0;i<points.length;i+=3)d=min(d,u*points[i]+w*points[i+1]+nz*points[i+2])
+    return nx*x+d-support
+  }
   const released=place(chamber,[1.24,0,0]),arrived=place(chamber,[pitch,0,0])
   const waiting=childMotion(J,'exit',1),waitBox=bounds(armShapes(J,waiting.root,waiting.q))
   let bend=Infinity,child=Infinity,port=Infinity,stockGap=Infinity
@@ -112,7 +130,7 @@ test('B clears the waiting child, the released head, each kit and the glass',t=>
       const final=k==='meet'||k==='flood'
       if(!final)stockGap=min(stockGap,-obbDepth(oriented(robot,p),kit))
       if(k==='head_clear'&&abs(h-PI)>1e-8)
-        bend=min(bend,-obbDepth(oriented(robot,p),newHead))
+        bend=min(bend,planeGap(p))
       // A cuff may touch the wall. The arm alone enters its opening.
       const contacts=[[0,chamber,k==='clear'?parked:[]]]
       if(k==='head_clear')contacts.push([1.24,released,[]])
@@ -147,7 +165,7 @@ test('B clears the waiting child, the released head, each kit and the glass',t=>
     }
   }
   assert.ok(Number.isFinite(bend+port+child+stockGap))
-  assert.ok(bend>.045&&stockGap>.045&&port>0&&child>.02)
+  assert.ok(bend>.045&&stockGap>.045&&port>0&&child>.02,JSON.stringify({bend,stockGap,port,child}))
   t.diagnostic('Sampled clearances in mm, released head '+mm(bend)+', next kit '+mm(stockGap)+
     ', port hardware '+mm(port)+', moving child '+mm(child))
 })

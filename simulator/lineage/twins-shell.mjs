@@ -2,7 +2,8 @@
 // the reference cuff, so the two existing tails dock without an adapter.
 // The only material on the glass is the seal joining the two membranes.
 import {env,immersion} from './hydro.mjs?v=pair2'
-import {opening} from './twins-gate.mjs?v=shared7'
+import {slot} from './drive-slot.mjs?v=pair2'
+import {opening} from './twins-gate.mjs?v=shared8'
 const {PI,cos,sin,abs,max,min,round}=Math
 const centre=.240, level=.0805, neck=.1114, lip=.088
 const mix=(a,b,t)=>a+(b-a)*t
@@ -11,43 +12,36 @@ function ease(x) {
   return t*t*(3-2*t)
 }
 
-// Keep the shoulders and top of the original dock. Below the shoulders
-// the lip is lowered where the two forearms enter the chamber.
-function layers(dock,base) {
-  const rows=[]
-  const step=(z,w=neck)=>rows.push({z,w})
-  const sill=dock[9*3+2]
-  for(let i=0;i<=32;i++)step(mix(base,sill,i/32))
-  step(level)
-  rows.sort((a,b)=>a.z-b.z)
-  for(let j=10;j<=46;j++){
-    const w=abs(dock[3*j+1]), z=dock[3*j+2]
-    if(j<41 && j%3)continue
-    const last=rows.at(-1)
-    if(z<=last.z)continue
-    if(z-last.z>.004)step(.5*(z+last.z),.5*(w+last.w))
-    step(z,w)
-  }
-  return {rows,sill}
+// One plane per end. The top span is 296.2 mm. The original vertical
+// gate is recessed inside the two flanks for the wheels and nozzle.
+export const angle=23*PI/180
+export const cutX=z=>.0919+Math.tan(angle)*(z-.3392)
+const shoulder=.157,rise=.021,bend=.010,gap=.006
+const edge=z=>.132+.022*ease((z+.012)/.152)
+const cheek=26
+function layers(dock,base){
+  const sill=dock[29], rows=[level,slot.keel]
+  for(let i=0;i<=32;i++)rows.push(mix(base,sill,i/32))
+  for(let j=1;j<=10;j++)rows.push(mix(sill,dock[3*46+2],j/10))
+  return {rows:rows.sort((a,b)=>a-b),sill}
 }
 
-// One shallow arc between the two cuffs. The membrane stays between
-// the docking planes, including the inside return around each opening.
-const shoulder=.157, rise=.021, bend=.010, gap=.006, edge=.145
-function section({z,w},sill,base,x0) {
-  const pts=[]
+function section(z,sill,base,gate){
+  const pts=[],x0=cutX(z),stop=edge(z)
   const point=(x,y,X,Y,h,u)=>pts.push({p:[x,y,h],q:[X,Y,h],uv:[u,.57+.18*(h-base)/(.141-base)]})
-  const seam=(y,h)=>point(x0,y,x0+gap,y,h,.14*y/shoulder)
   if(z<=sill){
     for(let k=0;k<16;k++){
-      const f=k/16, top=mix(lip,sill,ease((f-.65)/.35))
+      const f=k/16,top=mix(lip,sill,ease((f-.65)/.35))
       const h=z<=level?z:mix(level,top,(z-level)/(sill-level))
-      seam(neck*f,h)
+      point(gate,neck*f,gate+gap,neck*f,h,.14*neck*f/shoulder)
+    }
+    // Turn the low gel seal back into each flank, entirely outside the
+    // moving gate. Its far edge is shared by both mating surfaces.
+    for(let k=0;k<10;k++){
+      const f=k/10,y=mix(neck,stop,f),x=mix(gate,x0,ease(f))
+      point(x,y,x+gap,y,z,.14*y/shoulder)
     }
   }
-  // Keep the full opening at the widest point of the existing ring.
-  const stop=max(edge,w+.0005)
-  for(let k=0;k<10;k++)seam(mix(w,stop,k/10),z)
   const span=x=>(x-x0)/(centre-x0)
   const width=x=>shoulder+rise*span(x)*(2-span(x))
   const flare=max(0,stop+.001-(shoulder-gap))
@@ -67,7 +61,7 @@ function section({z,w},sill,base,x0) {
 // so the displacement calculation follows changes to the shell.
 export function sharedArea(J){
   const dock=J.hull.dock
-  const path=section({z:level,w:neck},dock[29],J.tank.zf,dock[0])
+  const path=section(level,dock[29],J.tank.zf,dock[0])
   let area=0
   for(let k=1;k<path.length;k++){
     const [x,y]=path[k-1].q,[X,Y]=path[k].q
@@ -87,18 +81,15 @@ function skin(q,key){
 
 // A Double Wall head has a vertical magnetic dock at row 0 and a
 // sloping open lip at the last row. Use the mouth end of each wall,
-// keeping the original 28° XZ cut and the roll between both skins.
+// retaining the roll between both skins and the reference quilt texture.
 // The shared arm sweep needs more lateral clearance than a single tip.
 function crown(J,cuts) {
-  const q=J.quilt,last=q.na-1,lip=J.mouth.lip[0]
-  // Keep the shoulder and the wet seal fixed. The extra 8 mm per end
-  // tapers out at the bottom of the cut, before the vertical lower jamb.
-  const base=lip-(centre-J.hull.dock[0])-.034,start=cuts.at(-1)
+  const q=J.quilt,last=q.na-1,start=cuts.at(-1)
   const outer=skin(q,'outer'),inner=skin(q,'inner')
   for(let j=70;j>=-1;j--){
     const column=max(0,j)
-    const run=outer[3*(last*q.nv+70)]-outer[3*(last*q.nv+column)]
-    const mid=base-min(.008,.75*max(0,run))
+    const p0=3*(last*q.nv+column)
+    const mid=outer[p0]+cutX(outer[p0+2])-centre
     function strip(data){
       const at=(i,k)=>data[3*(i*q.nv+column)+k]
       let b=1
@@ -144,7 +135,11 @@ function profile(J) {
 
 export function sharedCuff(J){
   const {rows,cuts}=profile(J)
-  return cuts.slice(rows.length-1).map(row=>row[0].p.map(Math.fround))
+  const low=rows.indexOf(slot.keel)
+  return cuts.slice(low).map((row,k)=>{
+    const start=k+low<rows.length&&rows[k+low]<=J.hull.dock[29]?cheek:0
+    return row[start].p.map(Math.fround)
+  })
 }
 
 // Pure indexed mesh for collision tests in Node and in the browser.
@@ -162,8 +157,18 @@ export function sharedShellShape(J,gate=0) {
     uv.push(u,v)
     // Register both mirrored halves on one continuous fold pattern.
     // Angular samples run from the crown, down either side to the keel.
+    // The rolled gate and cheek unfold out of the same pleat. Measure
+    // the packed material from the inner gate to the shoulder, so the
+    // pickup patch stays continuous across both sides of the return.
+    let transverse=a[1]
+    if(j<rows.length){
+      const sill=J.hull.dock[29],w=edge(rows[j])
+      const k=t*(cuts[j].length-1)-(rows[j]<=sill?cheek:0)
+      const r=ease((rows[j]-sill)/(rows.at(-1)-sill))
+      transverse-=(w-(neck-gap))*(1-r)*(k<0?a[1]/w:1-ease(k/12))
+    }
     const theta=j<rows.length+5 ?
-      .5-(.5-70.5/J.quilt.nv)*(.56*(z-base)/(.2-base)+.44*min(1,a[1]/.164)):
+      .5-(.5-70.5/J.quilt.nv)*(.56*(z-base)/(.2-base)+.44*min(1,transverse/.164)):
       max(0,(cuts.length-j-1.5)/J.quilt.nv)
     const angle=y===0?(z<.2?.5:0):sy<0?theta:1-theta
     pattern.push(sx===1?t*.5:1-t*.5,angle)
@@ -201,7 +206,7 @@ export function sharedShellShape(J,gate=0) {
     band.push(b,a,n+a,b,n+a,n+b)
   }
   const indices=Uint32Array.from(i.concat(rim,seal))
-  const water=cuts[rows.findIndex(r=>r.z===level)]
+  const water=cuts[rows.indexOf(level)]
   const loop=[]
   for(const [sx,sy] of [[1,1],[-1,1],[-1,-1],[1,-1]]){
     for(let k=0;k<water.length-1;k++){
@@ -325,18 +330,20 @@ export function sharedLoad(J,H,program,loads,fill) {
     volumes:{wall:m.wall,inside:gel+occupied,outside:m.outside,air:m.air,gel,occupied}}
 }
 
-// The same circular return and parabolic side profile at the waterline.
+// The immersed footprint includes the two short returns beside the gate.
 export function sharedWaterMask(J,stride=1.8) {
-  const dock=J.hull.dock[0]
+  const dock=J.hull.dock[0],left=cutX(J.WL),width=edge(J.WL)
   return `{
     float dx = vXY.x - ${stride}*clamp(floor((vXY.x-${centre})/${stride}+.5),0.,uLineage.x);
     if(abs(vXY.x-uLineage.y-${centre}) < abs(dx-${centre})) dx=vXY.x-uLineage.y;
-    float x = min(dx, ${2*centre}-dx)-${dock};
-    if (x >= 0.) {
-      float f = x/${centre-dock};
+    float y=abs(vXY.y);
+    float x = min(dx, ${2*centre}-dx)-(${left});
+    float back=${dock-left}*(1.-smoothstep(${neck},${width},y));
+    if (x >= back) {
+      float f = x/${centre-left};
       float r = max(0.,1.-x/${bend});
       float w = ${shoulder}+${rise}*f*(2.-f);
-      if (abs(vXY.y) <= mix(${edge},w,sqrt(max(0.,1.-r*r)))) discard;
+      if (y <= mix(${width},w,sqrt(max(0.,1.-r*r)))) discard;
     }
   }`
 }

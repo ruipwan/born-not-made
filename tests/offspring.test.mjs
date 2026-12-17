@@ -31,8 +31,10 @@ test('printing reaches the last bead before the two contact patches settle',()=>
   const [a,b]=extrema()
   near(a,.004);near(b,.0865)
   skin.update(V,{open:0,z:0})
-  for(const x of [.132,.225])for(const dx of [-.00765,0,.00765])for(const y of [-.00765,0,.00765])
-    near(height(x+.0525+dx,y),.0785,.000003)
+  // Sample across both faces. A skipped pleat can leave a slot under
+  // the suction cup even if the centre and corners are level.
+  for(const x of [.132,.225])for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)
+    near(height(x+.0525+i*.00765/5,j*.00765/5),.0785,.000003)
 })
 test('inflation is grounded until the fully open mesh matches the original on both skins',()=>{
   for(let i=0;i<=400;i++){

@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import T from '../assets/vendor/three-r147/three.min.js'
 import {readFileSync} from 'node:fs'
 import {sharedPorts} from '../simulator/lineage/twin-ports.mjs'
 import {shellShapes} from '../simulator/lineage/shell-shapes.mjs'
 import {driveSlot} from '../simulator/lineage/drive-slot.mjs'
 import {rimSurfaces} from './support/check-mesh.mjs'
 import {cuffGap} from './support/cuff-clearance.mjs'
-import {sharedShellShape,sharedLoad} from '../simulator/lineage/twins-shell.mjs'
+import {angle,cutX,sharedShellShape,sharedLoad,sharedArea} from '../simulator/lineage/twins-shell.mjs'
 import {env,immersion,makeHydro} from '../simulator/lineage/hydro.mjs'
 import {makeTwins,gelLevel} from '../simulator/lineage/twins.mjs'
 
@@ -36,21 +37,29 @@ test('both membranes form one closed solid clear of the working volume and glass
 
 test('the sealed floor and curved head stay within the two cuffs',()=>{
   const {v,loop}=sharedShellShape(J)
-  const dock=J.hull.dock[0],mid=.24
+  const mid=.24
   let widest=0
   for(let k=0;k<v.length;k+=3){
     const x=Math.abs(v[k]-mid),y=Math.abs(v[k+1])
-    assert.ok(x<=mid-dock+1e-7)
+    const dock=cutX(v[k+2])
+    assert.ok(x<=mid-dock+1e-7,[x,mid-dock,v[k+2]].join())
     assert.ok(y<=.1780001)
     if(v[k+2]<=.14)assert.ok(y<=.178-.021*(x/(mid-dock))**2+1e-7)
     widest=Math.max(widest,y)
   }
   assert.ok(Math.abs(widest-.178)<1e-7)
-  // The clockwise fill loop must be convex without a reverse fold or a spur.
-  for(let k=0;k<loop.length;k++){
-    const [x,y]=loop[k],[a,b]=loop[(k+1)%loop.length],[u,w]=loop[(k+2)%loop.length]
-    assert.ok((a-x)*(w-b)-(b-y)*(u-a)<=1e-12)
+  // The recessed gate makes the contour concave. Triangulating the
+  // actual fill surface must cover it once, including both end returns.
+  const points=loop.map(p=>new T.Vector2(...p))
+  assert.ok(T.ShapeUtils.isClockWise(points))
+  const faces=T.ShapeUtils.triangulateShape(points,[])
+  let sum=0
+  for(const ids of faces){
+    const a=T.ShapeUtils.area(ids.map(i=>points[i]))
+    assert.ok(a>0)
+    sum+=a
   }
+  near(sum,sharedArea(J))
 })
 
 test('gel, submerged hardware and deposited material account for displacement exactly once',()=>{
@@ -59,8 +68,8 @@ test('gel, submerged hardware and deposited material account for displacement ex
   const rows=['base','left','right','wrist'].map(id=>immersion(H[id],physics[id]))
   const start=sharedLoad(J,H,program)
   near(start.weight,start.parts.reduce((m,p)=>m+p.mass,0)*env.g)
-  near(start.volumes.inside,.0127602083)
-  near(start.volumes.outside,.0135765465)
+  near(start.volumes.inside,.01385561414)
+  near(start.volumes.outside,.01482871798)
   near(start.volumes.gel+rows.reduce((v,p)=>v+p.displaced,0),start.volumes.inside)
   near(start.buoyancy+rows.reduce((f,p)=>f+p.buoyancy,0),start.volumes.outside*env.waterDensity*env.g)
   const half=program.jobs.Linkage.volume/2
@@ -94,7 +103,7 @@ test('fill level follows the immersed assembly without gaining or losing gel',()
   assert.ok(hi>gelLevel+.0007&&lo<gelLevel-.0005)
 })
 
-test('the 296 mm crown follows both original Double Wall skins and keeps the low shoulder',()=>{
+test('the 296 mm crown follows both original Double Wall skins and retains the original height',()=>{
   const {v,i,outer}=sharedShellShape(J)
   const n=v.length/6,seen=new Set(),rim=i.subarray(2*outer)
   const point=(x,y,z)=>[x,y,z].map(a=>Math.round(Math.fround(a)*1e6)).join(',')
@@ -105,9 +114,8 @@ test('the 296 mm crown follows both original Double Wall skins and keeps the low
     for(let j=0;j<=70;j++){
       const pt=first+3*j
       const [x,y,z]=grid.slice(pt,pt+3)
-      const run=J.quilt.outerF[first+210]-J.quilt.outerF[pt]
-      const added=Math.min(.008,.75*Math.max(0,run))
-      for(const a of [.441-x-added,x+.039+added])for(const b of [y*1.425,-y*1.425])
+      const a0=cutX(J.quilt.outerF[pt+2])+J.quilt.outerF[pt]-x
+      for(const a of [a0,.48-a0])for(const b of [y*1.425,-y*1.425])
         assert.ok(seen.has(point(a,b,z)),key+' '+j+' at '+[a,b,z])
     }
     // A vertical dock row, a flat cap or a cut through the centre will fail.
@@ -136,33 +144,40 @@ function seam({v,t},right=false){
     const p=right?[.48-x,-y,z]:[x,y,z]
     return p
   }
+  // The low seam is an interior edge on the head where the gate
+  // returns meet the flanks. Count that edge once, from either face.
+  const onCut=i=>v[3*i+2]>=-.0120001&&
+    Math.abs((right ? .48-v[3*i] : v[3*i])-cutX(v[3*i+2]))<5e-8
   for(let j=0;j<t.length;j++){
     const a=t[j],b=t[j%3===2?j-2:j+1]
-    if(Math.min(v[3*a+2],v[3*b+2])<.14)continue
-    if(right?Math.min(v[3*a],v[3*b])<.30:Math.max(v[3*a],v[3*b])>.18)continue
+    if(!onCut(a)||!onCut(b))continue
     const key=Math.min(a,b)*1e6+Math.max(a,b)
-    if(!open.delete(key))open.set(key,[a,b])
+    open.set(key,[a,b])
   }
-  return [...open.values()].filter(([a,b])=>Math.min(v[3*a],v[3*b])>0)
+  return [...open.values()]
     .map(([a,b])=>[point(a),point(b)].sort((a,b)=>a[1]-b[1]||a[2]-b[2]).flat())
     .sort((a,b)=>a[1]-b[1]||a[2]-b[2]||a[4]-b[4]||a[5]-b[5])
 }
 
-test('both docked tails share every upper edge with the head in XYZ',async()=>{
+test('both docked tails share every edge with the head from crown to keel',async()=>{
   const cut=sharedPorts(J),{tail,tailRim}=cut.hull
   const shell=sharedShellShape(cut),outer={v:shell.v,t:shell.i.subarray(0,shell.outer)}
   assert.equal(sharedPorts(cut),cut)
   assert.equal(J.hull.tailRim,undefined)
   assert.equal(cut.magnets.length,4)
   const edges=seam(tail)
-  assert.equal(edges.length,154)
+  assert.equal(edges.length,240)
+  near(angle,23*Math.PI/180)
+  const xs=edges.flatMap(e=>[e[0],e[3]])
+  assert.ok(Math.abs(.48-2*Math.min(...xs)-.594351108)<1e-7)
+  assert.ok(Math.abs(.48-2*Math.max(...xs)-.2962)<1e-7)
   for(const side of [false,true]){
     const head=seam(outer,side)
     assert.equal(head.length,edges.length)
     for(const [i,edge] of edges.entries())for(const [k,x] of edge.entries())
-      assert.ok(Math.abs(x-head[i][k])<3e-8,'mismatched edge '+i)
+      assert.ok(Math.abs(x-head[i][k])<4e-8,'mismatched edge '+i)
   }
-  const start=tail.v.length-tailRim.length
+  const start=tail.v.length-tailRim.length-3
   for(let i=0;i<tailRim.length;i+=3){
     near(tailRim[i]+.0016,tail.v[start+i])
     near(tailRim[i+1],tail.v[start+i+1])
@@ -174,12 +189,16 @@ test('both docked tails share every upper edge with the head in XYZ',async()=>{
   assert.ok(Math.abs(cuffGap(shell,[{v:proxy.v,t:proxy.i}]))<1e-7)
 })
 
-test('the tail loft leaves the wheel slot and all lower drive datums untouched',()=>{
-  const {v,t}=sharedPorts(J).hull.tail,raw=J.hull.tail.v
-  for(let p=0;p<151*110*3;p+=3){
-    if(raw[p]>-.030&&raw[p+2]>.120)continue
-    near(v[p],raw[p]);near(v[p+1],raw[p+1]);near(v[p+2],raw[p+2])
-  }
+test('the tail loft preserves the drive and ends at the sloping waterline',()=>{
+  const cut=sharedPorts(J),{v,t}=cut.hull.tail,raw=J.hull.tail.v
+  assert.deepEqual(cut.hull.floor_mesh,J.hull.floor_mesh)
+  assert.deepEqual(v.slice(0,107*110*3),raw.slice(0,107*110*3))
+  for(let i=0;i<v.length;i+=3)assert.ok(v[i]<=cutX(v[i+2])+1e-7)
+  const {x0,dx,b}=cut.scene.wp_tail
+  assert.equal(b.length,64)
+  assert.ok(b.every(y=>y>=0&&y<.16))
+  near(x0+dx*63,cutX(J.WL))
+  assert.ok(Math.abs(b.at(-1)-.14653)<1e-5)
   // Reject adjacent triangles turned back through an upper flank.
   const normals=new Map()
   for(let j=0;j<t.length;j+=3){

@@ -62,9 +62,9 @@ export function rimSurfaces(J,head=false){
     surfaces.push(tube(rim,.0015))
     if(cut)surfaces.push(tube(cut,.0012))
   }
-  for(const {c:[x,y,z]} of J.magnets){
+  for(const {c:[x,y,z],angle=0} of J.magnets){
     const face=new T.CylinderGeometry(.0095,.0095,head ? .002 : .0032,20)
-    surfaces.push(face.rotateZ(Math.PI/2).translate(x+(head ? .003 : -.0036),y,z))
+    surfaces.push(face.rotateZ(Math.PI/2).translate(head ? .003 : -.0036,0,0).rotateY(angle).translate(x,y,z))
   }
   return surfaces.map(g=>({v:g.attributes.position.array,t:g.index.array}))
 }

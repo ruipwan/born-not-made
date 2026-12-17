@@ -1,11 +1,9 @@
-// The head and tail are separate moving parts. Dock them along exactly
-// one 3D boundary, from the shoulder over the crown to the other side.
-import {sharedCuff} from './twins-shell.mjs?v=shared7'
-
-const n=110,last=150,front=(last+1)*n
-const start=23,top=55,lip=45  // shoulder in the loft and its doubled end ring
+// The two transparent tails are copies of this shell, rotated through pi.
+// Each open cuff follows the same vertices as the head, down to the keel.
+import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=shared8'
+const n=110,anchor=106,last=150,top=n/2,lip=4
 const at=(v,i)=>v.slice(3*i,3*i+3)
-const lerp=(a,b,t)=>a+t*(b-a)
+const mix=(a,b,t)=>a+(b-a)*t
 function lengthMap(points){
   const d=[0]
   for(let i=1;i<points.length;i++)
@@ -15,56 +13,79 @@ function lengthMap(points){
 function along(points,d,s){
   let i=1
   while(i<d.length-1&&d[i]<s)i++
-  return points[i].map((x,k)=>lerp(points[i-1][k],x,(s-d[i-1])/(d[i]-d[i-1])))
+  return points[i].map((x,k)=>mix(points[i-1][k],x,(s-d[i-1])/(d[i]-d[i-1])))
+}
+
+// Keep the 64 shader samples in the tail's local frame. Only the
+// re-lofted end needs a new intersection with the tank's water plane.
+function waterline(J,v,cuff){
+  const {x0,b:old,dx:step}=J.scene.wp_tail, z=J.WL
+  const path=[]
+  function intersect(a,b){
+    if(a[2]>z||b[2]<=z)return false
+    const f=(z-a[2])/(b[2]-a[2])
+    path.push([mix(a[0],b[0],f),mix(a[1],b[1],f)])
+    return true
+  }
+  for(let r=anchor;r<=last;r++)for(let j=0;j<top;j++){
+    const i=r*n+j
+    if(intersect(at(v,i),at(v,i+1)))break
+  }
+  for(let j=1;j<cuff.length;j++)if(intersect(cuff[j-1],cuff[j]))break
+  const dx=(path.at(-1)[0]-x0)/(old.length-1)
+  let k=1
+  const b=old.map((_,i)=>{
+    const x=x0+i*dx
+    if(x<path[0][0]){
+      const u=i*dx/step,j=Math.floor(u)
+      return mix(old[j],old[j+1],u-j)
+    }
+    while(k<path.length-1&&path[k][0]<x)k++
+    const [a,l]=path[k-1],[c,h]=path[k]
+    return mix(l,h,(x-a)/(c-a))
+  })
+  return {x0,dx,b}
 }
 
 export function sharedPorts(J){
   if(J.hull.tailRim)return J
   const {hull}=J,{v:raw,t:idx}=hull.tail
-  const cuff=sharedCuff(J), to=lengthMap(cuff)
-  const source=Array.from({length:top-start+1},(_,j)=>at(raw,last*n+start+j))
-  const from=lengthMap(source)
-  const v=raw.slice(0,3*front), t=[], end=raw.slice(3*last*n,3*front)
-  // Match the different circumferential pitches by arc length. Blend
-  // the change in all three coordinates into the original clear flank.
-  // Leave space for the last band of triangles immediately behind the lip.
-  for(let j=start;j<=n-start;j++){
-    const u=Math.min(j,n-j)-start
-    const p=along(cuff,to,from[u])
+  const cuff=sharedCuff(J),to=lengthMap(cuff)
+  const guide=Array.from({length:top-lip+1},(_,j)=>at(raw,126*n+lip+j))
+  const from=lengthMap(guide)
+  const v=raw.slice(0,3*(last+1)*n),t=[],end=[]
+  // Preserve the rounded nose, lands, and the rear axle stop. Re-loft
+  // just the clear end, so the old slot never folds back across the cut.
+  for(let j=0;j<n;j++){
+    const col=Math.min(j,n-j),k=Math.max(0,col-lip)
+    const p=along(cuff,to,from[k])
+    if(col<lip)p[1]*=col/lip
     if(j>top)p[1]*=-1
-    const q=at(raw,last*n+j)
-    const inset=.005*Math.min(1,from[u]*5)
-    for(let k=0;k<3;k++)end[3*j+k]=p[k]
-    for(let r=0;r<=last;r++){
-      const a=3*(r*n+j),x=raw[a]
-      if(x<=-.030)continue
-      const s=(x+.030)/(q[0]+.030), w=s*s*(3-2*s)
-      v[a]+=w*(p[0]-hull.dock[0]-inset)
-      v[a+1]+=w*(p[1]-q[1])
-      v[a+2]+=w*(p[2]-q[2])
+    end.push(...p)
+    const a=at(raw,anchor*n+j),b=at(raw,126*n+j)
+    for(let r=anchor+1;r<=last;r++){
+      const u=(r-anchor)/(last-anchor),w=u*u*(3-2*u)
+      const x=mix(a[0],p[0]-.004,u),h=Math.min(1,(x-a[0])/(b[0]-a[0]))
+      const i=3*(r*n+j)
+      v[i]=x
+      for(let c=1;c<=2;c++)v[i+c]=mix(mix(a[c],b[c],h*(2-h)),p[c],w)
     }
   }
+  for(let i=0;i<idx.length;i+=3){
+    const a=idx[i],b=idx[i+1],c=idx[i+2]
+    if(Math.min(a,b,c)<n*last)t.push(a,b,c)
+  }
 
-  // Retain the low sill and slot. The reference upper rim had only
-  // 65 intervals per half. Splice in every head edge, with no T-joints.
-  const oldEnd=2*n-lip,delta=2*(cuff.length-1)-(oldEnd-lip)
-  const rim=raw.slice(3*front,3*(front+lip))
-  for(const p of cuff)rim.push(...p)
+  // Triangulate the unequal pitches without omitting a single edge.
+  const rim=cuff.flat()
   for(let j=cuff.length-2;j>=0;j--){
     const [x,y,z]=cuff[j];rim.push(x,-y,z)
   }
-  rim.push(...raw.slice(3*(front+oldEnd+1)))
+  const first=v.length/3
   v.push(...rim)
-  const replace=i=>i>front+lip&&i<front+oldEnd
-  const move=i=>i>=front+oldEnd?i+delta:i
-  for(let i=0;i<idx.length;i+=3){
-    const a=idx[i],b=idx[i+1],c=idx[i+2]
-    if(!replace(a)&&!replace(b)&&!replace(c))t.push(move(a),move(b),move(c))
-  }
-  // Stitch both sides with opposite winding, sharing the top vertex.
   for(const sign of [1,-1]){
     const tri=(a,b,c)=>sign===1?t.push(a,b,c):t.push(a,c,b)
-    let a=last*n+(sign===1?start:n-start),b=front+(sign===1?lip:oldEnd+delta)
+    let a=last*n+(sign===1?lip:n-lip),b=first+(sign===1?0:2*(cuff.length-1))
     for(let j=0,k=0;j<from.length-1||k<to.length-1;){
       if((from[j+1]??Infinity)<(to[k+1]??Infinity)){
         tri(a,a+sign,b);a+=sign;j++
@@ -73,12 +94,15 @@ export function sharedPorts(J){
       }
     }
   }
-  // Recess the thin tail cord behind the shared seam. The head carries
-  // the existing double-wall weld. Keep the four lower magnetic tabs.
-  const tailRim=rim.map((x,i)=>i%3?x:x-.0016)
+  // Keep the cord behind the face and clear of the unmounted keel.
+  const tailRim=rim.slice(3,-3).map((x,i)=>i%3?x:x-.0016)
   const magnets=J.magnets.filter(m=>m.c[2]<.207).map(m=>{
-    const [x,y,z]=m.c
-    return {...m,c:[x,Math.sign(y)*.146,Math.min(z,.195)]}
+    const z=Math.min(m.c[2],.195)
+    return {...m,c:[cutX(z),Math.sign(m.c[1])*.146,z],angle}
   })
-  return {...J,hull:{...hull,tail:{...hull.tail,v,t},tailRim,tailEnd:end},magnets}
+  // Longitudinal material coordinate for registering the unfolded print.
+  const stations=Array.from({length:last+2},(_,r)=>r<anchor?raw[r*n*3]:
+    mix(raw[anchor*n*3],hull.dock[0],(r-anchor)/(last+1-anchor)))
+  const scene={...J.scene,wp_tail:waterline(J,v,cuff)}
+  return {...J,scene,hull:{...hull,tail:{...hull.tail,v,t},tailRim,tailEnd:end,stations},magnets}
 }

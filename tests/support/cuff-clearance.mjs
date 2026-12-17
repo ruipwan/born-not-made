@@ -12,7 +12,7 @@ function* faces({v,t},head,right=false){
   })
   for(let i=0;i<t.length;i+=3){
     const a=points[t[i]],b=points[t[i+1]],c=points[t[i+2]]
-    if(head?min(a[0],b[0],c[0])>.12:max(a[0],b[0],c[0])<.02)continue
+    if(head?min(a[0],b[0],c[0])>.12:max(a[0],b[0],c[0])<-.10)continue
     yield {p:[a,b,c],
       y0:min(a[1],b[1],c[1]),y1:max(a[1],b[1],c[1]),
       z0:min(a[2],b[2],c[2]),z1:max(a[2],b[2],c[2])}

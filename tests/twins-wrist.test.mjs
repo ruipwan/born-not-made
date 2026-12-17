@@ -29,21 +29,24 @@ function bounds(s) {
   const span=[X,Y,Z].map(([u,v,w])=>abs(u)+abs(v)+abs(w))
   return {...s,span,X,Y,group:s.id.split('.')[0]}
 }
-// Project each box onto the edge normals of the actual convex inner
-// contour. This also checks the wrist at the rounded end of the bath.
+// The gate returns are concave. Check the finite edges of the waterline
+// against the projected boxes, keeping each centre inside the contour.
 const shell=sharedShellShape(J),{loop}=shell
 const walls=loop.map(([x,y],i)=>{
   const [u,v]=loop[(i+1)%loop.length],length=hypot(u-x,v-y)
-  const nx=(y-v)/length,ny=(u-x)/length
-  return {nx,ny,h:nx*x+ny*y}
+  return {x,y,u,v,nx:(y-v)/length,ny:(u-x)/length}
 })
-function wallGap({p:[x,y],X,Y}) {
-  let d=Infinity
-  for(const {nx,ny,h} of walls){
+function wallGap({p:[x,y],X,Y,span}) {
+  let d=Infinity,inside=false
+  for(const {x:a,y:b,u,v,nx,ny} of walls){
+    if((b>y)!==(v>y)&&x<a+(u-a)*(y-b)/(v-b))inside=!inside
+    const dx=max(min(a,u)-x,x-max(a,u))-span[0]
+    const dy=max(min(b,v)-y,y-max(b,v))-span[1]
+    if(max(dx,dy)>=d)continue
     const extent=abs(nx*X[0]+ny*Y[0])+abs(nx*X[1]+ny*Y[1])+abs(nx*X[2]+ny*Y[2])
-    d=min(d,h-nx*x-ny*y-extent)
+    d=min(d,max(dx,dy,abs(nx*(a-x)+ny*(b-y))-extent))
   }
-  return d
+  return inside?d:-Infinity
 }
 function gap(a,b) {
   // A separating axis with more than 20 mm clearance needs no narrow pass.

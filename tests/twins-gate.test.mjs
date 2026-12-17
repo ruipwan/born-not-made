@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import T from '../assets/vendor/three-r147/three.min.js'
-import {buildSharedShell,sharedShellShape} from '../simulator/lineage/twins-shell.mjs?v=shared4'
+import {buildSharedShell,sharedShellShape,cutX} from '../simulator/lineage/twins-shell.mjs'
 
 const J=JSON.parse(readFileSync(new URL('../simulator/doublewall/quilt.json',import.meta.url)))
 const make=()=>buildSharedShell(T,new T.Group(),J,{clayMat:()=>new T.MeshStandardMaterial(),clip:[]})
@@ -26,7 +26,9 @@ test('both moving lips remain capped, clear of the glass and within the cuff',()
       const u=v[C]-v[A],w=v[C+1]-v[A+1],r=v[C+2]-v[A+2]
       assert.ok(Math.hypot(y*r-z*w,z*u-x*r,x*w-y*u)>1e-12)
       assert.ok(v[A+2]>=J.tank.zf-1e-8)
-      assert.ok(v[A]<=Math.fround(.48-J.hull.dock[0]))
+      assert.ok(v[A]<=.48-cutX(v[A+2])+1e-7)
+      if(Math.abs(v[A+1])<=.1114&&v[A+2]<=J.hull.dock[29])
+        assert.ok(v[A]<=Math.fround(.48-J.hull.dock[0]))
     }
     assert.equal(edges.size,0)
   }

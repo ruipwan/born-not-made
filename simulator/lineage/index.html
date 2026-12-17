@@ -214,7 +214,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <span class="file">Lineage</span>
     <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
-    <a class="home" id="sharedLink" href="?v=shared7">Shared head</a>
+    <a class="home" id="sharedLink" href="?v=shared8">Shared head</a>
     <a class="home pairedLink" href="?v=pair2">Paired</a>
     <a class="home" id="modeLink" href="?v=well1">Original</a>
     <a class="home s2" href="../transparent/">Transparent</a>
@@ -347,26 +347,26 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 import { armFrames, sliceArm, flow, section } from './slices.mjs?v=fold1'
 import { makeProgram, stageTime, trace } from './fabricate.mjs?v=fold1'
 import { drawPaths } from './beads.mjs?v=pair2'
-import { names, makeLineage, locate, startTime, copyPose, sampleTail, modules } from './relay.mjs?v=shared7'
+import { names, makeLineage, locate, startTime, copyPose, sampleTail, modules } from './relay.mjs?v=shared8'
 import { makeFolded } from './folded.mjs?v=pair2'
 import { fitFolded, foldCamera } from './foldview.mjs?v=pair2'
 import {clearHead,correctedLevel} from './postures.mjs?v=pair2'
 import {buildWrist,buildBellows} from './wrist-clearance.mjs?v=pair2'
 import {driveSlot,slot,slotOnFold,dockCentre} from './drive-slot.mjs?v=pair2'
 import {stores} from './fixtures.mjs?v=pair2'
-import {buildOffspring} from './offspring.mjs?v=shared7'
-import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=shared7'
-import {makeTwins} from './twins.mjs?v=shared7'
-import {sharedPorts} from './twin-ports.mjs?v=shared7'
-import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=shared7'
+import {buildOffspring} from './offspring.mjs?v=shared8'
+import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=shared8'
+import {makeTwins} from './twins.mjs?v=shared8'
+import {sharedPorts} from './twin-ports.mjs?v=shared8'
+import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=shared8'
 import {makePaired,pairTrace,applyDrop} from './paired.mjs?v=pair2'
 import {pairedKit,tileLap,kitMass} from './mate.mjs?v=pair2'
-import {pairCamera,collisionView,glassContact} from './pairview.mjs?v=shared7'
-import {createLedger} from './ledger.mjs?v=shared7'
+import {pairCamera,collisionView,glassContact} from './pairview.mjs?v=shared8'
+import {createLedger} from './ledger.mjs?v=shared8'
 import {makeHydro} from './hydro.mjs?v=pair2'
 import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
-const SHARED=['shared1','shared2','shared4','shared5','shared6','shared7'].includes(params.get('v'))||params.get('mode')==='shared'
+const SHARED=['shared1','shared2','shared4','shared5','shared6','shared7','shared8'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
 const PAIRED=SHARED||FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
 if(PAIRED)document.documentElement.classList.add('paired')
@@ -1121,7 +1121,11 @@ function buildBody() {
         m.customProgramCacheKey = () => "rearfade" + REAR.band + side; }
       return m; };
     const wm = mk(THREE.DoubleSide, [SECT, REAR.opq], false);
-    const cleanSkin = () => { const n = 110, V = H.tail.v, T = H.tail.t, nr = V.length / 3 / n; if (!SHARED && nr !== 153) return PARTS.tail.geometry;      // the white skin is the outer form only: the slot under the hull near the front (rings 127 to 135) and the cut under the front wall (rings 147 on) are closed, so the tail reads as one smooth body
+    const cleanSkin = () => { const n = 110, V = H.tail.v, T = H.tail.t, nr = V.length / 3 / n; if(SHARED){
+        PARTS.tailLoft=V.slice(0,151*n*3).concat(H.tailEnd)
+        return PARTS.tail.geometry
+      }
+      if (nr !== 153) return PARTS.tail.geometry;      // the white skin is the outer form only: the slot under the hull near the front (rings 127 to 135) and the cut under the front wall (rings 147 on) are closed, so the tail reads as one smooth body
       const keep = (r) => r <= 126 || (r >= 136 && r <= 146), pos = Array.from(V.slice(0,147*n*3)), idx = [], ring = (i) => Math.floor(i / n), pat = [];
       for (let i = 0; i < T.length; i += 3) { const r = [ring(T[i]), ring(T[i + 1]), ring(T[i + 2])]; if (r.every(keep) && Math.max(...r) - Math.min(...r) <= 1) idx.push(T[i], T[i + 1], T[i + 2]); if (r.every((q) => q === 125 || q === 126)) pat.push([T[i], T[i + 1], T[i + 2]].map((q) => [ring(q) - 125, q % n])); }
       const bridge = (ra, rb) => { for (const tr of pat) idx.push(...tr.map(([d, j]) => (d ? rb : ra) * n + j)); };
@@ -1130,10 +1134,7 @@ function buildBody() {
         const base=pos.length/3
         for(let j=0;j<n;j++){
           const p=(146*n+j)*3
-          if(SHARED&&j>=23&&j<=87){
-            const a=x===.032?H.tailEnd:V, i=x===.032?3*j:3*(148*n+j)
-            pos.push(a[i],a[i+1],a[i+2])
-          }else pos.push(x,V[p+1],V[p+2])
+          pos.push(x,V[p+1],V[p+2])
         }
         for(const tri of pat)idx.push(...tri.map(([d,j])=>(d?base:last*n)+j))
         last=base/n
@@ -1159,7 +1160,11 @@ function buildBody() {
   PARTS.tailRim=loopTube(rim, SHARED ? .00085 : .002, rimM, R3.tail,!PAIRED);
   PARTS.tmag = [];
   for (const mg of J.magnets) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.0032, 20).rotateZ(Math.PI / 2), clayMat(0x9aa0a8, { rough: 0.3 }));          // round 7: each tail magnet on a tab hinged at its upper edge (the tilt release)
-    const piv = new THREE.Group(); piv.position.set(mg.c[0] - 0.002, mg.c[1], mg.c[2] + 0.0095); a.position.set(-0.0016, 0, -0.0095); piv.add(a); R3.tail.add(piv); PARTS.tmag.push(piv);
+    const piv = new THREE.Group()
+    piv.rotation.y=mg.angle||0
+    piv.position.fromArray(mg.c)
+    piv.translateX(-.002); piv.translateZ(.0095)
+    a.position.set(-0.0016, 0, -0.0095); piv.add(a); R3.tail.add(piv); PARTS.tmag.push(piv);
     const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.002, 20).rotateZ(Math.PI / 2), clayMat(0xc9ccd0, { rough: 0.35 })); s.position.set(mg.c[0] + 0.003, mg.c[1], mg.c[2]); R3.chamber.add(s); }
   const white = clayMat(0xe9e7e1, { sub: 0.4, clip }), soft = clayMat(0xe4e9ee, { opacity: 0.5, sub: 0.4, clip, side: THREE.DoubleSide });
   // rack forks and kit store: printed with the tail; kit seat bumps: printed with the gel chamber
@@ -1385,14 +1390,15 @@ function registerOpenTail(K) {
   const V=PARTS.tailLoft??PARTS.tailWhite[0].geometry.attributes.position.array
   const n=110, rows=[]
   for(let r=0;r<V.length/(3*n);r++)
-    if(r<=126 || r>=136) rows.push(r)
-  const end=rows.at(-1), x0=V[0], x1=V[3*n*end]
+    if(SHARED||r<=126||r>=136)rows.push(r)
+  const axial=r=>SHARED?J.hull.stations[r]:V[3*n*r]
+  const end=rows.at(-1),x0=axial(0),x1=axial(end)
   const [px,py,a]=D.newpose, c=Math.cos(a), s=Math.sin(a)
   const goal=new Float32Array(K.O.length)
   for(let i=0,r=0;i<K.na;i++){
     const x=lerp(x0,x1,i/(K.na-1))
-    while(r<rows.length-2 && V[3*n*rows[r+1]]<x) r++
-    const lo=rows[r], hi=rows[r+1], u=(x-V[3*n*lo])/Math.max(1e-8,V[3*n*hi]-V[3*n*lo])
+    while(r<rows.length-2 && axial(rows[r+1])<x) r++
+    const lo=rows[r], hi=rows[r+1], u=(x-axial(lo))/Math.max(1e-8,axial(hi)-axial(lo))
     for(let j=0;j<K.nv;j++){
       const t=(j/K.nv+.5)%1*n, j0=Math.floor(t),j1=(j0+1)%n
       const on=(row,k)=>lerp(V[3*(n*row+j0)+k],V[3*(n*row+j1)+k],t-j0)
@@ -2098,7 +2104,7 @@ function applyState(S, now) {
   WMASK.uYaw.value.set(S.headYaw||0,S.tailYaw||0);
   WMASK.uMF.value.x += S.st.s.dx; WMASK.uTF.value.x += S.st.s.dx;
   setGel(S.gel, S);
-  { const f = S.st.f, sst = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, tilt = S.k === "release" ? 0.35 * sst(f / 0.3) * (1 - sst((f - 0.75) / 0.25)) : 0; if (PARTS.tmag) PARTS.tmag.forEach((g) => { g.rotation.y = tilt; }); }          // the tabs tilt about their upper edge (the lower edge swings back off the disk), then return
+  { const f = S.st.f, sst = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, tilt = S.k === "release" ? 0.35 * sst(f / 0.3) * (1 - sst((f - 0.75) / 0.25)) : 0; if (PARTS.tmag) PARTS.tmag.forEach((g,i) => { g.rotation.y = (J.magnets[i].angle||0)+tilt; }); }          // the tabs tilt about their upper edge (the lower edge swings back off the disk), then return
   NB.trim=S.late?.dz||0; NB.ox = S.nbx || 0;
   setNewborn(S.nbi); applyDip(S.dip || 0); const nb = S.nv > 0.5; R3.baby.visible = nb;
   if (nb) { R3.baby.matrix.copy(Tm([S.tx, S.ty, S.tz])).multiply(M4().makeRotationZ(S.yaw)).multiply(M4().makeRotationY(-S.th)).multiply(M4().makeRotationX(S.roll)); R3.baby.matrixWorldNeedsUpdate = true;
@@ -2674,9 +2680,9 @@ function renderDoc() {
   if(SHARED){
     $("#how").innerHTML=`<h2>Shared head</h2>
       <p>Two arms print the linkage and motor seat in one bath. The assembled child picks up its wrist and drives out. A alone prints both the head and the tail. B returns between prints to draw out the cured head. The child backs in, latches and drives the new head to the next set of parts. B rejoins it.</p>
-      <p><a href="?v=shared7&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared7&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared7&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared7&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared7&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared7&amp;stage=push&amp;f=.63">Handoff</a></p>
+      <p><a href="?v=shared8&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared8&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared8&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared8&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared8&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared8&amp;stage=push&amp;f=.63">Handoff</a></p>
       <p>Forces shows estimated loads. Choose a part to interrupt suction during its transfer, or turn on Colliders to inspect the contact geometry. Feed uses the planned process clock.</p>
-      <p>Only the founders have a chamber at the start. All four rounds include the arm, the folded head, both tail skins and a refill. Each next base, battery, drive pair and wrist starts on the glass. Feedstock and gel supplies are assumed. The head and both tails have matching 28° cuts. Each end of the crown extends 34 mm toward the tail. The lower seal and arm bases stay in place. The gel seal, pressure release and wheel paths are prescribed. The arm transfers use rigid-body replay. Both G-code files trace schematic envelopes. The skins use the original fold data, with a transition from printed height to packed height during cure. Curing, fluid exchange, tyre grip and shell pressure need physical tests.</p>
+      <p>Only the founders have a chamber at the start. All four rounds include the arm, the folded head, both tail skins and a refill. Each next base, battery, drive pair and wrist starts on the glass. Feedstock and gel supplies are assumed. The head and both tails meet along mirrored seams, each running at 23° to the vertical all the way down to the keel. The crown spans 296.2 mm. The gel gate sits inside the flanks so the wheels can pass. The gel seal, pressure release and wheel paths are prescribed. The arm transfers use rigid-body replay. Both G-code files trace schematic envelopes. The skins use the original fold data, with a transition from printed height to packed height during cure. Curing, fluid exchange, tyre grip and shell pressure need physical tests.</p>
       <p><a id="exportArm" href="#how" download="shared-head.gcode">Save the synchronized four-axis trace</a> for review only. A and B have separate coordinate frames and extrusion counters.</p>
       <p><a href="?v=pair2">Four generations in separate heads</a> · <a href="../doublewall/?v=clean1">Double Wall</a> · <a href="../transparent/">Transparent</a></p>`
     return
@@ -2712,7 +2718,7 @@ async function loadAll() {
   await Promise.all([unpack(j),unpackD(D)]);
   J = SHARED ? sharedPorts(j) : j;
   const loose=sampleTail(D,590,J.tank.zf)
-  const program=SHARED?followGenerations(makeTwins(J,D,await getJSON('./physics/shared.json?v=shared7')),J,D,tailCode,g.split('\n')):PAIRED?makePaired(J,D,await getJSON('./physics/replay.json?v=pair2')):FOLDED?makeFolded(J,D):makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
+  const program=SHARED?followGenerations(makeTwins(J,D,await getJSON('./physics/shared.json?v=shared8')),J,D,tailCode,g.split('\n')):PAIRED?makePaired(J,D,await getJSON('./physics/replay.json?v=pair2')):FOLDED?makeFolded(J,D):makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
   LINE = makeLineage(J,D,program);
   if(PAIRED){
     for(const s of LINE.sequence)if(s.key==="kit")s.text="The first arm lifts the pump and controller sets from the bottom of its own chamber to their pockets in the gel."

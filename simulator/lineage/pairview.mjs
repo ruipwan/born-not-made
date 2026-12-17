@@ -1,8 +1,8 @@
-import {sharedShellShape} from './twins-shell.mjs?v=shared7'
+import {sharedShellShape} from './twins-shell.mjs?v=shared8'
 import {kitSolids} from './mate.mjs?v=pair2'
 import {parentSolids,childSolids} from './paired.mjs?v=pair2'
 import {armShapes} from './arm-shapes.mjs?v=pair2'
-import {shellShapes} from './shell-shapes.mjs?v=shared7'
+import {shellShapes} from './shell-shapes.mjs?v=shared8'
 import {foldCamera} from './foldview.mjs?v=pair2'
 
 const {min,max,PI}=Math
