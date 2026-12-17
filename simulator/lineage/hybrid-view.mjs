@@ -138,7 +138,9 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell){
     const pair=plates[g+1],narrow=Math.max(1,.93/camera.aspect)
     const place=(p,o,z=1)=>look([p[0]+dx,p[1],p[2]],o,z)
     if(k!=='boot'||wide)show(rigs[g].R3.arm,ceramic)
-    show(rigs[g+1].R3.arm,aluminum)
+    // Surface finish belongs to a part. A direct seek to II must match
+    // arriving there after watching the same chassis as the child.
+    show(rigs[g+1].R3.arm,ceramic)
     for(const {tray,lift,g:unit} of pair){show(lift.g);show(tray);show(unit)}
     const from=k==='reader'?1:0
     if(wide==='section'&&c.pick){
