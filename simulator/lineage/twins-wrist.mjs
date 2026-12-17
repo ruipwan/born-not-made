@@ -27,7 +27,7 @@ export function makeTwinWrist(J){
     if(error>1e-8)throw Error('Wrist transfer is out of reach')
     return [sweep,q[1],q[2]]
   }
-  const lift=.085,hover=vertical(lift),raised=[sweep,0,65*rad]
+  const lift=.085,hover=vertical(lift),travel=69*rad,raised=[sweep,0,travel]
   const seal=-8/7
   function sample(f) {
     let cq
@@ -35,9 +35,9 @@ export function makeTwinWrist(J){
     else if(f<.29)cq=blend([sweep,...folded],hover,phase(f,.14,.29))
     else if(f<.66)cq=vertical(lift*(1-phase(f,.29,.44)+phase(f,.51,.66)))
     else if(f<.81)cq=blend(hover,raised,phase(f,.66,.81))
-    // Turn back while raised. The tip would hit the battery if the
-    // 71.5° stow position were commanded before yaw returned to zero.
-    else cq=[sweep*(1-phase(f,.81,.94)),0,(65+6.5*phase(f,.94,1))*rad]
+    // During the turn the crank must stay inside the crown while the
+    // tip passes above the battery. Lower it only after yaw reaches zero.
+    else cq=[sweep*(1-phase(f,.81,.94)),0,travel+(71.5*rad-travel)*phase(f,.94,1)]
     const toolOn=f>=.47,toolGrip=seal*(1-phase(f,.47,.51))
     const cw=12*rad*(phase(f,.66,.73)-phase(f,.73,.81))
     const [q0,q1,q2]=cq,h=nroot[2]+q0

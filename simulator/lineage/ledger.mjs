@@ -1,6 +1,6 @@
 // Read-only view of the same masses, displaced volumes and motion used by
 // the solver. Pose samples are in metres. The numbers in the panel are SI.
-import {sharedLoad} from './twins-shell.mjs?v=shared2'
+import {sharedLoad} from './twins-shell.mjs?v=shared4'
 import {env,heads,immersion} from './hydro.mjs?v=pair2'
 
 const labels={link:'Linkage',yoke:'Yoke',left:'Left drive',right:'Right drive',wrist:'Wrist',base:'Base'}
@@ -26,7 +26,22 @@ function assemblyRows(H,program,J,S){
     }
     return {id,name,...measured(model,state)}
   })
-  if(c.shared) rows.push({id:'head',name:'Shared head',contact:'Glass',...sharedLoad(J,H,program,rows)})
+  if(c.pass?.volume){
+    const skin=H.bareShell.parts[0],volume=c.pass.volume,mass=skin.mass*volume/skin.volume
+    rows.push({id:'print',name:'Tail skins',mass,weight:mass*env.g,fluid:'gel',contact:'Gel',
+      buoyancy:volume*env.gelDensity*env.g,displaced:volume,fraction:1,parts:[{name:skin.name,mass}]})
+  }
+  if(c.shared)rows.push({id:'head',name:'Shared head',contact:'Glass',
+    ...sharedLoad(J,H,program,rows,c.pass?c.level:undefined)})
+  if(c.pass?.released){
+    // Split the skin across the two media during release. Approximate
+    // the emerging fraction by the same fraction of the open shell.
+    const {tail,mounted,tailDz,released}=c.pass
+    const model=measured(H.bareShell,{p:[0,0,tailDz]})
+    for(const k of ['mass','weight','buoyancy','displaced'])model[k]*=released
+    model.parts=model.parts.map(({name,mass})=>({name,mass:released*mass}))
+    rows.push({id:'newTail',name:'New tail',contact:mounted?'Chassis':tail?'Glass':'Opening',...model})
+  }
   for(const [i,m] of (program.kit||[]).entries()){
     rows.push({id:i?'controller':'pump',name:i?'Battery':'Pump',contact:'Bowl',
       ...measured(m,{p:S.tiles[i],fluid:'gel',level:c.level})})
@@ -37,11 +52,12 @@ function assemblyRows(H,program,J,S){
       rows.push({id,name:'Head '+side,contact:pose.headDz?'Keel':'Cuff',...measured(head,{p:[0,0,pose.headDz||0]})})
     }
     const successor=side==='A'&&S.st.s.g>0
-    const tail=measured(successor?H.shell:H.tail)
+    const shell=c.shared?H.bareShell:H.shell
+    const tail=measured(successor?shell:H.tail)
     if(successor){
       const arm=measured(H.pack,{p:J?.base??[-.115,0,.005]})
       for(const k of ['mass','weight','buoyancy','displaced'])tail[k]+=arm[k]
-      tail.fraction=tail.displaced/(H.shell.volume+H.pack.volume)
+      tail.fraction=tail.displaced/(shell.volume+H.pack.volume)
       tail.parts=tail.parts.concat(arm.parts)
     }
     rows.push({...tail,id:side==='A'?'tail':'bTail',name:'Tail '+side,contact:'Glass'})

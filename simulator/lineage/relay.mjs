@@ -70,7 +70,7 @@ export function makeLineage(data, copy, program) {
   const F = data.fr, ref = Object.fromEntries(data.stages.map(s=>[s.key,s]))
   const ends = Object.fromEntries(copy.stages.map(s=>[s.key,s]))
   const last = ends.leave.i1, final = copy.fr[last]
-  const stride = 1.50, free = ref.free.i1-1, home = program.home?.q ?? joint(F,ref.gel.i0)
+  const stride = program.stride ?? 1.50, free = ref.free.i1-1, home = program.home?.q ?? joint(F,ref.gel.i0)
   const delta = Math.hypot(...extend(final.F.slice(2,5),data.base[0]).slice(0,2).map((v,i)=>v-final.nroot[i]))
   if(delta > .00005 || copy.order.some(id=>final.parts[id][4] !== (id==='P' ? 5 : 3)))
     throw new Error('The independently assembled arm must seat in the new tail')
@@ -99,11 +99,13 @@ export function makeLineage(data, copy, program) {
   cycle.push(copyStage('return',11,360),copyStage('join',6,120),
     copyStage('relay_gel',ref.relay_gel.disp,ref.relay_gel.real))
   if(program.shared)cycle.splice(program.stages.length)
+  const pass=program.successions
+  const count=program.shared&&!pass?1:names.length
   const sequence=[], rounds=[], tracks=[]
   let total=0, real=0
-  for(let g=0;g<(program.shared?1:names.length);g++){
+  for(let g=0;g<count;g++){
     const round=[], track=[]
-    for(const s of cycle){
+    for(const s of pass&&g<count-1?[...cycle,...pass]:cycle){
       const label = s.group || (s.part ? 'Assemble' : groups[s.key])
       if(track.at(-1)?.name !== label) track.push({name:label,d0:total,disp:0})
       const stage = {...s,n:sequence.length+1,k:s.key,g,dx:g*stride,d0:total,r0:real,local:track.length-1}
@@ -120,7 +122,7 @@ export function makeLineage(data, copy, program) {
   const old=program.shared?[]:names.slice(1).map((_,g)=>[g*stride+final.head[0],final.head[1]])
   const waiting=park(copy,data.tank.zf,1)
   return {sequence, rounds, tracks, total, real, stride, old, delta, program,waiting,
-    x0:program.shared?-.78:-1.50, x1:program.shared?1.26:stride*(names.length-1)+(program.mate?1.68:.615), y1:program.shared?.61:program.mate?1.17:.635,
+    x0:program.shared?-.78:-1.50, x1:pass?stride*(count-1)+1.72:program.shared?1.26:stride*(names.length-1)+(program.mate?1.68:.615), y1:pass?1.10:program.shared?.61:program.mate?1.17:.635,
     home, free, last, ends, ref, mount:ref.relay_gel.i1-1}
 }
 

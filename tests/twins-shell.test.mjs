@@ -23,19 +23,21 @@ test('both membranes form one closed solid clear of the working volume and glass
     const ids=[a,b,i[k+2]]
     assert.ok(ids.every(j=>v[3*j+2]>=J.tank.zf-1e-8))
     assert.ok(ids.every(j=>v[3*j]<.044)||ids.every(j=>v[3*j]>.436)||
-      ids.every(j=>v[3*j+1]<-.147)||ids.every(j=>v[3*j+1]>.147))
+      ids.every(j=>v[3*j+1]<-.147)||ids.every(j=>v[3*j+1]>.147)||
+      ids.every(j=>v[3*j+2]>=.14))
   }
   assert.equal(edges.size,0)
 })
 
-test('the shared head stays between the cuffs with a single shallow arc on each side',()=>{
+test('the sealed floor and curved head stay within the two cuffs',()=>{
   const {v,loop}=sharedShellShape(J)
   const dock=J.hull.dock[0],mid=.24
   let widest=0
   for(let k=0;k<v.length;k+=3){
     const x=Math.abs(v[k]-mid),y=Math.abs(v[k+1])
     assert.ok(x<=mid-dock+1e-7)
-    assert.ok(y<=.178-.021*(x/(mid-dock))**2+1e-7)
+    assert.ok(y<=.1780001)
+    if(v[k+2]<=.14)assert.ok(y<=.178-.021*(x/(mid-dock))**2+1e-7)
     widest=Math.max(widest,y)
   }
   assert.ok(Math.abs(widest-.178)<1e-7)
@@ -85,4 +87,29 @@ test('fill level follows the immersed assembly without gaining or losing gel',()
     lo=Math.min(lo,c.level);hi=Math.max(hi,c.level)
   }
   assert.ok(hi>gelLevel+.0007&&lo<gelLevel-.0005)
+})
+
+test('both cuffs match the actual Double Wall arch and the two half shells meet without a top rim',()=>{
+  const {v,i,outer}=sharedShellShape(J)
+  const n=v.length/6,seen=new Set()
+  const point=(x,y,z)=>[x,y,z].map(a=>Math.round(a*1e6)).join(',')
+  for(let k=0;k<v.length;k+=3)seen.add(point(v[k],v[k+1],v[k+2]))
+  for(const [side,key] of [[0,'outerF'],[1,'innerF']]){
+    const grid=J.quilt[key]
+    for(let j=0;j<=70;j++){
+      const [x,y,z]=grid.slice(3*j,3*j+3)
+      for(const a of [x,.48-x])assert.ok(seen.has(point(a,y,z)),key+' '+j)
+    }
+    const top=[]
+    for(let k=n*side;k<n*(side+1);k++){
+      const [x,y,z]=v.subarray(3*k,3*k+3)
+      if(z>.20&&Math.abs(y)<.00001)top.push(z)
+    }
+    assert.ok(top.length>100&&Math.min(...top)>.328)
+  }
+  // Above the working volume only the left and right ports have a hem.
+  for(const vtx of i.subarray(2*outer)){
+    const x=v[vtx*3],z=v[vtx*3+2]
+    if(z>.20)assert.ok(x<.039||x>.441)
+  }
 })

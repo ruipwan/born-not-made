@@ -1,7 +1,7 @@
 // Two fixed bases along X, one shared chamber. All motor coordinates
 // locate the centre of the upper face in metres. Motor yaw stays -pi/2.
 import {solveTip} from './reach.mjs?v=fold1'
-import {axleY} from './twins-wrist.mjs?v=shared2'
+import {axleY} from './twins-wrist.mjs?v=shared4'
 
 // Leave room for the longer right shaft beside the chassis. Both pickup
 // faces sit below the printing paths until the arms lift the drives.

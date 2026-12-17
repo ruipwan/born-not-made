@@ -11,6 +11,7 @@ import {makeTwins} from '../simulator/lineage/twins.mjs'
 import {sharedShellShape} from '../simulator/lineage/twins-shell.mjs'
 import {parentSolids,childSolids} from '../simulator/lineage/paired.mjs'
 import {immersion,makeHydro} from '../simulator/lineage/hydro.mjs'
+import {checkMesh} from './support/check-mesh.mjs'
 
 const load=n=>JSON.parse(readFileSync(new URL('../simulator/'+n,import.meta.url)))
 const J=load('doublewall/quilt.json')
@@ -30,7 +31,7 @@ function bounds(s) {
 }
 // Project each box onto the edge normals of the actual convex inner
 // contour. This also checks the wrist at the rounded end of the bath.
-const {loop}=sharedShellShape(J)
+const shell=sharedShellShape(J),{loop}=shell
 const walls=loop.map(([x,y],i)=>{
   const [u,v]=loop[(i+1)%loop.length],length=hypot(u-x,v-y)
   const nx=(y-v)/length,ny=(u-x)/length
@@ -77,6 +78,7 @@ test('the wrist starts on glass, clears both build zones and stays still until l
 
 test('the child collects its own wrist and folds clear of both parents',t=>{
   const stage=P.stages.find(s=>s.key==='unfold')
+  const hitsCrown=checkMesh([shell])
   const n=1000
   let wall=Infinity,donor=Infinity,battery=Infinity,previous,maxAngle=0
   for(let i=0;i<=n;i++) {
@@ -101,6 +103,7 @@ test('the child collects its own wrist and folds clear of both parents',t=>{
     }
     for(const a of pieces) {
       wall=min(wall,wallGap(a))
+      if(hitsCrown(a))assert.fail(a.id+' crossed the double wall at '+i)
       assert.ok(a.p[2]-a.span[2]>=J.tank.zf-1e-9,a.id+' below floor')
       for(const b of parents)donor=min(donor,gap(a,b))
       if(a.group!=='tool')continue
@@ -113,7 +116,7 @@ test('the child collects its own wrist and folds clear of both parents',t=>{
     }
   }
   assert.ok(maxAngle>.18&&donor>.01&&wall>.003&&battery>.002)
-  t.diagnostic('Minimum sampled clearance in mm, parents '+mm(donor)+', walls '+mm(wall)+', battery '+mm(battery))
+  t.diagnostic('Minimum sampled clearance in mm, parents '+mm(donor)+', waterline contour '+mm(wall)+', battery '+mm(battery))
 })
 
 test('installed mass stays on the supports through both transfers and the wrist test',t=>{

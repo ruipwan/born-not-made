@@ -2,6 +2,7 @@
 // the reference cuff, so the two existing tails dock without an adapter.
 // The only material on the glass is the seal joining the two membranes.
 import {env,immersion} from './hydro.mjs?v=pair2'
+import {opening} from './twins-gate.mjs?v=shared4'
 const {PI,cos,sin,abs,max,min,round}=Math
 const centre=.240, level=.0805, neck=.1114, lip=.088
 const mix=(a,b,t)=>a+(b-a)*t
@@ -19,7 +20,7 @@ function layers(dock,base) {
   for(let i=0;i<=32;i++)step(mix(base,sill,i/32))
   step(level)
   rows.sort((a,b)=>a.z-b.z)
-  for(let j=10;j<=111;j++){
+  for(let j=10;j<=46;j++){
     const w=abs(dock[3*j+1]), z=dock[3*j+2]
     if(j<41 && j%3)continue
     const last=rows.at(-1)
@@ -27,8 +28,6 @@ function layers(dock,base) {
     if(z-last.z>.004)step(.5*(z+last.z),.5*(w+last.w))
     step(z,w)
   }
-  // A short web above each port separates the aperture from the open top.
-  for(const z of [.333,.336,.339])step(z,0)
   return {rows,sill}
 }
 
@@ -37,7 +36,7 @@ function layers(dock,base) {
 const shoulder=.157, rise=.021, bend=.010, gap=.006, edge=.145
 function section({z,w},sill,base,x0) {
   const pts=[]
-  const point=(x,y,X,Y,h,u)=>pts.push({p:[x,y,h],q:[X,Y,h],uv:[u,.18+.30*(h-base)/(.339-base)]})
+  const point=(x,y,X,Y,h,u)=>pts.push({p:[x,y,h],q:[X,Y,h],uv:[u,.57+.18*(h-base)/(.141-base)]})
   const seam=(y,h)=>point(x0,y,x0+gap,y,h,.14*y/shoulder)
   if(z<=sill){
     for(let k=0;k<16;k++){
@@ -77,12 +76,53 @@ export function sharedArea(J){
   return area
 }
 
+// Read the Double Wall mesh already unpacked by the browser. The same
+// compressed coordinates are used by the standalone Node collision tests.
+function skin(q,key){
+  if(q[key+'F'])return q[key+'F']
+  const bytes=globalThis.process.getBuiltinModule('node:zlib').gunzipSync(Buffer.from(q[key],'base64'))
+  const raw=new Int16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2)
+  return q[key+'F']=Float32Array.from(raw,x=>x*q.scale)
+}
+
+// Cut the two original skins on the transverse midplane. The opposite
+// dock is the reflection of this cut, including the original rib relief.
+// The wheeled version retains its floor seal below the cuff shoulders.
+function crown(J,cuts) {
+  const q=J.quilt,n=cuts.at(-1).length,outer=skin(q,'outer'),inner=skin(q,'inner')
+  const start=cuts.at(-1)
+  for(let j=70;j>=-1;j--){
+    function strip(data) {
+      const at=(i,k)=>data[(i*q.nv+max(0,j))*3+k]
+      let last=1
+      while(last<q.na-1&&at(last,0)<centre)last++
+      const cut=last-1+(centre-at(last-1,0))/(at(last,0)-at(last-1,0))
+      return t=>{
+        const a=t*cut,i=Math.floor(a),v=k=>mix(at(i,k),at(i+1,k),a-i)
+        return {pos:[t===1?centre:max(J.hull.dock[0],v(0)),j<0?0:abs(v(1)),v(2)],u:a/(q.na-1)}
+      }
+    }
+    const p=strip(outer),b=strip(inner)
+    const row=start.map((pt,k)=>{
+      const t=k/(n-1),a=p(t),c=b(t)
+      return {p:a.pos,q:c.pos,uv:[a.u,1-(j+.5)/q.nv]}
+    })
+    // Match the glass seal to the original two side walls.
+    if(j===70)for(let i=1;i<6;i++){
+      const blend=(a,b)=>a.map((x,k)=>mix(x,b[k],i/6))
+      cuts.push(start.map((s,k)=>({p:blend(s.p,row[k].p),q:blend(s.q,row[k].q),uv:blend(s.uv,row[k].uv)})))
+    }
+    cuts.push(row)
+  }
+}
+
 // Pure indexed mesh for collision tests in Node and in the browser. Use
 // the same vertices and triangles for the rendered skin, ports and welds.
-export function sharedShellShape(J) {
+export function sharedShellShape(J,gate=0) {
   const dock=J.hull.dock, base=J.tank.zf
   const {rows,sill}=layers(dock,base)
   const cuts=rows.map(row=>section(row,sill,base,dock[0]))
+  crown(J,cuts)
   const p=[],q=[],uv=[],i=[],rim=[],seen=new Map(),border=new Map()
   function vertex({p:a,q:b,uv:[u,v]},sx,sy){
     const x=sx<0?2*centre-a[0]:a[0], y=sy*a[1], z=a[2]
@@ -92,7 +132,7 @@ export function sharedShellShape(J) {
     seen.set(key,id)
     p.push(x,y,z)
     q.push(sx<0?2*centre-b[0]:b[0],sy*b[1],b[2])
-    uv.push(sx<0?1-u:u,v)
+    uv.push(u,v)
     return id
   }
   function boundary(a,b) {
@@ -135,8 +175,8 @@ export function sharedShellShape(J) {
       loop.push([sx<0?2*centre-x:x,sy*y])
     }
   }
-  return {v:Float32Array.from(p.concat(q)),i:indices,t:indices,
-    uv:Float32Array.from(uv.concat(uv)),outer,loop,level,seal:seal.length}
+  return opening(J,{v:Float32Array.from(p.concat(q)),i:indices,t:indices,
+    uv:Float32Array.from(uv.concat(uv)),outer,loop,level,seal:seal.length},gate)
 }
 
 export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
@@ -162,19 +202,15 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
     g.computeVertexNormals()
     return add(body,name,g,mat,order)
   }
-  const outside=clayMat(0xf2f5f7,{opacity:.22,rough:.47,sub:.25,clip,
-    pre:`float grazing=pow(max(0.0,1.0-abs(dot(normal,normalize(vViewPosition)))),2.1);
-    gl_FragColor.a*=1.0+.72*grazing;
-    gl_FragColor.rgb+=vec3(.04,.047,.052)*grazing;`})
-  const inside=clayMat(0xe1eaee,{opacity:.11,rough:.42,sub:.3,clip})
-  const weld=clayMat(0xeaeff1,{opacity:.32,rough:.36,side:T.DoubleSide,sub:.2,clip})
-  outside.customProgramCacheKey=()=>'double-cuff'
-  outside.emissive.setHex(0x07090a)
-  outside.bumpScale=.0011
+  const outside=new T.MeshPhysicalMaterial({color:0xffffff,roughness:.62,clearcoat:.04,
+    clearcoatRoughness:.7,transparent:true,opacity:.5,depthWrite:false,side:T.FrontSide,clippingPlanes:clip})
+  outside.bumpScale=0
+  const inside=new T.MeshStandardMaterial({color:new T.Color(0xdfe6ea).convertSRGBToLinear(),
+    roughness:.5,transparent:true,opacity:.28,depthWrite:false,side:T.DoubleSide,clippingPlanes:clip})
+  const weld=clayMat(0xe9edee,{opacity:.75,rough:.36,side:T.DoubleSide,sub:.3,clip,line:0})
   function setTexture(tex){
     if(tex?.map&&outside.map!==tex.map){
       outside.map=tex.map
-      outside.bumpMap=tex.bump
       outside.needsUpdate=true
     }
   }
@@ -192,7 +228,8 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
   surface.translate(0,0,shape.level)
   const liquid=clayMat(0xd6e6ec,{opacity:.115,rough:.43,side:T.DoubleSide,sub:.18,line:0,clip})
   const top=add(gel,'Gel surface',surface,liquid,6)
-  return {body,gel,outer,inner,rim,top,shape,setTexture}
+  const open=shape.animate(outer,inner,rim)
+  return {body,gel,outer,inner,rim,top,shape,setTexture,open}
 }
 
 // Integrate div(x,0,0)=1. A level cut is already a complete mesh row,
@@ -227,17 +264,20 @@ function measure(J,{v,i,outer}) {
 
 // With just three arguments, report the supplied parts before printing.
 // The live ledger passes the already measured rows, including partial beads.
-// The initial gel charge stays in the bath as the inner surface moves.
+// The initial gel charge stays in the bath until the exit seal opens.
 // Only the outer waterline is fixed. Allocate each part its own buoyancy
 // and debit that displacement from the load transmitted to the shell.
-export function sharedLoad(J,H,program,loads) {
+export function sharedLoad(J,H,program,loads,fill) {
   const m=measurements.get(J)??measure(J,sharedShellShape(J))
   if(!loads){
     const {physics}=program.sample(program.stages[0],0)
     loads=['base','left','right','wrist'].map(id=>immersion(H[id],physics[id]))
   }
-  const occupied=loads.reduce((sum,b)=>sum+b.displaced,0)
-  const gel=m.inside-program.initialDisplaced,displaced=m.outside-occupied
+  const occupied=loads.reduce((sum,b)=>sum+(b.fluid==='water'?0:b.displaced),0)
+  // Opening the lip allows exchange with the tank. Once the child has
+  // left, only bodies still in the bath displace its contents.
+  const gel=fill==null?m.inside-program.initialDisplaced:m.inside+program.area*(fill-level)-occupied
+  const displaced=m.outside-occupied
   if(!(gel>=0&&occupied>=0))throw Error('Invalid shared gel occupancy')
   const parts=[
     {name:'Double wall, cuffs and webs',mass:m.silicone},
@@ -252,10 +292,11 @@ export function sharedLoad(J,H,program,loads) {
 }
 
 // The same circular return and parabolic side profile at the waterline.
-export function sharedWaterMask(J) {
+export function sharedWaterMask(J,stride=1.8) {
   const dock=J.hull.dock[0]
   return `{
-    float x = min(vXY.x, ${2*centre}-vXY.x)-${dock};
+    float dx = vXY.x - ${stride}*clamp(floor((vXY.x-${centre})/${stride}+.5),0.,3.);
+    float x = min(dx, ${2*centre}-dx)-${dock};
     if (x >= 0.) {
       float f = x/${centre-dock};
       float r = max(0.,1.-x/${bend});

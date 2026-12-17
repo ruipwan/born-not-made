@@ -193,7 +193,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
   html.bnm-embed .app { grid-template-columns: minmax(0,1fr); grid-template-rows: 38px 490px auto auto auto; grid-template-areas: "top" "view" "time" "side" "bottom"; }
 }
 .folded .oldStudy, .original .newStudy, .paired .newStudy, .paired .pairedLink, html:not(.paired) #forces, html:not(.paired) .pairStudy { display:none }
-.shared [data-tab]:not([data-tab="checks"]),.shared [data-cam="kit"],.shared [data-cam="newborn"],.shared [data-cam="mouthcam"],.shared #generations,.shared .inner {display:none}
+.shared [data-tab]:not([data-tab="checks"]),.shared [data-cam="kit"],.shared [data-cam="newborn"],.shared [data-cam="mouthcam"],.shared .inner {display:none}
 @media(max-width:550px){.paired .top #modeLink,.shared .top .sub {display:none}}
 .paired #forces[aria-pressed=true] { color:white;font-weight:700 }
 @media(max-width:700px){ .paired .view .ahead .opt {display:none} }
@@ -214,7 +214,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <span class="file">Lineage</span>
     <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
-    <a class="home" id="sharedLink" href="?v=shared2">Shared head</a>
+    <a class="home" id="sharedLink" href="?v=shared4">Shared head</a>
     <a class="home pairedLink" href="?v=pair2">Paired</a>
     <a class="home" id="modeLink" href="?v=well1">Original</a>
     <a class="home s2" href="../transparent/">Transparent</a>
@@ -347,23 +347,24 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 import { armFrames, sliceArm, flow, section } from './slices.mjs?v=fold1'
 import { makeProgram, stageTime, trace } from './fabricate.mjs?v=fold1'
 import { drawPaths } from './beads.mjs?v=pair2'
-import { names, makeLineage, locate, startTime, copyPose, sampleTail, modules } from './relay.mjs?v=pair2'
+import { names, makeLineage, locate, startTime, copyPose, sampleTail, modules } from './relay.mjs?v=shared4'
 import { makeFolded } from './folded.mjs?v=pair2'
 import { fitFolded, foldCamera } from './foldview.mjs?v=pair2'
 import {clearHead,correctedLevel} from './postures.mjs?v=pair2'
 import {buildWrist,buildBellows} from './wrist-clearance.mjs?v=pair2'
 import {driveSlot,slot,slotOnFold,dockCentre} from './drive-slot.mjs?v=pair2'
 import {stores} from './fixtures.mjs?v=pair2'
-import {makeTwins,sharedTrace} from './twins.mjs?v=shared2'
-import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=shared2'
+import {followGenerations,launch,settleFold,fourTrace} from './succession.mjs?v=shared4'
+import {makeTwins} from './twins.mjs?v=shared4'
+import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=shared4'
 import {makePaired,pairTrace,applyDrop} from './paired.mjs?v=pair2'
 import {pairedKit,tileLap,kitMass} from './mate.mjs?v=pair2'
-import {pairCamera,collisionView,glassContact} from './pairview.mjs?v=shared2'
-import {createLedger} from './ledger.mjs?v=shared2'
+import {pairCamera,collisionView,glassContact} from './pairview.mjs?v=shared4'
+import {createLedger} from './ledger.mjs?v=shared4'
 import {makeHydro} from './hydro.mjs?v=pair2'
 import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
-const SHARED=['shared1','shared2'].includes(params.get('v'))||params.get('mode')==='shared'
+const SHARED=['shared1','shared2','shared4'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
 const PAIRED=SHARED||FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
 if(PAIRED)document.documentElement.classList.add('paired')
@@ -383,7 +384,7 @@ if(PAIRED){
 if(SHARED){
   document.title='Shared head · Lineage · Born, Not Made'
   document.documentElement.classList.add('shared')
-  document.querySelector('.top .sub').textContent='Two tails · one shared head'
+  document.querySelector('.top .sub').textContent='Shared head · four generations'
   const link=document.getElementById('sharedLink')
   link.href='?v=pair2';link.textContent='Two heads'
   document.querySelector('[data-cam=rack]').textContent='Shoulder'
@@ -521,7 +522,7 @@ function torusAt(c, n, R, r, mat, parent) {     // thin rim on a circle (center 
 }
 let WATER = null;
 const stationMasks=()=>({value:names.map(()=>new THREE.Vector2(-20,0))})
-const WMASK = { uMate:stationMasks(), uPair:stationMasks(), uChild:{value:new THREE.Vector3(-20,0,0)}, uYaw:{value:new THREE.Vector2()}, uOld: { value: Array.from({length: names.length - 1}, () => new THREE.Vector2(-10,0)) }, uMB: { value: new Array(64).fill(-1) }, uTB: { value: new Array(64).fill(-1) }, uMF: { value: new THREE.Vector4(0, 0, 0, 1) }, uTF: { value: new THREE.Vector4(0, 0, 0, 1) }, uNB: { value: new Array(64).fill(-1) }, uNF: { value: new THREE.Vector4(0, 0, 0, 1) } };
+const WMASK = { uPartner:{value:new THREE.Vector3(-20,0,0)}, uMate:stationMasks(), uPair:stationMasks(), uChild:{value:new THREE.Vector3(-20,0,0)}, uYaw:{value:new THREE.Vector2()}, uOld: { value: Array.from({length: names.length - 1}, () => new THREE.Vector2(-10,0)) }, uMB: { value: new Array(64).fill(-1) }, uTB: { value: new Array(64).fill(-1) }, uMF: { value: new THREE.Vector4(0, 0, 0, 1) }, uTF: { value: new THREE.Vector4(0, 0, 0, 1) }, uNB: { value: new Array(64).fill(-1) }, uNF: { value: new THREE.Vector4(0, 0, 0, 1) } };
 function buildWater() {      // the water fills the tank to the waterline; the surface keeps the two waterplane cut outs and the drawn swell, and gets ripples, Fresnel and the mirror image of what stands above
   const WL = J.WL, T = TANK, W = T.x1 - T.x0, Hh = T.y1 - T.y0;
   const m0 = J.scene.wp_womb, t0 = J.scene.wp_tail; WMASK.uMB.value = m0.b.slice(); WMASK.uTB.value = t0.b.slice(); WMASK.uMF.value.set(0, 0, m0.x0, m0.dx); WMASK.uTF.value.set(0, 0, t0.x0, t0.dx);
@@ -529,16 +530,20 @@ function buildWater() {      // the water fills the tank to the waterline; the s
   const m = new THREE.ShaderMaterial({ uniforms: Object.assign({ tRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } }, UW, CU, WMASK), transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: "varying vec2 vXY; varying vec3 vW; varying vec4 vRf; uniform mat4 uReflM;\n" + GLSL_ETA + "void main() { vec3 p = vec3(position.xy, uWL + etaB(position.xy)); vXY = position.xy; vW = p; vRf = uReflM * vec4(p.xy, uWL, 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }",
-    fragmentShader: "uniform vec2 uMate[4]; uniform vec2 uPair[4]; uniform vec2 uOld[3]; uniform vec3 uChild; uniform vec2 uYaw; uniform float uMB[64]; uniform float uTB[64]; uniform vec4 uMF; uniform vec4 uTF; uniform float uNB[64]; uniform vec4 uNF; uniform sampler2D tRefl; uniform float uReflOn; varying vec2 vXY; varying vec3 vW; varying vec4 vRf;\n" + GLSL_ETA + GLSL_CINE + `
+    fragmentShader: "uniform vec3 uPartner; uniform vec2 uMate[4]; uniform vec2 uPair[4]; uniform vec2 uOld[3]; uniform vec3 uChild; uniform vec2 uYaw; uniform float uMB[64]; uniform float uTB[64]; uniform vec4 uMF; uniform vec4 uTF; uniform float uNB[64]; uniform vec4 uNF; uniform sampler2D tRefl; uniform float uReflOn; varying vec2 vXY; varying vec3 vW; varying vec4 vRf;\n" + GLSL_ETA + GLSL_CINE + `
 vec2 localP(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x+s*p.y,c*p.y-s*p.x);}
 float hbM(float x) { float u = (x - uMF.z) / uMF.w; if (u < 0.0 || u > 63.0) return -1.0; int i = int(floor(u)); return mix(uMB[i], uMB[min(i + 1, 63)], u - float(i)); }
 float hbN(float x) { float u = (x - uNF.z) / uNF.w; if (u < 0.0 || u > 63.0) return -1.0; int i = int(floor(u)); return mix(uNB[i], uNB[min(i + 1, 63)], u - float(i)); }
 float hbT(float x) { float u = (x - uTF.z) / uTF.w; if (u < 0.0 || u > 63.0) return -1.0; int i = int(floor(u)); return mix(uTB[i], uTB[min(i + 1, 63)], u - float(i)); }
 void main() {
-  ${SHARED?sharedWaterMask(J):''}
-  for (int j = 0; j < 3; j++) {
-    if (abs(vXY.y - uOld[j].y) < max(hbM(vXY.x - uOld[j].x),hbT(vXY.x-uOld[j].x)) - 0.002) discard;
-  }
+  ${SHARED?sharedWaterMask(J,LINE.stride):''}
+  ${SHARED?`
+  vec2 partner=localP(vXY-uPartner.xy,uPartner.z);
+  if(abs(partner.y)<hbT(partner.x)-.002)discard;
+  for(int j=0;j<3;j++)if(abs(vXY.y-uOld[j].y)<hbT(vXY.x-uOld[j].x)-.002)discard;
+  `:`
+  for(int j=0;j<3;j++)if(abs(vXY.y-uOld[j].y)<max(hbM(vXY.x-uOld[j].x),hbT(vXY.x-uOld[j].x))-.002)discard;
+  `}
   for(int j=0;j<4;j++){
     if(abs(vXY.y-uPair[j].y)<hbM(uPair[j].x-vXY.x)-.002 ||
        abs(vXY.y-uMate[j].y)<hbT(uMate[j].x-vXY.x)-.002)discard;
@@ -1388,7 +1393,12 @@ function setKey(name, kf) {
   const T_ = TC.key[name], K = D.keys[name]; if (Math.abs(kf - T_.last) < 1e-4) return; T_.last = kf;
   const g0 = Math.floor(kf), g1 = Math.ceil(kf), f = kf - g0, l0 = K.local[g0], l1 = K.local[g1] !== undefined ? K.local[g1] : l0, na = T_.na, nv = T_.nv, n1 = nv + 1, m = na * nv * 3, KA = K.keysF, TH = K.thU, O = T_.O, I = T_.I;
   for (let k = 0; k < m; k++) O[k] = KA[l0 * m + k] * (1 - f) + KA[l1 * m + k] * f;
-  if(kf>109){
+  if(SHARED){
+    const motion=launch(D,kf)
+    if(motion.open)for(let k=0;k<m;k++)O[k]=lerp(O[k],T_.goal[k],motion.open)
+    settleFold(J,O,kf)
+    T_.grp.position.x=motion.x
+  }else if(kf>109){
     const u=mj((kf-109)/20);
     for(let k=0;k<m;k++) O[k]=lerp(O[k],T_.goal[k],u);
   }
@@ -1552,8 +1562,7 @@ function setTail(t,pose,open=false,dz=0) {
   }
   for(const m of white) m.visible=!open
 }
-function buildCopies() {
-  partMats()
+function buildTailCopy() {
   TC.key.F=keyMesh('F')
   const K=TC.key.F
   registerOpenTail(K)
@@ -1573,6 +1582,10 @@ function buildCopies() {
     o.material.transparent=true
     TC.shellFade.push([o.material,m.opacity,m.depthWrite])
   })
+}
+function buildCopies() {
+  partMats()
+  buildTailCopy()
   for(let i=0;i<=names.length;i++) rigs.push(newRig(i))
   TC.paths=drawPaths(THREE,R3.local,LINE.program.jobs,[SECT])
   if(PAIRED){
@@ -1634,21 +1647,63 @@ function poseCopies(S) {
   const {g}=S.st.s,C=S.copy
   TC.paths(C?.fab)
   if(SHARED){
-    const b=C.mate,partner=TC.partner
+    const b=C.mate,partner=TC.partner,pass=C.pass,dx=S.st.s.dx
     TC.pathsB(b.fab)
+    TC.common.open(pass?.gate??0)
     TC.common.top.position.z=C.level-TC.common.shape.level
+    PARTS.stores.visible=g===0
     WMASK.uMF.value.x=-20
-    WMASK.uMate.value[0].set(b.red[0],b.red[1])
+    WMASK.uPartner.value.set(b.red[0]+dx,b.red[1],b.red[2])
     setTail(partner.tail,b.red,true)
     intactArm(partner.rig,partner.tail.group,b.q,b,0)
-    splitArm(rigs[1],C,0)
+    splitArm(rigs[g+1],C,dx)
+    // Active, completed and not-yet-used chambers share the same mesh.
+    // Each child keeps its own arm objects when it becomes the printer.
+    for(const [i,site] of TC.sites.entries()){
+      site.group.visible=i!==g
+      if(i===g){site.state=null;continue}
+      const past=i<g
+      if(past)WMASK.uOld.value[i].set(i*LINE.stride,0)
+      else if(i<3)WMASK.uOld.value[i].set(-20,0)
+      if(site.state===past)continue
+      site.state=past
+      site.skin.group.visible=past
+      if(past){
+        setTail(site.skin,[0,0,0],true)
+        intactArm(rigs[i],site.skin.group,TC.stock.q,TC.stock,0)
+      }else splitArm(rigs[i+1],TC.stock,i*LINE.stride)
+    }
+    if(g<3)WMASK.uOld.value[g].set(-20,0)
+    const folded=pass&&pass.kf>=0&&pass.kf<129
+    // Change material only after the two registered surfaces coincide.
+    const clear=folded?mj((pass.kf-113)/16):1
+    TC.key.F.grp.visible=!!folded
+    TC.tail.group.visible=!!pass?.tail
+    WMASK.uChild.value.set(-20,0,0)
+    if(folded){
+      SEGCLIP.constant=pass.clip
+      setKey('F',pass.kf)
+      const m=TC.key.F.M
+      m.outerM.opacity=.5*(1-clear)
+      m.innerM.opacity=.28*(1-clear)
+      m.capM.opacity=.75*(1-clear)
+    }
+    if(pass?.tail){
+      for(const [mat,opacity,write] of TC.shellFade){
+        mat.opacity=opacity*clear
+        mat.depthWrite=write&&clear===1
+      }
+      setTail(TC.tail,pass.tail,true,pass.tailDz)
+      WMASK.uChild.value.set(dx+pass.tail[0],pass.tail[1],pass.tail[2])
+    }
     TC.wire.update(S,b)
     TC.contact(S)
-    S.arms=[rigs[0],partner.rig,rigs[1]].map((rig,i)=>({
-      id:rig.id,links:8,fitted:i<2?5:C.installed.length,
-      status:i<2?'parent':C.installed.length===5?'assembled':'fabricating',
-      q:i<2?rig.q:[...C.cq,C.cw]
+    S.arms=rigs.slice(0,g+2).map((rig,i)=>({
+      id:rig.id,links:8,fitted:i<=g?5:C.installed.length,
+      status:i<g?'retained':i===g?'parent':C.installed.length===5?'assembled':'fabricating',
+      q:i<=g?rig.q:[...C.cq,C.cw]
     }))
+    S.arms.splice(g+1,0,{id:partner.rig.id,links:8,fitted:5,status:'parent',q:partner.rig.q})
     return
   }
   if(PAIRED) {
@@ -1886,6 +1941,7 @@ function evalState(T) {
       pen:c.pen,gel:c.z,air:/^tail_birth/.test(S.k),vac:D.order.some(id=>c.parts[id][4]===1),
       pr:S.k==="position"?0:S.k==="tail_print"?st.f:1,gn:c.gn||0,zn:c.zn||0,lc:c.lc||0,zt:c.zt||0});
     if(c.early)Object.assign(S,{nbi:-1,nv:0,pr:0,dock:0,dip:0,kit:0,air:0,ext:c.ext||0,vac:c.fab?.vac||S.vac});
+    if(c.pass)S.air=!!c.air
   }
   if(PAIRED){
     if(s.source!=='fab'){
@@ -1928,16 +1984,27 @@ function assembleLineage() {
     TC.common=buildSharedShell(THREE,local,J,{clayMat,shellMat,clip:[SECT],texture:PARTS.qTex})
     if(!PARTS.qTex)BB.quiltMats?.push(TC.common.outer.material)
     partMats()
-    rigs.push(newRig(0))
-    rigs.push(newRig(1))
-    const rig=newRig(2)
-    rig.id='B';rigs[0].id='A';rigs[1].id='C'
+    buildTailCopy()
+    for(let i=0;i<=names.length;i++)rigs.push(newRig(i))
+    const rig=newRig(rigs.length)
+    rig.id='B'
+    TC.stock=LINE.program.sample(LINE.rounds[0][0],0)
+    // Leave supplies on each glass floor from frame zero. Only the active
+    // chamber uses the opening seal, so all fixed copies share buffers.
+    const stationary=TC.common.body.clone()
+    stationary.children.forEach(m=>{m.geometry=m.geometry.clone()})
+    TC.sites=names.map((name,i)=>{
+      const group=new THREE.Group()
+      group.position.x=i*LINE.stride;R3.scene.add(group)
+      group.add(stationary.clone(),TC.common.gel.clone())
+      return {group,skin:clearTail(group,i===0),state:null}
+    })
     TC.partner={tail:clearTail(local,true),rig}
     const dock=new THREE.Group()
     dock.position.x=.48;dock.rotation.z=Math.PI;local.add(dock)
     TC.paths=drawPaths(THREE,local,LINE.program.jobs,[SECT])
     TC.pathsB=drawPaths(THREE,dock,LINE.program.mate.jobs,[SECT])
-    TC.wire=collisionView(THREE,local,J,LINE.program)
+    TC.wire=collisionView(THREE,local,J,LINE.program,TC.common.shape)
     TC.contact=glassContact(THREE,local,J)
     return
   }
@@ -1982,11 +2049,11 @@ function placeLineage(S) {
   const k=S.k;
   const across=k==="join" ? .63 * mj(S.st.f) : k==="relay_gel" ? .63+.37*mj(S.st.f) : 0;
   const full = CAM === "plancam";
-  const x = full ? (TANK.x0 + TANK.x1) / 2 : dx + (CAM==="rejoin" ? .28 : CAM==="passage" ? -.15 :
+  const x = SHARED ? dx+sharedFocus(S) : full ? (TANK.x0 + TANK.x1) / 2 : dx + (CAM==="rejoin" ? .28 : CAM==="passage" ? -.15 :
     CAM==="fabrication" ? CAMS.fabrication().t[0] : CAM==="assembly" ? .21 : TANK.lamp[0]+LINE.stride*across);
   const widePair=CAM==="rejoin" || CAM==="passage" || PAIRED&&CAM==="fabrication";
   const angle = full ? .94 : widePair ? .88 : S.copy ? .72 : LAMP_ANG;
-  const height=full ? 5.7 : TANK.lamp[2];
+  const height=full&&!SHARED ? 5.7 : TANK.lamp[2];
   CINE.haze.uniforms.uAir.value=full ? .0018 : widePair ? .010 : .030;
   R3.spot.position.z=CU.uLP.value.z=height;
   R3.spot.intensity=CU.uLI.value=17*Math.pow(height/TANK.lamp[2],2);
@@ -2121,6 +2188,11 @@ function viewFade() {
   const kv = CAM === "kit", nv = CAM === "newborn";
   if (PARTS.tailWhite) { const open = SHARED || ["fabrication","assembly","twotails","rack","tailcam"].includes(CAM) || kv; rearPlanes(open); for (const w of PARTS.tailWhite) w.visible = !open; }      // the white tail hides the machinery; the Tools, Tail and Kit views open it again as the clear shell
   if (BB.mesh) { const showPack = !kv; BB.mesh.visible = showPack; BB.back.visible = showPack; if (BB.slabs) BB.slabs.visible = showPack; if (BB.edges2) BB.edges2.visible = showPack; if (BB.outline) BB.outline.visible = kv; if (BB.edges) BB.edges.material.opacity = kv ? 0.18 : 0.62; }
+  if(SHARED&&TC.common){
+    const near=!["overview","section","wide"].includes(CAM) && !(AUTO&&["approach","park"].includes(STATE.k))
+    TC.common.outer.material.opacity=near?.16:.32
+    TC.common.inner.material.opacity=near?.10:.16
+  }
   if (PARTS.chamber) { PARTS.chamber.material.opacity = inWell||kv ? 0.16 : 0.5; PARTS.qInner.material.opacity = inWell||kv ? 0.1 : 0.28; PARTS.gelTop.material.opacity = inWell ? 0.24 : kv ? 0.14 : 0.42; }
   if (NB.mat) { const f = nv || kv; NB.mat.opacity = f ? 0.3 : 0.5; NB.innerM.opacity = f ? 0.13 : 0.28; NB.capM.opacity = f ? 0.45 : 0.75; }          // round 22: both skins and the cuffs lighter, still two layers
   if (BB.partMats) for (const m of BB.partMats) m.depthTest = !(kv || nv);          // in these two views the parts are drawn through the skins (an x ray of the interlayer)
@@ -2134,6 +2206,7 @@ function updateLabels() {
     L.d.style.display = on ? "" : "none"; if (on) L.d.style.transform = `translate(${px.toFixed(0)}px, ${py.toFixed(0)}px) translate(-50%, -130%)`; }
 }
 /* ---------------------------------------------------------------- cameras: from the port side, tail on the left */
+let lastFocus=0
 let AUTO = true, CAM = "overview", camGoal = null, CAMMOVE = false, CAMSNAP = false;
 const nbPos = () => R3.baby.visible ? new THREE.Vector3(BB.L / 2, 0, 0).applyMatrix4(R3.baby.matrix) : new THREE.Vector3(0.18, 0, 0.06);
 const CAMS = {
@@ -2217,6 +2290,16 @@ if(SHARED)Object.assign(CAMS,{
   tailcam:()=>({p:[.44,-.62,.37],t:[.31,-.10,.097]}),
   plancam:()=>({p:[.24,-.001,1.73],t:[.24,0,.07]})
 })
+function sharedFocus(S){
+  if(!S.copy?.pass)return .24
+  const f=S.st.f
+  if(S.k==='exit')return .24+.19*mj(f)
+  if(S.k==='tail_print')return .24+.19*(1-mj(f/.20))
+  if(S.k==='tail_birth')return .24+.52*mj(f)
+  if(S.k==='drivein')return .76+.15*mj(f)
+  if(S.k==='join')return .91+(LINE.stride+.24-.91)*mj(f)
+  return .24
+}
 function sharedCamera(S){
   const {k,st:{f}}=S
   const wide=CAMS.overview(),inside=CAMS.print(),near=CAMS.rack()
@@ -2227,6 +2310,18 @@ function sharedCamera(S){
   if(S.drop){
     const {p}=S.copy.physics[S.drop.key]
     return {p:[.435,-.537,.46],t:[lerp(.24,p[0],.7),p[1]*.6,.082]}
+  }
+  if(S.copy?.pass){
+    const x=sharedFocus(S)
+    const birth={p:[x+.03,-1.04,1.12],t:[x,-.06,.112]}
+    const fit={p:[x-.10,-1.14,.73],t:[x,-.04,.126]}
+    if(k==='clear')return tween(wide,birth,f)
+    if(k==='exit')return birth
+    if(k==='tail_print')return tween(birth,inside,f/.2)
+    if(k==='tail_cure')return inside
+    if(k==='tail_birth')return tween(inside,fit,f/.36)
+    if(k==='drivein')return fit
+    if(k==='join')return tween(fit,{p:[x,-1.585,.44],t:[x,0,.153]},f)
   }
   if(k==='approach'||k==='park')return wide
   if(k==='printLinkage')return tween(wide,inside,f/.22)
@@ -2263,9 +2358,18 @@ function damp(cur, goal, vel, tau, dt) {      // critically damped: the camera e
 }
 
 function stepCam(dt, S) {
-  if (!camGoal) return; const c = R3.camera, tg = R3.controls.target, V = CAMV; if (!(AUTO || CAMMOVE || CAMSNAP)) return;
+  if (!camGoal) return;
+  const c = R3.camera, tg = R3.controls.target, V = CAMV
+  const fixed=!(AUTO || CAMMOVE || CAMSNAP)
+  if(SHARED){
+    // Keep the chosen orbit when a child drives to the next chamber.
+    const focus=S.st.s.dx+sharedFocus(S)
+    if(fixed){c.position.x+=focus-lastFocus;tg.x+=focus-lastFocus}
+    lastFocus=focus
+  }
+  if(fixed)return
   camGoal = CAMS[CAM]();
-  if (CAM !== "kit" && CAM !== "plancam") {
+  if (SHARED || CAM !== "kit" && CAM !== "plancam") {
     camGoal.p[0] += S.st.s.dx;
     camGoal.t[0] += S.st.s.dx;
   }
@@ -2285,6 +2389,10 @@ function stepCam(dt, S) {
     const d = Math.hypot(...camGoal.p.map((x,i) => x - camGoal.t[i]));
     const span = { push: 1.52, birthcam: 1.95, lanecam: 2.25 }[CAM];
     k = Math.max(k, span / (2 * d * Math.tan(c.fov * D2R / 2) * Math.max(.1,c.aspect)));
+  }
+  if(SHARED&&CAM!=='fabrication'){
+    const shift=sharedFocus(S)-.24
+    camGoal.p[0]+=shift;camGoal.t[0]+=shift
   }
   if(SHARED){
     const d=Math.hypot(...camGoal.p.map((x,i)=>x-camGoal.t[i]))
@@ -2324,13 +2432,13 @@ function renderCopy(S) {
   const c=S.copy,g=S.st.s.g,id=S.st.s.part;
   const deg=q=>q.map(a=>f1(a/D2R)).join(", ");
   const group=title=>'<div class="rg"><h4>'+title+'</h4>';
-  let h=group("Arm "+(SHARED?"A":names[g]))+rr("Base, shoulder, elbow, wrist",deg([...c.q,c.wrist]),"deg");
+  let h=group("Arm "+names[g])+rr("Base, shoulder, elbow, wrist",deg([...c.q,c.wrist]),"deg");
   if(c.fab){
     const {jobs,capacity,drives}=LINE.program,stage=S.st.s,f=c.fab,job=jobs[stage.piece],head=f.head
     h+=rr(SHARED?"Tail A":"Head and tail",f.docked?"joined":"separated")
     h+=rr(SHARED?"Shared gel level":"Gel in parent head",f1(S.gel*1e3),"mm")
     h+=rr("Structural ink","unverified")
-    h+=rr("Tool",S.vac?"vacuum":head?.move.wet?"structural ink":stage.wait?"curing":"closed")
+    h+=rr("Tool",c.pass?.stroke?.flow?"silicone":c.pass&&S.air?"air":S.vac?"vacuum":head?.move.wet?"structural ink":stage.wait?"curing":"closed")
     const lift=LINE.program.checks[stage.piece]
     if(c.mate){
       const b=c.mate
@@ -2343,6 +2451,16 @@ function renderCopy(S) {
       h+=rr("Dry load moment",f1(lift.moment*1000),"N·mm")
       h+=rr("Cup estimate",f1(lift.limit*1000),"N·mm")
       h+=rr("Balance",lift.balanced?"within estimate":"exceeds estimate")
+    }
+    if(c.pass){
+      const p=c.pass
+      h+=rr('Seal',f0(p.gate*100),'%')
+      if(p.stroke){
+        h+=rr('Tail layer',p.stroke.layer+' / '+LINE.program.foldPath.layers)
+        h+=rr('Tail deposited',f1(p.ink*100),'%')
+      }
+      h+=rr('Child axle',c.nroot.slice(0,2).map(n=>f1(n*1000)).join(', '),'mm')
+      h+=rr('New tail',p.mounted?'seated':p.tail?'on glass':p.kf>=0?'forming':'pending')
     }
     if(head) {
       const layer=job.marks.findIndex(m=>head.i<m.end)+1
@@ -2444,6 +2562,13 @@ function renderCode(S) {
     $("#code").textContent="Support   "+b.contact+"\nXYZ mm    "+b.p.map(n=>f2(1000*n)).join("   ")+"\nVZ m/s    "+f3(b.v[2])
     return
   }
+  if(S.copy?.pass?.stroke){
+    const r=S.copy.pass.stroke
+    $("#gcName").textContent="Tail Copy · schematic"
+    $("#gcPos").textContent=r.layer+" / "+LINE.program.foldPath.layers
+    $("#code").textContent=r.flow?r.move.line:"Travel · flow off"
+    return
+  }
   if(fab){
     const s=S.st.s,head=fab.head
     $("#gcName").textContent="Arm "+rigs[s.g+1].id+" · simulated path"
@@ -2486,10 +2611,10 @@ function renderCode(S) {
 function renderDoc() {
   if(SHARED){
     $("#how").innerHTML=`<h2>Shared head</h2>
-      <p>Two four-axis arms enter opposite ends of one double-wall bath. A prints a folded linkage and B prints its motor seat. Both stay docked. The seat goes onto the central yaw disk first. The linkage follows, then both drives. The new arm collects its own wrist.</p>
-      <p><a href="?v=shared2&amp;stage=printLinkage&amp;f=.223">Print</a> · <a href="?v=shared2&amp;stage=seatLinkage&amp;f=.59">Transfer</a> · <a href="?v=shared2&amp;stage=insertRight&amp;f=.69">Fit both drives</a> · <a href="?v=shared2&amp;stage=unfold&amp;f=.45">First reach</a></p>
+      <p>Two arms print the linkage and motor seat in one double wall. The child picks up its wrist, leaves through the right cuff and reverses into its printed tail. It takes over the left side of the next chamber. The right partner travels between chambers.</p>
+      <p><a href="?v=shared4&amp;stage=printLinkage&amp;f=.223">Print</a> · <a href="?v=shared4&amp;stage=seatLinkage&amp;f=.59">Transfer</a> · <a href="?v=shared4&amp;stage=insertRight&amp;f=.69">Fit both drives</a> · <a href="?v=shared4&amp;stage=unfold&amp;f=.45">First reach</a></p>
       <p>Forces shows estimated loads. Choose a part to interrupt suction during its transfer, or turn on Colliders to inspect the contact geometry. Feed uses the planned process clock.</p>
-      <p>This study ends at one working arm. The base, battery, motors and tool are preloaded. The chamber stays docked. The gel starts at 80.5 mm and rises or falls with the six child components and deposited ink. This volume estimate omits flow around the parent tools. The arms follow commanded paths. Loose parts use a rigid-body replay with gravity, drag, buoyancy and approximate gel support. Cure, seal strength, the latch and spring are model assumptions. Material performance requires a physical test.</p>
+      <p>Four chambers start with gel, a wheeled base, battery, drives and wrist. Generations I–III print and deliver the next tail. IV assembles a working arm. The head skins are mirrored from Double Wall. The gel seal, pressure release and wheel paths are prescribed. The arm transfers use rigid-body replay. The tail follows the schematic Tail Copy lanes and fold animation. Curing, fluid exchange, tyre grip and shell pressure need physical tests.</p>
       <p><a id="exportArm" href="#how" download="shared-head.gcode">Save the synchronized four-axis trace</a> for review only. A and B have separate coordinate frames and extrusion counters.</p>
       <p><a href="?v=pair2">Four generations in separate heads</a> · <a href="../doublewall/?v=clean1">Double Wall</a> · <a href="../transparent/">Transparent</a></p>`
     return
@@ -2524,7 +2649,7 @@ async function loadAll() {
   J = j; D = d; tailCode=tc.split("\n").filter(Boolean);
   await Promise.all([unpack(J),unpackD(D)]);
   const loose=sampleTail(D,590,J.tank.zf)
-  const program=SHARED?makeTwins(J,D,await getJSON('./physics/shared.json?v=shared2')):PAIRED?makePaired(J,D,await getJSON('./physics/replay.json?v=pair2')):FOLDED?makeFolded(J,D):makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
+  const program=SHARED?followGenerations(makeTwins(J,D,await getJSON('./physics/shared.json?v=shared4')),J,D,tailCode):PAIRED?makePaired(J,D,await getJSON('./physics/replay.json?v=pair2')):FOLDED?makeFolded(J,D):makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
   LINE = makeLineage(J,D,program);
   if(PAIRED){
     for(const s of LINE.sequence)if(s.key==="kit")s.text="The first arm lifts the pump and controller sets from the bottom of its own chamber to their pockets in the gel."
@@ -2656,7 +2781,7 @@ function wireUI() {
   $("#txtBtn").addEventListener("click", () => setText(!TEXTON));
   $("#play").addEventListener("click", () => play(!TL.playing));
   $("#exportArm").onclick = function(){
-    const url=URL.createObjectURL(new Blob([SHARED?sharedTrace(LINE.program):PAIRED?pairTrace(LINE.program):trace(LINE.program)],{type:"text/plain"}))
+    const url=URL.createObjectURL(new Blob([SHARED?fourTrace(LINE.program):PAIRED?pairTrace(LINE.program):trace(LINE.program)],{type:"text/plain"}))
     this.href=url
     setTimeout(()=>URL.revokeObjectURL(url),60000)
   }
@@ -2676,7 +2801,7 @@ function wireUI() {
   if(FOLDED)$("#deployArm").onclick=()=>{
     seek(LINE.rounds[TL.g].find(s=>s.k==="unfold").d0);setAuto(true)
   }
-  if(!SHARED)for (const [g, name] of names.entries()) {
+  for (const [g, name] of names.entries()) {
     const b = document.createElement("button"); b.className = "btn"; b.textContent = name;
     b.setAttribute("aria-label", "Generation " + name);
     b.onclick = () => seek(LINE.rounds[g][0].d0);
