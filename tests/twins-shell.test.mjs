@@ -23,9 +23,27 @@ test('both membranes form one closed solid clear of the working volume and glass
     const ids=[a,b,i[k+2]]
     assert.ok(ids.every(j=>v[3*j+2]>=J.tank.zf-1e-8))
     assert.ok(ids.every(j=>v[3*j]<.044)||ids.every(j=>v[3*j]>.436)||
-      ids.every(j=>v[3*j+1]<-.218)||ids.every(j=>v[3*j+1]>.218))
+      ids.every(j=>v[3*j+1]<-.147)||ids.every(j=>v[3*j+1]>.147))
   }
   assert.equal(edges.size,0)
+})
+
+test('the shared head stays between the cuffs with a single shallow arc on each side',()=>{
+  const {v,loop}=sharedShellShape(J)
+  const dock=J.hull.dock[0],mid=.24
+  let widest=0
+  for(let k=0;k<v.length;k+=3){
+    const x=Math.abs(v[k]-mid),y=Math.abs(v[k+1])
+    assert.ok(x<=mid-dock+1e-7)
+    assert.ok(y<=.178-.021*(x/(mid-dock))**2+1e-7)
+    widest=Math.max(widest,y)
+  }
+  assert.ok(Math.abs(widest-.178)<1e-7)
+  // The clockwise fill loop must be convex without a reverse fold or a spur.
+  for(let k=0;k<loop.length;k++){
+    const [x,y]=loop[k],[a,b]=loop[(k+1)%loop.length],[u,w]=loop[(k+2)%loop.length]
+    assert.ok((a-x)*(w-b)-(b-y)*(u-a)<=1e-12)
+  }
 })
 
 test('gel, submerged hardware and deposited material account for displacement exactly once',()=>{
@@ -34,8 +52,8 @@ test('gel, submerged hardware and deposited material account for displacement ex
   const rows=['base','left','right','wrist'].map(id=>immersion(H[id],physics[id]))
   const start=sharedLoad(J,H,program)
   near(start.weight,start.parts.reduce((m,p)=>m+p.mass,0)*env.g)
-  near(start.volumes.inside,.0193541413)
-  near(start.volumes.outside,.0206565833)
+  near(start.volumes.inside,.0127602083)
+  near(start.volumes.outside,.0135765465)
   near(start.volumes.gel+rows.reduce((v,p)=>v+p.displaced,0),start.volumes.inside)
   near(start.buoyancy+rows.reduce((f,p)=>f+p.buoyancy,0),start.volumes.outside*env.waterDensity*env.g)
   const half=program.jobs.Linkage.volume/2

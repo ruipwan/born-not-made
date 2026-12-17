@@ -24,7 +24,7 @@ test('opposed tails share one arm cycle and stay attached across all handoffs',(
       const c=sample(s,f)
       assert.deepEqual(c.red,[0,0,0])
       assert.deepEqual(c.mate.red,[.48,0,Math.PI])
-      assert.deepEqual(c.nroot,[.24,0,-Math.PI/2])
+      assert.deepEqual(c.nroot,[.24,.036,-Math.PI/2])
       assert.ok(c.error<1e-7&&c.mate.error<1e-7)
       assert.ok(c.fab.docked&&c.mate.fab.docked)
     }

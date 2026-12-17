@@ -413,7 +413,7 @@ void main() {
   float spec = pow(max(dot(N, H), 0.0), 700.0) * lit * 5.0;
   vec2 ru = vRf.xy / vRf.w + N.xy * 0.04; vec2 rb = vec2(0.0018, 0.0026);
   vec3 refl = (texture2D(tRefl, ru + rb).rgb + texture2D(tRefl, ru - rb).rgb + texture2D(tRefl, ru + vec2(rb.x, -rb.y)).rgb + texture2D(tRefl, ru - vec2(rb.x, -rb.y)).rgb) * 0.25 * uReflOn * (sg > 0.0 ? 1.0 : 0.0);
-  float men = (1.0 - smoothstep(0.0, 0.012, min(eM, eT))) + (1.0 - smoothstep(0.0, 0.014, min(min(vXY.x - uTank.x, uTank.z - vXY.x), min(vXY.y - uTank.y, uTank.w - vXY.y))));   // meniscus at the hull and at the glass
+  float men = 1.0 - smoothstep(0.0, 0.012, min(eM, eT));   // meniscus at the hull
   float sl = length(gr);
   vec3 col = F * refl + vec3(spec) + vec3(0.75, 0.9, 1.0) * lit * (0.0016 + 0.02 * sl * sl * 30.0 * (1.0 - ndv) + 0.012 * men);
   gl_FragColor = vec4(col, clamp(F + 0.015 + 0.35 * sl + 0.1 * men, 0.0, 0.96));
@@ -446,8 +446,7 @@ void main() {
   float und = step(vW.z, uWL) * step(uTankZ, vW.z);
   float cau = causW(vec2(along, vW.z * 0.42 + 3.0), uTime, 1.15) * und;
   float dust = fbm(vec2(along, vW.z) * 2.3) * 0.6 + fbm(vec2(along * 31.0, vW.z * 7.0)) * 0.4;
-  float dW = vW.z - uWL; float line = 1.0 - smoothstep(0.0, 0.006, abs(dW));
-  vec3 col = vec3(0.74, 1.0, 0.93) * lit * (0.07 * edge + 0.12 * hair) * (0.7 + 0.6 * dust) + vec3(spec) + vec3(0.8, 0.95, 1.0) * lit * (0.0045 * cau + 0.0022 * dust + 0.03 * line) + innerGlow(vW) * 0.004;
+  vec3 col = vec3(0.74, 1.0, 0.93) * lit * (0.07 * edge + 0.12 * hair) * (0.7 + 0.6 * dust) + vec3(spec) + vec3(0.8, 0.95, 1.0) * lit * (0.0045 * cau + 0.0022 * dust) + innerGlow(vW) * 0.004;
   gl_FragColor = vec4(col, clamp(0.5 * F + 0.012 + 0.3 * edge + 0.02 * und, 0.0, 0.9));
 }` });
   const wall = (sx, sy, x, y) => { const sz = T.zt - T.zf + th, g = new THREE.BoxGeometry(sx, sy, sz); const n = g.attributes.position.count, hs = new Float32Array(n * 3); for (let i = 0; i < n; i++) hs.set([sx / 2, sy / 2, sz / 2], i * 3); g.setAttribute("hs", new THREE.BufferAttribute(hs, 3));
@@ -676,9 +675,6 @@ function buildQuilt() {
   // round 3, point 0: the lip edge dips elastically under the keel of the newborn in phase d (S.dip); the base positions are kept
   PARTS.dipG = [og, ig, mg].map(g => [g, Float32Array.from(g.attributes.position.array)]);
   const img = new Image(); img.onload = () => { const t = quiltTextures(img); QTEX = t; if (typeof onQuiltTex === "function" && TC.N) onQuiltTex(t); outerM.map = t.map; outerM.needsUpdate = true; if (NB.mat) { NB.mat.map = t.map; NB.mat.needsUpdate = true; } }; img.onerror = () => log("quilt texture did not load", "w"); img.src = "../doublewall/" + Q.tex;
-  // the six circuits, through the cell centers, filled from the mouth end
-  const cc = [0xc98b2b, 0xc98b2b, 0x5f8f4e, 0x5f8f4e, 0x4a7fb0, 0x4a7fb0]; PARTS.circ = [];
-  for (const c of Q.circuits) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(c.p, 3)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: cc[c.c], transparent: true, opacity: 0.2, depthWrite: false, clippingPlanes: clip })); l.renderOrder = 7.1; R3.chamber.add(l); PARTS.circ.push(l); }
 }
 /* ---------------------------------------------------------------- the newborn: the same quilted head, a keyframed grid from the birth model (quilt.json, nbk) */
 const NB = { mesh: null, keys: null, n: 0 }; let QTEX = null;
@@ -738,14 +734,14 @@ function buildBody() {
   for (const [g, s] of [[PARTS.parkP, J.slots.P], [PARTS.parkN, J.slots.N]]) { g.position.set(...s.o); g.rotation.z = s.yaw; R3.tail.add(g); }
   // gel: the lower lobe of the gel chamber up to the level, with the level as a surface
   const G_ = H.gel, nx = G_.x.length; const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(nx * 2 * 3), 3)); const idx = []; for (let i = 0; i < nx - 1; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); gg.setIndex(idx);
-  PARTS.gelTop = new THREE.Mesh(gg, clayMat(0xdfeaf0, { opacity: 0.42, side: THREE.DoubleSide, sub: 0.2, rough: 0.25, clip })); PARTS.gelTop.renderOrder = 6; R3.chamber.add(PARTS.gelTop); PARTS.gelTopT = new THREE.Mesh(gg.clone(), PARTS.gelTop.material); PARTS.gelTopT.renderOrder = 6; R3.tail.add(PARTS.gelTopT);
-  GELCLIP.constant = 0; PARTS.gelBody = meshOf(H.chamber.v, H.chamber.t, clayMat(0xd5e3ec, { opacity: 0.2, side: THREE.DoubleSide, sub: 0.2, clip: [GELCLIP, SECT] })); PARTS.gelBody.renderOrder = 4; PARTS.gelBody.scale.set(1, 0.985, 1); R3.chamber.add(PARTS.gelBody);
+  PARTS.gelTop = new THREE.Mesh(gg, clayMat(0xdfeaf0, { line: 0, opacity: 0.42, side: THREE.DoubleSide, sub: 0.2, rough: 0.25, clip })); PARTS.gelTop.renderOrder = 6; R3.chamber.add(PARTS.gelTop); PARTS.gelTopT = new THREE.Mesh(gg.clone(), PARTS.gelTop.material); PARTS.gelTopT.renderOrder = 6; R3.tail.add(PARTS.gelTopT);
+  GELCLIP.constant = 0; PARTS.gelBody = meshOf(H.chamber.v, H.chamber.t, clayMat(0xd5e3ec, { line: 0, opacity: 0.2, side: THREE.DoubleSide, sub: 0.2, clip: [GELCLIP, SECT] })); PARTS.gelBody.renderOrder = 4; PARTS.gelBody.scale.set(1, 0.985, 1); R3.chamber.add(PARTS.gelBody);
   // the two open gel faces at the docking plane, seen while the parts are apart: the gel stands level with the water there
   { const ih = G_.x.findIndex((x) => x >= J.read.dock_x), zs = G_.z, pos = [], ix = []; for (let k = 0; k < zs.length; k++) { const w = G_.hw[k][Math.max(ih, 0)] * 0.985; pos.push(0, -w, zs[k], 0, w, zs[k]); if (k) ix.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); fg.setIndex(ix); fg.computeVertexNormals(); PARTS.gelFaces = [];
-    for (const [grp, dx] of [[R3.chamber, 0.0004], [R3.tail, -0.0004]]) { const m = new THREE.Mesh(fg, clayMat(0xd5e3ec, { opacity: 0.34, side: THREE.DoubleSide, sub: 0.2, clip: [GELCLIP, SECT] })); m.position.x = J.read.dock_x + dx; m.renderOrder = 4.1; grp.add(m); PARTS.gelFaces.push(m); } }
+    for (const [grp, dx] of [[R3.chamber, 0.0004], [R3.tail, -0.0004]]) { const m = new THREE.Mesh(fg, clayMat(0xd5e3ec, { line: 0, opacity: 0.34, side: THREE.DoubleSide, sub: 0.2, clip: [GELCLIP, SECT] })); m.position.x = J.read.dock_x + dx; m.renderOrder = 4.1; grp.add(m); PARTS.gelFaces.push(m); } }
   // gel channels in the front of the tail: the neck of the kit store and one narrow well for each hanging tool, printed walls up to the rim, gel inside
-  PARTS.chanGel = []; const wallM = clayMat(0xeef0ee, { opacity: 0.22, side: THREE.DoubleSide, sub: 0.4, clip }), gelM = clayMat(0xd5e3ec, { opacity: 0.32, sub: 0.2, clip }), R_ = J.read, XD_ = R_.bowl_x;
+  PARTS.chanGel = []; const wallM = clayMat(0xeef0ee, { opacity: 0.22, side: THREE.DoubleSide, sub: 0.4, clip }), gelM = clayMat(0xd5e3ec, { line: 0, opacity: 0.32, sub: 0.2, clip }), R_ = J.read, XD_ = R_.bowl_x;
   const trough = (cx, cy, len, wid, ang, zf) => { const w = new THREE.Mesh(new THREE.BoxGeometry(len + 0.004, wid + 0.004, R_.sill_z - zf + 0.002), wallM); w.position.set(cx, cy, (R_.sill_z + zf - 0.002) / 2); w.rotation.z = ang; w.renderOrder = 4.5; R3.tail.add(w); edgeLines(w, 30, 0.35, 0xdfe3ea, clip);
     const g = new THREE.Mesh(new THREE.BoxGeometry(len, wid, 1), gelM); g.position.set(cx, cy, zf); g.rotation.z = ang; g.renderOrder = 4.2; R3.tail.add(g); PARTS.chanGel.push({ g, zf }); };
   trough((R_.neck[0] + XD_) / 2, 0, XD_ - R_.neck[0], 2 * R_.neck[1], 0, 0.001);
@@ -773,8 +769,8 @@ function setGel(z, S) {
 const NBG = { grp: null, top: null }, NBCLIP = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
 function buildNewbornGel() {
   NBG.grp = new THREE.Group(); NBG.grp.visible = false; R3.scene.add(NBG.grp);
-  NBG.top = new THREE.Mesh(PARTS.gelTop.geometry.clone(), clayMat(0xdfeaf0, { opacity: 0.42, side: THREE.DoubleSide, sub: 0.2, rough: 0.25, clip: [SECT] })); NBG.top.renderOrder = 6; NBG.grp.add(NBG.top);
-  const b = new THREE.Mesh(PARTS.gelBody.geometry, clayMat(0xd5e3ec, { opacity: 0.2, side: THREE.DoubleSide, sub: 0.2, clip: [NBCLIP, SECT] })); b.renderOrder = 4; b.scale.set(1, 0.985, 1); NBG.grp.add(b);
+  NBG.top = new THREE.Mesh(PARTS.gelTop.geometry.clone(), clayMat(0xdfeaf0, { line: 0, opacity: 0.42, side: THREE.DoubleSide, sub: 0.2, rough: 0.25, clip: [SECT] })); NBG.top.renderOrder = 6; NBG.grp.add(NBG.top);
+  const b = new THREE.Mesh(PARTS.gelBody.geometry, clayMat(0xd5e3ec, { line: 0, opacity: 0.2, side: THREE.DoubleSide, sub: 0.2, clip: [NBCLIP, SECT] })); b.renderOrder = 4; b.scale.set(1, 0.985, 1); NBG.grp.add(b);
 }
 /* ---------------------------------------------------------------- the arm: Stage 2 link meshes on a fixed base, tool modules on the front of the end effector */
 const M4 = () => new THREE.Matrix4(), Tm = (v) => M4().makeTranslation(v[0], v[1], v[2]);
@@ -939,7 +935,7 @@ function partMats() {
   PMAT.arm = clayMat(0xf0ebe0, { sub: 0.4, clip: [SECT] }); PMAT.print = clayMat(0xe6e4dd, { sub: 0.45, clip: [SECT] }); PMAT.steel = clayMat(0x8f959c, { rough: 0.35, clip: [SECT] });
   PMAT.dark = clayMat(0x3c3c3f, { rough: 0.55, clip: [SECT] }); PMAT.cell = clayMat(0xbfdcd2, { sub: 0.3, clip: [SECT] }); PMAT.tile = clayMat(0xe3d2a6, { opacity: 0.85, sub: 0.3, clip: [SECT] });
   PMAT.chip = clayMat(0x2a2b2d, { rough: 0.4, clip: [SECT] }); PMAT.pump = clayMat(0xf4f4f0, { sub: 0.3, clip: [SECT] }); PMAT.tray = clayMat(0x55575a, { rough: 0.6, grain: 0.3, clip: [SECT] });
-  PMAT.shroud = clayMat(0xe9ebe8, { opacity: 0.4, side: THREE.DoubleSide, sub: 0.3, clip: [SECT] }); PMAT.seat = clayMat(0xe6e8e9, { opacity: 0.7, sub: 0.3, clip: [SECT] }); PMAT.gel = clayMat(0xd5e3ec, { opacity: 0.45, sub: 0.2, clip: [SECT] });
+  PMAT.shroud = clayMat(0xe9ebe8, { opacity: 0.4, side: THREE.DoubleSide, sub: 0.3, clip: [SECT] }); PMAT.seat = clayMat(0xe6e8e9, { opacity: 0.7, sub: 0.3, clip: [SECT] }); PMAT.gel = clayMat(0xd5e3ec, { line: 0, opacity: 0.45, sub: 0.2, clip: [SECT] });
 }
 function itemMesh(it) {
   let g; const s = it.s;

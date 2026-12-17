@@ -8,26 +8,41 @@ import {armShapes,toolShapes,obbDepth} from '../simulator/lineage/arm-shapes.mjs
 import {makeTwinWrist} from '../simulator/lineage/twins-wrist.mjs'
 import {folded} from '../simulator/lineage/linkage.mjs'
 import {makeTwins} from '../simulator/lineage/twins.mjs'
+import {sharedShellShape} from '../simulator/lineage/twins-shell.mjs'
 import {parentSolids,childSolids} from '../simulator/lineage/paired.mjs'
 import {immersion,makeHydro} from '../simulator/lineage/hydro.mjs'
-import {solveTip} from '../simulator/lineage/reach.mjs'
 
 const load=n=>JSON.parse(readFileSync(new URL('../simulator/'+n,import.meta.url)))
 const J=load('doublewall/quilt.json')
 const D=load('tailcopy/tailcopy.json'),P=makeTwins(J,D)
 const {abs,hypot,PI,min,max}=Math
-const root=[.24,0,-PI/2],rad=PI/180,mm=x=>(1000*x).toFixed(2)
+const root=[.24,.036,-PI/2],rad=PI/180,mm=x=>(1000*x).toFixed(2)
 const {seat,sample}=makeTwinWrist(J)
 const near=(a,b,msg)=>assert.ok(abs(a-b)<1e-8,msg+' '+a+' vs '+b)
 
 function bounds(s) {
   const [x,y,z,w]=s.r,[a,b,c]=s.half
-  const span=[
-    a*abs(1-2*y*y-2*z*z)+b*abs(2*(x*y-z*w))+c*abs(2*(x*z+y*w)),
-    a*abs(2*(x*y+z*w))+b*abs(1-2*x*x-2*z*z)+c*abs(2*(y*z-x*w)),
-    a*abs(2*(x*z-y*w))+b*abs(2*(y*z+x*w))+c*abs(1-2*x*x-2*y*y)
-  ]
-  return {...s,span,id:s.id,group:s.id.split('.')[0]}
+  const X=[a*(1-2*y*y-2*z*z),b*2*(x*y-z*w),c*2*(x*z+y*w)]
+  const Y=[a*2*(x*y+z*w),b*(1-2*x*x-2*z*z),c*2*(y*z-x*w)]
+  const Z=[a*2*(x*z-y*w),b*2*(y*z+x*w),c*(1-2*x*x-2*y*y)]
+  const span=[X,Y,Z].map(([u,v,w])=>abs(u)+abs(v)+abs(w))
+  return {...s,span,X,Y,group:s.id.split('.')[0]}
+}
+// Project each box onto the edge normals of the actual convex inner
+// contour. This also checks the wrist at the rounded end of the bath.
+const {loop}=sharedShellShape(J)
+const walls=loop.map(([x,y],i)=>{
+  const [u,v]=loop[(i+1)%loop.length],length=hypot(u-x,v-y)
+  const nx=(y-v)/length,ny=(u-x)/length
+  return {nx,ny,h:nx*x+ny*y}
+})
+function wallGap({p:[x,y],X,Y}) {
+  let d=Infinity
+  for(const {nx,ny,h} of walls){
+    const extent=abs(nx*X[0]+ny*Y[0])+abs(nx*X[1]+ny*Y[1])+abs(nx*X[2]+ny*Y[2])
+    d=min(d,h-nx*x-ny*y-extent)
+  }
+  return d
 }
 function gap(a,b) {
   // A separating axis with more than 20 mm clearance needs no narrow pass.
@@ -40,12 +55,11 @@ test('the wrist starts on glass, clears both build zones and stays still until l
   assert.deepEqual(stage.nroot,root)
   assert.deepEqual(stage.cq,[0,...folded])
   const loose=toolShapes(J,seat.origin,seat.heading,0,stage.toolGrip,stage.toolCrank)
+  const set=P.stages.find(s=>s.key==='setLinkage')
+  const builds=childSolids(J,P.plan(set,0)).map(bounds).filter(s=>s.group==='link'||s.group==='yoke')
   for(const s of loose.map(bounds)){
     if(s.id==='tool.lip'||s.id==='tool.tip')near(s.p[2]-s.span[2],J.tank.zf,s.id)
-    // The yoke centre travels from y=0 to -24 mm. Even a yawed corner
-    // of the full 50 by 174 mm blank stays clear of the waiting tool.
-    assert.ok(s.p[1]+s.span[1]<-.024-hypot(.025,.087))
-    assert.ok(s.p[0]-s.span[0]>.16)
+    for(const b of builds)assert.ok(gap(s,b)>.01,s.id+' too close to '+b.id)
   }
   for(const f of [0,.15,.29,.44,.46999,.47,.49,.51]){
     const c=sample(f)
@@ -61,13 +75,13 @@ test('the wrist starts on glass, clears both build zones and stays still until l
   near(end.cw,0,'return wrist')
 })
 
-test('the child collects its own wrist and folds with both parent arms parked',t=>{
-  const parents=[[0,0,0],[.48,0,PI]].flatMap(red=>
-    parentSolids(J,solveTip([.123,0,.130],0,0,0,red))).map(bounds)
+test('the child collects its own wrist and folds clear of both parents',t=>{
+  const stage=P.stages.find(s=>s.key==='unfold')
   const n=1000
   let wall=Infinity,donor=Infinity,battery=Infinity,previous,maxAngle=0
   for(let i=0;i<=n;i++) {
-    const c=sample(i/n),{nroot,cq,cw,toolOn,toolGrip,toolCrank}=c
+    const c=P.plan(stage,i/n),{nroot,cq,cw,toolOn,toolGrip,toolCrank}=c
+    const parents=[...parentSolids(J,c),...parentSolids(J,c.mate)].map(bounds)
     assert.deepEqual(nroot,root)
     assert.ok(abs(cq[0])<=110*rad&&cq[1]>=0&&cq[1]<=110*rad&&cq[2]>=0&&cq[2]<=85*rad)
     const angles=[...cq,cw]
@@ -86,7 +100,7 @@ test('the child collects its own wrist and folds with both parent arms parked',t
       near(tip.p[2]-tip.span[2],c.origin[2]-J.arm.tools.cup,'tip z')
     }
     for(const a of pieces) {
-      wall=min(wall,.195-abs(a.p[0]-.24)-a.span[0],.218-abs(a.p[1])-a.span[1])
+      wall=min(wall,wallGap(a))
       assert.ok(a.p[2]-a.span[2]>=J.tank.zf-1e-9,a.id+' below floor')
       for(const b of parents)donor=min(donor,gap(a,b))
       if(a.group!=='tool')continue
@@ -106,22 +120,29 @@ test('installed mass stays on the supports through both transfers and the wrist 
   const H=makeHydro(J,D,P,P.mate.job)
   let margin=Infinity,loadMin=Infinity,nearest=Infinity
   for(const s of P.stages)for(let i=0;i<=400;i++){
-    const c=P.plan(s,i/400)
+    const c=P.plan(s,i/400),parts=childSolids(J,c).map(bounds)
     let load=0,mx=0,my=0
     for(const [key,pose] of Object.entries(c.physics)){
       if(key!=='base'&&!c.fixed[key]&&!(key==='wrist'&&c.toolOn))continue
       const {weight,buoyancy,com,centre}=immersion(H[key],pose)
       load+=weight-buoyancy
       mx+=weight*(com[0]-root[0])-buoyancy*(centre[0]-root[0])
-      my+=weight*com[1]-buoyancy*centre[1]
+      my+=weight*(com[1]-root[1])-buoyancy*(centre[1]-root[1])
     }
     loadMin=min(loadMin,load)
     margin=min(margin,.063-abs(mx/load),.078+my/load,.068-my/load)
+    if(s.key==='raiseLinkage'||s.key==='unfold'){
+      const linkage=parts.filter(a=>a.group==='link')
+      const mounts=parts.filter(a=>a.group!=='link'&&a.group!=='tool')
+      for(const a of linkage)for(const b of mounts){
+        if(gap(a,b)<-1e-9)assert.fail(a.id+' inside '+b.id+' at '+s.key+' '+i)
+      }
+    }
     if(s.key==='unfold'){
       // The deck stays still. The spindle, bearing, yoke and drives
       // turn together, including in the collision inspector.
       const installed=armShapes(J,c.nroot,c.cq,c.cw,0,c.toolGrip,c.toolCrank,{omitTool:!c.toolOn})
-      const proxies=new Map(childSolids(J,c).map(a=>[a.id,a]))
+      const proxies=new Map(parts.map(a=>[a.id,a]))
       for(const a of installed){
         const b=proxies.get(a.id)
         near(hypot(...a.p.map((v,j)=>v-b.p[j])),0,a.id+' centre')
@@ -129,14 +150,14 @@ test('installed mass stays on the supports through both transfers and the wrist 
       }
       near(obbDepth(proxies.get('link.AB'),proxies.get('base.key')),0,'key contact')
     }
-    if(s.key==='seatYoke'||s.key==='seatLinkage'||s.key==='insertRight'){
-      const parts=childSolids(J,c),wrist=parts.filter(p=>p.id.startsWith('tool.')).map(bounds)
-      const moving=[...parentSolids(J,c),...parentSolids(J,c.mate),
-        ...parts.filter(p=>!p.id.startsWith('tool.'))].map(bounds)
+    if(s.key!=='unfold'&&s.key!=='park'){
+      const wrist=parts.filter(p=>p.group==='tool')
+      const moving=[...parentSolids(J,c),...parentSolids(J,c.mate)].map(bounds)
+      moving.push(...parts.filter(p=>p.group!=='tool'))
       for(const a of wrist)for(const b of moving)nearest=min(nearest,gap(a,b))
     }
   }
-  t.diagnostic('Minimum support margin '+mm(margin)+' mm, minimum normal '+loadMin.toFixed(3)+' N')
+  t.diagnostic('Minimum support margin '+mm(margin)+' mm, minimum normal '+loadMin.toFixed(3)+' N, waiting wrist gap '+mm(nearest)+' mm')
   assert.ok(nearest>.01&&margin>.018&&loadMin>3)
 })
 

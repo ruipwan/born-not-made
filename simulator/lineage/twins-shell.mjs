@@ -32,52 +32,49 @@ function layers(dock,base) {
   return {rows,sill}
 }
 
-// An end view consists of the dipped lip, the strip between the mating
-// ring and the cheek, and a rounded lobe sweeping back outside the tail.
-// Only the cheek, beyond |Y|=165 mm, can extend behind the docking plane.
-function section(row,sill,base,x0) {
-  const {z,w}=row, t=(z-base)/(.339-base)
-  const bow=sin(PI*t)**.94
-  const sweep=.021+.063*bow*(1.22-.48*t)
-  const shoulder=.097+.024*bow
+// One shallow arc between the two cuffs. The membrane stays between
+// the docking planes, including the inside return around each opening.
+const shoulder=.157, rise=.021, bend=.010, gap=.006, edge=.145
+function section({z,w},sill,base,x0) {
   const pts=[]
-  const point=(x,y,X,Y,h,v,u)=>pts.push({p:[x,y,h],q:[X,Y,h],uv:[u,v]})
-  const seam=(y,h)=>point(x0,y,x0+.006,y,h,.18+.30*(h-base)/.354,.10*y/.165)
+  const point=(x,y,X,Y,h,u)=>pts.push({p:[x,y,h],q:[X,Y,h],uv:[u,.18+.30*(h-base)/(.339-base)]})
+  const seam=(y,h)=>point(x0,y,x0+gap,y,h,.14*y/shoulder)
   if(z<=sill){
     for(let k=0;k<16;k++){
-      const f=k/16, edge=mix(lip,sill,ease((f-.65)/.35))
-      const h=z<=level?z:mix(level,edge,(z-level)/(sill-level))
+      const f=k/16, top=mix(lip,sill,ease((f-.65)/.35))
+      const h=z<=level?z:mix(level,top,(z-level)/(sill-level))
       seam(neck*f,h)
     }
   }
-  for(let k=0;k<10;k++)seam(mix(w,.165,k/10),z)
-  const rise=ease((z-.21)/.129)
-  const ox=x0-sweep
+  // Keep the full opening at the widest point of the existing ring.
+  const stop=max(edge,w+.0005)
+  for(let k=0;k<10;k++)seam(mix(w,stop,k/10),z)
+  const span=x=>(x-x0)/(centre-x0)
+  const width=x=>shoulder+rise*span(x)*(2-span(x))
+  const flare=max(0,stop+.001-(shoulder-gap))
+  const inside=x=>width(x)-gap+flare*(1-ease(span(x)/.17))
   for(let k=0;k<12;k++){
-    const f=k/12,x=x0-sweep*ease(f)
-    seamX(x,mix(.165,.201,f))
+    const a=PI*k/24,x=x0+bend*(1-cos(a)),X=x+gap*cos(a)
+    point(x,mix(stop,width(x),sin(a)),X,mix(stop,inside(X),sin(a)),z,.14+.022*k/12)
   }
-  function seamX(x,y){point(x,y,x+.006,y,z-.018*rise*ease((y-.165)/.036),.18+.30*t,.10+.06*(y-.165)/.036)}
-  const width=.240+.011*bow
-  function cheek(x,X,f,a,b,u) {
-    // Channels sag slightly between the ends. Both sides of each inflated
-    // cell are modelled, so the welds survive without the quilt texture.
-    const h=z+rise*(-.018+.027*ease(u/.56))
-    const phase=(z+.013+.012*u*u*(2-u*u)+.0014*cos(PI*(u+t)))/.026
-    const puff=sin(PI*phase)**2*f*ease(t/.045)*ease((1-t)/.070)
-    const v=.18+.30*t+.006*u*u
-    point(x,a+.0025*puff,X,b-.0012*puff,h,v,.16+.34*u)
-  }
-  for(let k=0;k<16;k++){
-    const a=PI*k/32, f=sin(a), r=1-cos(a)
-    cheek(mix(ox,shoulder,r),mix(ox+.006,shoulder,r),f,
-      mix(.201,width,f),mix(.201,width-.007,f),.31*k/16)
-  }
-  for(let k=0;k<=24;k++){
-    const f=k/24, x=mix(shoulder,centre,f), y=width+(.011+.008*bow)*ease(f)
-    cheek(x,x,1,y,y-.007,.31+.69*f)
+  for(let k=0;k<=44;k++){
+    const u=k/44,x=mix(x0+bend,centre,u)
+    point(x,width(x),x,inside(x),z,.162+.338*u)
   }
   return pts
+}
+
+// Four reflected quadrants. Use the inner membrane at the fill line
+// so the displacement calculation follows changes to the shell.
+export function sharedArea(J){
+  const dock=J.hull.dock
+  const path=section({z:level,w:neck},dock[29],J.tank.zf,dock[0])
+  let area=0
+  for(let k=1;k<path.length;k++){
+    const [x,y]=path[k-1].q,[X,Y]=path[k].q
+    area+=2*(X-x)*(y+Y)
+  }
+  return area
 }
 
 // Pure indexed mesh for collision tests in Node and in the browser. Use
@@ -165,11 +162,11 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
     g.computeVertexNormals()
     return add(body,name,g,mat,order)
   }
-  const outside=clayMat(0xf2f5f7,{opacity:.265,rough:.47,sub:.25,clip,
+  const outside=clayMat(0xf2f5f7,{opacity:.22,rough:.47,sub:.25,clip,
     pre:`float grazing=pow(max(0.0,1.0-abs(dot(normal,normalize(vViewPosition)))),2.1);
     gl_FragColor.a*=1.0+.72*grazing;
     gl_FragColor.rgb+=vec3(.04,.047,.052)*grazing;`})
-  const inside=clayMat(0xe1eaee,{opacity:.14,rough:.42,sub:.3,clip})
+  const inside=clayMat(0xe1eaee,{opacity:.11,rough:.42,sub:.3,clip})
   const weld=clayMat(0xeaeff1,{opacity:.32,rough:.36,side:T.DoubleSide,sub:.2,clip})
   outside.customProgramCacheKey=()=>'double-cuff'
   outside.emissive.setHex(0x07090a)
@@ -193,7 +190,7 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
   const loop=shape.loop.map(([x,y])=>new T.Vector2(x,y))
   const surface=new T.ShapeGeometry(new T.Shape(loop))
   surface.translate(0,0,shape.level)
-  const liquid=clayMat(0xd6e6ec,{opacity:.115,rough:.25,side:T.DoubleSide,sub:.18,clip})
+  const liquid=clayMat(0xd6e6ec,{opacity:.115,rough:.43,side:T.DoubleSide,sub:.18,line:0,clip})
   const top=add(gel,'Gel surface',surface,liquid,6)
   return {body,gel,outer,inner,rim,top,shape,setTexture}
 }
@@ -254,26 +251,16 @@ export function sharedLoad(J,H,program,loads) {
     volumes:{wall:m.wall,inside:gel+occupied,outside:m.outside,air:m.air,gel,occupied}}
 }
 
-// Match the outside of section() at the water fragment's actual height.
-// The side wall doubles back around the tail, so an X-only half-width
-// table would also erase the water between each cheek and its tail.
+// The same circular return and parabolic side profile at the waterline.
 export function sharedWaterMask(J) {
-  const base=J.tank.zf.toFixed(7),dock=J.hull.dock[0].toFixed(7)
+  const dock=J.hull.dock[0]
   return `{
-    float x = min(vXY.x, ${2*centre}-vXY.x), y = abs(vXY.y);
-    float t = clamp((vW.z-(${base}))/(.339-(${base})),0.,1.);
-    float bow = pow(max(0.,sin(3.14159265*t)),.94);
-    float sweep = .021+.063*bow*(1.22-.48*t);
-    if (x >= ${dock}-sweep*smoothstep(.165,.201,y)) {
-      float ox = ${dock}-sweep, shoulder = .097+.024*bow;
-      float theta = acos(clamp((shoulder-x)/(shoulder-ox),0.,1.));
-      float f = max(0.,(x-shoulder)/(${centre}-shoulder));
-      float u = .31*theta/1.57079633+.69*f;
-      float phase = (vW.z+.013+.012*u*u*(2.-u*u)+.0014*cos(3.14159265*(u+t)))/.026;
-      float cell = sin(3.14159265*phase);
-      float edge = mix(.201,.240+.011*bow+.0025*cell*cell,sin(theta));
-      edge += (.011+.008*bow)*smoothstep(0.,1.,f);
-      if (y <= edge) discard;
+    float x = min(vXY.x, ${2*centre}-vXY.x)-${dock};
+    if (x >= 0.) {
+      float f = x/${centre-dock};
+      float r = max(0.,1.-x/${bend});
+      float w = ${shoulder}+${rise}*f*(2.-f);
+      if (abs(vXY.y) <= mix(${edge},w,sqrt(max(0.,1.-r*r)))) discard;
     }
   }`
 }

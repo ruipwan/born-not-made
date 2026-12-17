@@ -1,10 +1,13 @@
 // Two fixed bases along X, one shared chamber. All motor coordinates
 // locate the centre of the upper face in metres. Motor yaw stays -pi/2.
 import {solveTip} from './reach.mjs?v=fold1'
+import {axleY} from './twins-wrist.mjs?v=shared2'
 
+// Leave room for the longer right shaft beside the chassis. Both pickup
+// faces sit below the printing paths until the arms lift the drives.
 export const twinDrives=[
-  {name:'Left',mass:.257,stock:[.164,.132,.032],target:[.174,-.022,.153]},
-  {name:'Right',mass:.257,stock:[.316,.132,.032],target:[.306,-.022,.153]}
+  {name:'Left',mass:.257,stock:[.096,.115,.032],target:[.174,axleY-.022,.153]},
+  {name:'Right',mass:.257,stock:[.384,.115,.032],target:[.306,axleY-.022,.153]}
 ]
 // Leave 11 mm above the mounts. Higher travel swings the rear rail of
 // the forearm through the upper magnet on the tail cuff.

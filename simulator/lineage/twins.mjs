@@ -8,11 +8,12 @@ import {solveTip} from './reach.mjs?v=fold1'
 import {section,flow} from './slices.mjs?v=fold1'
 import {makeHydro,immersion} from './hydro.mjs?v=pair2'
 import {linkageNodes} from './linkage.mjs?v=fold1'
-import {twinDrives,twinDrivePose} from './twins-drives.mjs?v=pair2'
-import {makeTwinWrist} from './twins-wrist.mjs?v=pair2'
+import {twinDrives,twinDrivePose} from './twins-drives.mjs?v=shared2'
+import {sharedArea} from './twins-shell.mjs?v=shared2'
+import {makeTwinWrist,axleY} from './twins-wrist.mjs?v=shared2'
 const {max,min,PI,sin,cos}=Math
 export const gelLevel=.0805
-const left=[0,0,0],right=[.48,0,PI],root=[.24,0,-PI/2]
+const left=[0,0,0],right=[.48,0,PI],root=[.24,axleY,-PI/2]
 const add=(a,b)=>a.map((x,i)=>x+b[i])
 const sub=(a,b)=>a.map((x,i)=>x-b[i])
 const mix=(a,b,t)=>a+(b-a)*t
@@ -22,6 +23,7 @@ const turn=([x,y,z],a)=>[x*cos(a)-y*sin(a),x*sin(a)+y*cos(a),z]
 const foldedAxis=(a,b)=>[cos(a/2)*sin(b/2),sin(a/2)*sin(b/2),sin(a/2)*cos(b/2),cos(a/2)*cos(b/2)]
 const phase=(t,a=0,b=1)=>{const u=max(0,min(1,(t-a)/(b-a)));return u**3*(10+u*(-15+6*u))}
 const rest=r=>solveTip([.123,0,.130],0,0,0,r)
+const aside=f=>solveTip([.123,.080*(1-phase(f,.8,1)),.130],0,0,0,left)
 const local=(p,r)=>r===right?[.48-p[0],-p[1],p[2]]:p
 const joint=(a,b,u)=>({...a,q:blend(a.q,b.q,u),wrist:mix(a.wrist,b.wrist,u),
   grip:mix(a.grip,b.grip,u),ext:mix(a.ext,b.ext,u),error:max(a.error||0,b.error||0)})
@@ -103,7 +105,8 @@ function carry(red,from,to,offset,f){
   const grip=phase(f,.115,.18)-release
   let arm=solveTip(tip,0,yaw,-11/7*grip,red)
   if(f<.115)arm=joint(rest(red),arm,phase(f,0,.115))
-  if(f>=.92)arm=joint(arm,rest(red),phase(f,.92,1))
+  // Withdraw A to the side of the folded elbow before lowering the cup.
+  if(f>=.92)arm=joint(arm,red===left?aside(0):rest(red),phase(f,.92,1))
   // Lift the empty wrist slightly as the cup passes back over CF.
   if(red===left&&f>.92)arm.q[2]-=.022*(phase(f,.92,.965)-phase(f,.965,1))
   const held=f>=.27&&f<.805
@@ -113,8 +116,8 @@ export function makeTwins(J,D,replay=null) {
   const A=makePaired(J,D),B=A.mate,w=makeTwinWrist(J)
   const shift=[-.079,-.020,0]
   const link0=add(A.layout.origin,shift),linkJob=translate(A.jobs.Linkage,shift)
-  const yoke0=[.374,0,.050],yokeJob=translate(B.job,[-.072,0,0])
-  const yokePick=[-.0165,0,.003],plate=[.240,-.024,.103],hinge=[.240,-.022,.132]
+  const yoke0=[.374,.029,.050],yokeJob=translate(B.job,[-.072,-yoke0[1],0])
+  const yokePick=[-.0165,0,.003],plate=[.240,axleY-.024,.103],hinge=[.240,axleY-.022,.132]
   const stages=[]
   const step=(key,group,name,text,disp,real,opt={})=>stages.push({key,k:key,name,text,group,
     source:'fab',piece:'Linkage',step:stages.length,disp,real,volume:stages.length>1?linkJob.volume:0,...opt})
@@ -128,11 +131,11 @@ export function makeTwins(J,D,replay=null) {
   step('insertRight','Motors','Two simultaneous pickups','The two cups approach matching drives from opposite sides. The reducers face inward.',12,58,{motor:2})
   step('unfold','Wrist','Child · first movement','Both parent arms hold clear. The child turns its own yaw disk and picks up its wrist from the floor.',15,88)
   step('park','Test','Four axes ready','The independent arm folds between its parents. Motors, base and the wrist were supplied at the start.',4,6)
-  const drives=[{...A.drives[0],target:[.24,-.004,.076],stock:[.24,-.004,.076]},...twinDrives]
+  const drives=[{...A.drives[0],target:[.24,axleY-.004,.076],stock:[.24,axleY-.004,.076]},...twinDrives]
   function plan(s,f){
     const n=s.step,a=print(linkJob,left,s,f),b=print(yokeJob,right,s,f)
     const part=w.sample(n>7?1:n===7?f:0)
-    const h=root[2]+part.cq[0],ang=h+PI,centre=(v)=>add([.24,0,0],turn(v,h))
+    const h=root[2]+part.cq[0],ang=h+PI,centre=(v)=>add([.24,axleY,0],turn(v,h))
     let link=link0,yoke=yoke0,la=0,ya=0
     let dl=drives[1].stock,dr=drives[2].stock
     const held={link:false,yoke:false,left:false,right:false}
@@ -157,7 +160,9 @@ export function makeTwins(J,D,replay=null) {
       yoke=centre([.024,0,.103]);link=centre([.022,0,.132]);ya=la=ang
       dl=centre([.022,-.066,.153]);dr=centre([.022,.066,.153])
     }
-    if(n===5)Object.assign(a,solveTip([.123,.080*(phase(f,0,.2)-phase(f,.8,1)),.130],0,0,0,left))
+    if(n===5)Object.assign(a,aside(f))
+    // Let the child pass B's cap while collecting the wrist.
+    if(n===7)Object.assign(b,solveTip([.123,-.016*(phase(f,0,.14)-phase(f,.87,1)),.130],0,0,0,right))
     a.crank=clearanceCrank(a.wrist);b.crank=clearanceCrank(b.wrist)
     const tilt=n>5?PI/2:n===5?A.roll.at(max(0,min(1,(f-.2)/.6))):0
     const installed=['M1','P']
@@ -171,7 +176,7 @@ export function makeTwins(J,D,replay=null) {
     b.yoke=yoke;b.drive=dr;b.holding=held.yoke?'Yoke':held.right?'Right':null
     const phy=(p,q,contact)=>({p,q,contact,fluid:'gel',level:gelLevel})
     const physics={
-      base:phy([.240,0,J.base[2]],rz(root[2]),'Bowl'),
+      base:phy([.240,axleY,J.base[2]],rz(root[2]),'Bowl'),
       link:phy(link,foldedAxis(la,tilt),fixed.link?'Shoulder':held.link?'Cup A':'Gel'),
       yoke:phy(yoke,rz(ya),fixed.yoke?'Yaw disk':held.yoke?'Cup B':'Gel'),
       left:phy(dl,rz(h),fixed.left?'Yoke':held.left?'Cup A':'Bowl'),
@@ -195,7 +200,7 @@ export function makeTwins(J,D,replay=null) {
   // Local waterplane area in m², integrated from the actual inner skin at
   // z=80.5 mm. For millimetric changes the area is treated as constant.
   // Only the six child bodies and deposited beads enter this balance.
-  const area=.210576
+  const area=sharedArea(J)
   const H=program.hydro=makeHydro(J,D,program,yokeJob)
   function displaced(c,poses,level){
     let occupied=0

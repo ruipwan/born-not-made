@@ -2,23 +2,25 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {parentSolids,childSolids} from '../simulator/lineage/paired.mjs'
-import {motorShapes,armShapes,obbDepth} from '../simulator/lineage/arm-shapes.mjs'
-import {folded} from '../simulator/lineage/linkage.mjs'
+import {motorShapes,obbDepth} from '../simulator/lineage/arm-shapes.mjs'
 import {solveTip} from '../simulator/lineage/reach.mjs'
 import {twinDrives,twinDrivePose} from '../simulator/lineage/twins-drives.mjs'
 import {makeTwins} from '../simulator/lineage/twins.mjs'
+import {sharedShellShape} from '../simulator/lineage/twins-shell.mjs'
 import {checkMesh,rimSurfaces} from './support/check-mesh.mjs'
 
 const J=JSON.parse(readFileSync(new URL('../simulator/doublewall/quilt.json',import.meta.url)))
+const D=JSON.parse(readFileSync(new URL('../simulator/tailcopy/tailcopy.json',import.meta.url)))
+const P=makeTwins(J,D),pickup=P.stages.find(s=>s.key==='insertRight')
 const {hypot,abs,PI}=Math
 const yaw=-PI/2
-const child=armShapes(J,[.240,0,yaw],[0,...folded],0,0,0,0,{omitDrives:true,omitTool:true})
+const withoutDrives=c=>childSolids(J,c).filter(p=>!p.id.startsWith('left.')&&!p.id.startsWith('right.'))
+const child=withoutDrives(P.plan(pickup,0))
 const item=(a,id)=>a.find(s=>s.id===id)
 const distance=(a,b)=>hypot(...a.map((x,i)=>x-b[i]))
 
 test('left arm clears both the top magnet and the seated linkage before collecting the motor',t=>{
-  const D=JSON.parse(readFileSync(new URL('../simulator/tailcopy/tailcopy.json',import.meta.url)))
-  const P=makeTwins(J,D),stage=P.stages.find(s=>s.key==='seatLinkage')
+  const stage=P.stages.find(s=>s.key==='seatLinkage')
   const cuff=checkMesh(rimSurfaces(J))
   for(let j=0;j<=400;j++){
     const a=parentSolids(J,P.plan(stage,j/400))
@@ -34,6 +36,21 @@ test('left arm clears both the top magnet and the seated linkage before collecti
   }
   assert.ok(gap>.001)
   t.diagnostic('Minimum sampled pad-to-CF clearance '+(gap*1000).toFixed(3)+' mm')
+})
+
+test('parked drives clear both prints, the chassis and the two printing arms',t=>{
+  const parked=twinDrives.flatMap(({stock},i)=>motorShapes(i+1,stock,yaw))
+  let gap=Infinity
+  for(const stage of P.stages.slice(0,pickup.step))for(let j=0;j<=50;j++){
+    const c=P.plan(stage,j/50)
+    for(const x of [...withoutDrives(c),...parentSolids(J,c),...parentSolids(J,c.mate)])for(const y of parked){
+      if(abs(x.p[0]-y.p[0])>.25||abs(x.p[1]-y.p[1])>.25||abs(x.p[2]-y.p[2])>.25)continue
+      const d=-obbDepth(x,y)
+      assert.ok(d>.005,stage.key+' '+x.id+' near '+y.id+' at '+j/50)
+      gap=Math.min(gap,d)
+    }
+  }
+  t.diagnostic('Minimum sampled parking clearance '+(gap*1000).toFixed(2)+' mm')
 })
 
 test('mirrored drives start on the floor and each pad makes contact before lifting',()=>{
@@ -76,7 +93,7 @@ test('mirrored drives start on the floor and each pad makes contact before lifti
 
 test('both arms retract clear of the installed parts and each other',t=>{
   let closest=1,needle=1
-  const cuff=checkMesh(rimSurfaces(J))
+  const cuff=checkMesh(rimSurfaces(J)),wall=checkMesh([sharedShellShape(J)])
   const check=(x,y)=>{
     if(abs(x.p[0]-y.p[0])>.25||abs(x.p[1]-y.p[1])>.25||abs(x.p[2]-y.p[2])>.25)return 1
     const gap=-obbDepth(x,y)
@@ -84,12 +101,13 @@ test('both arms retract clear of the installed parts and each other',t=>{
     return gap
   }
   for(let j=0;j<=400;j++){
-    const s=twinDrivePose(j/400),a=parentSolids(J,s.a),b=parentSolids(J,s.b)
+    const s=P.plan(pickup,j/400),a=parentSolids(J,s),b=parentSolids(J,s.mate)
     // Check both against the cuff in their own local coordinates.
-    for(const x of [...a,...parentSolids(J,{...s.b,red:[0,0,0]})]){
+    for(const x of [...a,...parentSolids(J,{...s.mate,red:[0,0,0]})]){
       if(cuff(x))assert.fail(x.id+' hit the rear cuff at '+j/400)
     }
-    const motors=[...motorShapes(1,s.left,yaw),...motorShapes(2,s.right,yaw)]
+    const motors=[...motorShapes(1,s.physics.left.p,yaw),...motorShapes(2,s.physics.right.p,yaw)]
+    for(const x of [...a,...b,...motors])if(wall(x))assert.fail(x.id+' hit the wall at '+j/400)
     for(const x of motors)for(const y of child)check(x,y)
     for(const x of a)for(const y of b)check(x,y)
     for(const x of [...a,...b]){
