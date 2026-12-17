@@ -30,9 +30,6 @@ body { font: 12.5px/1.45 var(--sans); -webkit-font-smoothing: antialiased; overf
 .top .sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top .sp { flex: 1; }
 .home { font: 500 12px var(--sans); color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: 4px 11px; border-radius: 999px; text-decoration: none; white-space: nowrap; }
-[data-cam=skin][hidden] { display:none }
-#lens { cursor:pointer; white-space:nowrap }
-#lens[aria-pressed=true] { font-weight:700; color:white; border-color:currentColor }
 .home:hover { background: #26262a; }
 .view { grid-area: view; position: relative; }
 #vp { position: relative; flex: 1; min-height: 0; background: #070708; overflow: hidden; }
@@ -217,8 +214,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <span class="file">Lineage</span>
     <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
-    <button type="button" class="home" id="lens" hidden aria-pressed="false">Compound eye</button>
-    <a class="home" id="sharedLink" href="?v=shared10">Shared head</a>
+    <a class="home" id="sharedLink" href="?v=shared11">Shared head</a>
     <a class="home pairedLink" href="?v=pair2">Paired</a>
     <a class="home" id="modeLink" href="?v=well1">Original</a>
     <a class="home s2" href="../transparent/">Transparent</a>
@@ -230,7 +226,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <div class="ahead"><b>3D Viewport</b><span class="opt">glass tank, one lamp above</span><span class="sp"></span>
       <div class="cams inner" role="group" aria-label="Inner light"><span class="tl2" id="innerLbl">Inner light:</span><button class="btn on" data-inner="off" aria-pressed="true" aria-describedby="innerLbl">off</button><span class="bar2" aria-hidden="true">|</span><button class="btn" data-inner="on" aria-pressed="false" aria-describedby="innerLbl">on</button></div>
       <div class="cams" role="group" aria-label="Camera">
-        <button class="btn" data-cam="overview">Side</button><button class="btn" data-cam="skin" hidden>Skin</button><button class="btn" data-cam="section">Section</button><button class="btn" data-cam="rack">Tools</button><button class="btn" data-cam="print">Print</button><button class="btn" data-cam="mouthcam">Mouth</button><button class="btn" data-cam="tailcam">Tail</button><button class="btn" data-cam="plancam">Plan</button><button class="btn" data-cam="newborn">Newborn</button><button class="btn" data-cam="kit">Kit</button>
+        <button class="btn" data-cam="overview">Side</button><button class="btn" data-cam="section">Section</button><button class="btn" data-cam="rack">Tools</button><button class="btn" data-cam="print">Print</button><button class="btn" data-cam="mouthcam">Mouth</button><button class="btn" data-cam="tailcam">Tail</button><button class="btn" data-cam="plancam">Plan</button><button class="btn" data-cam="newborn">Newborn</button><button class="btn" data-cam="kit">Kit</button>
       </div>
       <button class="btn on" id="autoCam" aria-pressed="true" title="Camera follows the process">Auto</button>
       <button class="btn" id="forces" aria-pressed="false">Forces</button>
@@ -361,8 +357,7 @@ import {stores} from './fixtures.mjs?v=pair2'
 import {buildOffspring} from './offspring.mjs?v=shared8'
 import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=shared8'
 import {makeTwins} from './twins.mjs?v=shared8'
-import {lensFinish} from './gel-lenses.mjs?v=shared10'
-import {fitJoints} from './dock-finish.mjs?v=shared10'
+import {fitJoints} from './dock-finish.mjs?v=shared11'
 import {sharedPorts} from './twin-ports.mjs?v=shared8'
 import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=shared8'
 import {makePaired,pairTrace,applyDrop} from './paired.mjs?v=pair2'
@@ -372,7 +367,7 @@ import {createLedger} from './ledger.mjs?v=shared8'
 import {makeHydro} from './hydro.mjs?v=pair2'
 import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
-const SHARED=['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9','shared10'].includes(params.get('v'))||params.get('mode')==='shared'
+const SHARED=['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9','shared10','shared11'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
 const PAIRED=SHARED||FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
 if(PAIRED)document.documentElement.classList.add('paired')
@@ -1759,7 +1754,6 @@ function poseCopies(S) {
       WMASK.uChild.value.set(dx+pass.tail[0],pass.tail[1],pass.tail[2])
     }
     TC.joints.pose(b.red,pass)
-    TC.finish.pose(C,g)
     TC.wire.update(S,b)
     TC.contact(S)
     S.arms=rigs.slice(0,g+2).map((rig,i)=>({
@@ -2070,7 +2064,6 @@ function assembleLineage() {
       TC.joints.retained(skin)
       return {group,skin,state:null}
     })
-    TC.finish=lensFinish(THREE,J.hull.tail.v,PARTS,TC,LINE.program)
     const dock=new THREE.Group()
     dock.position.x=.48;dock.rotation.z=Math.PI;local.add(dock)
     TC.paths=drawPaths(THREE,local,LINE.program.jobs,[SECT])
@@ -2357,7 +2350,6 @@ const CAMS = {
   kit: () => { const gs = callGroups(), b = new THREE.Vector3(); if (gs.length) { for (const g of gs) { g.updateWorldMatrix(true, false); b.add(new THREE.Vector3().setFromMatrixPosition(g.matrixWorld)); } b.multiplyScalar(1 / gs.length); } else b.setFromMatrixPosition(BB.kitG.matrix); return { p: [b.x - 0.04, b.y - 0.26, b.z + 0.13], t: [b.x, b.y, b.z] }; },
 };
 if(SHARED)Object.assign(CAMS,{
-  skin:()=>({p:[-.642,-.465,.406],t:[-.216,0,.182]}),
   overview:()=>({p:[.24,-1.585,.44],t:[.24,0,.153]}),
   section:()=>({p:[.24,-1.465,.172],t:[.24,0,.145]}),
   print:()=>({p:[.145,-.445,.765],t:[.235,0,.064]}),
@@ -2464,7 +2456,7 @@ function stepCam(dt, S) {
   const fixed=!(AUTO || CAMMOVE || CAMSNAP)
   if(SHARED){
     // Keep the chosen orbit when a child drives to the next chamber.
-    const focus=S.st.s.dx+(CAM==="skin" ? .24 : sharedFocus(S))
+    const focus=S.st.s.dx+sharedFocus(S)
     if(fixed){c.position.x+=focus-lastFocus;tg.x+=focus-lastFocus}
     lastFocus=focus
   }
@@ -2491,7 +2483,7 @@ function stepCam(dt, S) {
     const span = { push: 1.52, birthcam: 1.95, lanecam: 2.25 }[CAM];
     k = Math.max(k, span / (2 * d * Math.tan(c.fov * D2R / 2) * Math.max(.1,c.aspect)));
   }
-  if(SHARED&&CAM!=='fabrication'&&CAM!=='skin'){
+  if(SHARED&&CAM!=='fabrication'){
     const shift=sharedFocus(S)-.24
     camGoal.p[0]+=shift;camGoal.t[0]+=shift
   }
@@ -2724,8 +2716,7 @@ function renderDoc() {
   if(SHARED){
     $("#how").innerHTML=`<h2>Shared head</h2>
       <p>Two arms print the linkage and motor seat in one bath. The assembled child picks up its wrist and drives out. A alone prints both the head and the tail. B returns between prints to draw out the cured head. The child backs in, latches and drives the new head to the next set of parts. B rejoins it.</p>
-      <p><a href="?v=shared10&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared10&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared10&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared10&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared10&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared10&amp;stage=push&amp;f=.63">Handoff</a></p>
-      <p>Compound eye gives the white membrane a field of small lenses. Each child inherits the pattern and adds one lens on either side. Select Skin for a close view. The wave follows deposited volume. Local pressure and refraction are visual estimates.</p>
+      <p><a href="?v=shared11&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared11&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared11&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared11&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared11&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared11&amp;stage=push&amp;f=.63">Handoff</a></p>
       <p>Forces shows estimated loads. Choose a part to interrupt suction during its transfer, or turn on Colliders to inspect the contact geometry. Feed uses the planned process clock.</p>
       <p>Only the founders have a chamber at the start. All four rounds include the arm, the folded head, both tail skins and a refill. Each next base, battery, drive pair and wrist starts on the glass. Feedstock and gel supplies are assumed. The head and both tails meet along mirrored seams, each running at 23° to the vertical all the way down to the keel. The crown spans 296.2 mm. The gel gate sits inside the flanks so the wheels can pass. The gel seal, pressure release and wheel paths are prescribed. The arm transfers use rigid-body replay. Both G-code files trace schematic envelopes. The skins use the original fold data, with a transition from printed height to packed height during cure. Curing, fluid exchange, tyre grip and shell pressure need physical tests.</p>
       <p><a id="exportArm" href="#how" download="shared-head.gcode">Save the synchronized four-axis trace</a> for review only. A and B have separate coordinate frames and extrusion counters.</p>
@@ -2952,30 +2943,6 @@ window.lineage = {
     initThree(); await loadAll(); wireUI(); buildStages();
     STATE = evalState(0); applyState(STATE, 0);
     assembleLineage();
-    if(SHARED){
-      const button=$('#lens')
-      const apply=()=>{
-        const on=params.get('skin')==='compound'
-        TC.finish.set(on)
-        $('[data-cam=skin]').hidden=!on
-        button.setAttribute('aria-pressed',String(on))
-        button.title=on?'Show smooth membrane':'Show gel lenses on the tails'
-        for(const link of document.querySelectorAll('a[href^="?v=shared10&"]')){
-          const u=new URL(link.href)
-          if(on)u.searchParams.set('skin','compound')
-          else u.searchParams.delete('skin')
-          link.href=u.search
-        }
-      }
-      button.hidden=false
-      button.addEventListener('click',()=>{
-        if(params.get('skin')==='compound')params.delete('skin')
-        else params.set('skin','compound')
-        apply()
-        history.replaceState(null,'','?'+params+location.hash)
-      })
-      apply()
-    }
     if(PAIRED)updateForces=createLedger(LINE.program.hydro,LINE.program,
       {wire:on=>TC.wire.set(on),drop:release,reset:resumeRun},J)
     // Repeated generations use the same local coordinates. Check each

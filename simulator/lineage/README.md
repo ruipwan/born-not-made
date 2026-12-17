@@ -2,23 +2,13 @@
 
 ## Shared head
 
-[Play the study](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared10) · [Parallel deposition](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared10&stage=printLinkage&f=.26&pause=1) · [Fit the drives](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared10&stage=insertRight&f=.62&pause=1) · [First independent reach](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared10&stage=unfold&f=.46&pause=1)
+[Play the study](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared11) · [Parallel deposition](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared11&stage=printLinkage&f=.26&pause=1) · [Fit the drives](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared11&stage=insertRight&f=.62&pause=1) · [First independent reach](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared11&stage=unfold&f=.46&pause=1)
 
 The founders share one chamber. In each of four rounds both four-axis arms print in the gel. B seats the motor yoke, A fits the folded linkage, and the two arms install the drives together. The child retrieves its wrist, folds and rolls through the right opening.
 
 A alone prints the next head and tail in the same bath. Between prints, B draws the cured head through the seal. The head opens on the glass. B withdraws before A starts the tail. The child backs into the tail, docks to the new head and advances it over the next set of parts. B returns to the other side. The new head fills, and the child becomes A. Each round has 23 stages, including the final handoff after IV.
 
-[Head print](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared10&stage=head_print&f=.6&pause=1) · [Release](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared10&stage=head_pull&f=.5&pause=1) · [Tail](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared10&stage=tail_birth&f=.72&pause=1) · [Handoff](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared10&gen=IV&stage=flood&f=.98&pause=1)
-
-### Compound eye
-
-[Watch four generations](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared10&skin=compound) · [Inspect the membrane](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared10&skin=compound&view=skin&stage=printLinkage&f=.265&pause=1)
-
-Switch **Compound eye** on or off to compare both skins at the same instant. **Skin** frames the active left tail. **Auto** returns to the full sequence.
-
-Each child inherits the previous pattern and adds one lens on each flank. The original right partner keeps its own pattern. A wave crosses the cells as that tail deposits material. The linkage and motor seat have separate extrusion counters. During both shell prints the wave travels only on A.
-
-[gel-lenses.mjs](gel-lenses.mjs) anchors the cells to the tail loft. A surface shader recesses the valleys by up to 2.4 mm within the existing collision envelope. The optical response is a visual model driven by deposited volume. This study does not solve local pressure, optical transmission or a new manufacturing path for the cells.
+[Head print](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared11&stage=head_print&f=.6&pause=1) · [Release](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared11&stage=head_pull&f=.5&pause=1) · [Tail](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared11&stage=tail_birth&f=.72&pause=1) · [Handoff](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared11&gen=IV&stage=flood&f=.98&pause=1)
 
 ### Geometry and motion
 
