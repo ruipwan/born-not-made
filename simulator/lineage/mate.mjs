@@ -4,7 +4,7 @@
 import {flow,section,gelLevel,toolpaths,motorLoad} from './slices.mjs?v=fold1'
 import {cursor,elapsed,inspectBatch} from './fabricate.mjs?v=fold1'
 import {gate,poised,solveTip} from './reach.mjs?v=fold1'
-import {part,body} from './hydro.mjs?v=pair1'
+import {part,body} from './hydro.mjs?v=pair2'
 
 const {PI,min,max}=Math
 const mix=(a,b,t)=>a+(b-a)*t

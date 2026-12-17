@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { makeHydro, env, heads, immersion, body, part } from '../simulator/lineage/hydro.mjs'
 import { flow, section, motorLoad } from '../simulator/lineage/slices.mjs'
+import { driveSlot } from '../simulator/lineage/drive-slot.mjs'
+import { stores } from '../simulator/lineage/fixtures.mjs'
 import { makeFolded } from '../simulator/lineage/folded.mjs'
 import { makeMate, kitMass } from '../simulator/lineage/mate.mjs'
 
@@ -148,6 +150,27 @@ function displacement(points,indices,waterZ) {
   return V
 }
 
+// Area of the wet polygons from independently clipped triangles on
+// the same cut skin that is actually displayed. The tail is now open.
+function wetArea({v,t},level){
+  let area=0
+  for(let i=0;i<t.length;i+=3) {
+    const p=[]
+    for(let j=0;j<3;j++){
+      const a=t[i+j]*3,b=t[i+(j+1)%3]*3
+      const d=level-v[a+2],e=level-v[b+2]
+      if(d>=0)p.push(v.slice(a,a+3))
+      if(d*e<0)p.push([v[a]+d/(d-e)*(v[b]-v[a]),v[a+1]+d/(d-e)*(v[b+1]-v[a+1]),level])
+    }
+    for(let j=2;j<p.length;j++){
+      const [a,b,c]=[p[0],p[j-1],p[j]]
+      const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=c[0]-a[0],w=c[1]-a[1],h=c[2]-a[2]
+      area+=Math.hypot(y*h-z*w,z*u-x*h,x*w-y*u)/2
+    }
+  }
+  return area
+}
+
 test('Double Wall outer grid and registered tail determine changing draft',()=>{
   const {na,nv,scale,outer}=J.quilt
   const vertices=Float64Array.from(new Int16Array(gunzipSync(Buffer.from(outer,'base64')).buffer),v=>v*scale)
@@ -156,7 +179,7 @@ test('Double Wall outer grid and registered tail determine changing draft',()=>{
     const a=i*nv+j,b=i*nv+(j+1)%nv
     triangles.push(a,b,a+nv,a+nv,b,b+nv)
   }
-  const {v,t}=J.hull.tail
+  const mesh=driveSlot(J.hull.tail),total=wetArea(mesh,.34),lower=wetArea(mesh,.0835)
   for(const level of [.04,.0785,.0805,.090]) {
     const expected=displacement(vertices,triangles,level)
     near(immersion(H.infant,{level}).displaced,expected,6e-10)
@@ -164,9 +187,22 @@ test('Double Wall outer grid and registered tail determine changing draft',()=>{
   }
   for(const z of [0,-.003]) {
     const p=[0,0,z]
-    near(immersion(H.tail,{p}).displaced,displacement(v,t,env.waterZ-z),6e-10)
+    const level=env.waterZ-z,area=wetArea(mesh,level)
+    const wetStores=sum(stores(J),({size:[x,y,h],kind,c})=>{
+      const depth=level-c[2]
+      if(kind==='box')return x*y*Math.min(h,Math.max(0,depth+h/2))
+      const a=Math.max(-1,Math.min(1,depth/x))
+      return y*x*x*(Math.asin(a)+a*Math.sqrt(1-a*a)+PI/2)
+    })
+    const pack=immersion(H.pack,{p:[0,0,J.base[2]],level}).displaced
+    const steel=(2.4+1.91-H.pack.mass)/7850
+    // Horizontal cylinders in the solver use 32 chord strips. At these
+    // two drafts the complete sealed inventory must match within 0.4 mL.
+    near(immersion(H.tail,{p}).displaced,
+      pack+wetStores+1.94/1270*area/total+steel*area/lower,4e-7)
     const empty=immersion(H.bareShell,{p}),filled=immersion(H.shell,{p})
     near(empty.displaced,filled.displaced)
+    near(empty.displaced,.00134*area/total+(.00209-D.ballast.L*.001)*area/lower,1e-12)
     assert.ok(empty.apparent>0&&filled.apparent>empty.apparent)
     assert.ok(empty.displaced<.00134,'a flooded tail only displaces its immersed material and circuits')
   }

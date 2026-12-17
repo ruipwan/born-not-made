@@ -1,8 +1,9 @@
-import {kitSolids} from './mate.mjs?v=pair1'
-import {parentSolids,childSolids} from './paired.mjs?v=pair1'
-import {armShapes} from './arm-shapes.mjs?v=pair1'
-import {shellShapes} from './shell-shapes.mjs?v=pair1'
-import {foldCamera} from './foldview.mjs?v=pair1'
+import {sharedShellShape} from './twins-shell.mjs?v=pair2'
+import {kitSolids} from './mate.mjs?v=pair2'
+import {parentSolids,childSolids} from './paired.mjs?v=pair2'
+import {armShapes} from './arm-shapes.mjs?v=pair2'
+import {shellShapes} from './shell-shapes.mjs?v=pair2'
+import {foldCamera} from './foldview.mjs?v=pair2'
 
 const {min,max,PI}=Math
 const shift=(a,b)=>a.map((x,i)=>x+b[i])
@@ -59,12 +60,13 @@ export function collisionView(T,parent,J,program) {
   const shellNodes=[]
   async function load(){
     const sets=await shellShapes(J)
+    if(program.shared)sets.head=sharedShellShape(J)
     for(const key of ['head','tail']){
       const {v,i}=sets[key]
       const geometry=new T.BufferGeometry()
       geometry.setAttribute('position',new T.BufferAttribute(v,3))
       geometry.setIndex(new T.BufferAttribute(i,1))
-      for(let n=0;n<2;n++) {
+      for(let n=0;n<(program.shared&&key==='head'?1:2);n++) {
         const m=new T.Mesh(geometry,shellMat)
         m.renderOrder=14;g.add(m);shellNodes.push(m)
       }
@@ -75,10 +77,10 @@ export function collisionView(T,parent,J,program) {
     const c=S.copy
     const a=c??{red:[S.tdx||0,S.tdy||0,0],head:[S.hdx||0,S.hdy||0,0],
       q:[S.q0,S.q1,S.q2],wrist:S.wrist,grip:S.grip,ext:S.ext,crank:S.crank}
-    const poses=[a.head,b.head,a.red,b.red]
+    const poses=program.shared?[[0,0,0],a.red,b.red]:[a.head,b.head,a.red,b.red]
     shellNodes.forEach((m,i)=>{
       const p=poses[i]
-      m.position.set(p[0],p[1],i===0?(a.headDz??S.late?.headDz??0):i===1?b.headDz||0:0);m.rotation.z=p[2]
+      m.position.set(p[0],p[1],program.shared?0:i===0?(a.headDz??S.late?.headDz??0):i===1?b.headDz||0:0);m.rotation.z=p[2]
     })
     const list=[...parentSolids(J,a),...parentSolids(J,b)]
     if(S.tiles)list.push(...kitSolids(J,S.tiles.map(p=>shift(p,[0,0,a.headDz||0]))).flat())

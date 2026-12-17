@@ -3,6 +3,7 @@ import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import T from '../assets/vendor/three-r147/three.min.js'
+import {driveSlot} from '../simulator/lineage/drive-slot.mjs'
 import {shellShapes} from '../simulator/lineage/shell-shapes.mjs'
 import {makePaired} from '../simulator/lineage/paired.mjs'
 import {flow, gelLevel} from '../simulator/lineage/slices.mjs'
@@ -34,8 +35,8 @@ test('raw and already unpacked Double Wall surfaces give identical metre-scale c
   }
 })
 
-test('no degenerate or doubled triangles, both cuffs annular, rear deck attached to the moving tail',()=>{
-  for (const [shape,tris,openEdges] of [[head,hull,0],[tail,aft,220+2*(69+12)]]) {
+test('no degenerate or doubled triangles, one open cuff and three clean boundaries on the cut deck',()=>{
+  for (const [shape,tris,loops] of [[head,hull,0],[tail,aft,4]]) {
     const edges = new Set(), {i,v} = shape, width = v.length/3
     for (const t of tris) assert.ok(t.getArea() > 1e-12)
     for (let j=0;j<i.length;j++) {
@@ -43,10 +44,29 @@ test('no degenerate or doubled triangles, both cuffs annular, rear deck attached
       assert.ok(!edges.has(a*width+b))
       edges.add(a*width+b)
     }
-    let boundary=0
-    for (const edge of edges)
-      if (!edges.has((edge%width)*width+Math.floor(edge/width))) boundary++
-    assert.equal(boundary,openEdges)
+    // Every exposed half edge must belong to a closed boundary, with
+    // no T junction, free endpoint or duplicate outgoing edge.
+    const boundary=new Map()
+    for (const edge of edges) {
+      const a=Math.floor(edge/width),b=edge%width
+      if (!edges.has(b*width+a)) {
+        assert.ok(!boundary.has(a))
+        boundary.set(a,b)
+      }
+    }
+    let count=0
+    while(boundary.size){
+      const start=boundary.keys().next().value
+      let p=start
+      do {
+        assert.ok(boundary.has(p))
+        const next=boundary.get(p)
+        boundary.delete(p)
+        p=next
+      }while(p!==start)
+      count++
+    }
+    assert.equal(count,loops)
   }
   // Sweep the free central aperture through the docking ring and oblique
   // front lip. A filled cap or a convex hull would obstruct this ray.
@@ -116,9 +136,9 @@ function distanceTo(tris, tolerance) {
     return Math.sqrt(worst)
   }
 }
-test('all original skin, sill, keel and deck samples stay near the collision surfaces', t=>{
+test('the displayed skin, sill, keel and deck stay near their collision surfaces', t=>{
   const front=distanceTo(hull,.004), rear=distanceTo(aft,.001)
-  const errors=[front(outerF),front(innerF),rear(J.hull.tail.v),rear(J.hull.floor_mesh.v)]
+  const errors=[front(outerF),front(innerF),rear(driveSlot(J.hull.tail).v),rear(driveSlot(J.hull.floor_mesh).v)]
   t.diagnostic('Worst source vertex to triangle distance (mm), outer / inner / tail / deck = '+
     errors.map(x=>(x*1000).toFixed(3)).join(' / '))
   assert.ok(errors.every((x,j)=>x<[.0036,.0029,.0007,1e-7][j]))

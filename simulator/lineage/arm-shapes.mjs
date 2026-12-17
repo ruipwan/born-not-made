@@ -2,11 +2,11 @@
 // z up. A descriptor has a centre, an xyzw quaternion and half extents.
 // These are external envelopes. Bearings, captive shafts and cavities inside
 // a sealed module are not separate contact surfaces or displaced volumes.
+import {wristShapes} from './wrist-clearance.mjs?v=pair2'
 import { linkageNodes, rails, bridges, pins, profile } from './linkage.mjs?v=fold1'
 
 const {cos, sin, PI, hypot, atan2, abs, min} = Math
 const rx = a => [sin(a/2),0,0,cos(a/2)]
-const ry = a => [0,sin(a/2),0,cos(a/2)]
 const rz = a => [0,0,sin(a/2),cos(a/2)]
 const identity = [0,0,0,1]
 function product([x,y,z,w],[u,v,k,t]) {
@@ -97,6 +97,16 @@ export function yokeShapes(centre,heading=0) {
   ],centre,rz(heading))
 }
 
+// A longitudinal key bears against the straight flank of the AB plate.
+// Keep the rear end buried in the bearing. The leading rim is tangent to
+// the 10 mm flank at every roll angle, including the instant of handoff.
+export function shoulderKey(J) {
+  const a=J.arm, x=a.O1[1]-a.E[1], y=a.O1[2]-a.E[2]
+  const radius=.0045, back=-.0078
+  const face=a.SF-(profile.width/2*hypot(x,y)+radius*x)/y
+  return {radius,length:face-back,centre:(face+back)/2}
+}
+
 // root is the axle frame [x,y,yaw], NOT the head dock. The supplied yaw
 // assembly, battery and passive socket belong to this rolling body. The
 // two shoulder motors are supplied separately until seated on the yoke.
@@ -127,11 +137,12 @@ export function baseShapes(J,root,q0=0,opts={}) {
   // rolling frame. Fixed corners would add a fictitious sqrt(2) radius
   // half way through the turnover, catching the AB connector.
   const bearing=rx(-(opts.tilt??PI/2))
+  const key=shoulderKey(J)
   out.push(...world([
     box('base.disk',[0,0,.0945],.106,.106,.001),
-    box('base.socket',[-.013,0,.111],.014,.017,.030),
+    box('base.socket',[-.013,0,.1105],.014,.017,.031),
     box('base.bearing',[-.013,0,.127],.016,.016,.016,bearing),
-    box('base.key',[-.0033,0,.127],.009,.009,.009,bearing)
+    box('base.key',[key.centre,0,.127],key.length,2*key.radius,2*key.radius,bearing)
   ],origin,rz(a)))
   if(!opts.omitYoke) out.push(...yokeShapes(point(origin,rz(a),[.024,0,.098]),a))
   return out
@@ -141,29 +152,22 @@ export function baseShapes(J,root,q0=0,opts={}) {
 // axis turns the nozzle/cup/crank together. The socket stays on the wrist.
 // The tip and cup lip have their own IDs for selective contact checks.
 export function toolShapes(J,origin,heading,ext=0,grip=0,crank=0,bridgeHeading=heading) {
-  const {HEAD,tools,MAG}=J.arm
+  const {tools,MAG}=J.arm
   const d=ext*(tools.needle-tools.cup), low=tools.cup-.017
   const rest=tools.cup-.008, scale=1-.007*grip/rest
   const stem=(rest-.012)*scale, lip=.012*scale
-  const {H,L,T}=J.r2?.crank??{H:.030,L:.120,T:.015}
   const moving=[
-    box('tool.head',[0,0,HEAD.h/2],HEAD.f,HEAD.w,HEAD.h),
+    ...wristShapes(J,crank),
     box('tool.stem',[0,0,-.008],.009,.009,.016),
     box('tool.bellows',[0,0,-.022-d/2],.0136,.0136,.012+d),
     box('tool.lower',[0,0,-(.028+low)/2-d],.007,.007,low-.028),
     box('tool.tip',[0,0,-tools.cup+.0085-d],.0028,.0028,.017),
     box('tool.cup',[-MAG.off,0,-stem/2],.004,.004,stem),
     box('tool.lip',[-MAG.off,0,-stem-lip/2],.015,.015,lip),
-    ...world([
-      box('tool.pivot',[0,0,0],.008,.008,.008),
-      box('tool.crank',[L/2,0,0],L,.0056,.0056),
-      box('tool.crankTip',[L,0,-T/2],.0024,.0024,T)
-    ],[.004,0,-H],ry((crank-1)*PI/2))
   ]
   return world(moving,origin,rz(heading)).concat(world([
     box('tool.bridge',[-.040,0,.0165],.048,.012,.009),
-    box('tool.socket',[-.070,0,.008],.022,.012,.008),
-    box('tool.disc',[0,0,.020],.034,.034,.013)
+    box('tool.socket',[-.0695,0,.008],.021,.012,.008),
   ],origin,rz(bridgeHeading)))
 }
 

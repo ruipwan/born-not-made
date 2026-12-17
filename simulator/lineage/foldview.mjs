@@ -1,7 +1,9 @@
+import {fitChassis} from './chassis-view.mjs?v=pair2'
 // One set of mesh instances per generation. A folded arm uses the same
 // Double Wall pivot locations as the recorded head and tail poses.
 import { createLinkMesh } from './linkmesh.mjs?v=fold1'
-import { motorShafts } from './arm-shapes.mjs?v=pair1'
+import { motorShafts, shoulderKey } from './arm-shapes.mjs?v=pair2'
+import { steelPlate } from './hydro.mjs?v=pair2'
 const {PI,sin,cos}=Math
 // The supplied motor cases share axles with their encoders, reducers
 // and mating faces. All parts follow their own drive during pickup.
@@ -40,7 +42,10 @@ export function fitFolded(T,rig,J,program,material,edgeLines) {
   }
   const box=(p,x,y,z,w,d,h)=>add(p,new T.BoxGeometry(w,d,h),[x,y,z])
   const disc=(p,x,y,z,r,h)=>add(p,new T.CylinderGeometry(r,r,h,32).rotateX(PI/2),[x,y,z])
-  if(program.mate)addShafts(T,rig,J,add,box)
+  if(program.mate){
+    addShafts(T,rig,J,add,box)
+    fitChassis(T,rig,J,add,box,disc)
+  }
   const carrier=program.mate?new T.Group():null
   if(carrier) {
     arm.add(carrier)
@@ -52,7 +57,8 @@ export function fitFolded(T,rig,J,program,material,edgeLines) {
       add(carrier,new T.BoxGeometry(...size),offset,resin)
     disc(yoke,0,0,.0945,.053,.001)
     // Shift existing ballast into the supplied drive base.
-    box(rig.ORG.base,0,-.005,.004,.110,.130,.600/(7850*.110*.130))
+    const {p:[x,y,z],size:[w,d,h]}=steelPlate
+    box(rig.ORG.base,y,-x,z,d,w,h)
   }else disc(yoke,0,0,.095,.053,.002)
   for(const sign of [-1,1]) {
     box(rig.drives[sign<0?1:2],sign*.062,-.022,.1035,.038,.042,.005)
@@ -61,9 +67,11 @@ export function fitFolded(T,rig,J,program,material,edgeLines) {
     box(yoke,sign*.049,-.011,.096,.031,.042,.004)
   }
   // The passive bearing axis points along +Y in the reference arm frame.
-  box(yoke,0,.013,.111,.017,.014,.030)
+  const height=carrier ? .031 : .030
+  box(yoke,0,.013,.126-height/2,.017,.014,height)
   add(yoke,new T.CylinderGeometry(.008,.008,.016,24),[0,.013,.127])
-  const key=add(yoke,new T.CylinderGeometry(.0045,.0045,.009,16),[0,.0033,.127])
+  const pin=program.mate?shoulderKey(J):{radius:.0045,length:.009,centre:-.0033}
+  const key=add(yoke,new T.CylinderGeometry(pin.radius,pin.radius,pin.length,16),[0,-pin.centre,.127])
   const bridge=new T.Group()
   arm.add(bridge)
   // Socket on the supplied wrist. Its anchor stays level as the wrist
@@ -72,7 +80,7 @@ export function fitFolded(T,rig,J,program,material,edgeLines) {
     // The bottom of the F eye is 12 mm above the head datum. The
     // stepped tab meets it from below when the wrist comes down.
     box(bridge,-.040,0,.0165,.048,.012,.009)
-    box(bridge,-.070,0,.008,.022,.012,.008)
+    box(bridge,-.0695,0,.008,.021,.012,.008)
   }else{
     box(bridge,-.040,0,.020,.048,.012,.009)
     box(bridge,-.067,0,.016,.017,.012,.009)
@@ -120,7 +128,7 @@ export function fitFolded(T,rig,J,program,material,edgeLines) {
       drive.quaternion.identity()
       drive.position.set(sign*.004,0,0)
       if(link){
-        const p=C.fab.drives[i],a=C.nroot[2],x=p[0]-C.nroot[0],y=p[1]-C.nroot[1]
+        const p=C.fab.drives[i],a=C.nroot[2]+C.cq[0],x=p[0]-C.nroot[0],y=p[1]-C.nroot[1]
         drive.position.set(-sin(a)*x+cos(a)*y-sign*.062,-cos(a)*x-sin(a)*y+.022,p[2]-.153)
         if(C.physics&&!C.fixed[i===1?'left':'right']){
           // Rotate about the pickup face, even on a failed transfer.

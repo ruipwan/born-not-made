@@ -1,6 +1,7 @@
 // Read-only view of the same masses, displaced volumes and motion used by
 // the solver. Pose samples are in metres. The numbers in the panel are SI.
-import {env,heads,immersion} from './hydro.mjs?v=pair1'
+import {sharedLoad} from './twins-shell.mjs?v=pair2'
+import {env,heads,immersion} from './hydro.mjs?v=pair2'
 
 const labels={link:'Linkage',yoke:'Yoke',left:'Left drive',right:'Right drive',wrist:'Wrist',base:'Base'}
 const round=(n,d=2)=>Number.isFinite(n)?(Math.abs(n)<.5*10**-d?0:n).toFixed(d):'—'
@@ -25,13 +26,16 @@ function assemblyRows(H,program,J,S){
     }
     return {id,name,...measured(model,state)}
   })
+  if(c.shared) rows.push({id:'head',name:'Shared head',contact:'Glass',...sharedLoad(J,H,program,rows)})
   for(const [i,m] of (program.kit||[]).entries()){
     rows.push({id:i?'controller':'pump',name:i?'Battery':'Pump',contact:'Bowl',
       ...measured(m,{p:S.tiles[i],fluid:'gel',level:c.level})})
   }
   for(const [id,side,pose] of [['head','A',c],['bHead','B',c.mate]]){
-    const head=J&&pose.level!==env.gelZ?heads(J,pose.level).head:H.head
-    rows.push({id,name:'Head '+side,contact:pose.headDz?'Keel':'Cuff',...measured(head,{p:[0,0,pose.headDz||0]})})
+    if(!c.shared){
+      const head=J&&pose.level!==env.gelZ?heads(J,pose.level).head:H.head
+      rows.push({id,name:'Head '+side,contact:pose.headDz?'Keel':'Cuff',...measured(head,{p:[0,0,pose.headDz||0]})})
+    }
     const successor=side==='A'&&S.st.s.g>0
     const tail=measured(successor?H.shell:H.tail)
     if(successor){

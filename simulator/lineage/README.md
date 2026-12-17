@@ -1,8 +1,19 @@
 # Lineage
 
+## Shared head
+
+[Play the study](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared1) · [Parallel deposition](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared1&stage=printLinkage&f=.26&pause=1) · [Fit the drives](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared1&stage=insertRight&f=.62&pause=1) · [First independent reach](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=shared1&stage=unfold&f=.46&pause=1)
+
+The two tails face one another across the same open double-wall head. Both cuffs stay attached. The two parent arms start printing at the same time. B finishes its shorter path first. After the assumed cure, B turns the yoke onto the central yaw disk, then A seats the folding linkage. A moves aside before the shoulder rises. Both arms install a motor, then the new arm picks up its own wrist and exercises its four axes. The base, drive units, electronics, battery, wrist and material come from the initial inventory. The study stops at this first independent movement.
+
+- [twins.mjs](twins.mjs) supplies the common clock and the trajectory used to generate the downloadable schematic four-axis trace. This file is for inspection only. Each arm has its own extrusion counter and dock coordinates. B faces back along the X axis from the 480 mm dock.
+- [twins-shell.mjs](twins-shell.mjs) builds one hollow double membrane from the two existing cuffs. The sealed lower edge bears on the tank floor. The initial gel level is 80.5 mm. A quasi-static volume balance uses the inner waterplane area, the deposited volumes and immersion of the six assembly bodies. Flow, displaced gel around the parent tools and shell compliance are omitted.
+- [shared.json](physics/shared.json) records 23,210 settling and transfer steps at 120 Hz and 7,680 release steps at 480 Hz. For the assumed 65 Pa yield stress, the gel arrests the linkage and yoke after loss of suction. Both motors sink to the glass. Peak sampled contact overlap in this recording is 0.032 mm. Approximate contact shapes, sampled trajectories and the smaller interpolation errors in the browser are separate sources of uncertainty.
+- The arm joints follow commanded positions. Rapier solves the loose rigid parts until their latches engage. The release tests interrupt one pickup at a time. The estimated maximum suction demand, including bending moment, is about 76% of the assumed limit. Neither the seals nor curing the structural ink in this gel have been tested on hardware.
+
 ## Paired tails
 
-[Start](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=pair1) · [Print in both chambers](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=pair1&stage=printLinkage&f=.26&pause=1) · [Seat the motors](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=pair1&stage=insertRight&f=.48&forces=1&pause=1) · [Lose suction](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=pair1&drop=link)
+[Start](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=pair2) · [Print in both chambers](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=pair2&stage=printLinkage&f=.26&pause=1) · [Seat the motors](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=pair2&stage=insertRight&f=.48&forces=1&pause=1) · [Lose suction](https://ruipwan.github.io/born-not-made/simulator/lineage/?v=pair2&drop=link)
 
 Each parent stays joined to its own gel chamber during deposition. A prints the linkage in its folded pose. B prints a U-shaped yoke in a second chamber. The yoke goes onto the supplied drive base first, leaving room for the shoulder. A seats the linkage. Both arms pick up a drive from the glass and install the pair together. The child unfolds and retrieves its own wrist. The double-walled head and tail follow. Each new generation meets a prepared partner at the next station.
 
@@ -15,11 +26,11 @@ Each station also supplies the base, battery, drives, wrist, electronics, ink an
 - [paired.mjs](paired.mjs) and [mate.mjs](mate.mjs) coordinate the two four-axis arms. Joint motion is prescribed. A spring model turns the shoulder. [arm-shapes.mjs](arm-shapes.mjs) and [shell-shapes.mjs](shell-shapes.mjs) define collision geometry for the rigid assemblies and chamber surfaces.
 - [hydro.mjs](hydro.mjs) estimates mass, buoyant force and moment, fluid resistance and gel support. Gravity is 9.81 m/s². Adhesion, gel yield, seal quality, drag and friction require measurements.
 - [physics/bake.mjs](physics/bake.mjs) and [physics/tiles.mjs](physics/tiles.mjs) run Rapier 3D offline. The browser interpolates [replay.json](physics/replay.json) for scrubbing and playback. The recording includes 29,718 assembly steps at 120 Hz, 9,000 insert steps and 7,680 drop steps at 480 Hz. All four released parts settle on the glass. Peak sampled overlap in the rigid solver is 0.057 mm, including the wet inserts. The browser interpolation has its own contact tests. These samples cannot exclude every collision between frames.
-- [late.mjs](late.mjs) checks the later stages with a reduced buoyancy, support and drag model. Inflation and wheel paths follow the reference motion. The head may need about 17 N of vertical support just before release. How the lip, arm and gel share that load remains unresolved. The glide assumes a passive intake admits about 4.9 kg of trim water. Full fluid flow, soft-wall contact, motor torque and the valve still need validation.
+- [late.mjs](late.mjs) checks the later stages with a reduced buoyancy, support and drag model. Inflation and wheel paths follow the reference motion. The head may need about 17 N of vertical support just before release. How the lip, arm and gel share that load remains unresolved. The glide assumes a passive intake admits about 4.9 kg of trim water. Full fluid flow, soft-wall contact, motor torque and the valve still need validation. The drive now enters a slot in the deck and transfers load across the last 8 mm. The wheel traction needed to lift the shell remains an estimate. The embedded electronics follow prescribed pockets on the deforming membrane during delivery.
 
 ### Reproduce the recording
 
-From the repository root, with Node.js 24 and npm installed, run the following commands. The static site only needs the committed recording.
+From the repository root, with Node.js 24 and npm installed, run the following commands. The bake command regenerates both recordings. The static site loads the recording for the selected study.
 
 ```sh
 cd simulator/lineage/physics

@@ -1,3 +1,4 @@
+import {driveSlot} from './drive-slot.mjs?v=pair2'
 // Collision surfaces in Double Wall's own z-up, metre-scale frame. The rise
 // of both sills is already in quilt.json. Moving the tail moves its deck too.
 async function skin(q, name) {
@@ -162,6 +163,9 @@ function tailMesh({tail, floor_mesh:deck}) {
     else { loft(a, mid); loft(mid, b) }
   }
   loft(6,last)
+  // Resolve the aft keel and the ends of both contact lands.
+  for (const r of [89,106,111,120,121]) if (!rows.includes(r)) rows.push(r)
+  rows.sort((a,b)=>a-b)
   let prev = 0
   for (const r of rows) {
     const row = ring(r)
@@ -183,10 +187,13 @@ function tailMesh({tail, floor_mesh:deck}) {
       i.push(a+off,b+off,c+off)
     }
   }
-  const off = v.length / 3
-  v.push(...deck.v)
-  for (const k of deck.t) i.push(off + k)
-  return {v:Float32Array.from(v), i:Uint32Array.from(i)}
+  // The same underside is cut in the display meshes. Keep the deck
+  // separate to avoid welding it to the skin at coincident vertices.
+  const shell = driveSlot({v,t:i}), floor = driveSlot(deck)
+  const off = shell.v.length / 3
+  shell.v.push(...floor.v)
+  for (const k of floor.t) shell.t.push(off + k)
+  return {v:Float32Array.from(shell.v), i:Uint32Array.from(shell.t)}
 }
 
 export async function shellShapes(J) {

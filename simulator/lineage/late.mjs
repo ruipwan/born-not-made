@@ -1,9 +1,11 @@
 // Reduced dynamics for the original Double Wall and Tail Copy tracks.
 // Metres, seconds, kg, N. Shell shape and wheel paths are prescribed.
 // The vertical release, subsequent free draft and glass contact are not.
-import {env,heads,immersion} from './hydro.mjs?v=pair1'
-import {copyPose} from './relay.mjs?v=pair1'
-import {pairedKit,kitMass} from './mate.mjs?v=pair1'
+import {env,heads,immersion} from './hydro.mjs?v=pair2'
+import {slot} from './drive-slot.mjs?v=pair2'
+import {correctedLevel} from './postures.mjs?v=pair2'
+import {copyPose} from './relay.mjs?v=pair2'
+import {pairedKit,kitMass} from './mate.mjs?v=pair2'
 const {max,min,hypot,cos,sin,PI,abs}=Math
 const clip=t=>min(1,max(0,t))
 const mix=(a,b,t)=>a+t*(b-a)
@@ -99,13 +101,14 @@ function cruise(line,J,st,h,level) {
 
 // Minimum z of the original tail grid during registration onto the
 // deployed shell in setKey(), in mm. The mouth clears at key 117.4.
-const keelMM=[-5.29,-6.08,-6.90,-7.75,-8.65,-9.46,-10.16,-10.72,
-  -11.19,-11.52,-11.80,-11.98,-12,-12,-12]
+const keelMM=[-5.516,-6.365,-7.250,-8.135,-8.984,-9.766,-10.451,
+  -11.017,-11.450,-11.747,-11.919,-11.989,-12,-12,-12]
 function shellDrop(J,st,c,h,level){
   const k=st.s.k
   if(!c||c.mode===0)return {tailDz:0}
   if(c.mode===2) {
-    const seated=k==='drivein'?phase(st.f,.61,.85):c.x>=1849?1:0
+    // The 8 mm run of the deck edge lifts the empty tail 3 mm.
+    const seated=k==='drivein'?phase(c.nroot[0]-c.tail[0],-J.base[0]-slot.run,-J.base[0]):c.x>=1849?1:0
     return {tailDz:(J.tank.zf+.012)*(1-seated),seated,grounded:!seated}
   }
   if(c.kf<117.5)return {tailDz:0}
@@ -224,7 +227,7 @@ function reference(line,J,D,s,f,c) {
   else c??=copyPose(line,J,D,{s,f})
   const i=Math.floor(x),value=k=>mix(J.fr[k][i],J.fr[k][i+1]??J.fr[k][i],x-i)
   return {head:c?.head??[value('hdx'),value('hdy'),0],tail:c?.red??[value('tdx'),value('tdy'),0],
-    pack:c?.nroot??line.waiting.nroot,shell:c?.tail??zero,level:c?.z??value('gel'),
+    pack:c?.nroot??line.waiting.nroot,shell:c?.tail??zero,level:correctedLevel(J,s,f,c?.z??value('gel')),
     kf:value('nbi'),pr:value('pr'),push:value('Fn'),waterZ:J.read.wl[i]}
 }
 function inertial(a,b,c,dt){
@@ -305,7 +308,10 @@ export function lateLoads(line,J,D,st,copy,H) {
   const rates=id=>inertial(before[id],now[id],after[id],dt*s.real||1)
   const bodies=[]
   const mate=line.program.mate?.dock??[.8,.88,PI]
-  const head=heads(J,now.level).head
+  // Submerged print volume raises the free surface, without adding
+  // an equal volume of gel to the head's inventory.
+  const fill=s.source==='head' ? Math.min(now.level,J.fr.gel[line.ref.print.i0]) : now.level
+  const head=heads(J,fill).head
   const separation=hypot(now.head[0]-now.tail[0],now.head[1]-now.tail[1])
   const headDz=(J.tank.zf+.01395)*phase(separation,.0002,.003)
   const A=fixed('head','Head A',head,now.head,headDz,rates('head'),waterZ,

@@ -1,3 +1,5 @@
+import {slotBands} from './drive-slot.mjs?v=pair2'
+import {stores} from './fixtures.mjs?v=pair2'
 // SI, +Z up, orientation [qx,qy,qz,qw], p at the model datum (not COM).
 // Quasi-static displaced volume and a force model for a separate contact
 // solver. These are scenario inputs, not measured material properties.
@@ -120,24 +122,55 @@ function rotation([x,y,z,w]) {
 }
 const I=rotation([0,0,0,1])
 
+// Carry the printed mass and volume bins on their own members as the
+// arm opens. Clip each bin in its original frame against the transformed
+// water plane. This preserves its full volume even on a sloping rail.
+function articulated(b,nodes,k,h) {
+  const massMoment=[0,0,0],wetMoment=[0,0,0]
+  let volume=0
+  for(const member of b.parts) {
+    const [a,z]=member.id
+    const angle=n=>Math.atan2(n[z][1]-n[a][1],n[z][0]-n[a][0])
+    const t=angle(nodes)-angle(b.nodes),c=Math.cos(t),s=Math.sin(t)
+    const x=nodes[a][0]-c*b.nodes[a][0]+s*b.nodes[a][1]
+    const y=nodes[a][1]-s*b.nodes[a][0]-c*b.nodes[a][1]
+    const normal=[c*k[0]+s*k[1],c*k[1]-s*k[0],k[2]]
+    const level=h-x*k[0]-y*k[1],wet=[0,0,0,0]
+    for(const bin of member.cells)clip(bin,normal,level,wet)
+    const [u,v,w]=member.com,m=member.mass
+    massMoment[0]+=m*(x+c*u-s*v)
+    massMoment[1]+=m*(y+s*u+c*v)
+    massMoment[2]+=m*w
+    wetMoment[0]+=x*wet[3]+c*wet[0]-s*wet[1]
+    wetMoment[1]+=y*wet[3]+s*wet[0]+c*wet[1]
+    wetMoment[2]+=wet[2]
+    volume+=wet[3]
+  }
+  const com=massMoment.map(m=>m/b.mass)
+  return {com,volume,centre:volume?wetMoment.map(v=>v/volume):com}
+}
+
 // A chamber is isolated from the outer water. Pass exactly one medium
 // for each body. 'air' neglects air drag and displacement. Static gel
 // support is an inequality for the contact solver, never an upward force
 // on an unloaded object. The returned force includes gravity and drag.
-export function immersion(b,{p=zero,q,v=zero,fluid='water',level,density,yieldPa=env.yieldPa}={}) {
+export function immersion(b,{p=zero,q,v=zero,fluid='water',level,density,yieldPa=env.yieldPa,articulation}={}) {
   if(!['air','water','gel'].includes(fluid))throw new Error('Unknown medium '+fluid)
   const gel=fluid==='gel',air=fluid==='air'
   const rho=air?0:density??(gel?env.gelDensity:env.waterDensity)
   const h=(level??(gel?env.gelZ:env.waterZ))-p[2],R=q?rotation(q):I
   const world=a=>R.map((row,i)=>dot(row,a)+p[i])
-  let V=0,centre=world(b.com)
+  let V=0,com=world(b.com),centre=com
   let top=0,bottom=0
   for(let i=0;i<3;i++) {
     const k=R[2][i]
     top+=k*(k>0?b.hi[i]:b.lo[i])
     bottom+=k*(k>0?b.lo[i]:b.hi[i])
   }
-  if(!air&&h>=top) {
+  if(articulation&&b.nodes) {
+    const pose=articulated(b,articulation,R[2],air?-Infinity:h)
+    V=pose.volume;com=world(pose.com);centre=world(pose.centre)
+  }else if(!air&&h>=top) {
     V=b.volume;centre=world(b.centre)
   }else if(!air&&h>bottom) {
     const sum=[0,0,0,0]
@@ -154,7 +187,7 @@ export function immersion(b,{p=zero,q,v=zero,fluid='water',level,density,yieldPa
   const speed=hypot(...v),linear=gel?6*PI*env.viscosity*Math.cbrt(3*V/(4*PI)):0
   const drag=area.map((A,i)=>v[i]?-v[i]*(.5*rho*env.dragCd*A*speed+linear):0)
   return {weight,buoyancy,apparent,drag,support,fraction,centre,displaced:V,
-    com:world(b.com),force:[drag[0],drag[1],drag[2]-apparent]}
+    com,force:[drag[0],drag[1],drag[2]-apparent]}
 }
 
 // The seven moving solids of linkage.mjs. The end caps and pins travel
@@ -218,9 +251,9 @@ function printed(job,layout) {
     const inertia=axes.map(i=>m[(i+1)%3]+m[(i+2)%3])
     const cells=[...g.bins.values()]
     for(const c of cells){c.p[0]/=c.volume;c.p[1]/=c.volume}
-    return {name:'Link '+id,mass,volume:g.v,com,inertia,cells}
+    return {id,name:'Link '+id,mass,volume:g.v,com,inertia,cells}
   })
-  return body('Folded linkage',parts,project.map(s=>s.size*pitch*pitch))
+  return {...body('Folded linkage',parts,project.map(s=>s.size*pitch*pitch)),nodes:layout.nodes}
 }
 function makeYoke(job) {
   const boxes=job?.boxes??[
@@ -258,7 +291,7 @@ function wrist(J) {
   return body('Wrist',[
     part('Wrist housing',.155,[0,0,h.h/2],[h.f,h.w,h.h]),
     part('Wrist bridge',.022,[-.040,0,.0165],[.048,.012,.009]),
-    part('Socket',.013,[-.070,0,.008],[.022,.012,.008]),
+    part('Socket',.013,[-.0695,0,.008],[.021,.012,.008]),
     cylinder('Nozzle and bellows',.012,[0,0,-.019],.0045,.038),
     cylinder('Nozzle tip',.001,[0,0,-.0465],.00115,.017),
     cylinder('Vacuum line',.007,[-m.off,0,-(t.cup-.014)/2],.002,t.cup-.014),
@@ -267,11 +300,17 @@ function wrist(J) {
     cylinder('Crank tip',.001,[.004+L,0,-H-T/2],.00105,T)
   ],[.0024,.0029,.0025])
 }
+// Shorten the steel plate and move it aft of the axle. Its forward edge
+// still clears the wheel motors and its upper surface clears the board.
+// Sharing the dimensions with the renderer keeps the 600 g allowance fixed.
+export const steelPlate=Object.freeze({
+  mass:.600, p:[-.033,0,.0055], size:[.069,.112,.600/(7850*.069*.112)]
+})
 function chassis(D) {
   // D's 1.821 kg M1 includes the two loose motors and the yaw motor.
   // The old sealed base would float without both loose motors. Transfer
   // 600 g of the existing steel allowance inside the base, below yaw.
-  const ballast=.6,mFrame=.17*.15*.006*.6*1270
+  const mFrame=.17*.15*.006*.6*1270
   const yawMass=.245, wheels=.044
   const mShell=2*(.152*.134+.134*.094+.152*.094)*.002*1270
   const mCore=1.821-.257*2-yawMass-mFrame-mShell-wheels
@@ -282,10 +321,10 @@ function chassis(D) {
     part('Sealed shroud',mShell,[.005,0,.047],[.152,.134,.094]),
     part('Chassis and controller',mCore-smallParts,[.005,0,.038],[.125,.108,.065],0),
     cylinder('Turntable',.025,[0,0,.0945],.053,.001),
-    part('Shoulder socket',.014,[-.013,0,.111],[.014,.017,.030]),
+    part('Shoulder socket',.014,[-.013,0,.1105],[.014,.017,.031]),
     part('Battery shelf',.021,[.113,0,.0375],[.066,.074,.005]),
     part('Yaw motor',yawMass,[.004,0,.039],[.042,.042,.059],0),
-    part('Internal steel',ballast,[.005,0,.004],[.130,.110,ballast/(7850*.130*.110)],0),
+    part('Internal steel',steelPlate.mass,steelPlate.p,steelPlate.size,0),
     part('Perforated footplate',mFrame,[.005,0,-.003],[.170,.150,.006],mFrame/1270),
     part('Battery',D.parts.P.mass,[.113,0,.0514],[.0603,.0693,.0228])
   ]
@@ -321,52 +360,36 @@ function assembly(J,base,link,yoke,left,right,wrist) {
   ],[.038,.036,.037])
 }
 
-// Each slab follows changes of draft with constant effective horizontal
-// area over the tabulated band. No flooding, slosh or compliant skin solve.
-// J.hull.tail triangles clipped at each Z give cumulative outer volume,
-// cumulative wetted area and the two corresponding slice centroids.
-// [z, litres, area in m², x of outer volume, x of wetted skin]
-const tailDraft=[
-  [-.012,0,0,0,0],[-.010,.014140,.018045460,-.09174,-.10211],
-  [0,.427034,.058812822,-.11949,-.12711],[.01,1.015767,.078158503,-.13076,-.12410],
-  [.02,1.682082,.095710996,-.13625,-.11368],[.03,2.400342,.113398406,-.13956,-.10921],
-  [.04,3.156016,.131353182,-.14176,-.10645],[.05,3.938446,.149577024,-.14327,-.10585],
-  [.06,4.739677,.168031091,-.14473,-.10639],[.07,5.555208,.186688329,-.14591,-.10745],
-  [.08,6.381042,.205528596,-.14650,-.10878],[.0805,6.422478,.206469548,-.14621,-.10771],
-  [.0835,6.671270,.212110627,-.14604,-.10724],[.09,7.211141,.224310133,-.14550,-.10610],
-  [.10,8.046513,.244747766,-.14385,-.09623],[.105,8.481687,.256508979,-.13743,-.08175],
-  [.12,9.820392,.273655387,-.13240,-.15200],[.18,15.063677,.328470345,-.12531,-.17337],
-  [.27,21.931935,.403627072,-.10645,-.15651],[.34,24.652532,.482598935,-.07655,-.09175]
-]
+// Retain the material and gas budgets when redistributing the shell
+// over the surviving skin. Split the circuit volume at the flooded line.
+function wallPart(bands,name,mass,size,volume,key='share') {
+  const cells=bands.filter(b=>b[key]).map(b=>band(b.x,.27,.38,b.z0,b.z,b[key]*volume))
+  const com=axes.map(i=>sum(cells,c=>c.volume*c.p[i])/volume)
+  return {...part(name,mass,com,size,volume),cells}
+}
 function band(x,w,l,z0,z1,V) {
   return cell([x,0,(z0+z1)/2],[l,w,z1-z0],V)
 }
 function equipment(J) {
-  return J.equip.map((e,i)=>part(e.name.split(/[:,]/)[0]+' '+(i+1),e.kg,e.c,
-    e.kind==='box'?e.size:[e.size[1],e.size[0]*2,e.size[0]*2],0))
+  return stores(J).map((e,i)=>{
+    const name=e.name.split(/[:,]/)[0]+' '+(i+1)
+    return e.kind==='box'?part(name,e.kg,e.c,e.size):cylinder(name,e.kg,e.c,...e.size,0)
+  })
 }
-function parentTail(J) {
-  const p=[-.145,0,.018],a=J.base
-  // J's original parent has the older estimated 2.4 kg arm. Its
-  // individual drives are booked here once, inside the dry tail.
+function parentTail(J,pack,bands) {
+  // Preserve the original combined 2.4 kg arm and 1.91 kg steel budget.
+  // The installed pack already includes its own 600 g internal plate.
+  // The remaining steel reinforces the low sidewalls around the opening.
+  const steel=2.4+1.91-pack.mass
   const parts=[
-    part('PETG keel and shell',1.94,[-.188,0,.095],[.40,.31,.28],0),
-    part('Steel plate',1.91,p,[.20,.16,.008],0),
-    part('Arm chassis',1.4-.245-2*.257,add(a,[0,0,.05]),[.145,.13,.092],0),
-    part('Yaw motor',.245,add(a,[.004,0,.039]),[.042,.042,.059],0),
-    ...[-1,1].map(s=>part('Opposed drive '+s,.257,add(a,[.022,s*.066,.127]),[.042,.055,.047],0)),
-    part('Upper links',.420,add(a,[.012,0,.198]),[.062,.045,.15],0),
-    part('Forearm links',.380,add(a,[.106,0,.248]),[.14,.05,.058],0),
-    part('End effector',.200,add(a,[.235,0,.182]),[.065,.04,.10],0),
-    ...equipment(J),
-    part('Feedstock, 2 × 370 mL',.000740*flow.density,[-.253,0,.082],[.13,.071,.142],0),
-    part('Gel reserve, 90 mL',.00009*env.gelDensity,[-.236,-.056,.116],[.045,.04,.05],0),
+    wallPart(bands,'PETG keel and shell',1.94,[.40,.31,.28],1.94/1270),
+    wallPart(bands,'Lower steel lining',steel,[.38,.27,.08],steel/7850,'low'),
+    ...placed(pack,J.base),...equipment(J),
+    // Sealed stores displace their exterior volume only once.
+    part('Feedstock, 2 × 370 mL',.000740*flow.density,[-.264,0,.0725],[.13,.071,.142],0),
+    part('Gel reserve, 90 mL',.00009*env.gelDensity,[-.236,-.0555,.108],[.045,.04,.05],0)
   ]
-  // The short-draft parent has the historical closed PETG hull. The new
-  // kits are already on the chamber floor and have their own mass rows.
-  const cells=tailDraft.slice(1).map(([z,V,,x],i)=>
-    band(x,.25,.35,tailDraft[i][0],z,.001*(V-tailDraft[i][1])))
-  return body('Parent tail',parts,[.06,.085,.083],cells)
+  return body('Parent tail',parts,[.06,.085,.083])
 }
 // [height m, cumulative displaced litres, mean X of added slice m].
 // Integrate the signed projection of J.quilt.outer triangles clipped at
@@ -438,30 +461,20 @@ export function heads(J,fill=env.gelZ) {
 }
 function shells(J,D,pack,fill) {
   const {head,infant,folded}=heads(J,fill)
-  const tail=parentTail(J)
+  const bands=slotBands(J.hull.tail),tail=parentTail(J,pack,bands)
   const parent=body('Parent',[...tail.parts,...head.parts],[.069,.17,.174],
     [...tail.cells,...head.cells])
   // D's open-faced shell admits water around the mounted pack. Keep the
   // water displaced by skin distinct from the sealed base displacement.
   const panel=D.ballast.L*.001,air=.00209-panel
-  // J's final shape is used once the D shell is registered. The mouth
-  // admits water while the arm drives in. Distribute D's skin volume by
-  // *wetted surface area*, never by its entire dry material inventory.
-  // The D lower circuits stay air-filled, the upper circuits are pumped.
-  const total=tailDraft.at(-1)[2],lower=tailDraft.find(row=>row[0]===.0835)[2]
-  const tailCells=tailDraft.slice(1).map(([z,,A,,x],i)=>{
-    const dA=A-tailDraft[i][2]
-    const volume=dA*(.00134/total+(A<=lower?air/lower:panel/(total-lower)))
-    return band(x,.27,.38,tailDraft[i][0],z,volume)
-  })
   const skins=[
-    part('Tail skins and webs',1.45,[-.12279,0,.141],[.425,.31,.31],0),
-    part('Lower circuit air',air*env.airDensity,[-.11276,0,.040],[.38,.288,.08],0)
+    wallPart(bands,'Tail skins and webs',1.45,[.425,.31,.31],.00134),
+    wallPart(bands,'Lower circuit air',air*env.airDensity,[.38,.288,.08],air,'low')
   ]
   const makeShell=gel=>body(gel?'Ballasted tail':'Empty tail',[
-    ...skins,part(gel?'Upper circuit gel':'Upper circuit air',
-      panel*(gel?env.gelDensity:env.airDensity),[-.13065,0,.201],[.38,.28,.165],0)
-  ],[.058,.08,.08],tailCells)
+    ...skins,wallPart(bands,gel?'Upper circuit gel':'Upper circuit air',
+      panel*(gel?env.gelDensity:env.airDensity),[.38,.28,.165],panel,'high')
+  ],[.058,.08,.08])
   const shell=makeShell(true),bareShell=makeShell(false)
   const mounted=placed(pack,J.base)
   const child=body('Next pair member',[...shell.parts,...head.parts,...mounted],

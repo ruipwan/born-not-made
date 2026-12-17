@@ -41,7 +41,10 @@ export function drawPaths(THREE,group,jobs,clippingPlanes) {
     const cursor=fab?.head
     active.visible=!!(cursor?.move.wet && cursor.t>.000001)
     if(active.visible){
-      active.matrix.copy(bead(...cursor.move.a,...cursor.tip))
+      // The path lies at layer centre. The actual outlet may ride half
+      // a bead higher, so use the in-plane endpoint for the live strand.
+      const [x,y]=cursor.tip
+      active.matrix.copy(bead(...cursor.move.a,x,y,cursor.move.b[2]))
       active.matrixWorldNeedsUpdate=true
     }
   }

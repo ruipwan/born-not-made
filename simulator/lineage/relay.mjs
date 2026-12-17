@@ -1,5 +1,6 @@
 // The Double Wall track is end-exclusive. Tail Copy includes its last frame.
 // Each child gets a permanent arm ID before it ever becomes the active parent.
+import {clearTransfer} from './postures.mjs?v=pair2'
 import { adjustGrip } from './pickup.mjs?v=well1'
 
 import { gelLevel } from './slices.mjs?v=fold1'
@@ -97,9 +98,10 @@ export function makeLineage(data, copy, program) {
   replay(24,28,1.35)
   cycle.push(copyStage('return',11,360),copyStage('join',6,120),
     copyStage('relay_gel',ref.relay_gel.disp,ref.relay_gel.real))
+  if(program.shared)cycle.splice(program.stages.length)
   const sequence=[], rounds=[], tracks=[]
   let total=0, real=0
-  for(let g=0;g<names.length;g++){
+  for(let g=0;g<(program.shared?1:names.length);g++){
     const round=[], track=[]
     for(const s of cycle){
       const label = s.group || (s.part ? 'Assemble' : groups[s.key])
@@ -115,10 +117,10 @@ export function makeLineage(data, copy, program) {
     rounds.push(round)
     tracks.push(track)
   }
-  const old=names.slice(1).map((_,g)=>[g*stride+final.head[0],final.head[1]])
+  const old=program.shared?[]:names.slice(1).map((_,g)=>[g*stride+final.head[0],final.head[1]])
   const waiting=park(copy,data.tank.zf,1)
   return {sequence, rounds, tracks, total, real, stride, old, delta, program,waiting,
-    x0:-1.50, x1:stride*(names.length-1)+(program.mate?1.68:.615), y1:program.mate?1.17:.635,
+    x0:program.shared?-.78:-1.50, x1:program.shared?1.26:stride*(names.length-1)+(program.mate?1.68:.615), y1:program.shared?.61:program.mate?1.17:.635,
     home, free, last, ends, ref, mount:ref.relay_gel.i1-1}
 }
 
@@ -200,6 +202,12 @@ function prepare(line,J,D,s,f) {
   return Object.assign(c,{mode:0,z:c.level??J.fr.gel[line.free],nbx:0,early:true,gel:0,pen:0})
 }
 export function copyPose(line,J,D,st) {
+  const c=rawCopyPose(line,J,D,st)
+  if(line.program.mate&&st.s.source!=='fab'&&st.s.source!=='head')
+    return clearTransfer(J,st.s,st.f,c)
+  return c
+}
+function rawCopyPose(line,J,D,st) {
   const {s,f}=st, k=s.k, F=J.fr, {ends,last,free,stride,home}=line
   if(s.source==='fab' && line.program.sample) return line.program.sample(s,f)
   if(s.source==='fab'||['approach','openWork','park','resume'].includes(k)||s.part||k==='fold')
