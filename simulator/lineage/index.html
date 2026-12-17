@@ -214,7 +214,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <span class="file">Lineage</span>
     <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
-    <a class="home" id="sharedLink" href="?v=shared8">Shared head</a>
+    <a class="home" id="sharedLink" href="?v=shared9">Shared head</a>
     <a class="home pairedLink" href="?v=pair2">Paired</a>
     <a class="home" id="modeLink" href="?v=well1">Original</a>
     <a class="home s2" href="../transparent/">Transparent</a>
@@ -366,7 +366,7 @@ import {createLedger} from './ledger.mjs?v=shared8'
 import {makeHydro} from './hydro.mjs?v=pair2'
 import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
-const SHARED=['shared1','shared2','shared4','shared5','shared6','shared7','shared8'].includes(params.get('v'))||params.get('mode')==='shared'
+const SHARED=['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
 const PAIRED=SHARED||FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
 if(PAIRED)document.documentElement.classList.add('paired')
@@ -1105,13 +1105,24 @@ function rearPlanes(open) {      // the planes in the world, from the frame of t
   R3.tail.updateWorldMatrix(true, false); const M = R3.tail.matrixWorld;
   for (const k of ["opq", "clr", "end"]) { const [nv, c] = REAR.L[k]; REAR[k].set(nv, open && k === "clr" ? 100 : c).applyMatrix4(M); }
 }
+// A single translucent wall follows the moving tail. Use local X so
+// the white tips and the clearer cuffs stay mirrored throughout a turn.
+function sharedTailMat(envMap, clip) {
+  const m = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff, roughness: .36, clearcoat: .2, clearcoatRoughness: .33,
+    envMap, envMapIntensity: 1.5, transparent: true, opacity: .69,
+    depthWrite: false, side: THREE.FrontSide, clippingPlanes: clip
+  })
+  m.onBeforeCompile = sh => addWater(sh, {
+    sub: .25, sss: .27, sssi: .08, grain: 0, line: .36,
+    pre: 'gl_FragColor.a *= mix(.36, 1., smoothstep(.035, .35, -vOPw.x));\n'
+  })
+  m.customProgramCacheKey = () => 'shared-white-tail'
+  return m
+}
 function buildBody() {
   const H = J.hull, clip = [SECT];
   buildQuilt(); buildNewborn();
-  for (const [k, grp] of [["tail", R3.tail]]) {
-    const hull=PAIRED?driveSlot(H[k]):H[k]
-    const m = meshOf(hull.v, hull.t, shellMat(0.085, 0.62, clip)); m.renderOrder = 7; m.layers.enable(1); grp.add(m); PARTS[k] = m;
-  }
   { const env = new THREE.Scene(), pm = new THREE.PMREMGenerator(R3.renderer), pl = (w, d, x, y, z, rx, ry, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); env.add(m); };      // what the white tail reflects: a dim room, the one lamp above, pale bands along the walls at the height of the water
     env.add(new THREE.Mesh(new THREE.BoxGeometry(12, 12, 12), new THREE.MeshBasicMaterial({ color: 0x161719, side: THREE.BackSide }))); pl(3.2, 1.6, 0, 0, 5.5, 0, 0, 0xffffff); pl(12, 1.2, 0, 5.9, 0.4, Math.PI / 2, 0, 0x8d9397); pl(12, 1.2, 0, -5.9, 0.4, Math.PI / 2, 0, 0x8d9397); pl(1.2, 12, 5.9, 0, 0.4, 0, Math.PI / 2, 0x6a6f73); pl(1.2, 12, -5.9, 0, 0.4, 0, Math.PI / 2, 0x6a6f73); pl(12, 12, 0, 0, -5.9, 0, 0, 0x242527);
     const envMap = pm.fromScene(env, 0.03).texture, mk = (side, clip, fade) => { const m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0xf3f2ee).convertSRGBToLinear(), metalness: 0, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.04, envMap, envMapIntensity: 1.0, side, clippingPlanes: clip });      // the tail: white, opaque, glossy like glazed porcelain; the arm base, the stores and the electronics are behind it
@@ -1120,7 +1131,14 @@ function buildBody() {
           sh.fragmentShader = "varying vec3 vTL;\n" + sh.fragmentShader.replace("#include <output_fragment>", "#include <output_fragment>\n{ float sR = (vTL.x - (" + REAR.c.toFixed(5) + ") - " + REAR.k.toFixed(5) + " * vTL.z) / " + REAR.n.toFixed(5) + "; float uR = clamp((sR + " + B.toFixed(5) + ") / " + Math.max(2 * B, 1e-4).toFixed(5) + ", 0.0, 1.0); gl_FragColor.a *= 1.0 - uR * uR * (3.0 - 2.0 * uR); }"); };
         m.customProgramCacheKey = () => "rearfade" + REAR.band + side; }
       return m; };
-    const wm = mk(THREE.DoubleSide, [SECT, REAR.opq], false);
+    const hull = PAIRED ? driveSlot(H.tail) : H.tail
+    const mat = SHARED ? sharedTailMat(envMap, clip) : shellMat(.085, .62, [SECT, REAR.clr])
+    const tail = PARTS.tail = meshOf(hull.v, hull.t, mat)
+    // The front wall covers the far water surface (order 9). Drawing
+    // it first leaves an artificial horizon across both white tips.
+    tail.renderOrder = SHARED ? 9.1 : 7
+    tail.layers.enable(1)
+    R3.tail.add(tail)
     const cleanSkin = () => { const n = 110, V = H.tail.v, T = H.tail.t, nr = V.length / 3 / n; if(SHARED){
         PARTS.tailLoft=V.slice(0,151*n*3).concat(H.tailEnd)
         return PARTS.tail.geometry
@@ -1144,10 +1162,17 @@ function buildBody() {
       if(PAIRED)PARTS.tailLoft=pos
       const skin=PAIRED?driveSlot({v:pos,t:idx}):{v:pos,t:idx}
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(skin.v, 3)); g.setIndex(skin.t); g.computeVertexNormals(); return g; };
-    const sg = cleanSkin(); PARTS.tailWhite = [new THREE.Mesh(sg, wm)]; PARTS.tailWhite[0].renderOrder = 6.9;
-    PARTS.tail.material.clippingPlanes = [SECT, REAR.clr];      // in front of the fade the same hull is clear and reads as part of the head
-    if (REAR.band > 0) [mk(THREE.FrontSide, [SECT, REAR.clr, REAR.end], true), mk(THREE.BackSide, [SECT, REAR.clr, REAR.end], true)].forEach((mat, j) => { const o = new THREE.Mesh(sg, mat); o.renderOrder = j ? 6.95 : 7.11; PARTS.tailWhite.push(o); });      // over the band, white fading into the clear wall (the faces of this mesh point outward: FrontSide is the near wall, drawn after the clear shell; BackSide the far wall, drawn before it)
-    for (const o of PARTS.tailWhite) R3.tail.add(o); PARTS.tailWM = wm; }
+    const sg = cleanSkin()
+    PARTS.tailWhite = []
+    if (!SHARED) {
+      const wm = mk(THREE.DoubleSide, [SECT, REAR.opq], false)
+      PARTS.tailWhite.push(new THREE.Mesh(sg, wm))
+      PARTS.tailWhite[0].renderOrder = 6.9
+      if (REAR.band > 0) [mk(THREE.FrontSide, [SECT, REAR.clr, REAR.end], true), mk(THREE.BackSide, [SECT, REAR.clr, REAR.end], true)].forEach((mat, j) => { const o = new THREE.Mesh(sg, mat); o.renderOrder = j ? 6.95 : 7.11; PARTS.tailWhite.push(o); });      // over the band, white fading into the clear wall (the faces of this mesh point outward: FrontSide is the near wall, drawn after the clear shell; BackSide the far wall, drawn before it)
+      for (const o of PARTS.tailWhite) R3.tail.add(o)
+      PARTS.tailWM = wm
+    }
+  }
   if (H.floor_mesh) { const floor=PAIRED?driveSlot(H.floor_mesh):H.floor_mesh; const m = meshOf(floor.v, floor.t, shellMat(0.07, 0.6, clip)); m.renderOrder = 7; R3.tail.add(m); PARTS.tailFloor = m; } else if (H.floor) { const pts = []; for (let i = 0; i < H.floor.length; i += 3) pts.push(new THREE.Vector2(H.floor[i], H.floor[i + 1])); const g = new THREE.ShapeGeometry(new THREE.Shape(pts)); g.translate(0, 0, H.floor[2]); const m = new THREE.Mesh(g, shellMat(0.07, 0.6, clip)); m.renderOrder = 7; R3.tail.add(m); PARTS.tailFloor = m; }
   // outline round: the floor plate of the tail stays at z = 0; the keel shell is below it
   const rimM = clayMat(0xe6e4dd, { sub: 0.5 });
@@ -1552,7 +1577,7 @@ function intactArm(rig,parent,q,S,now) {
 function clearTail(parent,original=false) {
   const group=new THREE.Group(), planes={}
   parent.add(group)
-  for (const k of ['opq','clr','end']) planes[k]=new THREE.Plane()
+  if (PARTS.tailWhite.length) for (const k of ['opq','clr','end']) planes[k]=new THREE.Plane()
   const white=[]
   for(const mesh of [PARTS.tail,...PARTS.tailWhite]) {
     const m=mesh.clone(), mat=m.material=mesh.material.clone()
@@ -2216,7 +2241,7 @@ function updateCallouts() {
 function viewFade() {
   const inWell=CAM==="fabrication"&&(STATE.copy?.fab?.docked || STATE.copy?.link)
   const kv = CAM === "kit", nv = CAM === "newborn";
-  if (PARTS.tailWhite) { const open = SHARED || ["fabrication","assembly","twotails","rack","tailcam"].includes(CAM) || kv; rearPlanes(open); for (const w of PARTS.tailWhite) w.visible = !open; }      // the white tail hides the machinery; the Tools, Tail and Kit views open it again as the clear shell
+  if (PARTS.tailWhite?.length) { const open = ["fabrication","assembly","twotails","rack","tailcam"].includes(CAM) || kv; rearPlanes(open); for (const w of PARTS.tailWhite) w.visible = !open; }      // the white tail hides the machinery; the Tools, Tail and Kit views open it again as the clear shell
   if (BB.mesh) { const showPack = !kv; BB.mesh.visible = showPack; BB.back.visible = showPack; if (BB.slabs) BB.slabs.visible = showPack; if (BB.edges2) BB.edges2.visible = showPack; if (BB.outline) BB.outline.visible = kv; if (BB.edges) BB.edges.material.opacity = kv ? 0.18 : 0.62; }
   if(SHARED&&TC.common){
     const near=!["overview","section","wide"].includes(CAM) && !(AUTO&&["approach","park"].includes(STATE.k))
@@ -2680,7 +2705,7 @@ function renderDoc() {
   if(SHARED){
     $("#how").innerHTML=`<h2>Shared head</h2>
       <p>Two arms print the linkage and motor seat in one bath. The assembled child picks up its wrist and drives out. A alone prints both the head and the tail. B returns between prints to draw out the cured head. The child backs in, latches and drives the new head to the next set of parts. B rejoins it.</p>
-      <p><a href="?v=shared8&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared8&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared8&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared8&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared8&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared8&amp;stage=push&amp;f=.63">Handoff</a></p>
+      <p><a href="?v=shared9&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared9&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared9&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared9&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared9&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared9&amp;stage=push&amp;f=.63">Handoff</a></p>
       <p>Forces shows estimated loads. Choose a part to interrupt suction during its transfer, or turn on Colliders to inspect the contact geometry. Feed uses the planned process clock.</p>
       <p>Only the founders have a chamber at the start. All four rounds include the arm, the folded head, both tail skins and a refill. Each next base, battery, drive pair and wrist starts on the glass. Feedstock and gel supplies are assumed. The head and both tails meet along mirrored seams, each running at 23° to the vertical all the way down to the keel. The crown spans 296.2 mm. The gel gate sits inside the flanks so the wheels can pass. The gel seal, pressure release and wheel paths are prescribed. The arm transfers use rigid-body replay. Both G-code files trace schematic envelopes. The skins use the original fold data, with a transition from printed height to packed height during cure. Curing, fluid exchange, tyre grip and shell pressure need physical tests.</p>
       <p><a id="exportArm" href="#how" download="shared-head.gcode">Save the synchronized four-axis trace</a> for review only. A and B have separate coordinate frames and extrusion counters.</p>
