@@ -41,3 +41,70 @@ test('Patterning, cover and two-pin contact remain ordered after arbitrary seeks
     }
   }
 })
+
+test('The objective and the material front follow the same arc length without an emissive beam',()=>{
+  const c=makeLaserCell(T),head=c.scene.getObjectByName('Objective')
+  for(const site of ['edge','bend']){
+    const path=gaugePath(site)
+    let distance=0
+    const lengths=path.map(([x,y],i)=>{
+      if(i)distance+=Math.hypot(x-path[i-1][0],y-path[i-1][1])
+      return distance
+    })
+    for(let i=0;i<path.length;i++){
+      const {focus}=c.pose(.08+.55*lengths[i]/distance,site)
+      assert.ok(Math.hypot(focus[0]-path[i][0],focus[1]-path[i][1])<1e-8)
+      assert.equal(head.position.x,focus[0])
+      assert.equal(head.position.y,focus[1])
+      assert.ok(head.position.z>.355)
+    }
+    c.scene.traverse(n=>{
+      assert.ok(!n.isPointLight)
+      if(n.isMesh)assert.notEqual(n.material.blending,T.AdditiveBlending)
+    })
+  }
+})
+
+test('The cover unrolls without stretching or entering the foil, leaving both pads clear',()=>{
+  const c=makeLaserCell(T),web=c.scene.getObjectByName('Silicone cover')
+  const a=new T.Vector3(),b=new T.Vector3()
+  for(const f of [.698,.72,.74,.76,.79,.802,.83,.88,.907,.921,.96,1,.77]){
+    c.pose(f)
+    const pos=web.geometry.attributes.position
+    let length=0
+    a.fromBufferAttribute(pos,0)
+    for(let i=2;i<pos.count;i+=2){
+      b.fromBufferAttribute(pos,i)
+      length+=a.distanceTo(b)
+      assert.ok(b.z>=.22+.015+.115/2-1e-6)
+      a.copy(b)
+    }
+    assert.ok(Math.abs(length-23.7)<.001)
+    if(f>=.92){
+      assert.ok(Math.abs(a.x-9.9)<1e-6)
+      for(const s of [-1,1]){
+        const terminal=c.scene.getObjectByName('Terminal '+s)
+        assert.ok(new T.Box3().setFromObject(terminal).min.x>a.x)
+      }
+    }
+  }
+})
+
+test('Sleeves compress after touchdown while the contact tips stay on the terminals',()=>{
+  const c=makeLaserCell(T),carrier=c.scene.getObjectByName('Two-wire test fixture')
+  let height=Infinity
+  for(const f of [.963,.98,.984,.988,.992,.998,1]){
+    const {contact}=c.pose(f)
+    c.scene.updateMatrixWorld(true)
+    assert.ok(carrier.position.z<=height)
+    height=carrier.position.z
+    for(const side of [-1,1]){
+      const pad=new T.Box3().setFromObject(c.scene.getObjectByName('Terminal '+side))
+      const tip=new T.Box3().setFromObject(c.scene.getObjectByName('Spring contact '+side))
+      assert.ok(tip.min.x>pad.min.x&&tip.max.x<pad.max.x)
+      assert.ok(tip.min.y>pad.min.y&&tip.max.y<pad.max.y)
+      assert.ok(contact?Math.abs(tip.min.z-pad.max.z)<1e-6:tip.min.z>pad.max.z)
+    }
+  }
+  assert.ok(Math.abs(height-(.355-.36))<1e-6)
+})

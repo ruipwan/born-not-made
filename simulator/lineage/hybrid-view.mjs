@@ -1,99 +1,29 @@
-import {modules} from './hybrid-program.mjs'
-import {makeSkin} from './hybrid-skin.mjs'
-import {makeLaserCell} from './hybrid-laser.mjs'
-
-// A cassette is referenced to the plane contacted by the bell, not the
-// chip inside it. Its keyed edge registers with the corner of the shoe.
-function hardware(T){
-  const white=new T.MeshBasicMaterial({color:0xffffff})
-  const metal=(color,shine=35)=>new T.MeshPhongMaterial({color,shininess:shine})
-  const silver=metal(0xdedede),alloy=metal(0x888888),dark=metal(0x252525),ic=metal(0x101010)
-  const lid=new T.MeshPhongMaterial({color:0xeeeeee,transparent:true,opacity:.16,depthWrite:false,shininess:80})
-  function part(parent,geometry,material,x,y,z){
-    const obj=new T.Mesh(geometry,material)
-    obj.position.set(x,y,z)
-    obj.userData.electronics=true
-    parent.add(obj)
-    return obj
-  }
-  const box=(p,m,x,y,z,w,d,h)=>part(p,new T.BoxGeometry(w,d,h),m,x,y,z)
-  const pin=(p,m,x,y,z,r,h)=>part(p,new T.CylinderGeometry(r,r,h,28).rotateX(Math.PI/2),m,x,y,z)
-  const group=(name,parent)=>{
-    const g=new T.Group()
-    g.name=name
-    g.scale.setScalar(.001)
-    parent.add(g)
-    return g
-  }
-  function plate(p,mat,half,z,h){
-    const outline=new T.Shape()
-    outline.moveTo(-half,-half+2.8)
-    outline.lineTo(-half+2.8,-half)
-    outline.lineTo(half,-half)
-    outline.lineTo(half,half)
-    outline.lineTo(-half,half)
-    outline.closePath()
-    const geo=new T.ExtrudeGeometry(outline,{depth:h,bevelEnabled:true,bevelSegments:2,bevelThickness:.12,bevelSize:.16})
-    return part(p,geo,mat,0,0,z)
-  }
-  function socket(parent,name,x,y,z){
-    const g=group(name,parent)
-    g.position.set(x,y,z)
-    // Datum z is the seat under the capsule. The four guides touch only
-    // the casing and stay below the optical lid.
-    plate(g,dark,11.1,-1.38,1.26)
-    for(const sign of [-1,1]){
-      box(g,alloy,10.91*sign,0,1.45,.72,14,3.1)
-      box(g,alloy,0,10.91*sign,1.45,14,.72,3.1)
-      for(const side of [-1,1])pin(g,silver,7.4*sign,7.4*side,-.04,1,.08)
-    }
-    box(g,silver,-9.78,-9.78,1.18,1.45,1.45,2.36)
-    for(const r of [6.3,5.3,4.3])part(g,new T.RingGeometry(r-.42,r,48),silver,0,0,.01)
-    return g
-  }
-  function capsule(parent,def){
-    const g=group(def.name+' capsule',parent)
-    const cpu=def.key==='core'
-    plate(g,alloy,10.32,-8.88,3.35)
-    plate(g,dark,10.32,-5.32,2.12)
-    plate(g,lid,10.32,-2.97,2.85).renderOrder=10
-    const pins=[]
-    function traces(x,y,w,d){
-      const geo=new T.BoxGeometry(w,d,.13).toNonIndexed().translate(x,y,-2.86)
-      pins.push(...geo.attributes.position.array)
-    }
-    const chip=(x,y,w,d)=>{
-      box(g,ic,x,y,-2.07,w,d,1.70)
-      pin(g,silver,x-w/2+1,y-d/2+1,-1.20,.32,.12)
-      for(const side of [-1,1]){
-        for(let i=1;i<w;i++)traces(x+i-w/2,y+side*(d/2+1.12),.29,2.32)
-        for(let i=1;i<d;i++)traces(x+side*(w/2+1.12),y+i-d/2,2.32,.29)
-      }
-    }
-    if(cpu)chip(0,0,9,9)
-    else {chip(0,-4,7,4);chip(0,4,7,4)}
-    for(let i=-3;i<=3;i++)for(const sign of [-1,1])traces(sign*8,i*1.7,1.35,.78)
-    const leads=new T.BufferGeometry()
-    leads.setAttribute('position',new T.Float32BufferAttribute(pins,3))
-    leads.computeVertexNormals()
-    part(g,leads,silver,0,0,0)
-    const signal=pin(g,white,-7.7,7.7,-2.4,.82,.86)
-    return {g,signal}
-  }
-  return {socket,capsule}
-}
+import {contactSection} from './bench-section.mjs'
+import {modules,phase} from './bench-cycle.mjs'
+import {mountHousing,feedLift,trayDrop} from './bench-chassis.mjs'
+import {hardware} from './bench-hardware.mjs'
+import {fitWrist} from './bench-wrist.mjs'
+import {optics} from './bench-optics.mjs'
+import {makeSkin} from './hybrid-skin.mjs?v=bench2'
+import {makeLaserCell} from './hybrid-laser.mjs?v=bench2'
 
 export function hybridView(T,R3,TC,rigs,J,line,testShell){
   const {socket,capsule}=hardware(T)
   const laser=makeLaserCell(T)
   const labels=line.rounds[0].map(s=>s.key)
-  const plates=rigs.map((rig,i)=>modules.map(m=>{
-    const base=rig.ORG.base
-    const local=[m.seat[0]-.24,m.seat[1]-.036,m.seat[2]-J.base[2]]
-    socket(base,m.name+' seat',local[0],local[1],local[2]-.009)
-    const tray=i?socket(R3.scene,m.name+' tray',m.stock[0]+(i-1)*line.stride,m.stock[1],m.stock[2]-.009):null
-    return {m,base,local,tray,...capsule(base,m)}
-  }))
+  const wrists=[...rigs,TC.partner.rig].map(rig=>fitWrist(T,rig,J))
+  const plates=rigs.map((rig,i)=>{
+    mountHousing(T,rig)
+    return modules.map(m=>{
+      const base=rig.ORG.base
+      const local=[m.seat[0]-.24,m.seat[1]-.036,m.seat[2]-J.base[2]]
+      const shoe=socket(base,m.name+' seat',local[0],local[1],local[2]-.009)
+      const x=m.stock[0]+(i-1)*line.stride
+      const tray=i?socket(R3.scene,m.name+' tray',x,m.stock[1],m.stock[2]-.009):null
+      const lift=i?feedLift(T,R3.scene,x,m.stock[1],J.tank.zf,m.stock[2]):null
+      return {m,base,local,tray,lift,shoe,...capsule(base,m)}
+    })
+  })
   const parent=makeSkin(T,J),next=makeSkin(T,J)
   R3.local.add(parent.group,next.group)
   TC.sites.forEach((site,i)=>{
@@ -104,25 +34,34 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell){
   testShell.gel.visible=false
   function pose(S){
     const {s,f}=S.st,{g}=s,c=S.copy,h=c.hybrid,k=S.k,at=labels.indexOf(k)
-    for(const [i,pair] of plates.entries())for(const {m,g:unit,signal,local,base} of pair){
+    for(const [j,set] of wrists.entries())set(j===g?c.pick?.compression||0:0)
+    for(const [i,pair] of plates.entries())for(const {m,g:unit,signal,local,base,tray,lift,shoe} of pair){
       const current=i===g+1
-      const seated=i<=g||current&&(at>labels.indexOf(m.key)||k===m.key&&f>=.8)
+      const moving=current&&k===m.key
+      const seated=i<=g||current&&(at>labels.indexOf(m.key)||moving&&c.pick.locked)
       const root=seated?base:R3.scene
       if(unit.parent!==root)root.add(unit)
       if(seated)unit.position.set(...local)
       else {
-        unit.position.set(...(current&&k===m.key?c.pick.position:m.stock))
+        unit.position.set(...(moving?c.pick.position:m.stock))
         unit.position.x+=(i-1)*line.stride
       }
+      if(tray){
+        const down=i<=g?1:current?h.cassetteDown:0
+        lift.pose(down)
+        tray.position.z=m.stock[2]-.009-down*trayDrop
+      }
+      shoe.userData.seat(moving?c.pick.travelFraction:seated?1:0)
       signal.visible=i<=g||current&&(at>labels.indexOf('boot')||
         k==='boot'&&f>(m.key==='core'?.15:.55))
     }
-    parent.pose(c.pass?.gate||0,h.parent,1)
+    const first=parent.pose(c.pass?.gate||0,h.parent,1,0,k==='probe'?h.probeStroke:0)
+    if(k==='probe')h.fixture=first
     const dome=c.pass?.dome
     next.group.visible=!!dome&&at>=labels.indexOf('bond')
     if(next.group.visible){
       next.group.position.x=dome.dx
-      next.pose(k==='verify'?h.gate:0,h.site,k==='bond'?f:1,dome.lift)
+      h.fixture=next.pose(k==='verify'?h.gate:0,h.site,k==='bond'?f:1,dome.lift,k==='verify'?h.probeStroke:0)
     }
     TC.offspring.body.visible=k!=='verify'
     testShell.body.visible=k==='verify'
@@ -132,43 +71,38 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell){
     }
   }
 
-  // The macro camera uses the same posed meshes, with the tank wall
-  // omitted. A second draw list keeps the refraction pass and all original
-  // materials intact when switching between automatic and orbit views.
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.002,1)
-  camera.up.set(0,0,1)
-  scene.background=new T.Color(0x010101)
-  const sun=new T.DirectionalLight(0xffffff,1.18)
-  sun.position.set(.85,-.7,1.5)
-  sun.shadow.mapSize.set(1024,1024)
-  Object.assign(sun.shadow.camera,{left:-.42,right:.42,top:.42,bottom:-.42,near:.4,far:2.6})
-  sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.bias=-.00015
-  sun.shadow.normalBias=.00032
-  scene.add(sun.target)
-  const edge=new T.DirectionalLight(0xffffff,.6)
-  edge.position.set(-.7,1.3,.75)
-  scene.add(new T.AmbientLight(0xffffff,.38),sun,edge)
-  const shell=new T.MeshPhongMaterial({color:0x868686,side:T.DoubleSide,shininess:15})
-  const clay=new T.MeshPhongMaterial({color:0xbabab9,shininess:34,side:T.DoubleSide})
-  const inset=new T.MeshPhongMaterial({color:0x696969,shininess:47,side:T.DoubleSide})
-  const floor=new T.Mesh(new T.PlaneGeometry(.90,.78),new T.MeshPhongMaterial({color:0x090909,shininess:5}))
-  const contact=new T.Mesh(new T.PlaneGeometry(.4,.32),new T.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec2 v;void main(){vec2 q=abs(v-.5);float a=smoothstep(.15,.35,length(q));gl_FragColor=vec4(0.,0.,0.,.8*(1.-a));}'
-  }))
+  // Actual world matrices, including the wrist, keep the same identities
+  // across the macro camera, the chamber view and the subsequent build.
+  const {scene,camera,look,draw}=optics(T,R3.renderer)
+  const section=contactSection(T,scene)
+  const gray=(color,roughness,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide})
+  const shell=gray(0x737373,.57,.03),ceramic=gray(0xbababa,.43,.12)
+  const graphite=gray(0x303030,.41,.43),aluminum=gray(0x838483,.33,.69)
+  const floor=new T.Mesh(new T.PlaneGeometry(1.03,.79),gray(0x242424,.34,.51))
   floor.receiveShadow=true
-  scene.add(floor,contact)
+  scene.add(floor)
+  const liquid=new T.Mesh(new T.PlaneGeometry(.40,.302),new T.MeshPhysicalMaterial({
+    color:0x161616,roughness:.085,transparent:true,opacity:.32,clearcoat:1,clearcoatRoughness:.055,depthWrite:false}))
+  liquid.renderOrder=17;scene.add(liquid)
+  // Neutral back wall of the inspection area, below the viewing port.
+  const back=new T.Mesh(new T.PlaneGeometry(1.2,.55),gray(0x151515,.7))
+  back.rotation.x=Math.PI/2
+  scene.add(back)
   const pool=new Map()
   function show(node,material){
     node.traverseVisible(o=>{
-      if(!o.isMesh)return
+      if(!o.isMesh||o.userData.metrology)return
       let copy=pool.get(o)
       if(!copy){
-        copy=new T.Mesh(o.geometry,o.userData.electronics?o.material:material||o.material)
-        copy.castShadow=material!==shell&&!copy.material.transparent
-        copy.receiveShadow=material!==shell
+        let finish=o.material
+        if(!o.userData.electronics&&material){
+          const shape=o.geometry.parameters
+          finish=material===shell?shell:shape?.radiusTop?aluminum:
+            o.material.color?.r<.12?graphite:material
+        }
+        copy=new T.Mesh(o.geometry,finish)
+        copy.castShadow=!finish.transparent
+        copy.receiveShadow=true
         copy.matrixAutoUpdate=false
         copy.renderOrder=o.renderOrder
         pool.set(o,copy)
@@ -179,72 +113,107 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell){
       copy.matrixWorldNeedsUpdate=true
     })
   }
-  function frame(point,offset,scale=1){
-    const t=new T.Vector3(...point)
-    camera.position.copy(t).addScaledVector(new T.Vector3(...offset),scale)
-    camera.lookAt(t)
-    camera.updateProjectionMatrix()
+  function inspectFilm(S,wide){
+    const {st:{s:{dx},f},k,copy:c}=S,h=c.hybrid,old=k==='probe'
+    const skin=old?parent:next
+    show((old?TC.common:k==='verify'?testShell:TC.offspring).body.children[0],shell)
+    show(skin.group)
+    const offset=dx+(old?0:c.pass.dome.dx)
+    const place=(t,cam,z)=>look([t[0]+offset,t[1],t[2]],cam,z,true)
+    const {terminal,center}=h.fixture
+    const narrow=Math.max(1,.9/camera.aspect)
+    if(wide){
+      const y=h.site==='bend'?.076:.097
+      place([.442,y,.0805],[.154,-.095,.048],Math.max(1,1.35/camera.aspect))
+    }else if(k==='bond'){
+      place([.458,center[1]+.006,.0805],[.077,-.068,.023],Math.max(1,1.14/camera.aspect))
+    }else if(f<.17||f>.834){
+      place([terminal[0]+.002,terminal[1]-.001,.0805],[.031,-.036,.009],narrow)
+    }else{
+      place(center,[.068,-.036,.017],narrow)
+    }
   }
-  function render(S,auto){
-    if(!S.st.s.hold||S.drop||(!auto&&S.k!=='laser'))return false
-    const {s:{g,dx},f}=S.st,k=S.k,c=S.copy,h=c.hybrid
+  function inspectArm(S,wide){
+    const {st:{s:{g,dx},f},k,copy:c}=S
+    const pair=plates[g+1],narrow=Math.max(1,.93/camera.aspect)
+    const place=(p,o,z=1)=>look([p[0]+dx,p[1],p[2]],o,z)
+    if(k!=='boot'||wide)show(rigs[g].R3.arm,ceramic)
+    show(rigs[g+1].R3.arm,aluminum)
+    for(const {tray,lift,g:unit} of pair){show(lift.g);show(tray);show(unit)}
+    const from=k==='reader'?1:0
+    if(wide==='section'&&c.pick){
+      const m=modules[from]
+      const t=[m.seat[0],m.seat[1]-.00267,m.seat[2]-.009]
+      R3.renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),-t[1])]
+      section([dx+t[0],t[1],t[2]],c.pick.seatState.gasketCompressionMm,(c.pick.position[2]-m.seat[2])*1000)
+      place([t[0],t[1],t[2]+.00072],[0,-.0175,.00055],Math.max(1,1.53/camera.aspect))
+      return
+    }
+    if(wide){
+      place([.102,-.006,.134],[.084,-.565,.337],Math.max(1,1.32/camera.aspect))
+      return
+    }
+    if(k==='boot'){
+      // From the free side of the chassis, with the parked wrist clear.
+      place([.185,.032,.096],[-.097,-.006,.187],Math.max(1,1.54/camera.aspect));return
+    }
+    const {stock,seat}=modules[from]
+    const sign=from?1:-1
+    const nearSeat=[seat[0]-.003,seat[1],seat[2]-.00565]
+    if(f<.123){
+      place([.112,-.013,.132],[.072,-.471,.286],Math.max(1,1.34/camera.aspect))
+    }else if(f<.333){
+      place([stock[0],stock[1],stock[2]+.005],[-.043,-.056,.024],narrow)
+    }else if(f<.664){
+      // Fixed overview of the traverse. Both the tray and the landing
+      // remain in frame. No camera motion is coupled to gripper motion.
+      place([.14,(stock[1]+seat[1])/2,.119],[-.101,-.226,.207],Math.max(1,1.46/camera.aspect))
+    }else if(f<.729){
+      place([seat[0],seat[1],seat[2]+.006],[-.047,sign*.041,.052],narrow)
+    }else if(f<.856){
+      // Looking into the open side of the real pocket. Show the catch
+      // returning behind the heel and the seal disappearing under load.
+      place(nearSeat,[-.030,sign*.008,.0065],narrow)
+    }else{
+      place([seat[0],seat[1],seat[2]+.002],[-.031,sign*.021,.055],narrow)
+    }
+  }
+  let lastFrame=null
+  function render(S,auto,wide=false){
+    if(!S.st.s.hold||S.drop||(!auto&&S.k!=='laser')){lastFrame=null;return false}
+    const {s:{dx},f}=S.st,k=S.k,c=S.copy
     const r=R3.renderer,aspect=R3.camera.aspect
-    const clear=r.autoClear,encoding=r.outputEncoding
+    // The canvas preserves its buffer. A paused inspection only needs
+    // another draw after a change of pose, intervention, camera or size.
+    const key=[S.st.i,dx,k,f,wide,c.hybrid.site,c.pick?.reason,aspect,r.domElement.width,r.domElement.height].join('/')
+    if(lastFrame===key)return true
+    section(null)
+    const clear=r.autoClear,encoding=r.outputEncoding,planes=r.clippingPlanes
     r.outputEncoding=T.sRGBEncoding
     r.setRenderTarget(null)
     r.autoClear=true
-    if(k==='laser'){
-      laser.pose(f,h.child,aspect)
-      r.render(laser.scene,laser.camera)
-    }else{
-      for(const copy of pool.values())copy.visible=false
-      R3.scene.updateMatrixWorld(true)
-      camera.aspect=aspect
-      const narrow=Math.max(1,.94/aspect)
-      const film=k==='probe'||k==='verify'||k==='bond'
-      sun.castShadow=!film
-      if(!film){
-        sun.position.set(dx+.56,-.58,1.40)
-        sun.target.position.set(dx+.15,.0,0)
-        r.shadowMap.needsUpdate=true
+    try{
+      if(k==='laser'){
+        laser.pose(f,c.hybrid.child,aspect)
+        r.render(laser.scene,laser.camera)
       }else{
-        sun.position.set(dx+.85,-.7,1.5)
-        sun.target.position.set(dx,0,0)
+        for(const copy of pool.values())copy.visible=false
+        R3.scene.updateMatrixWorld(true)
+        camera.aspect=aspect
+        const film=k==='probe'||k==='verify'||k==='bond'
+        floor.visible=back.visible=liquid.visible=!film
+        floor.position.set(dx+.18,0,J.tank.zf)
+        back.position.set(dx+.12,.33,.26)
+        liquid.position.set(dx+.236,0,c.level)
+        if(film)inspectFilm(S,wide)
+        else inspectArm(S,wide)
+        draw()
       }
-      floor.visible=contact.visible=!film
-      floor.position.set(dx+.21,0,J.tank.zf)
-      contact.position.set(dx+.24,.032,J.tank.zf+.0001)
-      if(film){
-        const old=k==='probe',skin=old?parent:next,attach=k==='bond'?f:1
-        show((old?TC.common:k==='verify'?testShell:TC.offspring).body.children[0],shell)
-        show(skin.group)
-        const t=skin.center(h.gate,h.site,Math.max(.28,attach))
-        t[0]+=dx+(old?0:c.pass.dome.dx)
-        frame(t,[.085,-.052,.026],narrow)
-      }else{
-        const pair=plates[g+1]
-        if(k!=='boot')show(rigs[g].R3.arm,clay)
-        show(rigs[g+1].R3.arm,inset)
-        for(const {tray,g:unit} of pair){show(tray);show(unit)}
-        if(k==='boot'){
-          frame([dx+.185,.034,.106],[-.154,-.024,.154],Math.max(1,1.56/aspect))
-        }else{
-          const p=c.pick.position.slice()
-          p[0]+=dx
-          p[2]+=.009
-          const span=Math.sin(Math.PI*Math.max(0,Math.min(1,(f-.285)/.49)))**2
-          const wide=1-Math.min(1,f/.24)
-          const scale=.97+1.05*span+4*wide*wide*(3-2*wide)
-          p[0]-=.018*wide
-          p[2]+=.084*wide*wide*(3-2*wide)
-          frame(p,[-.086,k==='core'||f<.47?-.098:.098,.058],scale*narrow)
-        }
-      }
-      r.render(scene,camera)
+      lastFrame=key
+      return true
+    }finally{
+      r.setRenderTarget(null);r.autoClear=clear;r.outputEncoding=encoding;r.clippingPlanes=planes
     }
-    r.autoClear=clear
-    r.outputEncoding=encoding
-    return true
   }
   return {pose,render}
 }

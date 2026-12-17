@@ -210,7 +210,18 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 #hybridSteps {display:none}
 .hybrid #hybridSteps {display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;padding:4px 8px;border-bottom:1px solid #222}
 .hybrid #vp.detail :is(.notes,.lab,.callsvg) {display:none!important}
-#compareSite[hidden] {display:none}
+#compareSite[hidden], #benchTools[hidden], #benchTools button[hidden] {display:none!important}
+#benchTools {display:flex;align-items:center;flex-wrap:wrap;position:absolute;bottom:11px;left:12px;z-index:6;max-width:calc(100% - 24px);background:#070707e8;border:1px solid #414141}
+@layer cinema {
+  .hybrid #vp #benchTools .btn {font-size:11px!important;color:#ccc!important;padding:7px 10px!important}
+  .hybrid #vp #benchTools .btn:hover,.hybrid #vp #benchTools [aria-pressed=true] {color:white!important;font-weight:600!important}
+  .hybrid #vp.detail .ov {background:rgb(6 6 6 / 86%)!important;border:0!important;max-width:min(366px,calc(100% - 24px))}
+  .hybrid #vp.detail .ov .stepl {color:#e2e2e2!important;line-height:1.4}
+  @media (max-width: 550px) {
+    .hybrid #vp #benchTools .btn {font-size:10.5px!important;padding:6px 5px!important}
+    .hybrid #vp #benchTools {left:3px;bottom:3px;max-width:calc(100% - 6px)}
+  }
+}
 #compareSite {position:absolute;bottom:10px;right:12px;z-index:6}
 @layer cinema {
  .hybrid .app #vp #compareSite {background:#090909!important;color:#fff!important;border:1px solid #777!important;padding:7px 12px!important;font:500 12px var(--sans)!important}
@@ -255,7 +266,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <span class="file">Lineage</span>
     <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
-    <a class="home" id="hybridLink" href="?v=hybrid1">Hybrid</a>
+    <a class="home" id="hybridLink" href="?v=hybrid2">Hybrid</a>
     <a class="home" id="sharedLink" href="?v=shared12">Shared head</a>
     <a class="home pairedLink" href="?v=pair2">Paired</a>
     <a class="home" id="modeLink" href="?v=well1">Original</a>
@@ -278,6 +289,12 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <div id="vp">
       <div class="ov"><div class="stg" id="ovStage">Loading</div><div class="stepl" id="ovStep"></div><div class="clk" id="ovClock"></div></div>
       <div class="notes" id="notes"></div>
+      <div id="benchTools" role="group" aria-label="Inspection and fault tests" hidden>
+        <button class="btn" id="benchFixed">Fixed view</button>
+        <button class="btn" id="benchPins">Pin section</button>
+        <button class="btn" id="leak">Vacuum leak</button>
+        <button class="btn" id="shim">0.55 mm gap</button>
+      </div>
       <button class="btn" id="compareSite" hidden>Test outer edge</button>
     </div>
   </section>
@@ -421,8 +438,8 @@ import {createLedger} from './ledger.mjs?v=shared8'
 import {makeHydro} from './hydro.mjs?v=pair2'
 import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
-const HYBRID=params.get('v')==='hybrid1'||params.get('mode')==='hybrid'
-let hybrid,describeHybrid
+const HYBRID=['hybrid1','hybrid2'].includes(params.get('v'))||params.get('mode')==='hybrid'
+let hybrid,describeHybrid,bench
 const SHARED=HYBRID||['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9','shared10','shared11','shared12'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
 const PAIRED=SHARED||FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
@@ -1977,6 +1994,7 @@ function buildStages() {
 const stageAt = T => locate(LINE, T);
 
 function play(playing) {
+  if(HYBRID&&playing)bench.beforePlay()
   if(HYBRID&&playing&&LINE.program.history.control!=null){
     const s=stageAt(TL.T)
     if(s.s.key==='verify'&&s.f>=.50)seek(s.s.d0+.00001)
@@ -2006,7 +2024,7 @@ function resumeRun(){
   setCam(back.cam,true);play(back.playing)
 }
 function seek(t) {
-  if(HYBRID)delete LINE.program.history.control
+  if(HYBRID)bench.clear()
   dropRun=null;
   TL.T = clamp(t, 0, TL.total - .0001);
   CAMSNAP = true;
@@ -2711,13 +2729,14 @@ function nbFloat(S) { const D = J.read.sill; if (/^free|^relay_back|^relay_relea
 function gelFrac(z) { return clamp(z / J.read.gel_z, 0, 1) ** 1.25; }
 function renderOverlay(S) {
   if(HYBRID){
+    bench.update(S,AUTO)
     const compare=$("#compareSite")
     compare.hidden=!!S.drop||S.k!=='verify'
     if(!compare.hidden)compare.textContent=S.copy.hybrid.trial?'Restore fold & resume':'Test outer edge'
     if(!S.drop){
       const d=describeHybrid(S)
-      $("#ovStage").textContent=d.title
-      $("#ovStep").textContent=d.caption
+      $("#ovStage").textContent=bench.view()==='section'&&AUTO&&!S.copy.pick?.blocked?(TL.playing?'Socket section · ¼ speed':'Socket section'):d.title
+      $("#ovStep").textContent=bench.view()==='section'&&AUTO&&!S.copy.pick?.blocked?'Section through one row of three spring contacts. Internal routing is schematic.':d.caption
       $("#ovClock").textContent=d.status||hms(S.clock)+'   /   process time'
       return
     }
@@ -2818,9 +2837,11 @@ function renderCode(S) {
 function renderDoc() {
   if(SHARED){
     $("#how").innerHTML=`<h2>${HYBRID?'Hybrid · four births':'Shared head'}</h2>
-      ${HYBRID?`<p>Each child keeps its own sealed controller and sensor reader. Watch the arm lift both from the stock tray. An external dry station writes a carbon track on polymer and rolls on a silicone cover. A press transfers the strip to the moving gate. Auto shows the close-ups. Use Side or Section to see the robot in the tank. The dry station has a separate camera.</p>
-      <p>The input to the controller is a geometric estimate. The simulation sums the change in direction across four facets of the strip. At half opening, a bend below 10° makes the parent move the next strip toward the slit. This threshold is a design choice. At Child test, try the outer edge to hold the handoff, then restore the fold. <a href="?v=hybrid1&amp;founder=fold&amp;stage=probe">Start with the founder’s sensor already on the fold</a>.</p>
-      <p>The processor, reader, drive sets, stock trays and processing station are supplied. Transfer between stations, waterproofing, socket retention and communication with the reader are assumed. Electrical response, suction loads for the capsules, collisions involving the new fixtures and added mass are unverified. The force panel and exported trace cover the original mechanical study only. Processing times for these extra shots are illustrative.</p>`:''}
+      ${HYBRID?`<p>Arm I seats a supplied controller and reader in chassis II. Use <a href="?v=hybrid2&amp;stage=core&amp;bench=wide">Fixed view</a> to follow the entire transfer. <a href="?v=hybrid2&amp;stage=core&amp;bench=pins">Pin section</a> replays one row of three contacts at a quarter of the selected speed. The section shows the moving pins and seal with schematic internal wiring.</p>
+      <p>Try a <a href="?v=hybrid2&amp;stage=core&amp;fault=leak">vacuum leak</a> or <a href="?v=hybrid2&amp;stage=reader&amp;fault=shim">short stroke</a>. With 0.55 mm left to travel, all six pins touch but the two catches remain open. Retry repeats the operation from the last supported pose. The lift check compares ideal suction against twice the module weight. It assumes a 12 mm effective diameter, a pressure difference of 22 kPa and masses of 6.2 g and 5.8 g.</p>
+      <p>The <a href="?v=hybrid2&amp;stage=laser">dry station</a> writes a carbon path, rolls on a cover and touches two pads. A second fixture fits the strip to the new gate. One end slides under a guide, keeping 27.85 mm of film against the moving surface. At half opening the free end travels 3.64 mm at the fold.</p>
+      <p>The <a href="?v=hybrid2&amp;stage=verify">gate check</a> compares the turn along the strip with a proposed 10° threshold. Test outer edge holds the handoff. Restore fold resumes the sequence. <a href="?v=hybrid2&amp;stage=core&amp;gen=II">Watch II build III</a> or <a href="?v=hybrid2&amp;founder=fold&amp;stage=probe">start with a fold sensor on I</a>.</p>
+      <p>The dry station, modules and drives come from outside. Transfer between fixtures, attached leads and the reader response are assumed. Grip, contact force, sealing, electrical response and film life need bench tests. Bench timing is illustrative. The force panel and exported trace cover the original mechanical study only.</p>`:''}
       <p>Two arms print the linkage and motor seat in one bath. The assembled child picks up its wrist and drives out. A alone prints both the head and the tail. B returns between prints to draw out the cured head. The child backs in, latches and drives the new head to the next set of parts. B rejoins it.</p>
       <p><a href="?v=shared12&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared12&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared12&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared12&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared12&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared12&amp;stage=push&amp;f=.63">Handoff</a></p>
       <p>Forces shows estimated loads. Choose a part to interrupt suction during its transfer, or turn on Colliders to inspect the contact geometry. Feed uses the planned process clock.</p>
@@ -2829,7 +2850,7 @@ function renderDoc() {
       <p><a id="exportArm" href="#how" download="shared-head.gcode">Save the synchronized four-axis trace</a> for review only. A and B have separate coordinate frames and extrusion counters.</p>
       <p><a href="?v=pair2">Four generations in separate heads</a> · <a href="../doublewall/?v=clean1">Double Wall</a> · <a href="../transparent/">Transparent</a></p>`
     if(HYBRID)for(const a of document.querySelectorAll('#how a[href^="?v=shared12"]'))
-      a.href=a.getAttribute('href').replace('shared12','hybrid1')
+      a.href=a.getAttribute('href').replace('shared12','hybrid2')
     return
   }
   $("#verdict").innerHTML = "<tr><th>Question of the brief</th><th>Holds</th><th>Numbers</th></tr>" + J.verdict.map((v) => `<tr><td>${esc(v.point)}</td><td>${esc(v.ok)}</td><td>${esc(v.why)}</td></tr>`).join("");
@@ -2865,13 +2886,15 @@ async function loadAll() {
   const loose=sampleTail(D,590,J.tank.zf)
   const program=SHARED?followGenerations(makeTwins(J,D,await getJSON('./physics/shared.json?v=shared8')),J,D,tailCode,g.split('\n')):PAIRED?makePaired(J,D,await getJSON('./physics/replay.json?v=pair2')):FOLDED?makeFolded(J,D):makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
   if(HYBRID){
-    describeHybrid=(await import('./hybrid-caption.mjs')).describe
-    const {installHybrid}=await import('./hybrid-program.mjs')
-    const {hybridView}=await import('./hybrid-view.mjs')
+    describeHybrid=(await import('./hybrid-caption.mjs?v=bench2')).describe
+    const {inspection}=await import('./bench-controls.mjs')
+    const {installHybrid}=await import('./hybrid-program.mjs?v=bench2')
+    const {hybridView}=await import('./hybrid-view.mjs?v=bench2')
     installHybrid(program,J,params.get('founder')==='fold'?'bend':'edge')
-    hybrid={build:hybridView}
+    hybrid={build:hybridView};bench=inspection
   }
   LINE = makeLineage(J,D,program);
+  if(HYBRID)bench=bench({line:LINE,tl:TL,params,seek,setAuto,play,at:stageAt})
   if(PAIRED){
     for(const s of LINE.sequence)if(s.key==="kit")s.text="The first arm lifts the pump and controller sets from the bottom of its own chamber to their pockets in the gel."
     for(const check of J.checks)if(!check.ok)check.group="Double Wall reference · "+check.group
@@ -2914,6 +2937,12 @@ async function loadAll() {
       {group:'Paired assembly',name:'Peak sampled contact overlap',value:f3(1000*r.maxPenetration)+' mm',ok:r.maxPenetration<.0005},
       {group:'Paired assembly',name:'Support after suction loss',value:['Glass','Gel'].map(v=>[Object.values(program.replay.drops).filter(d=>d.contacts.at(-1)===v).length,v.toLowerCase()]).filter(([n])=>n).map(([n,v])=>n+' on '+v).join(' · '),ok:Object.values(program.replay.drops).every(d=>['Glass','Gel'].includes(d.contacts.at(-1))) },
       {group:'Paired assembly',name:'Soft shell contact and seal strength validated on hardware',value:'open',ok:false})
+  }
+  if(HYBRID){
+    const h=program.history.read('bend',.5)
+    J.checks.unshift(
+      {group:'Hybrid · geometry',name:'Fold sensor at half opening',value:f1(h.angle)+'° · '+f2(h.slipMm)+' mm slip',ok:h.angle>=program.history.threshold},
+      {group:'Hybrid · geometry',name:'Grip, sealing and electrical response',value:'untested',ok:false})
   }
   if(push&&!SHARED) J.checks.splice(3,0,{group:"Tail Copy reference",name:push.name,ok:false});
   Object.assign(J.tank,{x0:LINE.x0,x1:LINE.x1,y1:LINE.y1});
@@ -2976,15 +3005,16 @@ function frame() {
     if(dropRun.time>=dropRun.clip.seconds)play(false)
   }else if (TL.playing && !DRAG) {
     const a=stageAt(TL.T)
-    if(TL.feed && a.s.source==="fab"){
+    if(TL.feed && a.s.source==="fab" && !(HYBRID&&a.s.hold)){
       const t=Math.min(a.s.real,a.tau+dt*TL.speed)
       TL.T=a.s.d0+a.s.disp*stageTime(a.s,t)
-    }else TL.T+=dt*TL.speed
+    }else TL.T+=dt*TL.speed*(HYBRID?bench.rate():1)
     if (TL.T >= TL.total) {
       if(PAIRED){TL.T=TL.total-.0001;play(false)}
       else seek(0)
     }
   }
+  if(HYBRID)bench.step()
   if(HYBRID&&LINE.program.history.control!=null){
     const test=stageAt(TL.T)
     if(test.s.key==='verify'&&test.f>=.52){
@@ -2998,7 +3028,7 @@ function frame() {
   applyState(S, now); if (AUTO) autoCam(S); placeLineage(S); stepCam(dt, S);
   for (const lamp of GAL.lamp) lamp.visible = R3.camera.position.z < TANK.lamp[2];
   R3.controls.update(); viewFade(); stepInner(S, now, dt);
-  const detail=HYBRID&&hybrid.render(S,AUTO)
+  const detail=HYBRID&&hybrid.render(S,AUTO,bench.view())
   if(HYBRID)R3.host.classList.toggle("detail",detail)
   if(!detail){cineRender(now, dt); updateCallouts(); updateLabels()}
   if (now - lastRO > (S.drop?.03:.12)) { lastRO = now; renderReadouts(S); updateForces?.(S); renderOverlay(S); renderCode(S); updateTrack(S.st); if (TAB === "birth") drawChart(); }
@@ -3090,6 +3120,7 @@ window.lineage = {
     // distinct head pose once here. Browser tests exercise all four arms.
     if(!SHARED)shapeAudit();
     seek(startTime(LINE, params));
+    if(HYBRID)bench.launch()
     STATE = evalState(TL.T);
     applyState(STATE, 0);
     const view = params.get("view");

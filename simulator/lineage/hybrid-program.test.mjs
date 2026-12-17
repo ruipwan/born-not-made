@@ -24,12 +24,13 @@ test('A returns to park, reaches both seats, and maintains contact while carryin
       near(r*Math.sin(a),cup[1])
       near(.055+J.arm.L1*Math.cos(b)-J.arm.L2*Math.sin(c)+.008+.007*arm.grip,cup[2])
       near(a+arm.wrist,0)
-      assert.deepEqual(position,held?cup:f<.24?m.stock:m.seat)
-      if(held&&position[0]!==m.stock[0]&&Math.abs(position[0]-m.seat[0])>1e-7)
+      if(held)position.forEach((x,i)=>near(x,cup[i]))
+      else assert.deepEqual(position,f<.295?m.stock:m.seat)
+      if(held&&Math.abs(position[0]-m.stock[0])>1e-7&&Math.abs(position[0]-m.seat[0])>1e-7)
         assert.ok(position[2]>.14)
     }
-    near(m.stock[2]-.009-.0015,J.tank.zf)
-    near(m.seat[2]-.009-.0015,.099)
+    assert.ok(m.stock[2]-.0105>J.read.wl[0])
+    near(m.seat[2]-.009-.0015,.0881)
   }
 })
 test('At equal gap, the first parent changes sites and subsequent generations keep the fold',()=>{
@@ -59,6 +60,16 @@ test('Original mechanical indices survive the new cuts and the control is revers
     assert.doesNotMatch(d.caption||' ',/undefined|NaN/)
   }
   const step={...score.find(s=>s.key==='verify'),g:0}
+  const pick={...score.find(s=>s.key==='core'),g:0,n:1}
+  for(const kind of ['leak','shim']){
+    program.history.fault={kind,n:1}
+    const c=program.sample(pick,.9)
+    assert.ok(c.pick.blocked&&!c.hybrid.ready)
+    assert.match(describe({copy:c,st:{s:pick,f:.9},k:pick.key}).caption,kind==='leak'?/Vacuum leak/:/Short stroke/)
+  }
+  delete program.history.fault
+  assert.equal(program.sample(step,.454).hybrid.ready,false)
+  assert.equal(program.sample({...score.at(-1),g:0},0).hybrid.ready,true)
   const before=program.sample(step,.52)
   program.history.control=0
   const trial=program.sample(step,.52)

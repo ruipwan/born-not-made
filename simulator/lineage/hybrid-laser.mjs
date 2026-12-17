@@ -26,11 +26,54 @@ export function gaugePath(site='bend'){
   return path
 }
 
+// A strip box and two returns reflected in the turned aluminium. Build a
+// small linear HDR panorama once, without a network or image dependency.
+function lightTent(T){
+  const W=256,H=128,data=new Uint16Array(W*H*4)
+  for(let i=0;i<W*H;i++){
+    const a=((i%W+.5)/W-.5)*2*PI,b=(((i/W|0)+.5)/H-.5)*PI
+    const x=cos(a)*cos(b),y=sin(b),z=sin(a)*cos(b)
+    const box=(w,h)=>max(0,1-Math.pow(max(Math.abs(w),Math.abs(h)),6))
+    let e=.012+.055*(z+1)
+    if(z>0){
+      e+=4.5*box((x/z+.67)/.32,(y/z-.32)/1.48)
+      e+=1.35*box((x/z-.38)/.68,(y/z-1.1)/.39)
+    }
+    if(x>0)e+=7.8*box((y/x+.46)/.20,(z/x-.53)/1.5)
+    if(x<0)e+=2.8*box((y/x-.06)/.19,(z/x+.36)/1.0)
+    if(y<0)e+=.86*box(x/y/1.24,(z/y+.24)/.47)
+    const f=T.DataUtils.toHalfFloat(e)
+    data.set([f,f,f,0x3c00],i*4)
+  }
+  const hdr=new T.DataTexture(data,W,H,T.RGBAFormat,T.HalfFloatType)
+  hdr.mapping=T.EquirectangularReflectionMapping
+  hdr.minFilter=hdr.magFilter=T.LinearFilter
+  hdr.needsUpdate=true
+  return hdr
+}
+
+// Deterministic texture in material coordinates. Mip filtering lets the
+// camera resolve individual tool marks without scintillation on a phone.
+function grainMap(T){
+  const pixels=new Uint8Array(256*256*4)
+  let seed=1327
+  for(let i=0;i<pixels.length;i++){
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0
+    pixels[i]=seed>>>24
+  }
+  const tex=new T.DataTexture(pixels,256,256)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
+  tex.generateMipmaps=true;tex.needsUpdate=true
+  return tex
+}
+
 export function makeLaserCell(T){
-  const scene=new T.Scene(),camera=new T.OrthographicCamera(-20,20,12,-12,.1,190)
-  scene.background=new T.Color(0)
+  const scene=new T.Scene(),camera=new T.OrthographicCamera(-20,20,12,-12,1,390)
+  scene.name='Dry film station'
+  scene.background=new T.Color(.006,.006,.006)
+  scene.environment=lightTent(T)
   camera.up.set(0,0,1)
-  const vec=(...xyz)=>new T.Vector3(...xyz)
   function put(parent,obj,x=0,y=0,z=0){
     obj.position.set(x,y,z)
     parent.add(obj)
@@ -38,231 +81,399 @@ export function makeLaserCell(T){
   }
   const group=(p=scene)=>put(p,new T.Group())
   const part=(p,g,m,...xyz)=>put(p,new T.Mesh(g,m),...xyz)
-  const matte=(v,shine=30,spec=.16)=>new T.MeshPhongMaterial({
-    color:new T.Color(v,v,v),shininess:shine,specular:new T.Color(spec,spec,spec)
-  })
-  const steel=matte(.24,55,.55),rim=matte(.52,60,.65)
-  const wall=matte(.078,30,.3),black=matte(.018,35,.05)
-  const graphite=matte(.009,12,.024),floor=matte(.034,30,.09)
-  const wafer=matte(.45,30,.14),pad=matte(.72,36,.55)
-  const white=new T.MeshBasicMaterial({color:0xffffff})
-  function cylinder(p,m,x,y,z,r,h,rTop=r,axisY=false){
-    const g=new T.CylinderGeometry(rTop,r,h,48)
+  scene.add(new T.AmbientLight(0xffffff,.18))
+  put(scene,new T.DirectionalLight(0xffffff,1.42),-16,4,15)
+  put(scene,new T.DirectionalLight(0xffffff,.35),8,10,16)
+  const focus={value:new T.Vector4()},nip={value:new T.Vector2()},noise={value:grainMap(T)}
+  const drawn={value:0}
+  function finish(v,roughness,metalness,kind=0){
+    const mat=new T.MeshStandardMaterial({color:new T.Color(v,v,v),roughness,metalness})
+    // Three positions are needed: part-local grain, a work-surface contact
+    // footprint and, on the ribbon alone, arc length along the written line.
+    mat.customProgramCacheKey=()=>kind===3?'foil-carbon-v2':'foil-stock-v2'
+    mat.onBeforeCompile=s=>{
+      Object.assign(s.uniforms,{workFocus:focus,workNip:nip,stockNoise:noise,arcFront:drawn,stockKind:{value:kind}})
+      const extra=kind===3?'#define DRY_TRACE\n':''
+      s.vertexShader=extra+`varying vec3 dryPoint,toolPoint;
+        #ifdef DRY_TRACE
+        attribute vec2 arc;
+        varying vec2 burn;
+        #endif
+        `+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        #ifdef USE_INSTANCING
+          dryPoint=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+        #else
+          dryPoint=(modelMatrix*vec4(position,1.)).xyz;
+        #endif
+        toolPoint=position;
+        #ifdef DRY_TRACE
+        burn=arc;
+        #endif`)
+      s.fragmentShader=extra+`varying vec3 dryPoint,toolPoint;
+        uniform sampler2D stockNoise;
+        uniform vec4 workFocus;
+        uniform vec2 workNip;
+        uniform float stockKind, arcFront;
+        #ifdef DRY_TRACE
+        varying vec2 burn;
+        #endif
+        `+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        vec2 seed = toolPoint.xy + vec2(.36,1.)*toolPoint.z;
+        vec3 grit=texture2D(stockNoise,seed*.092).rgb-.5;
+        float grain=texture2D(stockNoise,seed*vec2(.0016,.109)).x-.5;
+        float cloud=texture2D(stockNoise,seed*.0053).y-.5;
+        #ifdef DRY_TRACE
+          // The centre of the tool gradually leaves a dark, porous band.
+          // The physical beam is invisible. Do not draw a luminous pointer.
+          float advance=arcFront-burn.y;
+          float edge=abs(burn.x)+.077*grit.x+.028*cloud;
+          float width=max(.03,.56*fwidth(burn.x));
+          float under=1.-smoothstep(.235-width*.24,.235+width*.24,length(vec2(edge,min(0.,advance))));
+          if(advance<-.32 || under<.01 || arcFront<.001)discard;
+          float heat=exp(-max(0.,advance)*2.2);
+          float porous=.0076+.014*grit.y+.005*cloud+.013*grain*grain;
+          float oxide=.11+grit.z*.063+.28*heat;
+          float charred=mix(porous,oxide,smoothstep(.125,.265,edge+.09*heat));
+          diffuseColor.rgb=vec3(mix(.51,charred,under));
+          roughnessFactor=.89+.16*grit.y;
+        #else
+          if(stockKind<.5){
+            diffuseColor.rgb*=1.+.29*grain+.15*grit.x+.046*cloud;
+            roughnessFactor+=.131*grain+.097*grit.y;
+          }else if(stockKind<1.5){
+            diffuseColor.rgb*=1.+.11*grain+.11*grit.x+.062*cloud;
+            roughnessFactor+=.079*grit.z+.05*cloud;
+          }else{
+            diffuseColor.rgb*=1.+.23*grit.x+.042*cloud;
+            roughnessFactor+=.104*grit.y;
+          }
+        #endif`).replace('#include <output_fragment>',`
+        if(dryPoint.z<.43){
+          vec2 p=dryPoint.xy;
+          // Integrated soft contact shadows from the objective, rolling nip
+          // and both pins. All share the mechanical transforms below.
+          vec2 q=p-workFocus.xy;
+          float r=length(q);
+          vec2 penumbra=q-vec2(1.32,-.42);
+          float shade=1.-workFocus.z*(.31*exp(-r*r/7.)+.22*exp(-r*r/.85)
+            +.34*exp(-dot(penumbra,penumbra)/14.));
+          float d=p.x-workNip.x;
+          float along=1.-smoothstep(6.5,8.5,abs(p.y));
+          float trailing=d-1.25;
+          shade*=1.-along*workNip.y*(.55*exp(-d*d/3.6)+.26*exp(-d*d/.14)+.31*exp(-trailing*trailing/7.));
+          vec2 fork=vec2(d-.15,abs(p.y)-8.43);
+          shade*=1.-workNip.y*.78*exp(-dot(fork,fork)*.69);
+          float pin=length(vec2(p.x-11.55,abs(p.y)-4.55));
+          shade*=1.-workFocus.w*(.53*exp(-pin*pin/.5)+.29*exp(-pin*pin/.08));
+          vec2 probe=vec2(p.x-12.33,abs(p.y)-4.55);
+          shade*=1.-workFocus.w*.26*exp(-dot(probe,probe)/.84);
+          float rim=min(14.-abs(p.x),7.-abs(p.y));
+          if(rim>0.)shade*=1.-.11*exp(-rim*1.84);
+          if(dryPoint.z<.17 && rim<0.)shade*=1.-.57*exp(rim*3.7);
+          shade*=1.-.26*exp(-5.*abs(abs(p.y)-8.93));
+          float padDist=max(abs(p.x-11.55)-1.25,abs(abs(p.y)-4.55)-1.4);
+          if(dryPoint.z<.27)shade*=1.-.67*exp(-5.3*max(0.,padDist));
+          // Off-axis extended strip light. The vacuum plate sits in the
+          // luminaire's penumbra at the far edge of the field of view.
+          float ray=p.x-.41*p.y+4.5;
+          float cone=exp(-.005*ray*ray);
+          shade*=.43+.53*cone+.073*smoothstep(.0,17.,p.x);
+          shade*=1.-.38*smoothstep(9.,15.,abs(p.y));
+          outgoingLight*=shade;
+        }
+        #include <output_fragment>`)
+    }
+    return mat
+  }
+  const steel=finish(.41,.34,.76),rim=finish(.74,.21,.9),brushed=finish(.21,.47,.64)
+  const oxide=finish(.063,.42,.61),black=finish(.023,.42,.45),rubber=finish(.012,.76,.05,2)
+  const foil=finish(.415,.54,.06,1),silver=finish(.48,.42,.81),carbon=finish(.009,.90,.01,3)
+  const voidMat=new T.MeshBasicMaterial({color:new T.Color(.002,.002,.002)})
+  const cube=(p,m,x,y,z,w,d,h)=>part(p,new T.BoxGeometry(w,d,h),m,x,y,z)
+  function cylinder(p,m,x,y,z,r,h,rTop=r,axisY=false,segments=48){
+    const g=new T.CylinderGeometry(rTop,r,h,segments)
     if(!axisY)g.rotateX(PI/2)
     return part(p,g,m,x,y,z)
   }
+  // Revolved stock with explicit bevel profiles. Profile entries are
+  // [station along axis, radius] in millimetres.
+  function turned(p,m,x,y,z,profile,axisY=false){
+    const points=profile.map(([a,r])=>new T.Vector2(r,a))
+    const g=new T.LatheGeometry(points,64)
+    if(!axisY)g.rotateX(PI/2)
+    return part(p,g,m,x,y,z)
+  }
+  function collar(p,m,x,y,z,r,h,axisY=false,bevel=.046){
+    const a=h/2,b=min(a*.8,r*.26,bevel)
+    return turned(p,m,x,y,z,[[-a,0],[-a,r-b],[b-a,r],[a-b,r],[a,r-b],[a,0]],axisY)
+  }
   function plate(p,m,x,y,z,w,d,h,r){
-    const a=w/2,b=d/2,s=new T.Shape()
+    const bevel=min(r/3,h/5,.095),a=w/2-bevel,b=d/2-bevel,s=new T.Shape()
     s.moveTo(a-r,b)
     s.lineTo(-a+r,b);s.quadraticCurveTo(-a,b,-a,b-r)
     s.lineTo(-a,-b+r);s.quadraticCurveTo(-a,-b,-a+r,-b)
     s.lineTo(a-r,-b);s.quadraticCurveTo(a,-b,a,-b+r)
     s.lineTo(a,b-r);s.quadraticCurveTo(a,b,a-r,b)
-    const bevel=min(r/3,h/5,.095)
-    const g=new T.ExtrudeGeometry(s,{steps:1,depth:h-2*bevel,bevelThickness:bevel,bevelSize:bevel,bevelSegments:3,curveSegments:9})
+    const g=new T.ExtrudeGeometry(s,{steps:1,depth:h-2*bevel,bevelThickness:bevel,bevelSize:bevel,bevelSegments:3,curveSegments:6})
     return part(p,g,m,x,y,z+bevel)
   }
-  scene.add(new T.AmbientLight(0xffffff,.28))
-  put(scene,new T.DirectionalLight(0xffffff,1.07),-15,-9,25)
-  put(scene,new T.DirectionalLight(0xffffff,.83),16,18,8)
-  put(scene,new T.DirectionalLight(0xffffff,.26),25,3,5)
-
-  // A travelling reflection from the long studio light and soft contact
-  // shadows. Keep these local to the dry cell so no shadow-map settings
-  // or post-processing passes have to change on the tank renderer.
-  const shoe={value:new T.Vector4()},nip={value:new T.Vector2()}
-  function satin(material){
-    material.onBeforeCompile=shader=>{
-      shader.uniforms.shoe=shoe;shader.uniforms.nip=nip
-      shader.vertexShader='varying vec3 macroPoint;\n'+shader.vertexShader.replace(
-        '#include <begin_vertex>','#include <begin_vertex>\n macroPoint=(modelMatrix*vec4(position,1.)).xyz;')
-      shader.fragmentShader='varying vec3 macroPoint; uniform vec4 shoe; uniform vec2 nip;\n'+shader.fragmentShader.replace(
-        '#include <output_fragment>',`
-        vec3 p=macroPoint;
-        float ramp=abs((p.x+0.8*p.y+.36*cameraPosition.x)/19.);
-        float falloff=.58+.53*exp(-2.*ramp*ramp);
-        float gloss=.03*exp(-68.*(ramp-.21)*(ramp-.21));
-        vec3 r=reflect(-normalize(vViewPosition),normal);
-        float spec=pow(max(0.,1.-abs(r.x+.32*r.z+.52)),11.);
-        outgoingLight=outgoingLight*falloff+vec3(gloss+.25*spec)*smoothstep(.007,.1,length(outgoingLight));
-        if(p.z<.39){
-          vec2 q=p.xy-shoe.xy-vec2(.83,1.1);
-          float d=p.x-nip.x-.36;
-          float s=1.-.32*shoe.z*exp(-dot(q,q)/9.);
-          s*=1.-.56*nip.y*exp(-d*d/1.6);
-          vec2 t=vec2(p.x-11.66,abs(p.y)-4.55);
-          s*=1.-.59*shoe.w*exp(-dot(t,t)/.3);
-          outgoingLight*=s;
-        }
-        #include <output_fragment>`)
-    }
+  function screw(parent,x,y,z,r,angle){
+    const holder=group(parent)
+    holder.position.set(x,y,z)
+    holder.rotation.z=angle
+    holder.scale.setScalar(r)
+    cylinder(holder,voidMat,0,0,.008,1.19,.016)
+    turned(holder,steel,0,0,0,[[0,1],[.104,1],[.18,.935],[.18,.47],[.13,.43]])
+    // Socket cut as a six-sided recess, with a dark base and a chamfer.
+    cylinder(holder,black,0,0,.104,.51,.077,.46,false,6)
+    cylinder(holder,voidMat,0,0,.146,.395,.005,.395,false,6)
   }
-  for(const finish of [steel,rim,wall,black,wafer,pad,floor])satin(finish)
-
-  // Rigid vacuum chuck, recessed side rails and four machined fasteners.
-  plate(scene,black,0,0,-4,40,23,1.9,2.2)
-  plate(scene,steel,0,0,-2.1,39,22,.22,2.05)
-  plate(scene,wall,0,0,-1.88,39,22,1.76,2.05)
-  plate(scene,floor,0,0,-.12,31,16.8,.12,.95)
-  const dotGeo=new T.CircleGeometry(.15,12)
-  const holes=new T.InstancedMesh(dotGeo,graphite,94),m=new T.Matrix4()
-  let n=0
+  // A real footprint under the chuck and a continuous backing rail on both
+  // sides. The hold-down blocks are outside the swept roller supports.
+  const chuck=group()
+  chuck.name='Vacuum bed'
+  cube(chuck,black,0,0,-5.7,116,85,3.4)
   for(const s of [-1,1]){
-    for(let i=-14;i<=14;i++)holes.setMatrixAt(n++,m.makeTranslation(i,7.75*s,.009))
-    for(let i=-7;i<=7;i++)holes.setMatrixAt(n++,m.makeTranslation(14.8*s,i,.009))
+    plate(chuck,oxide,0,14.18*s,-4.,76,5.2,1.63,.4)
+    plate(chuck,brushed,0,13.99*s,-2.37,76,3.92,.51,.22)
+    plate(chuck,steel,0,14.32*s,-1.86,76,1.46,.24,.12)
+    plate(chuck,black,0,14.32*s,-1.62,76,.95,.07,.12)
+    for(let i=-2;i<=2;i++)screw(chuck,10.82*i,14.32*s,-1.55,.55,.04*i)
+  }
+  plate(chuck,black,0,0,-4,42,22.74,1.9,1.5)
+  plate(chuck,steel,0,0,-2.1,41,22.5,.22,1.38)
+  plate(chuck,oxide,0,0,-1.88,41,22.5,1.76,1.38)
+  plate(chuck,voidMat,0,0,-.12,32.48,17.25,.035,.95)
+  plate(chuck,brushed,0,0,-.085,32.08,16.94,.085,.87)
+  plate(chuck,black,0,0,0,28.45,14.54,.033,.71)
+  const m=new T.Matrix4(),drills=[]
+  for(const s of [-1,1]){
+    for(let i=-15;i<=15;i++)drills.push([i,7.82*s])
+    for(let i=-7;i<=7;i++)drills.push([15*s,i])
     for(const side of [-1,1]){
-      const x=17.34*s,y=8.73*side
-      cylinder(scene,black,x,y,-.11,1.16,.052)
-      cylinder(scene,steel,x,y,-.056,.87,.067)
-      const slot=part(scene,new T.CylinderGeometry(.395,.395,.04,6).rotateX(PI/2),black,x,y,-.015)
-      slot.rotation.z=.48*s
+      screw(chuck,17.96*s,8.91*side,-.12,1.11,.48*s+.19*side)
+      screw(chuck,13.1*s,9.93*side,.18,.63,.59*s+.16*side)
+      plate(chuck,steel,14.33*s,5.7*side,0,.65,1.18,.3,.18)
     }
-    plate(scene,black,0,9.57*s,-.12,28,.76,.1,.25)
-    plate(scene,steel,0,9.57*s,-.02,27,.32,.12,.12)
+    plate(chuck,steel,0,9.93*s,-.12,29.4,1.92,.3,.28)
+    plate(chuck,black,0,9.93*s,.18,22.9,.44,.048,.16)
+    plate(chuck,rim,0,9.93*s,.228,22.46,.15,.05,.054)
+    for(let i=-11;i<=11;i++){
+      const d=i%5===0?.4:.24
+      cube(chuck,black,i,9.15*s,.188,.032,d,.016)
+    }
   }
-  holes.count=n;scene.add(holes)
+  const holes=new T.InstancedMesh(new T.CircleGeometry(.145,16),voidMat,drills.length)
+  const rims=new T.InstancedMesh(new T.RingGeometry(.145,.187,16),steel,drills.length)
+  drills.forEach(([x,y],i)=>{
+    m.makeTranslation(x,y,.003)
+    rims.setMatrixAt(i,m)
+    holes.setMatrixAt(i,m)
+  })
+  chuck.add(holes,rims)
   const z=.22
-  plate(scene,black,0,0,0,28.12,14.25,.054,.67)
-  plate(scene,wafer,0,0,.054,27.85-2*(z-.054)/5,14-2*(z-.054)/5,z-.054,.61)
+  plate(chuck,rubber,0,0,.033,28.00,14.18,.021,.65)
+  plate(chuck,foil,0,0,.054,27.85,14,z-.054,.61).name='Precursor'
   for(const s of [-1,1]){
-    plate(scene,steel,11.55,4.55*s,z,2.5,2.8,.09,.27)
-    plate(scene,pad,11.55,4.55*s,z+.09,2.28,2.58,.045,.17)
+    plate(chuck,steel,11.55,4.55*s,z,2.5,2.8,.09,.27)
+    plate(chuck,silver,11.55,4.55*s,z+.09,2.28,2.58,.045,.17).name='Terminal '+s
   }
-
-  // Each triangle follows one patterned span. Arc length controls both
-  // front speed and the optics, even when the tool rounds a hairpin.
+  // Ribbon vertices carry physical arc length and signed cross-track
+  // distance. Use the same length interpolation for the material conversion
+  // and optical axis, including on the seven return bends.
   function resistor(site){
-    const path=gaugePath(site),length=[0],positions=[],faces=[]
+    const path=gaugePath(site),length=[0],positions=[],faces=[],arc=[]
     for(let i=0;i<path.length;i++){
       const [x,y]=path[i],prev=path[max(0,i-1)],next=path[min(i+1,path.length-1)]
       if(i)length.push(length[i-1]+hypot(x-prev[0],y-prev[1]))
-      const dx=next[0]-prev[0],dy=next[1]-prev[1],scale=.235/hypot(dx,dy)
-      for(const side of [-1,1])positions.push(x-side*dy*scale,y+side*dx*scale,z+.015)
+      const dx=next[0]-prev[0],dy=next[1]-prev[1],s=.32/hypot(dx,dy)
+      for(const side of [-1,1]){
+        positions.push(x-side*dy*s,y+side*dx*s,z+.015)
+        arc.push(side*.32,length[i])
+      }
       const a=2*i
       if(i)faces.push(a-2,a,a-1,a-1,a,a+1)
     }
-    const g=new T.BufferGeometry(),pos=new T.Float32BufferAttribute(positions,3)
-    g.setAttribute('position',pos);g.setIndex(faces)
-    g.computeVertexNormals();g.computeBoundingSphere()
-    const ink=part(scene,g,graphite)
-    let last=0
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    g.setAttribute('arc',new T.Float32BufferAttribute(arc,2))
+    g.setIndex(faces)
+    g.computeVertexNormals()
+    const ink=part(scene,g,carbon)
+    ink.name='Carbonized track · '+site
     function advance(u){
-      const l=u*length.at(-1)
+      const l=drawn.value=u*length.at(-1)
       let i=1
       while(i<path.length-1&&l>length[i])i++
       const a=(l-length[i-1])/(length[i]-length[i-1])
-      for(let j=0;j<6;j++){
-        const k=6*i+j
-        pos.array[6*last+j]=positions[6*last+j]
-        pos.array[k]=positions[k-6]+a*(positions[k]-positions[k-6])
-      }
-      last=i
-      pos.needsUpdate=true
-      g.setDrawRange(0,6*i)
       return path[i].map((v,k)=>path[i-1][k]+a*(v-path[i-1][k]))
     }
     return {ink,advance}
   }
   const patterns={bend:resistor('bend'),edge:resistor('edge')}
 
-  // The white line is a guide to the focus. No process parameters implied.
+  // Recessed objective in an annular shroud. Its optical axis is what
+  // tracks the conversion front. No visible emitted ray is drawn.
   const head=group()
-  for(const [base,top,r,R,mat] of [
-    [0,.25,.97,1.1,rim],[.25,.6,1.1,1.1,black],[.6,2,1.1,2.05,steel],
-    [2,2.2,2.14,2.14,rim],[2.2,2.6,2.06,2.06,black],[2.6,3.8,2.25,2.25,wall],
-    [3.8,4.1,2.3,2.3,rim],[4.1,4.4,2.22,2.22,black],[4.4,7.9,2.76,2.76,steel],
-    [7.9,8.5,2.78,2.78,black],[8.5,70,2.72,2.72,wall]
-  ])cylinder(head,mat,0,0,(base+top)/2,r,top-base,R)
-  const beam=group()
-  cylinder(beam,white,0,0,2.8,.045,5.6,.075)
-  const glow=new T.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false,opacity:.14,blending:T.AdditiveBlending})
-  cylinder(beam,glow,0,0,2.8,.07,5.6,.44)
-  const flare=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    vertexShader:'varying vec2 v; void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec2 v;void main(){float d=length(v);float a=exp(-d*9.)+1.4*exp(-d*34.)+.16*exp(-80.*abs(v.y)-7.*abs(v.x)); gl_FragColor=vec4(1.,1.,1.,a);}'
-  })
-  part(beam,new T.PlaneGeometry(6.6,6.6),flare,0,0,.032)
-  part(beam,new T.SphereGeometry(.22,16,8),white)
-  put(beam,new T.PointLight(0xffffff,1.1,2.1),0,0,.45)
-
-  // The unwound length is conserved. Wind the remaining strip around a
-  // mandrel, keeping it tangent to the supported portion at the nip.
-  const roll=group(),radius=2.16,thick=.115,first=-13.8,end=9.9
-  cylinder(roll,steel,0,0,0,radius,13.52,radius,true)
-  for(const side of [-1,1]){
-    cylinder(roll,black,0,6.95*side,0,2.22,.38,2.22,true)
-    cylinder(roll,rim,0,7.31*side,0,1.13,.34,1.13,true)
-    cylinder(roll,wall,0,7.98*side,0,.66,1.04,.66,true)
-    plate(roll,steel,0,8.53*side,-.9,1.65,.74,36,.25)
+  head.name='Objective'
+  turned(head,steel,0,0,0,[[.48,.60],[0,.73],[0,1.06],[.11,1.15],[.57,1.15],[.68,1.26],[2.1,2.06],[2.24,2.06],[2.24,.65]])
+  cylinder(head,black,0,0,.65,.68,.4)
+  for(const [base,top,r,mat] of [
+    [.22,.35,1.164,black],[2.2,2.43,2.15,rim],[2.43,2.64,2.06,rubber],
+    [2.64,3.46,2.23,steel],[3.46,3.83,2.10,black],[3.83,4.17,2.38,rim],
+    [4.17,4.41,2.22,rubber],[4.41,5.74,2.68,oxide],[5.74,6.06,2.70,rim],
+    [6.06,8.36,2.73,black],[8.36,8.66,2.75,steel],[8.66,9.18,2.66,oxide],
+    [9.18,15.13,3.04,brushed],[15.13,15.64,3.06,black],[15.64,130,3.29,oxide]
+  ])collar(head,mat,0,0,(base+top)/2,r,top-base)
+  for(let i=0;i<4;i++)collar(head,oxide,0,0,2.79+.16*i,2.238,.051)
+  for(let i=0;i<3;i++)collar(head,rim,0,0,9.76+.28*i,3.052,.084)
+  const flutes=new T.InstancedMesh(new T.BoxGeometry(.084,.102,2.08),oxide,60)
+  for(let i=0;i<60;i++){
+    const a=2*PI*i/60
+    m.makeRotationZ(a).setPosition(2.74*cos(a),2.74*sin(a),7.21)
+    flutes.setMatrixAt(i,m)
   }
-  const cover=new T.MeshPhongMaterial({
-    color:0xdadada,specular:0xffffff,shininess:44,transparent:true,
-    opacity:.25,side:T.DoubleSide,depthWrite:false
+  head.add(flutes)
+
+  // A bearing-supported rubber nip on an overhead slide, with the clear
+  // cover unwinding under pressure. Only the roller and its race rotate.
+  const roll=group(),drum=group(roll),radius=2.16,thick=.115,first=-13.8,end=9.9
+  roll.name='Cover carriage'
+  collar(drum,rubber,0,0,0,radius,13.50,true)
+  for(const side of [-1,1]){
+    collar(drum,rim,0,6.79*side,0,2.12,.08,true)
+    collar(drum,steel,0,6.98*side,0,1.9,.30,true)
+    collar(drum,black,0,7.17*side,0,1.81,.08,true)
+    collar(drum,rim,0,7.28*side,0,1.28,.14,true)
+    collar(drum,steel,0,7.66*side,0,.70,.7,true)
+    collar(roll,steel,0,8.4*side,0,1.34,.96,true)
+    collar(roll,black,0,8.915*side,0,1.04,.07,true)
+    collar(roll,rim,0,8.97*side,0,.68,.06,true)
+    cylinder(roll,black,0,9.008*side,0,.37,.028,.37,true,6)
+    plate(roll,brushed,0,8.4*side,.73,2.33,.86,7.21,.22)
+    plate(roll,oxide,0,8.4*side,7.94,2.96,1.65,2.43,.25)
+    plate(roll,steel,0,8.4*side,10.37,2.36,1.32,120,.24)
+    for(let i=0;i<3;i++){
+      const a=2*PI*i/3
+      cylinder(drum,black,1.51*cos(a),7.216*side,1.51*sin(a),.13,.024,.13,true)
+    }
+  }
+  const cover=new T.MeshStandardMaterial({
+    color:new T.Color(.7,.7,.7),roughness:.22,metalness:.16,transparent:true,
+    opacity:.118,side:T.DoubleSide,depthWrite:false
   })
-  const N=200,foil=new T.BufferGeometry(),strip=new T.Float32BufferAttribute(new Float32Array(6*(N+1)),3),ix=[]
+  const N=256,web=new T.BufferGeometry(),strip=new T.Float32BufferAttribute(new Float32Array(6*(N+1)),3),ix=[]
   for(let i=0;i<N*2;i+=2)ix.push(i,i+2,i+1,i+1,i+2,i+3)
-  foil.setAttribute('position',strip);foil.setIndex(ix)
-  const sheet=part(scene,foil,cover)
+  web.setAttribute('position',strip);web.setIndex(ix)
+  const sheet=part(scene,web,cover)
   sheet.frustumCulled=false
-  const glimmer=matte(.58,55,.75)
-  const edges=[-1,1].map(side=>part(scene,new T.BoxGeometry(1,.068,.08),glimmer,0,side*6.68,z+.094))
+  sheet.name='Silicone cover'
+  const edges=[-1,1].map(side=>cube(scene,foil,0,side*6.68,z+.079,1,.038,.106))
+  const radiusAt=s=>Math.sqrt((radius+thick*.5)**2+s*thick/PI)
   function laminate(t,lift){
     const len=(end-first)*t,remaining=end-first-len
-    const R=radius+thick*.5+remaining*thick/(2*PI*radius)
-    const base=z+.018+thick*.5
+    const R=radiusAt(remaining),base=z+.015+thick*.5
     roll.position.set(first+len,0,base+R+lift)
+    drum.rotation.y=(radiusAt(end-first)-R)*2*PI/thick
     for(let i=0;i<=N;i++){
       const s=(end-first)*i/N,arc=max(0,s-len)
-      const a=arc/(R-thick*arc/(4*PI*R)),r=R-thick*a/(2*PI)
+      const r=radiusAt(max(0,remaining-arc)),a=(R-r)*2*PI/thick
       const x=first+min(s,len)+r*sin(a)
       const h=base+R-r*cos(a)+(t<1?lift:0)
       for(let j=0;j<2;j++)strip.setXYZ(2*i+j,x,j===0?-6.68:6.68,h)
     }
-    strip.needsUpdate=true;foil.computeVertexNormals()
+    strip.needsUpdate=true;web.computeVertexNormals()
     for(const edge of edges){
+      edge.visible=len>0
       edge.scale.x=max(.001,len)
       edge.position.x=first+len/2
     }
   }
-  const probes=group()
+
+  // Independent spring plungers. Once both tips touch the dry terminals,
+  // the carriage continues down, compressing the two stems in their sleeves.
+  const probes=group(),tips=[]
+  probes.name='Two-wire test fixture'
   for(const s of [-1,1]){
-    const pin=group(probes)
+    const pin=group(probes),tip=group(pin)
     pin.position.set(11.55,4.55*s,0)
-    cylinder(pin,rim,0,0,.56,.14,1.12,.32)
-    cylinder(pin,steel,0,0,2.15,.32,2.06)
-    cylinder(pin,black,0,0,3.46,.65,.56)
-    cylinder(pin,rim,0,0,5.15,.76,2.82)
-    cylinder(pin,wall,0,0,21.56,.86,30)
+    tip.name='Spring contact '+s
+    tips.push(tip)
+    turned(tip,rim,0,0,0,[[0,0],[0,.086],[.39,.24],[.64,.24],[.72,.17],[3.49,.17]])
+    for(const [base,top,r,mat] of [
+      [2.37,2.64,.37,steel],[2.64,3.42,.45,rim],[3.42,3.63,.55,rubber],
+      [3.63,4.76,.62,black],[4.76,5.11,.72,steel],[5.11,6.93,.72,oxide],
+      [6.93,7.31,.85,rim],[7.31,7.44,.82,black],[7.44,130,.79,brushed]
+    ])collar(pin,mat,0,0,(base+top)/2,r,top-base)
+    for(let i=0;i<4;i++)collar(pin,black,0,0,5.39+.34*i,.73,.13)
   }
+  // Each fixed subassembly reuses one draw per material. In particular the
+  // chuck's fine graticule and all fasteners stay out of the per-frame loop.
+  function batch(parent){
+    parent.updateMatrixWorld(true)
+    const sets=new Map()
+    parent.traverse(o=>{
+      if(!o.isMesh || o.isInstancedMesh || o.name)return
+      if(!sets.has(o.material))sets.set(o.material,[])
+      sets.get(o.material).push(o)
+    })
+    for(const [mat,items] of sets){
+      if(items.length<2)continue
+      const count=items.reduce((n,{geometry:g})=>n+(g.index?.count||g.attributes.position.count),0)
+      const pos=new Float32Array(count*3),normal=new Float32Array(count*3)
+      const inv=new T.Matrix4().copy(parent.matrixWorld).invert(),v=new T.Vector3()
+      let base=0
+      for(const o of items){
+        const matrix=new T.Matrix4().multiplyMatrices(inv,o.matrixWorld)
+        const rot=new T.Matrix3().getNormalMatrix(matrix)
+        const {index,attributes}=o.geometry
+        const count=index?.count||attributes.position.count
+        for(let i=0;i<count;i++){
+          const k=index?index.getX(i):i
+          v.fromBufferAttribute(attributes.position,k).applyMatrix4(matrix).toArray(pos,base)
+          v.fromBufferAttribute(attributes.normal,k).applyNormalMatrix(rot).toArray(normal,base)
+          base+=3
+        }
+        o.removeFromParent()
+        o.geometry.dispose()
+      }
+      const geo=new T.BufferGeometry()
+      geo.setAttribute('position',new T.BufferAttribute(pos,3))
+      geo.setAttribute('normal',new T.BufferAttribute(normal,3))
+      part(parent,geo,mat)
+    }
+  }
+  batch(chuck)
+  batch(head)
   function pose(f=0,site='bend',aspect=1.8){
     f=clamp(f)
+    // Retract past the frame edge before culling, even in a tall phone
+    // viewport. At a fixed view angle the Z projection is cos(angle).
+    const a=max(.35,aspect||1),angle=.955,az=.235,half=max(11.85,19.2/a)
+    const clearance=(half+14)/cos(angle)
     const p=site==='edge'?patterns.edge:patterns.bend
     for(const candidate of Object.values(patterns))candidate.ink.visible=candidate===p
     const progress=clamp((f-.08)/.55),[x,y]=p.advance(progress)
     const retract=1-ease(f,0,.08)+ease(f,.63,.707)
-    head.position.set(x,y,z+.016+5.6+36*retract)
-    beam.position.set(x,y,z+.016)
-    beam.visible=f>=.08&&f<.63
+    head.position.set(x,y,z+3.20+clearance*retract)
     head.visible=f<.707
     roll.visible=f>.68&&f<.945
     sheet.visible=f>.68
-    const travel=ease(f,.72,.92),lift=36*(1-ease(f,.68,.72)+ease(f,.92,.945))
+    const travel=ease(f,.72,.92),lift=clearance*(1-ease(f,.68,.72)+ease(f,.92,.945))
     if(sheet.visible)laminate(travel,lift)
-    for(const edge of edges)edge.visible=travel>0
+    else for(const edge of edges)edge.visible=false
     probes.visible=f>.948
-    probes.position.z=z+.135+36*(1-ease(f,.948,.984))
-    shoe.value.set(x,y,1-retract,ease(f,.971,.984))
+    const compression=.36*ease(f,.984,.998),approach=clearance*(1-ease(f,.948,.984))
+    probes.position.z=z+.135+approach-compression
+    for(const tip of tips)tip.position.z=compression
+    focus.value.set(x,y,1/(1+clearance*retract*.46),max(0,1-approach/9))
     nip.value.set(roll.position.x,max(0,1-lift/8))
-    // Stay centred on the strip and let the lens ease from the entry side
-    // to the contacts. The shot remains legible in a narrow WebGL viewport.
-    const a=max(.35,aspect||1)
-    const angle=.83+.23*ease(f,0,.54)-.29*ease(f,.55,1)
-    const az=.28-.51*ease(f,.05,.97)
-    const half=max(10.5,18.1/a)*(1+.095*(1-ease(f,0,.18)))
+    // A fixed inspection camera provides an unambiguous scale reference.
     camera.left=-half*a;camera.right=half*a;camera.top=half;camera.bottom=-half
-    camera.position.set(65*sin(az)*cos(angle),-65*cos(az)*cos(angle),65*sin(angle)+1.2)
-    camera.lookAt(vec(0,0,1.2));camera.updateProjectionMatrix()
+    camera.position.set(175*sin(az)*cos(angle),-175*cos(az)*cos(angle),175*sin(angle)+.42)
+    camera.lookAt(0,0,.42);camera.updateProjectionMatrix()
     return {progress,site,laminated:travel,contact:f>=.984,focus:[x,y]}
   }
   pose()

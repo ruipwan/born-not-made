@@ -1,41 +1,13 @@
 // A hybrid birth uses the existing mechanical score, plus pauses at four
 // exact hand-off poses. The parent arm is solved in its own tail frame.
-import {solveTip} from './reach.mjs?v=fold1'
-import {clearanceCrank} from './wrist-clearance.mjs?v=pair2'
 import {sharedShellShape} from './twins-shell.mjs?v=round12'
-import {gateSection,measure} from '../../electronics/study.mjs'
-const phase=(t,a,b)=>{
-  const u=Math.max(0,Math.min(1,(t-a)/(b-a)))
-  return u**3*(10+u*(-15+u*6))
-}
-const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
-export const modules=[
-  {key:'core',name:'Compute',stock:[.085,-.092,-.0045],seat:[.185,-.020,.1095]},
-  {key:'reader',name:'Reader',stock:[.085,-.047,-.0045],seat:[.185,.088,.1095]}
-]
+import {gateSection} from '../../electronics/study.mjs'
+import {modules,carry,phase,gauge,opening,probeTravel,pickSeconds} from './bench-cycle.mjs'
+export {modules,carry,opening} from './bench-cycle.mjs'
 export const acceptance=10
-export const opening=f=>.5*(phase(f,.08,.44)-phase(f,.62,.97))
-export function carry(m,f){
-  // Points refer to the centre of the top face, in metres. Approach and
-  // withdraw vertically. The nozzle is shorter than the extended cup.
-  const {stock,seat}=m
-  const high=p=>[p[0],p[1],.143]
-  const held=f>=.24&&f<.8
-  const stow=[.095,0,.138]
-  const knots=[[0,stow],[.11,high(stock)],[.24,stock],[.29,stock],
-    [.46,high(stock)],[.65,high(seat)],[.77,seat],[.82,seat],[.90,high(seat)],[1,stow]]
-  const i=knots.findIndex(([t],i)=>i>0&&f<=t)
-  const [a,A]=knots[i-1],[b,B]=knots[i]
-  const cup=mix(A,B,phase(f,a,b))
-  const extend=phase(f,0,.11)-phase(f,.90,1)
-  const arm=solveTip([cup[0]+.028,cup[1],cup[2]-.008+.011*extend],0,0,-11/7*extend)
-  arm.crank=clearanceCrank(arm.wrist)
-  return {arm,held,cup,position:held?cup:f<.24?stock:seat}
-}
-
 export function inheritance(J,count=4,founder='edge'){
   const section=gateSection(J,sharedShellShape(J),sharedShellShape(J,1))
-  const read=(site,f)=>measure(section(f),site)
+  const read=(site,f)=>gauge(section(f),site)
   let current=founder
   const rounds=Array.from({length:count},()=>{
     const parent=current,prior=read(parent,.5)
@@ -45,19 +17,19 @@ export function inheritance(J,count=4,founder='edge'){
     const check=read(current,.5)
     return {parent,child:current,prior,check,ready:check.angle>=acceptance}
   })
-  return {read,rounds}
+  return {read,rounds,threshold:acceptance}
 }
 const additions={
   approach:[
-    ['core','Chips','Compute module','Arm A moves the sealed controller from its tray to the child’s chassis.',8.5],
-    ['reader','Chips','Sensor reader','A seats the second module on the opposite corner of the same chassis.',8.5],
+    ['core','Chips','Compute module','Arm A moves the sealed controller from its tray to the child’s chassis.',pickSeconds],
+    ['reader','Chips','Sensor reader','A seats the second module on the opposite corner of the same chassis.',pickSeconds],
     ['boot','Chips','Two modules seated','The controller requests a response from the reader.',3.5]],
   clear:[
-    ['probe','Sense','Parent gate','Sample the parent’s strip at a repeatable opening.',6]],
+    ['probe','Sense','Parent gate','Sample the parent’s strip at a repeatable opening.',9]],
   head_clear:[
-    ['laser','Laser','Write the sensor','An external dry station patterns the flexible film.',11],
+    ['laser','Laser','Write the sensor','An external dry station patterns the flexible film.',13],
     ['bond','Bond','Fit the sensor','A transfer press lays the film onto the new head.',6]],
-  push:[['verify','Check','The child tests its gate','The new reader compares the bend with its inherited threshold.',7]]
+  push:[['verify','Check','The child tests its gate','The new reader compares the bend with its inherited threshold.',10]]
 }
 export function installHybrid(program,J,founder='edge'){
   const original={...program}
@@ -75,7 +47,7 @@ export function installHybrid(program,J,founder='edge'){
     const c=original.sample(s.hold||s,s.hold?1:f)
     const m=modules.find(m=>s.key===m.key)
     if(m){
-      c.pick=carry(m,f)
+      c.pick=carry(m,f,history.fault&&history.fault.n===s.n?history.fault.kind:null)
       Object.assign(c,c.pick.arm)
       c.fab.vac=c.pick.held
     }
@@ -87,7 +59,12 @@ export function installHybrid(program,J,founder='edge'){
     const site=trial?'edge':probe?record.parent:record.child
     const check=trial?history.read(site,.5):record.check
     if(g>0&&!history.rounds[g-1].ready)throw Error('Previous gate failed its bend test')
-    c.hybrid={...record,gate,site,trial,check,ready:check.angle>=acceptance,acceptance,reading:history.read(site,gate)}
+    const probeStroke=(probe||verify)?probeTravel(f):0
+    const contact=probeStroke>.85
+    const read=history.read(site,gate)
+    c.hybrid={...record,gate,site,trial,check,probeStroke,contact,reading:read,acceptance,
+      ready:check.angle>=acceptance&&((verify&&f>=.46)||s.key==='meet'||s.key==='flood'),
+      cassetteDown:s.key==='boot'?phase(f,.04,.89):m||s.key==='approach'?0:1}
     return c
   }
 }

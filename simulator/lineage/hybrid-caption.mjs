@@ -22,40 +22,58 @@ export function describe(S){
   if(c.pick){
     const cpu=k==='core',pick=c.pick,name=cpu?'controller':'reader'
     title=cpu?'01   Compute module':'02   Sensor reader'
-    const task=f<.12?'Approach':f<.24?'Align':f<.29?'Grip':f<.46?'Lift':f<.65?'Transfer':f<.8?'Seat':'Release'
-    caption=f<.24?(cpu?'Arm '+a+' centres its suction cup on a sealed chip package.':
-      'The same wrist returns for the sensor interface.'):
-      f<.46?'Vacuum holds the flat lid as the wrist lifts the '+name+' clear of the tray.':
-      f<.65?'The nozzle stays retracted. The cup carries the '+name+' to chassis '+b+'.':
-      f<.8?'The clipped corner aligns with the key in the '+(cpu?'first':'second')+' socket.':
-      'The vacuum releases. The '+name+' stays on '+b+' as the wrist rises.'
-    status=task+'   /   Cup '+(pick.held?'engaged':'off')+'   /   '+mm(1000*pick.cup[2])+' Z'
-    rows=[['Builder',a+'   /   left tool'],['Recipient',b+'   /   '+name],['Cup centre · mm',xyz(pick.cup)],['Support',pick.held?'suction':f<.24?'tray':'seat']]
-    note=lines('PICKUP     '+name+' · packaged electronics','POSE       '+xyz(pick.position)+' mm',
-      'SUPPORT    '+(pick.held?'arm '+a:f<.24?'stock tray':'chassis '+b),'NEXT       '+(cpu?'fit reader':'check both modules'))
+    const z=pick.cup[2]*1000,pins=pick.seatState
+    const pin=pins.pinCompressionMm,short=1.2-pin
+    const latch=pins.latched?'engaged':pins.latchOpenMm>.001?'deflected':'free'
+    const task=f<.20?'Approach':f<.295?'Seal':f<.409?'Lift':f<.623?'Transfer':f<.728?'Align':f<.804?'Press':'Release'
+    caption=f<.217?'The gripper lines up with the flat lid on the raised feed stand.':
+      f<.295?'The lip compresses before the pump draws a vacuum. The tray still carries the load.':
+      f<.409?'Arm '+a+' lifts the '+name+' clear of its locating guides.':
+      f<.623?'The cup holds the lid level on the way to chassis '+b+'.':
+      f<.728?'The cut corner fits one key. Six pins stand 1.20 mm proud of the seat.':
+      f<.804?'Spring pins retract. The seal compresses and the catches return behind the heel.':
+      'Both catches are home. The valve vents and the empty wrist withdraws.'
+    if(pick.blocked&&pick.reason==='vacuum')caption='Vacuum leak. The available force is below the lift threshold. The part stays on its stand.'
+    if(pick.blocked&&pick.reason==='retainer')caption='Short stroke. The pins touch but the seal and both catches remain open. Vacuum stays on.'
+    if(pick.blocked)title=pick.reason==='retainer'?'Hold · 0.55 mm short':'Hold · vacuum leak'
+    status=f>=.728?
+      'Pins '+pin.toFixed(2)+' mm   /   Seal '+pins.gasketCompressionMm.toFixed(2)+' mm   /   '+latch:
+      task+'   /   Cup Z '+z.toFixed(1)+' mm   /   Δp '+pick.pressure.toFixed(1)+' kPa'
+    rows=[['Support',pick.supported],['Cup centre · mm',xyz(pick.cup)],['Lip compression',pick.compression.toFixed(2)+' mm'],
+      ['Model vacuum Δp',pick.pressure.toFixed(1)+' kPa'],['Ideal normal force',pick.suction.toFixed(3)+' N'],
+      ['Weight · assumed',pick.weight.toFixed(3)+' N'],['Six pins · stroke',pin.toFixed(2)+' mm'],
+      ['Seal compression',pins.gasketCompressionMm.toFixed(2)+' mm'],['Retaining clips',latch]]
+    note=lines('ARM '+a+'    '+name+' to chassis '+b,
+      'CUP      '+(pick.suction>=2*pick.weight?'lift permitted':'below lift threshold'),
+      'SEAT     '+(f<.70?'pending':short.toFixed(2)+' mm short of datum'),
+      'LATCH    '+latch+'  /  '+pins.latchOpenMm.toFixed(2)+' mm deflection',
+      'Vacuum and mass are design inputs.')
   }
   if(k==='boot'){
-    title='Two modules, one chassis'
-    caption=f<.55?'The controller on '+b+' wakes first. It asks the second module to identify itself.':
-      'The reader answers. Both modules will travel with '+b+' when it leaves the chamber.'
-    status='Simulated handshake   /   '+(f<.15?'Power up':f<.55?'Controller on':'Reader ready')
+    title='Socket check'
+    caption=f<.55?'The controller powers up first. Empty feed stands retract below the print path.':
+      'The reader returns an identity signal in the simulation. The two units stay on chassis '+b+'.'
+    status='Assumed response   /   '+(f<.15?'Power up':f<.55?'Controller on':'Reader ready')
     note=lines('CONTROLLER   '+(f<.15?'off':'on'),'READER       '+(f<.55?'waiting':'ready'),'NEXT         print the arm and fit the motors')
-    rows=[['Controller',f<.15?'off':'on'],['Reader',f<.55?'waiting':'ready'],['Handshake','simulated']]
+    rows=[['Controller',f<.15?'off':'on'],['Reader',f<.55?'waiting':'ready'],['Stand drop',mm(h.cassetteDown*79)],['Handshake','simulated']]
   }
   if(k==='probe'||k==='verify'){
     const parent=k==='probe',test=parent?h.prior:h.check,pass=test.angle>=h.acceptance
-    title=parent?'Where does the gate bend?':h.trial?'Control test · outer edge':'The child tests its gate'
-    caption=f<.44?'The gate opens halfway. The same 27.85 mm strip follows the moving surface.':
+    title=parent?'Parent · gate inspection':h.trial?'Control test · outer edge':'Child · gate inspection'
+    const probe=Math.min(1,Math.max(0,(h.probeStroke-.85)/.15))*.5
+    caption=f<.17?'Two spring probes land on the stationary terminals. The fixture belongs to the test station.':
+      f<.46?'The pad end stays anchored. The 27.85 mm strip slides under a loose guide as the gate bends.':
       parent?(changed?'The edge barely bends. Arm '+a+' selects a site 34.8 mm closer to the slit.':
-        'The sensor spans the fold. '+a+' keeps that position for '+b+'.'):
-      pass?b+' records '+deg(test.angle)+' at half opening. Its controller can start the next build.':
-        'The edge falls below the '+deg(h.acceptance)+' test threshold. Handoff is on hold.'
-    status='Gap '+mm(h.reading.gap)+'   /   Local bend '+deg(h.reading.angle)+'   /   '+site
-    const decision=f<.44?'sampling':parent?(changed?'move to fold':'keep fold'):pass?'enabled':'hold'
-    rows=[['Surface',site],['Opening',pct(h.gate)],['Gap',mm(h.reading.gap)],['Local bend',deg(h.reading.angle)],
-      ['Half-open target','≥ '+deg(h.acceptance)],[parent?'Next site':'Handoff',decision]]
-    note=lines('GEOMETRY    angle across four moving facets','NOW         '+deg(h.reading.angle)+' at '+mm(h.reading.gap)+' gap',
-      'REFERENCE   '+(f<.44?'pending':deg(test.angle)+' at half opening'),'DECISION    '+decision,'Electrical response remains unmeasured.')
+        'The strip spans the fold. Arm '+a+' passes this position on to '+b+'.'):
+      pass?'The strip turns '+deg(test.angle)+' at half opening. The geometric check permits the next build.':
+        'The outer site falls below the proposed '+deg(h.acceptance)+' threshold. Handoff is on hold.'
+    status=f<.17||f>.834?'Probe travel '+probe.toFixed(2)+' mm   /   '+(h.contact?'contact':'clear'):
+      'Gap '+mm(h.reading.gap)+'   /   Turn '+deg(h.reading.angle)+'   /   Slip '+mm(h.reading.slipMm)
+    const decision=f<.46?'sampling':parent?(changed?'move to fold':'keep fold'):pass?'enabled':'hold'
+    rows=[['Surface',site],['Test pins',h.contact?'contact':'free'],['Gate gap',mm(h.reading.gap)],['Local bend',deg(h.reading.angle)],
+      ['Free end travel',mm(h.reading.slipMm)],['Assumed threshold','≥ '+deg(h.acceptance)],[parent?'Next site':'Handoff',decision]]
+    note=lines('GEOMETRY    27.85 mm sliding strip','NOW         '+deg(h.reading.angle)+' at '+mm(h.reading.gap)+' gap',
+      'REFERENCE   '+(f<.46?'pending':deg(test.angle)+' at half opening'),'DECISION    '+decision,'Resistance and friction remain unmeasured.')
   }
   if(k==='laser'){
     const scan=pct((f-.08)/.55)
@@ -72,8 +90,8 @@ export function describe(S){
   if(k==='bond'){
     title='Transfer to the new head'
     caption=f<.43?'A press carries the protected strip toward the closed gate of '+b+'.':
-      f<.63?'The press holds the film against the fold while the backing bonds.':
-        'The press lets go. The strip stays on the right leaf as the child docks.'
+      f<.63?'The press fixes the terminal end and the guide. The sensing strip can slide.':
+        'The platen withdraws. Two flexible leads run from the strip to the outer terminal.'
     status='External press   /   '+(f<.43?'Approach':f<.63?'Contact':'Release')
     rows=[['Carrier','vacuum shoe'],['Surface',b+'   /   '+site],['Placement',changed?'34.8 mm inward':'same site'],['Backing',f<.43?'on press':f<.63?'pressed':'on gate']]
     note=lines('SITE        '+old+' → '+site,'CONTACT     '+(f<.43?'approach':f<.63?'hold':'released'),
@@ -81,7 +99,7 @@ export function describe(S){
   }
   if(k==='exit')caption='The gate opens. '+b+' drives out carrying its own controller and reader.'
   if(k==='drivein')caption=b+' reverses into the printed tail with both electronic modules on its chassis.'
-  if(k==='join')caption=b+' docks to the left side of its new head. The model assumes a link from the gate to its reader.'
+  if(k==='join')caption=b+' docks to the left side of its new head. The next test uses spring probes on a station fixture.'
   if(k==='meet'||k==='flood'){
     const done=k==='flood'&&f>.6
     title=k==='meet'?'Close the new chamber':'The child takes control'
