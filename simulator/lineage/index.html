@@ -206,6 +206,47 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 }
 </style>
 <link rel="stylesheet" href="../../assets/css/monochrome.css">
+<style>
+#hybridSteps {display:none}
+.hybrid #hybridSteps {display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;padding:4px 8px;border-bottom:1px solid #222}
+.hybrid #vp.detail :is(.notes,.lab,.callsvg) {display:none!important}
+#compareSite[hidden] {display:none}
+#compareSite {position:absolute;bottom:10px;right:12px;z-index:6}
+@layer cinema {
+ .hybrid .app #vp #compareSite {background:#090909!important;color:#fff!important;border:1px solid #777!important;padding:7px 12px!important;font:500 12px var(--sans)!important}
+}
+.hybrid .top {overflow:auto;scrollbar-width:none;white-space:nowrap}
+.hybrid .app .ov {padding:7px 11px;max-width:min(405px,94%);z-index:5}
+.hybrid .app .ov .stg {font-size:21px}
+.hybrid .app .ov .clk {font-size:11px;letter-spacing:.02em}
+.hybrid .time .tl {flex-direction:column;gap:5px;padding-top:2px}
+.hybrid .time .ctl {flex-wrap:wrap}
+.hybrid .app .time .seg {align-items:center}
+.hybrid .app .time .track .seg span {line-height:1.1}
+.hybrid .app .time .seg.on {background:#303030!important}
+.hybrid .app .time .track {min-height:26px;flex-basis:26px;align-self:stretch}
+.hybrid .time .choose {margin-left:auto}
+.hybrid .app .time .ahead {display:none}
+@media(min-width:981px) {
+  html.hybrid .app {grid-template-rows:40px minmax(342px,calc(100dvh - 320px)) 144px 116px}
+  html.bnm-embed.hybrid .app {grid-template-rows:40px 540px 152px 150px auto}
+}
+@media(max-width:980px) {
+  .hybrid .app .time .tl {flex-wrap:nowrap}
+  .hybrid .app .time .track {width:100%}
+  .hybrid #hybridSteps {gap:2px;padding:2px 4px}
+  .hybrid .app .ov .stg {font-size:18px}
+}
+@media(max-width:640px) {
+  .hybrid .app .time .btn {font-size:11px;padding:3px 4px!important}
+  .hybrid .app .ov {top:3px;left:4px;padding:4px 7px}
+  .hybrid .app .ov .stepl {line-height:1.25}
+  .hybrid .app #hybridSteps {display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+  .hybrid .app #hybridSteps .btn {text-align:left}
+  .hybrid .app .time .seg span {font-size:0}
+  .hybrid .app .time .seg span:after {font-size:0}
+}
+</style>
 </head><body>
 
 <div class="app">
@@ -214,6 +255,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <span class="file">Lineage</span>
     <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
+    <a class="home" id="hybridLink" href="?v=hybrid1">Hybrid</a>
     <a class="home" id="sharedLink" href="?v=shared12">Shared head</a>
     <a class="home pairedLink" href="?v=pair2">Paired</a>
     <a class="home" id="modeLink" href="?v=well1">Original</a>
@@ -236,6 +278,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <div id="vp">
       <div class="ov"><div class="stg" id="ovStage">Loading</div><div class="stepl" id="ovStep"></div><div class="clk" id="ovClock"></div></div>
       <div class="notes" id="notes"></div>
+      <button class="btn" id="compareSite" hidden>Test outer edge</button>
     </div>
   </section>
 
@@ -267,6 +310,16 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
   </div>
 
   <section class="area time" aria-label="Timeline">
+    <nav id="hybridSteps" aria-label="Hybrid stages">
+      <button class="btn" data-step="core">Compute</button>
+      <button class="btn" data-step="reader">Reader</button>
+      <button class="btn" data-step="boot">Power up</button>
+      <button class="btn" data-step="probe">Parent test</button>
+      <button class="btn" data-step="laser">Laser</button>
+      <button class="btn" data-step="bond">Bond</button>
+      <button class="btn" data-step="verify">Child test</button>
+      <button class="btn" data-step="flood">Handoff</button>
+    </nav>
     <div class="ahead"><b>Timeline</b><span id="tlLbl">drag to scrub</span><span class="sp"></span><span id="tlClock">0:00:00</span></div>
     <div class="tl">
       <div class="ctl">
@@ -368,7 +421,9 @@ import {createLedger} from './ledger.mjs?v=shared8'
 import {makeHydro} from './hydro.mjs?v=pair2'
 import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
-const SHARED=['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9','shared10','shared11','shared12'].includes(params.get('v'))||params.get('mode')==='shared'
+const HYBRID=params.get('v')==='hybrid1'||params.get('mode')==='hybrid'
+let hybrid,describeHybrid
+const SHARED=HYBRID||['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9','shared10','shared11','shared12'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
 const PAIRED=SHARED||FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
 if(PAIRED)document.documentElement.classList.add('paired')
@@ -393,6 +448,15 @@ if(SHARED){
   link.href='?v=pair2';link.textContent='Two heads'
   document.querySelector('[data-cam=rack]').textContent='Shoulder'
   document.querySelector('[data-cam=tailcam]').textContent='Wrist'
+}
+if(HYBRID){
+  document.title='Hybrid · Lineage · Born, Not Made'
+  document.querySelector('.bottom .ahead b').textContent='Process'
+  document.querySelector('.view .opt').textContent='Hybrid · simulated assembly'
+  document.documentElement.classList.add('hybrid')
+  document.querySelector('.top .sub').textContent='Hybrid · four generations'
+  const link=document.getElementById('hybridLink')
+  link.href='?v=shared12';link.textContent='Shared head'
 }
 let LINE, D, tailCode, updateForces, dropRun=null;
 const TC={key:{}};
@@ -1913,6 +1977,10 @@ function buildStages() {
 const stageAt = T => locate(LINE, T);
 
 function play(playing) {
+  if(HYBRID&&playing&&LINE.program.history.control!=null){
+    const s=stageAt(TL.T)
+    if(s.s.key==='verify'&&s.f>=.50)seek(s.s.d0+.00001)
+  }
   if(dropRun&&playing&&dropRun.time===dropRun.clip.seconds)dropRun.time=0
   if(PAIRED&&playing&&!dropRun&&TL.T>=TL.total-.000101)seek(0)
   TL.playing = playing;
@@ -1938,6 +2006,7 @@ function resumeRun(){
   setCam(back.cam,true);play(back.playing)
 }
 function seek(t) {
+  if(HYBRID)delete LINE.program.history.control
   dropRun=null;
   TL.T = clamp(t, 0, TL.total - .0001);
   CAMSNAP = true;
@@ -1959,6 +2028,11 @@ function renderTrack(g) {
 }
 function updateTrack(st) {
   if (TL.g !== st.s.g) renderTrack(st.s.g);
+  if(HYBRID)for(const b of document.querySelectorAll('[data-step]')){
+    const active=b.dataset.step===st.s.key
+    b.classList.toggle('on',active)
+    b.setAttribute('aria-pressed',String(active))
+  }
   const segs = $("#track").querySelectorAll(".seg"), idx = st.s.local;
   const slot=LINE.tracks[st.s.g][idx], progress=(st.s.d0+st.f*st.s.disp-slot.d0)/slot.disp;
   $("#tlLbl").textContent = names[st.s.g] + " · " + st.s.name;
@@ -2071,6 +2145,8 @@ function assembleLineage() {
     TC.pathsB=drawPaths(THREE,dock,LINE.program.mate.jobs,[SECT])
     TC.wire=collisionView(THREE,local,J,LINE.program,TC.common.shape,TC.offspring)
     TC.contact=glassContact(THREE,local,J)
+    if(HYBRID)hybrid=hybrid.build(THREE,R3,TC,rigs,J,LINE,
+      buildSharedShell(THREE,local,J,{clayMat,shellMat,clip:[SECT],texture:PARTS.qTex}))
     return
   }
   // Keep a separate chamber and tail around each earlier arm.
@@ -2110,6 +2186,7 @@ function placeLineage(S) {
   });
 
   poseCopies(S);
+  if(HYBRID)hybrid.pose(S)
   // Plan raises the one light to take in the entire basin.
   const k=S.k;
   const across=k==="join" ? .63 * mj(S.st.f) : k==="relay_gel" ? .63+.37*mj(S.st.f) : 0;
@@ -2530,6 +2607,10 @@ function renderCopy(S) {
   const deg=q=>q.map(a=>f1(a/D2R)).join(", ");
   const group=title=>'<div class="rg"><h4>'+title+'</h4>';
   let h=group("Arm "+names[g])+rr("Base, shoulder, elbow, wrist",deg([...c.q,c.wrist]),"deg");
+  if(HYBRID&&!S.drop){
+    const d=describeHybrid(S)
+    h=group('Hybrid · '+names[g]+' → '+rigs[g+1].id)+d.rows.map(row=>rr(...row)).join('')+'</div>'+h
+  }
   if(c.fab){
     const {jobs,capacity,drives}=LINE.program,stage=S.st.s,f=c.fab,job=jobs[stage.piece],head=f.head
     h+=rr(SHARED?"Tail A":"Head and tail",f.docked?"joined":"separated")
@@ -2552,7 +2633,7 @@ function renderCopy(S) {
     }
     if(c.pass){
       const p=c.pass
-      h+=rr('Seal',f0(p.gate*100),'%')
+      h+=rr(S.k==='verify'?'Child gate':'Seal',f0((S.k==='verify'?c.hybrid.gate:p.gate)*100),'%')
       if(p.stroke){
         const head=S.k==='head_print',label=head?'Head':'Tail'
         const path=head?LINE.program.headPath:LINE.program.foldPath
@@ -2629,6 +2710,18 @@ function sillTxt(u, flat) { return `a fixed wall, ${f0(SILL.H * 1000)} mm`; }
 function nbFloat(S) { const D = J.read.sill; if (/^free|^relay_back|^relay_release|^relay_lane/.test(S.k)) return "on the tank floor"; if (S.sill.fl > 0.02 && !/^relay_dock|^relay_gel|^next/.test(S.k)) return "on the tank floor, keel cells flooded"; if (/^relay_dock|^relay_gel|^next/.test(S.k)) return D.onFloor ? "on the floor, docked" : "docked"; return S.k === "birth_d" ? "on the parent's lip" : "in the parent's head"; }
 function gelFrac(z) { return clamp(z / J.read.gel_z, 0, 1) ** 1.25; }
 function renderOverlay(S) {
+  if(HYBRID){
+    const compare=$("#compareSite")
+    compare.hidden=!!S.drop||S.k!=='verify'
+    if(!compare.hidden)compare.textContent=S.copy.hybrid.trial?'Restore fold & resume':'Test outer edge'
+    if(!S.drop){
+      const d=describeHybrid(S)
+      $("#ovStage").textContent=d.title
+      $("#ovStep").textContent=d.caption
+      $("#ovClock").textContent=d.status||hms(S.clock)+'   /   process time'
+      return
+    }
+  }
   if(S.drop){
     $("#ovStage").textContent="Suction released"
     $("#ovStep").textContent=S.copy.physics[S.drop.key].contact
@@ -2657,6 +2750,15 @@ function drawChart() {
   if (STATE && STATE.i >= i0 && STATE.i < i1) { const x = (STATE.i - i0) / (i1 - 1 - i0) * W; g.strokeStyle = "#ecebe6"; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
 }
 function renderCode(S) {
+  if(HYBRID&&!S.drop){
+    const d=describeHybrid(S)
+    if(d.note){
+      $("#gcName").textContent="Hybrid · simulation"
+      $("#gcPos").textContent=S.copy.hybrid.trial?'control test':S.st.s.name
+      $("#code").textContent=d.note
+      return
+    }
+  }
   const fab=S.copy?.fab
   if(S.drop){
     const b=S.copy.physics[S.drop.key]
@@ -2715,7 +2817,10 @@ function renderCode(S) {
 }
 function renderDoc() {
   if(SHARED){
-    $("#how").innerHTML=`<h2>Shared head</h2>
+    $("#how").innerHTML=`<h2>${HYBRID?'Hybrid · four births':'Shared head'}</h2>
+      ${HYBRID?`<p>Each child keeps its own sealed controller and sensor reader. Watch the arm lift both from the stock tray. An external dry station writes a carbon track on polymer and rolls on a silicone cover. A press transfers the strip to the moving gate. Auto shows the close-ups. Use Side or Section to see the robot in the tank. The dry station has a separate camera.</p>
+      <p>The input to the controller is a geometric estimate. The simulation sums the change in direction across four facets of the strip. At half opening, a bend below 10° makes the parent move the next strip toward the slit. This threshold is a design choice. At Child test, try the outer edge to hold the handoff, then restore the fold. <a href="?v=hybrid1&amp;founder=fold&amp;stage=probe">Start with the founder’s sensor already on the fold</a>.</p>
+      <p>The processor, reader, drive sets, stock trays and processing station are supplied. Transfer between stations, waterproofing, socket retention and communication with the reader are assumed. Electrical response, suction loads for the capsules, collisions involving the new fixtures and added mass are unverified. The force panel and exported trace cover the original mechanical study only. Processing times for these extra shots are illustrative.</p>`:''}
       <p>Two arms print the linkage and motor seat in one bath. The assembled child picks up its wrist and drives out. A alone prints both the head and the tail. B returns between prints to draw out the cured head. The child backs in, latches and drives the new head to the next set of parts. B rejoins it.</p>
       <p><a href="?v=shared12&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared12&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared12&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared12&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared12&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared12&amp;stage=push&amp;f=.63">Handoff</a></p>
       <p>Forces shows estimated loads. Choose a part to interrupt suction during its transfer, or turn on Colliders to inspect the contact geometry. Feed uses the planned process clock.</p>
@@ -2723,6 +2828,8 @@ function renderDoc() {
       <p>Only the founders have a chamber at the start. All four rounds include the arm, the folded head, both tail skins and a refill. Each next base, battery, drive pair and wrist starts on the glass. Feedstock and gel supplies are assumed. The head and both tails meet along mirrored seams, each running at 23° to the vertical all the way down to the keel. The crown spans 296.2 mm. The gel gate sits inside the flanks so the wheels can pass. The gel seal, pressure release and wheel paths are prescribed. The arm transfers use rigid-body replay. Both G-code files trace schematic envelopes. The skins use the original fold data, with a transition from printed height to packed height during cure. Curing, fluid exchange, tyre grip and shell pressure need physical tests.</p>
       <p><a id="exportArm" href="#how" download="shared-head.gcode">Save the synchronized four-axis trace</a> for review only. A and B have separate coordinate frames and extrusion counters.</p>
       <p><a href="?v=pair2">Four generations in separate heads</a> · <a href="../doublewall/?v=clean1">Double Wall</a> · <a href="../transparent/">Transparent</a></p>`
+    if(HYBRID)for(const a of document.querySelectorAll('#how a[href^="?v=shared12"]'))
+      a.href=a.getAttribute('href').replace('shared12','hybrid1')
     return
   }
   $("#verdict").innerHTML = "<tr><th>Question of the brief</th><th>Holds</th><th>Numbers</th></tr>" + J.verdict.map((v) => `<tr><td>${esc(v.point)}</td><td>${esc(v.ok)}</td><td>${esc(v.why)}</td></tr>`).join("");
@@ -2757,6 +2864,13 @@ async function loadAll() {
   J = SHARED ? sharedPorts(j) : j;
   const loose=sampleTail(D,590,J.tank.zf)
   const program=SHARED?followGenerations(makeTwins(J,D,await getJSON('./physics/shared.json?v=shared8')),J,D,tailCode,g.split('\n')):PAIRED?makePaired(J,D,await getJSON('./physics/replay.json?v=pair2')):FOLDED?makeFolded(J,D):makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
+  if(HYBRID){
+    describeHybrid=(await import('./hybrid-caption.mjs')).describe
+    const {installHybrid}=await import('./hybrid-program.mjs')
+    const {hybridView}=await import('./hybrid-view.mjs')
+    installHybrid(program,J,params.get('founder')==='fold'?'bend':'edge')
+    hybrid={build:hybridView}
+  }
   LINE = makeLineage(J,D,program);
   if(PAIRED){
     for(const s of LINE.sequence)if(s.key==="kit")s.text="The first arm lifts the pump and controller sets from the bottom of its own chamber to their pockets in the gel."
@@ -2871,15 +2985,40 @@ function frame() {
       else seek(0)
     }
   }
+  if(HYBRID&&LINE.program.history.control!=null){
+    const test=stageAt(TL.T)
+    if(test.s.key==='verify'&&test.f>=.52){
+      TL.T=test.s.d0+.52*test.s.disp
+      play(false)
+    }
+  }
   const S = evalState(TL.T);
   if(S.late?.review&&TL.review!==S.k){TL.review=S.k;log(S.late.review,"w")}
   if (S.st.i !== TL.lastStage) { TL.lastStage = S.st.i; log(names[S.st.s.g] + " · " + S.st.s.name, "a"); }
   applyState(S, now); if (AUTO) autoCam(S); placeLineage(S); stepCam(dt, S);
   for (const lamp of GAL.lamp) lamp.visible = R3.camera.position.z < TANK.lamp[2];
-  R3.controls.update(); viewFade(); stepInner(S, now, dt); cineRender(now, dt); updateCallouts(); updateLabels();
+  R3.controls.update(); viewFade(); stepInner(S, now, dt);
+  const detail=HYBRID&&hybrid.render(S,AUTO)
+  if(HYBRID)R3.host.classList.toggle("detail",detail)
+  if(!detail){cineRender(now, dt); updateCallouts(); updateLabels()}
   if (now - lastRO > (S.drop?.03:.12)) { lastRO = now; renderReadouts(S); updateForces?.(S); renderOverlay(S); renderCode(S); updateTrack(S.st); if (TAB === "birth") drawChart(); }
 }
 function wireUI() {
+  if(HYBRID)$("#compareSite").onclick=()=>{
+    const s=stageAt(TL.T).s
+    if(s.key!=='verify')return
+    const trial=LINE.program.history.control==null
+    seek(s.d0+.00001)
+    if(trial)LINE.program.history.control=s.g
+    setAuto(true)
+    play(true)
+  }
+  if(HYBRID)for(const b of document.querySelectorAll('[data-step]'))b.onclick=()=>{
+    const step=LINE.rounds[TL.g].find(s=>s.key===b.dataset.step)
+    seek(step.d0+.00001)
+    setAuto(true)
+    play(true)
+  }
   document.querySelectorAll("[data-cam]").forEach((b) => b.addEventListener("click", () => { setAuto(false); setCam(b.dataset.cam); CAMMOVE = true; }));
   document.querySelectorAll("[data-inner]").forEach((b) => b.addEventListener("click", () => setInner(b.dataset.inner === "on")));
   let inner0 = false; try { inner0 = localStorage.getItem("bnm.sim.innerLight") === "on"; } catch (e) { /* storage may be blocked */ }
@@ -2888,12 +3027,12 @@ function wireUI() {
   $("#txtBtn").addEventListener("click", () => setText(!TEXTON));
   $("#play").addEventListener("click", () => play(!TL.playing));
   $("#exportArm").onclick = function(){
-    const url=URL.createObjectURL(new Blob([SHARED?fourTrace(LINE.program):PAIRED?pairTrace(LINE.program):trace(LINE.program)],{type:"text/plain"}))
+    const url=URL.createObjectURL(new Blob([SHARED?fourTrace(LINE.program.original||LINE.program):PAIRED?pairTrace(LINE.program):trace(LINE.program)],{type:"text/plain"}))
     this.href=url
     setTimeout(()=>URL.revokeObjectURL(url),60000)
   }
   $("#armPrint").onclick = () => {
-    seek(LINE.rounds[TL.g][SHARED?1:0].d0); setAuto(true)
+    seek((SHARED?LINE.rounds[TL.g].find(s=>s.key==="printLinkage"):LINE.rounds[TL.g][0]).d0); setAuto(true)
   };
   $("#feedTime").onclick = () => {
     TL.feed=!TL.feed
@@ -2957,7 +3096,7 @@ window.lineage = {
     if (view && Object.hasOwn(CAMS,view)) {
       setAuto(false); setCam(view,true);
     } else { autoCam(STATE); CAMSNAP = true; }
-    setText(params.get("text") === "1");
+    setText(HYBRID?params.get("text")!=="0":params.get("text") === "1");
     play(params.get("pause") !== "1");
     renderProps();
     if(PAIRED&&params.has('drop'))release(params.get('drop'))

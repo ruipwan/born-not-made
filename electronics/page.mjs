@@ -5,7 +5,7 @@ const travel=$('#travel'),cycle=$('#cycle')
 const captions={
   body:$('#caption').textContent,
   core:'Proposed carrier with the lid removed. The 85 × 56 mm board follows the Raspberry Pi 5 envelope in the founder’s tail. Component positions are schematic. Seal clearance, cooling, ballast and grip still need a fit test.',
-  film:'Two flexible leaves seen in isolation at 64% travel. The white meanders mark possible sensing strips on the inside of the folds. The actual gate model has no sensors.'
+  film:'Two flexible leaves seen in isolation at 64% travel. The white meanders mark possible sensing strips on the inside of the folds. Hybrid in Lineage places a single strip on the outward face of the right leaf.'
 }
 function choose(group,selected){
   for(const btn of group.querySelectorAll('button')) btn.setAttribute('aria-pressed',btn===selected?'true':'false')
