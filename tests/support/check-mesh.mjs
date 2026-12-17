@@ -51,13 +51,13 @@ export function rimSurfaces(J,head=false){
     const points=[]
     for(let k=0;k<path.length;k+=3){
       const y=path[k+1],z=path[k+2]
-      const x=atDock?(head?dockCentre(J.read.dock_x,y,z):(J.hull.tailRim?.[k]??J.read.dock_x-.002)):path[k]
-      if(head||Math.abs(y)>=slot.half+radius||z>=slot.height+radius)
+      const x=atDock?(head?dockCentre(J.read.dock_x,y,z):J.read.dock_x-.002):path[k]
+      if(head||Math.abs(y)>=slot.half+.002||z>=slot.height+.002)
         points.push(new T.Vector3(x,y,z))
     }
     return new T.TubeGeometry(new T.CatmullRomCurve3(points,head),2*points.length,radius,8,head)
   }
-  const surfaces=[tube(dock,.002,true)]
+  const surfaces=[!head&&J.hull.tailRim?tube(J.hull.tailRim,.00085):tube(dock,.002,true)]
   if(head){
     surfaces.push(tube(rim,.0015))
     if(cut)surfaces.push(tube(cut,.0012))

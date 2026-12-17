@@ -176,10 +176,9 @@ function tailMesh({tail, floor_mesh:deck}) {
     }
     prev = row
   }
-  // The rim doubles its sample count. Reuse the original triangulation
-  // here rather than capping the whole mouth with a fan.
-  ring(last+1)
-  ring(last+2)
+  // Keep every vertex of the mating seam. Shared heads use the full
+  // quilt edge here, with a different pitch from the 220-point cuff.
+  v.push(...tail.v.slice(3*(last+1)*n))
   for (let j = 0; j < tail.t.length; j += 3) {
     const a = tail.t[j], b = tail.t[j+1], c = tail.t[j+2]
     if (Math.min(a,b,c) >= last*n) {

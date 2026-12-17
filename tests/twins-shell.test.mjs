@@ -1,6 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {sharedPorts} from '../simulator/lineage/twin-ports.mjs'
+import {shellShapes} from '../simulator/lineage/shell-shapes.mjs'
+import {driveSlot} from '../simulator/lineage/drive-slot.mjs'
+import {rimSurfaces} from './support/check-mesh.mjs'
+import {cuffGap} from './support/cuff-clearance.mjs'
 import {sharedShellShape,sharedLoad} from '../simulator/lineage/twins-shell.mjs'
 import {env,immersion,makeHydro} from '../simulator/lineage/hydro.mjs'
 import {makeTwins,gelLevel} from '../simulator/lineage/twins.mjs'
@@ -89,7 +94,7 @@ test('fill level follows the immersed assembly without gaining or losing gel',()
   assert.ok(hi>gelLevel+.0007&&lo<gelLevel-.0005)
 })
 
-test('both openings follow the 28 degree cut on the last ring of each Double Wall skin',()=>{
+test('the 296 mm crown follows both original Double Wall skins and keeps the low shoulder',()=>{
   const {v,i,outer}=sharedShellShape(J)
   const n=v.length/6,seen=new Set(),rim=i.subarray(2*outer)
   const point=(x,y,z)=>[x,y,z].map(a=>Math.round(Math.fround(a)*1e6)).join(',')
@@ -100,7 +105,9 @@ test('both openings follow the 28 degree cut on the last ring of each Double Wal
     for(let j=0;j<=70;j++){
       const pt=first+3*j
       const [x,y,z]=grid.slice(pt,pt+3)
-      for(const a of [x+.039,.441-x])for(const b of [y*1.425,-y*1.425])
+      const run=J.quilt.outerF[first+210]-J.quilt.outerF[pt]
+      const added=Math.min(.008,.75*Math.max(0,run))
+      for(const a of [.441-x-added,x+.039+added])for(const b of [y*1.425,-y*1.425])
         assert.ok(seen.has(point(a,b,z)),key+' '+j+' at '+[a,b,z])
     }
     // A vertical dock row, a flat cap or a cut through the centre will fail.
@@ -111,41 +118,81 @@ test('both openings follow the 28 degree cut on the last ring of each Double Wal
     }
     assert.ok(high>100)
   }
+  const peaks=[]
   for(const k of rim){
     const x=v[k*3],z=v[k*3+2]
-    if(z>.32)assert.ok(Math.abs(x-.24)<.151&&Math.abs(x-.24)>.139)
+    if(z>.32)assert.ok(Math.abs(x-.24)<.161&&Math.abs(x-.24)>.147)
+    if(z>.339&&v[k*3+1]===0)peaks.push(x)
   }
+  assert.ok(Math.abs(Math.max(...peaks)-Math.min(...peaks)-.2962)<1e-6)
 })
 
-test('both tail rims follow the opposing cut and leave the lower wheel opening unchanged',async()=>{
-  const {sharedPorts}=await import('../simulator/lineage/twin-ports.mjs')
-  const {shellShapes}=await import('../simulator/lineage/shell-shapes.mjs')
-  const cut=sharedPorts(J),{tail,tailRim,dock}=cut.hull
+// Compare actual boundary edges rather than a projected silhouette. An
+// unsampled notch, a split triangle or a width mismatch must fail too.
+function seam({v,t},right=false){
+  const open=new Map()
+  function point(i){
+    const [x,y,z]=v.slice(3*i,3*i+3)
+    const p=right?[.48-x,-y,z]:[x,y,z]
+    return p
+  }
+  for(let j=0;j<t.length;j++){
+    const a=t[j],b=t[j%3===2?j-2:j+1]
+    if(Math.min(v[3*a+2],v[3*b+2])<.14)continue
+    if(right?Math.min(v[3*a],v[3*b])<.30:Math.max(v[3*a],v[3*b])>.18)continue
+    const key=Math.min(a,b)*1e6+Math.max(a,b)
+    if(!open.delete(key))open.set(key,[a,b])
+  }
+  return [...open.values()].filter(([a,b])=>Math.min(v[3*a],v[3*b])>0)
+    .map(([a,b])=>[point(a),point(b)].sort((a,b)=>a[1]-b[1]||a[2]-b[2]).flat())
+    .sort((a,b)=>a[1]-b[1]||a[2]-b[2]||a[4]-b[4]||a[5]-b[5])
+}
+
+test('both docked tails share every upper edge with the head in XYZ',async()=>{
+  const cut=sharedPorts(J),{tail,tailRim}=cut.hull
+  const shell=sharedShellShape(cut),outer={v:shell.v,t:shell.i.subarray(0,shell.outer)}
   assert.equal(sharedPorts(cut),cut)
   assert.equal(J.hull.tailRim,undefined)
   assert.equal(cut.magnets.length,4)
-  const slope=Math.tan(28*Math.PI/180),z0=.143+.034/slope
-  const edge=z=>.032-Math.max(z-z0,0)*slope
-  const n=tail.v.length-dock.length
-  let tilted=0
-  for(let i=0;i<dock.length;i+=3){
-    const z=dock[i+2]
-    near(tailRim[i]+.00225,edge(z))
-    near(tail.v[n+i],edge(tail.v[n+i+2]))
-    if(z>z0){
-      assert.ok(tailRim[i]<.032-.00225)
-      tilted++
+  const edges=seam(tail)
+  assert.equal(edges.length,154)
+  for(const side of [false,true]){
+    const head=seam(outer,side)
+    assert.equal(head.length,edges.length)
+    for(const [i,edge] of edges.entries())for(const [k,x] of edge.entries())
+      assert.ok(Math.abs(x-head[i][k])<3e-8,'mismatched edge '+i)
+  }
+  const start=tail.v.length-tailRim.length
+  for(let i=0;i<tailRim.length;i+=3){
+    near(tailRim[i]+.0016,tail.v[start+i])
+    near(tailRim[i+1],tail.v[start+i+1])
+    near(tailRim[i+2],tail.v[start+i+2])
+  }
+  const surfaces=[driveSlot(tail),driveSlot(cut.hull.floor_mesh),...rimSurfaces(cut)]
+  assert.ok(Math.abs(cuffGap(shell,surfaces))<1e-7)
+  const {tail:proxy}=await shellShapes(cut)
+  assert.ok(Math.abs(cuffGap(shell,[{v:proxy.v,t:proxy.i}]))<1e-7)
+})
+
+test('the tail loft leaves the wheel slot and all lower drive datums untouched',()=>{
+  const {v,t}=sharedPorts(J).hull.tail,raw=J.hull.tail.v
+  for(let p=0;p<151*110*3;p+=3){
+    if(raw[p]>-.030&&raw[p+2]>.120)continue
+    near(v[p],raw[p]);near(v[p+1],raw[p+1]);near(v[p+2],raw[p+2])
+  }
+  // Reject adjacent triangles turned back through an upper flank.
+  const normals=new Map()
+  for(let j=0;j<t.length;j+=3){
+    const ids=t.slice(j,j+3)
+    if(ids.some(i=>v[3*i+2]<.14||v[3*i]<-.15))continue
+    const [a,b,c]=ids.map(i=>v.slice(3*i,3*i+3))
+    const [x,y,z]=b.map((v,i)=>v-a[i]),[u,w,h]=c.map((v,i)=>v-a[i])
+    const n=[y*h-z*w,z*u-x*h,x*w-y*u]
+    assert.ok(Math.hypot(...n)>1e-13)
+    for(let k=0;k<3;k++){
+      const i=ids[k],l=ids[(k+1)%3],p=normals.get(l*1e6+i)
+      if(p)assert.ok(n.reduce((s,v,k)=>s+v*p[k],0)>0)
+      else normals.set(i*1e6+l,n)
     }
   }
-  assert.ok(tilted>70)
-  for(let i=0;i<tail.v.length;i+=3){
-    const z=tail.v[i+2]
-    if(z<=z0)near(tail.v[i],J.hull.tail.v[i])
-    near(z,J.hull.tail.v[i+2])
-    near(tail.v[i+1],J.hull.tail.v[i+1])
-  }
-  // The decimated collision surface must not close the new aperture.
-  const {tail:proxy}=await shellShapes(cut)
-  for(let p=0;p<proxy.v.length;p+=3)assert.ok(proxy.v[p]<edge(proxy.v[p+2])+1e-7)
-  for(const {c} of cut.magnets)assert.ok(c[2]+.0095<z0)
 })

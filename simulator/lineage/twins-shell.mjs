@@ -2,8 +2,7 @@
 // the reference cuff, so the two existing tails dock without an adapter.
 // The only material on the glass is the seal joining the two membranes.
 import {env,immersion} from './hydro.mjs?v=pair2'
-import {crownExtension} from './twin-ports.mjs?v=shared6'
-import {opening} from './twins-gate.mjs?v=shared6'
+import {opening} from './twins-gate.mjs?v=shared7'
 const {PI,cos,sin,abs,max,min,round}=Math
 const centre=.240, level=.0805, neck=.1114, lip=.088
 const mix=(a,b,t)=>a+(b-a)*t
@@ -92,12 +91,14 @@ function skin(q,key){
 // The shared arm sweep needs more lateral clearance than a single tip.
 function crown(J,cuts) {
   const q=J.quilt,last=q.na-1,lip=J.mouth.lip[0]
-  // Extend the crown into the spare 34.3 mm at each shoulder. The
-  // waterline, arm bases and working coordinates stay where they were.
-  const mid=lip-(centre-J.hull.dock[0])-crownExtension,start=cuts.at(-1)
+  // Keep the shoulder and the wet seal fixed. The extra 8 mm per end
+  // tapers out at the bottom of the cut, before the vertical lower jamb.
+  const base=lip-(centre-J.hull.dock[0])-.034,start=cuts.at(-1)
   const outer=skin(q,'outer'),inner=skin(q,'inner')
   for(let j=70;j>=-1;j--){
     const column=max(0,j)
+    const run=outer[3*(last*q.nv+70)]-outer[3*(last*q.nv+column)]
+    const mid=base-min(.008,.75*max(0,run))
     function strip(data){
       const at=(i,k)=>data[3*(i*q.nv+column)+k]
       let b=1
@@ -127,13 +128,28 @@ function crown(J,cuts) {
   }
 }
 
-// Pure indexed mesh for collision tests in Node and in the browser. Use
-// the same vertices and triangles for the rendered skin, ports and welds.
-export function sharedShellShape(J,gate=0) {
+// The docked tail and both head membranes take their boundary from
+// the same sections. Use the actual scalloped cut, including the roll.
+const sections=new WeakMap()
+function profile(J) {
+  if(sections.has(J.quilt))return sections.get(J.quilt)
   const dock=J.hull.dock, base=J.tank.zf
   const {rows,sill}=layers(dock,base)
   const cuts=rows.map(row=>section(row,sill,base,dock[0]))
   crown(J,cuts)
+  const data={base,rows,cuts}
+  sections.set(J.quilt,data)
+  return data
+}
+
+export function sharedCuff(J){
+  const {rows,cuts}=profile(J)
+  return cuts.slice(rows.length-1).map(row=>row[0].p.map(Math.fround))
+}
+
+// Pure indexed mesh for collision tests in Node and in the browser.
+export function sharedShellShape(J,gate=0) {
+  const {base,rows,cuts}=profile(J)
   const p=[],q=[],uv=[],pattern=[],i=[],rim=[],seen=new Map(),border=new Map()
   function vertex({p:a,q:b,uv:[u,v]},sx,sy,t,j){
     const x=sx<0?2*centre-a[0]:a[0], y=sy*a[1], z=a[2]

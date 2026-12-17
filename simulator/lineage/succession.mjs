@@ -1,12 +1,12 @@
 // The same partner and each newly assembled four-axis arm continue to
 // the next printed bath. Coordinates are local to the departing cuff.
-import {childMotion} from './descend.mjs?v=shared6'
-import {partnerMotion,pitch} from './partner-run.mjs?v=shared6'
+import {childMotion} from './descend.mjs?v=shared7'
+import {partnerMotion,pitch} from './partner-run.mjs?v=shared7'
 import {solveTip} from './reach.mjs?v=fold1'
 import {linkageNodes} from './linkage.mjs?v=fold1'
 import {clearanceCrank} from './wrist-clearance.mjs?v=pair2'
-import {sharedLoad} from './twins-shell.mjs?v=shared6'
-import {gelLevel,sharedTrace} from './twins.mjs?v=shared6'
+import {sharedLoad} from './twins-shell.mjs?v=shared7'
+import {gelLevel,sharedTrace} from './twins.mjs?v=shared7'
 
 const {cos,sin,PI,min,max}=Math
 const lerp=(a,b,t)=>a+(b-a)*t

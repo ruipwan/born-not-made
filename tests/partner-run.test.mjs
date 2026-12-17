@@ -11,6 +11,7 @@ import {parentSolids,childSolids} from '../simulator/lineage/paired.mjs'
 import {armShapes,obbDepth} from '../simulator/lineage/arm-shapes.mjs'
 import {equipmentSolids} from '../simulator/lineage/fixtures.mjs'
 import {driveSlot} from '../simulator/lineage/drive-slot.mjs'
+import {cuffGap} from './support/cuff-clearance.mjs'
 import {checkMesh,rimSurfaces} from './support/check-mesh.mjs'
 
 const read=name=>JSON.parse(readFileSync(new URL('../simulator/'+name,import.meta.url)))
@@ -78,6 +79,8 @@ test('B clears the waiting child, the released head, each kit and the glass',t=>
   const shell=sharedShellShape(J),wall=checkMesh([shell])
   const chamber=new T.Box3().setFromArray(shell.v)
   const surfaces=[driveSlot(J.hull.tail),driveSlot(J.hull.floor_mesh),...rimSurfaces(J)]
+  const dockedGap=cuffGap(shell,surfaces,true)
+  assert.ok(abs(dockedGap)<1e-7)
   const own=checkMesh(surfaces),stores=equipmentSolids(J)
   const arm=red=>parentSolids(J,{...park.mate,red})
   const home=arm([0,0,0]),hull=bounds(stores)
@@ -116,7 +119,11 @@ test('B clears the waiting child, the released head, each kit and the glass',t=>
       if(final)contacts.push([pitch,arrived,loaded])
       for(const [dx,head,items] of contacts){
         if(gap(body,head)>0)continue
-        assert.ok(gap(place(hull,p),head)>-1e-7,k+' tail touched a wall')
+        // With the ports aligned, reversing B translates every tested
+        // triangle by the same axial amount. Use boxes only off-axis.
+        const clearance=abs(h-PI)<1e-10&&abs(y)<1e-10
+          ?dockedGap+x-dx-.48:gap(place(hull,p),head)
+        assert.ok(clearance>=-1e-7,k+' tail entered the wall')
         for(const a of arm([x-dx,y,h])){
           assert.ok(!wall(a),k+' '+a.id+' hit the port')
           for(const b of items){
