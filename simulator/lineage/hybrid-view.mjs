@@ -7,7 +7,7 @@ import {optics} from './bench-optics.mjs'
 import {makeSkin} from './hybrid-skin.mjs?v=bench2'
 import {makeLaserCell} from './hybrid-laser.mjs?v=bench2'
 
-export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null){
+export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null,parts=null){
   const {socket,capsule}=hardware(T)
   const laser=makeLaserCell(T)
   const labels=line.rounds[0].map(s=>s.key)
@@ -90,7 +90,7 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null){
   scene.add(back)
   if(study)study.lightStage({scene,camera,laser,floor,liquid,back,shell,ceramic,graphite,aluminum})
   const pool=new Map()
-  function show(node,material){
+  function show(node,material,coat=null){
     node.traverseVisible(o=>{
       if(!o.isMesh||o.userData.metrology)return
       let copy=pool.get(o)
@@ -110,6 +110,8 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null){
         pool.set(o,copy)
         scene.add(copy)
       }
+      if(coat)copy.material=coat
+      else if(study&&material===shell)copy.material=shell
       copy.visible=true
       copy.matrix.copy(o.matrixWorld)
       copy.matrixWorldNeedsUpdate=true
@@ -184,14 +186,46 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null){
       place([seat[0],seat[1],seat[2]+.002],[-.031,sign*.021,.055],narrow)
     }
   }
+  // Keep the deforming mesh and all arm matrices from the physics replay,
+  // with only the bodies actually in this shot sent through the wet stage.
+  function waterShot(S){
+    const {g,dx}=S.st.s,pass=S.copy.pass
+    const {veil,pearl,seam}=study.coats
+    const opening=S.k==='head_pull'
+    const place=(p,o,z=1)=>look([p[0]+dx,p[1],p[2]],o,z)
+    const nextX=pass.dome.dx+.24
+    function body(group){
+      group.children.forEach((m,i)=>{
+        if(i===0||i===2)show(m,null,i===0?veil:seam)
+      })
+    }
+    if(opening){
+      body(TC.common.body)
+      show(parts.tail,null,pearl);show(parts.tailRim,null,seam)
+      show(rigs[g].R3.arm,ceramic)
+    }
+    body(TC.offspring.body)
+    if(TC.tail.group.visible){
+      show(TC.tail.wall,null,pearl);show(TC.tail.rim,null,seam)
+    }
+    show(TC.partner.tail.wall,null,pearl);show(TC.partner.tail.rim,null,seam)
+    show(TC.partner.rig.R3.arm,ceramic)
+    show(rigs[g+1].R3.arm,ceramic)
+    if(!opening)show(next.group)
+    for(const {g:unit} of plates[g+1])show(unit)
+    const x=opening?.24+.64*(nextX-.24):nextX
+    floor.position.x=dx+x;floor.scale.set(5,6,1)
+    back.visible=false;liquid.visible=false
+    study.waterCamera(S,camera,place,x)
+  }
   let lastFrame=null
   function render(S,auto,wide=false){
-    if(!S.st.s.hold||S.drop||(!auto&&S.k!=='laser')){lastFrame=null;return false}
+    if(!study&&(!S.st.s.hold||S.drop||(!auto&&S.k!=='laser'))){lastFrame=null;return false}
     const {s:{dx},f}=S.st,k=S.k,c=S.copy
     const r=R3.renderer,aspect=R3.camera.aspect
     // The canvas preserves its buffer. A paused inspection only needs
     // another draw after a change of pose, intervention, camera or size.
-    const key=[S.st.i,dx,k,f,wide,study?.look,c.hybrid.site,c.pick?.reason,aspect,r.domElement.width,r.domElement.height].join('/')
+    const key=[S.st.i,dx,k,f,wide,study?.look,study?.revision,c.hybrid.site,c.pick?.reason,aspect,r.domElement.width,r.domElement.height].join('/')
     if(lastFrame===key)return true
     section(null)
     const clear=r.autoClear,encoding=r.outputEncoding,planes=r.clippingPlanes
@@ -211,7 +245,9 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null){
         floor.position.set(dx+.18,0,J.tank.zf)
         back.position.set(dx+.12,.33,.26)
         liquid.position.set(dx+.236,0,c.level)
-        if(film)inspectFilm(S,wide)
+        if(study)floor.scale.set(1,1,1)
+        if(study&&!S.st.s.hold)waterShot(S)
+        else if(film)inspectFilm(S,wide)
         else inspectArm(S,wide)
         if(study)study.photograph(scene,camera,S);else draw()
       }

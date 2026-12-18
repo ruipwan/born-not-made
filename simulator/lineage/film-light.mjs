@@ -1,5 +1,5 @@
-// Linear capture of the original bench and dry station. The water tank
-// already has its own DOF, reflection and bloom, so it only needs the print.
+// Linear capture of the original bench and dry station. All shots use one lens.
+// The membranes come directly from the original tank simulation.
 export const printGLSL=`
 uniform float printLook;
 vec3 filmPrint(vec3 c,vec2 uv){
@@ -12,9 +12,12 @@ vec3 filmPrint(vec3 c,vec2 uv){
   vec3 blue=vec3(.033,.037,.138)+vec3(.103,.035,.073)*smoothstep(.11,.72,y);
   pigment=mix(pigment,blue,step(.5,printLook));
   vec3 dye=mix(vec3(y),c,.72)*mix(vec3(.67,.91,1.),vec3(1.015,.991,.942),clear);
-  dye+=pigment*mid*.69;
+  dye+=pigment*mid*.49;
+  dye=mix(dye,vec3(y)*vec3(1.01,1.,.963),smoothstep(.38,.91,y)*.79);
   dye+=vec3(.009,.028,.043)*(1.-y)*(1.-y);
   dye=mix(dye,c*vec3(1.03,.98,.93),metallic*.93);
+  float side=smoothstep(.04,.99,uv.x+.35*(uv.y-.5));
+  dye*=mix(vec3(.92,.976,1.04),vec3(1.,1.033,.94),side);
   dye=mix(dye,vec3(y*.994+.006),step(1.5,printLook));
   return clamp(dye,vec3(0.),vec3(1.));
 }`
@@ -95,7 +98,8 @@ void main(){
   reflected+=texture2D(reflection,uv+blur).rgb*.26+texture2D(reflection,uv-blur).rgb*.26;
   float shaft=exp(-pow(abs(2.8+xy.x*6.2+xy.y*2.7+sin(.22*t)-3.),2.));
   float rippleLight=pow(max(0.,q*.55+.45),6.)*pow(max(0.,sin(p.x*.7+p.y*.4+t)),2.);
-  vec3 top=glaze*(.012+.032*shaft+shaft*.032*rippleLight);
+  float veil=exp(-abs(p.y*.15-1.2+.33*sin(p.x*.41+t*.38)));
+  vec3 top=glaze*(.024+.067*shaft+shaft*.052*rippleLight+.035*veil);
   float fade=smoothstep(.0,.15,min(uv.x,1.-uv.x))*smoothstep(.0,.12,min(uv.y,1.-uv.y));
   gl_FragColor=vec4(top+min(reflected,vec3(2.5))*.26*fade*vec3(.69,.9,.97),1.);
 }`
@@ -104,7 +108,7 @@ const colors=[
   {fill:[.71,.36,1],glaze:[.19,.18,.62],key:[.92,.957,1],rim:[.4,.62,1]},
   {fill:[.93,.97,1],glaze:[.34,.34,.34],key:[1,1,1],rim:[1,1,1]}
 ]
-export function studio(T,r,cine){
+export function studio(T,r){
   let rig,index=0,focus=0
   const finishes=new Map()
   const printLook={value:0},seconds={value:0}
@@ -126,10 +130,11 @@ export function studio(T,r,cine){
     fragmentShader:printGLSL+exposure
   })
   quad.add(new T.Mesh(new T.PlaneGeometry(2,2),stock))
-  const fin=cine.fin
-  fin.uniforms.printLook=printLook
-  fin.fragmentShader=printGLSL+fin.fragmentShader.replace('gl_FragColor = vec4(c, 1.0);','gl_FragColor = vec4(filmPrint(c,vUv), 1.0);')
-  fin.needsUpdate=true
+  const coats={
+    veil:new T.MeshPhongMaterial({color:0x92c1c2,specular:0xbdeee6,shininess:64,transparent:true,opacity:.39,depthWrite:false,side:T.DoubleSide}),
+    pearl:new T.MeshPhongMaterial({color:0xf3f2df,specular:0xfffaed,shininess:46,transparent:true,opacity:.53,depthWrite:false,side:T.DoubleSide}),
+    seam:new T.MeshPhongMaterial({color:0xb4cfca,specular:0xe0ffff,shininess:70,transparent:true,opacity:.66,depthWrite:false,side:T.DoubleSide})
+  }
   function palette(i){
     index=i;printLook.value=i
     if(!rig)return
@@ -138,7 +143,7 @@ export function studio(T,r,cine){
     rig.key.color.setRGB(...key)
     rig.fill.color.setRGB(...fill)
     rig.rim.color.setRGB(...rim)
-    rig.back.material.color.setRGB(...glaze).multiplyScalar(.014)
+    rig.back.material.color.setRGB(...glaze).multiplyScalar(.053)
     rig.scene.background.setRGB(...glaze).multiplyScalar(.008)
     rig.laser.scene.background.setRGB(...glaze).multiplyScalar(.01)
     rig.laserLights.forEach((l,j)=>l.color.setRGB(...(j?fill:key)))
@@ -146,7 +151,8 @@ export function studio(T,r,cine){
   function mount(stage){
     const {scene,floor,back,liquid,shell,ceramic,graphite,aluminum,laser}=stage
     const [key,fill]=scene.children.filter(o=>o.isDirectionalLight)
-    const rim=new T.DirectionalLight(0xffffff,1.56)
+    key.shadow.mapSize.set(768,768)
+    const rim=new T.DirectionalLight(0xffffff,1.18)
     scene.add(rim,rim.target)
     rig={...stage,key,fill,rim,laserLights:laser.scene.children.filter(o=>o.isDirectionalLight)}
     // Preserve the fine CNC finish and the white body. Only copper uses
@@ -187,12 +193,12 @@ export function studio(T,r,cine){
   function draw(scene,cam,S){
     const laser=S.k==='laser'
     r.getDrawingBufferSize(size)
-    const scale=Math.min(1,1950/size.x,1160/size.y)
+    const scale=Math.min(1,1800/size.x,1080/size.y)
     const w=Math.max(1,Math.round(size.x*scale)),h=Math.max(1,Math.round(size.y*scale))
     if(!laser){
       const {key,fill,rim,back,floor}=rig
       focus=cam.position.distanceTo(key.target.position)
-      key.intensity*=.83;fill.intensity*=1.81
+      key.intensity*=.82;fill.intensity*=1.43
       rim.target.position.copy(key.target.position)
       rim.position.copy(key.target.position).add(aim.set(-.48,.42,.21))
       // A low black horizon keeps the silhouette legible.
@@ -209,5 +215,5 @@ export function studio(T,r,cine){
     r.setRenderTarget(plane);r.render(scene,cam)
     r.setRenderTarget(null);r.render(quad,lens)
   }
-  return {mount,palette,finish,draw,clock:t=>{seconds.value=t}}
+  return {coats,mount,palette,finish,draw,clock:t=>{seconds.value=t}}
 }

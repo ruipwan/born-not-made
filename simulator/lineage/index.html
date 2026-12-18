@@ -4,7 +4,7 @@
 if(new URLSearchParams(location.search).get('v')==='film'){
   document.documentElement.classList.add('film')
   const link=document.createElement('link')
-  link.rel='stylesheet'; link.href='./film.css?v=q1'; document.head.append(link)
+  link.rel='stylesheet'; link.href='./film.css?v=q2'; document.head.append(link)
 }
 </script>
 <title>Lineage · Born, Not Made</title>
@@ -788,11 +788,11 @@ void main() { vec2 cu = vUv - 0.5; float r2 = dot(cu * vec2(1.0, uRes.y / uRes.x
   c += g * uGrainK * (0.35 + 0.65 * (1.0 - dot(c, vec3(0.33))));
   gl_FragColor = vec4(c, 1.0); }`, { tColor: { value: null }, tHaze: { value: null }, tBloom: { value: null }, uExp: { value: 0.62 }, uBloom: { value: 0.11 }, uVig: { value: 0.55 }, uGrainK: { value: 0.03 }, uT: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } });
   document.addEventListener("visibilitychange", () => { C.n = 0; });
-  cineQuality(C.q);
+  cineQuality(FILM?0:C.q);
 }
 function cineQuality(q) {
   const C = CINE, Q = QUAL[q], r = R3.renderer; C.q = q; C.Q = Q;
-  r.setPixelRatio(Math.min(Q.pr, window.devicePixelRatio || 1));
+  r.setPixelRatio(Math.min(FILM?1.4:Q.pr, window.devicePixelRatio || 1));
   if (R3.spot) { const s = R3.spot.shadow; if (s.mapSize.x !== Q.sh) { s.mapSize.set(Q.sh, Q.sh); if (s.map) { s.map.dispose(); s.map = null; } } }
   C.haze.uniforms.uN.value = Q.hazeN; if (GAL.pts) GAL.pts.geometry.setDrawRange(0, q ? 2600 : 1200);
   C.w = 0; resize();
@@ -874,7 +874,7 @@ function initThree() {
 function resize() {
   const { renderer, camera, host } = R3; const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 520 ? 40 : 30; camera.updateProjectionMatrix();
-  if (CINE.Q) { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); if (s.x !== CINE.w || s.y !== CINE.h) cineTargets(s.x, s.y); }
+  if (!FILM && CINE.Q) { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); if (s.x !== CINE.w || s.y !== CINE.h) cineTargets(s.x, s.y); }
 }
 /* ---------------------------------------------------------------- the parent body: two clear shells, thin rims, rack, shelf, seat, tail equipment */
 function loopTube(flat, r, mat, parent, closed=true) { const pts = []; for (let i = 0; i < flat.length; i += 3) pts.push(new THREE.Vector3(flat[i], flat[i + 1], flat[i + 2])); const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), pts.length * 2, r, 8, closed), mat); parent.add(m); return m; }
@@ -2176,7 +2176,7 @@ function assembleLineage() {
     TC.wire=collisionView(THREE,local,J,LINE.program,TC.common.shape,TC.offspring)
     TC.contact=glassContact(THREE,local,J)
     if(HYBRID)hybrid=hybrid.build(THREE,R3,TC,rigs,J,LINE,
-      buildSharedShell(THREE,local,J,{clayMat,shellMat,clip:[SECT],texture:PARTS.qTex}),study)
+      buildSharedShell(THREE,local,J,{clayMat,shellMat,clip:[SECT],texture:PARTS.qTex}),study,PARTS)
     return
   }
   // Keep a separate chamber and tail around each earlier arm.
@@ -2901,7 +2901,7 @@ async function loadAll() {
     describeHybrid=(await import('./hybrid-caption.mjs?v=bench2')).describe
     const {inspection}=await import('./bench-controls.mjs')
     const {installHybrid}=await import('./hybrid-program.mjs?v=bench2')
-    const {hybridView}=await import('./hybrid-view.mjs?v=print1')
+    const {hybridView}=await import('./hybrid-view.mjs?v=print2')
     installHybrid(program,J,params.get('founder')==='fold'?'bend':'edge')
     hybrid={build:hybridView};bench=inspection
   }
@@ -3044,7 +3044,7 @@ function frame() {
   for (const lamp of GAL.lamp) lamp.visible = R3.camera.position.z < TANK.lamp[2];
   R3.controls.update(); viewFade(); stepInner(S, clock, dt);
   if(study){
-    if(!hybrid.render(S,true,study.wide(S)))cineRender(clock,dt)
+    hybrid.render(S,true,study.wide(S))
     study.present(S)
     return
   }
@@ -3133,8 +3133,8 @@ window.lineage = {
   try {
     initThree(); await loadAll(); wireUI(); buildStages();
     if(FILM){
-      const {filmStudies}=await import('./film.mjs?v=q1')
-      study=filmStudies({T:THREE,R3,CINE,TL,LINE,params,seek,play})
+      const {filmStudies}=await import('./film.mjs?v=q2')
+      study=filmStudies({T:THREE,R3,TL,LINE,params,seek,play})
     }
     STATE = evalState(0); applyState(STATE, 0);
     assembleLineage();

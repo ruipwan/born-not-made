@@ -1,6 +1,6 @@
 // A camera score over the existing hybrid simulation. Each shot samples
 // the real, named stage from the first round. Nothing here solves new motion.
-import {studio} from './film-light.mjs?v=q1'
+import {studio} from './film-light.mjs?v=q2'
 
 export const score=[
   ['Assembly','The first arm',['core','reader','boot']],
@@ -52,7 +52,7 @@ function transport(host){
   title.id='film-caption';title.setAttribute('aria-hidden','true');host.appendChild(title)
   return {a,title}
 }
-export function filmStudies({T,R3,CINE,TL,LINE,params,seek,play}){
+export function filmStudies({T,R3,TL,LINE,params,seek,play}){
   const {cues,duration}=cueSheet(LINE.rounds[0])
   const {a,title}=transport(R3.host)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -63,7 +63,9 @@ export function filmStudies({T,R3,CINE,TL,LINE,params,seek,play}){
   controls.enabled=false
   let time=0,active=null,dirty=true,playing=null,prevChapter=-1,look=0,ready=false
   let width=0,height=0,visible=true
-  const light=studio(T,r,CINE)
+  const light=studio(T,r)
+  let revision=0
+  r.domElement.addEventListener('webglcontextrestored',()=>{revision++;dirty=true})
   const target=params.get('stage')
   const initial=cues.find(c=>c.s.key===target)||cues[0]
   slider.max=duration-.001
@@ -156,12 +158,12 @@ export function filmStudies({T,R3,CINE,TL,LINE,params,seek,play}){
   }
   function armCamera(S,camera,place,m){
     const {k,st:{f}}=S,aspect=camera.aspect
-    const a=Math.max(1,1.31/aspect),n=Math.max(1,1.02/aspect)
+    const a=Math.max(1,1.27/aspect),n=Math.max(1,1.02/aspect)
     const u=reduced?.5:ease(f)
     if(k==='core'){
       // Move parallel to the bench as the wrist carries the first chip.
-      place(mix([.09,-.012,.115],[.116,.002,.116],u),
-        mix([-.095,-.482,.225],[.066,-.430,.198],u),a)
+      place(mix([.081,-.003,.129],[.110,.002,.124],u),
+        mix([-.131,-.625,.316],[.068,-.489,.246],u),a)
     }else if(k==='reader'){
       // A matched insert, timed to the actual lift and latch.
       const v=ease((f-.335)/.354),p=mix(m.stock,m.seat,v)
@@ -177,7 +179,18 @@ export function filmStudies({T,R3,CINE,TL,LINE,params,seek,play}){
     const offset=end?[.078+.042*u,-.046,.018+.014*u]:[.125-.041*u,-.085+.041*u,.038-.022*u]
     place(t,offset,Math.max(1,1.12/camera.aspect))
   }
-  return {get time(){return time},get look(){return look},reduced,
+  function waterCamera(S,camera,place,x){
+    const opening=S.k==='head_pull',aspect=camera.aspect
+    const t=opening?S.st.f:(S.st.f+(S.k==='flood'?1:0))*.5
+    const u=reduced?.5:ease(t)
+    const portrait=Math.max(1,1.39/aspect)
+    // Hold a low, lateral view as the soft wall opens. A slow retreat
+    // at the end leaves both arms and the newly occupied shell in view.
+    const offset=opening?mix([-.045,-1.04,.955],[.17,-2.03,1.44],u)
+                        :mix([.18,-1.42,.94],[-.07,-1.93,.70],u)
+    place([x,0,.104],offset,portrait)
+  }
+  return {waterCamera,coats:light.coats,get revision(){return revision},get time(){return time},get look(){return look},reduced,
     start:()=>position(initial.begin+Math.min(.99999,clamp(Number(params.get('f'))||0))*initial.s.disp,true),
     advance,present,wide:S=>S.k==='core',armCamera,skinCamera,
     lightStage:light.mount,finish:light.finish,photograph:light.draw}
