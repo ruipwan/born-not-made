@@ -9,7 +9,7 @@ import {section,flow} from './slices.mjs?v=fold1'
 import {makeHydro,immersion} from './hydro.mjs?v=pair2'
 import {linkageNodes} from './linkage.mjs?v=fold1'
 import {twinDrives,twinDrivePose} from './twins-drives.mjs?v=shared8'
-import {sharedArea} from './twins-shell.mjs?v=shared8'
+import {sharedArea} from './twins-shell.mjs?v=fixed3'
 import {makeTwinWrist,axleY} from './twins-wrist.mjs?v=shared8'
 const {max,min,PI,sin,cos}=Math
 export const gelLevel=.0805
@@ -244,9 +244,24 @@ export function sharedTrace(program){
     motion(job.moves[0].a,0,false,0)
     for(const m of job.moves)motion(m.b,section*(m.length+(m.wet?m.d:0)),m.wet,m.t+m.duration)
   }
+  // Include the assistant's approach from the preceding parking bay
+  // as well as the shorter approach at the first stationary chamber.
+  if(program.solo){
+    const chassis=v=>v.map(x=>x.toFixed(6)).join(' ')
+    for(let i=0;i<=200;i++){
+      const f=i/200,c=program.sample({...head,g:0},f)
+      if(c.soloMode!=='printTravel')continue
+      const t=elapsed(head,f)-head.approach
+      const later=f<.2?program.sample({...head,g:1},f).mate.red:c.mate.red
+      rows.push({t,line:'; '+(t+start).toFixed(5)+' B route, first / later rounds  '+chassis(c.mate.red)+' / '+chassis(later)})
+    }
+  }
   const out=['; SHARED HEAD   SCHEMATIC ONLY   NOT MACHINE CODE',
     '; Two arms on one process clock. Local nozzle XYZ mm, E mL per arm, F mm/min, t seconds from start.',
     '; A dock 0 0 mm yaw 0 deg. B dock 480 0 mm yaw 180 deg. Q yaw shoulder elbow wrist in degrees.',
+    ...(program.solo?['; Dock coordinates above apply during deposition only. B returns to park before assembly.',
+      '; Route poses give cuff X Y yaw in metres and radians, relative to each stationary bay.',
+      '; Four-axis transfers and docking are prescribed. Electronics and station processes excluded.']:[]),
     ...rows.sort((a,b)=>a.t-b.t).map(r=>r.line)]
   let offset=start+head.run
   for(const stage of program.stages.slice(2)){
@@ -257,7 +272,9 @@ export function sharedTrace(program){
       const joint=a=>a.map(v=>(v*180/PI).toFixed(4)).join(' ')
       const describe=a=>' Q '+joint([...a.q,a.wrist])+' V '+Number(a.fab.vac)
       out.push('; t '+(offset+stage.real*i/n).toFixed(4)+' A'+describe(c)+' B'+describe(c.mate)+
-        (c.installed.includes('M2')?' C Q '+joint([...c.cq,c.cw]):''))
+        (c.installed.includes('M2')?' C Q '+joint([...c.cq,c.cw]):'')+
+        (program.solo?' A route '+c.red.map(x=>x.toFixed(6)).join(' ')+
+          ' A probe deg '+(c.crank*90).toFixed(3)+' B parked '+c.mate.red.map(x=>x.toFixed(6)).join(' '):''))
     }
     offset+=stage.real
   }

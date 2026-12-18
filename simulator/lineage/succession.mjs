@@ -5,8 +5,8 @@ import {partnerMotion,pitch} from './partner-run.mjs?v=shared8'
 import {solveTip} from './reach.mjs?v=fold1'
 import {linkageNodes} from './linkage.mjs?v=fold1'
 import {clearanceCrank} from './wrist-clearance.mjs?v=pair2'
-import {sharedLoad} from './twins-shell.mjs?v=shared8'
-import {gelLevel,sharedTrace} from './twins.mjs?v=shared8'
+import {sharedLoad} from './twins-shell.mjs?v=fixed3'
+import {gelLevel,sharedTrace} from './twins.mjs?v=fixed3'
 
 const {cos,sin,PI,min,max}=Math
 const lerp=(a,b,t)=>a+(b-a)*t
@@ -245,6 +245,8 @@ export function fourTrace(program){
   const assembly=sharedTrace(program)
   const rows=['; FOUR GENERATIONS · shared double wall · schematic only',
     '; Repeat assembly and transfer at X = 0, 2400, 4800, 7200 mm.',
+    ...(program.solo?['; Permanent, open ports. The assistant is parked for all transfers.',
+      '; Only the chassis and its tail travel to the next chamber. No chamber or gate actuation.']:[]),
     assembly,'; Transfers in all four rounds. Absolute local XYZ in metres, angles in radians.']
   for(const s of program.successions){
     rows.push('M0 ; '+s.name)
@@ -259,7 +261,7 @@ export function fourTrace(program){
       }
     }else for(let i=0;i<=80;i++){
       const c=program.sample(s,i/80)
-      rows.push('; '+(s.real*i/80).toFixed(3)+' B dock / child base / child joints '+
+      rows.push('; '+(s.real*i/80).toFixed(3)+(program.solo?' B park / child base / child joints ':' B dock / child base / child joints ')+
         [...c.mate.red,...c.nroot,...c.cq,c.cw].map(x=>x.toFixed(6)).join(' '))
     }
   }

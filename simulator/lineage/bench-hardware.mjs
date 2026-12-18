@@ -1,3 +1,4 @@
+import {makePCBA} from './fab-pcba.mjs'
 // Two stock cartridges for the common robot base. Local fabrication units are
 // millimetres. The seat is Z=0. The origin of the held part is the flat optical
 // lid touched by the cup. No station-specific coordinates live in this module.
@@ -127,7 +128,7 @@ function batch(T,finishes){
   return {bridge,plate,box,rim,disc,flush,perforated}
 }
 
-export function hardware(T){
+export function hardware(T,fine=false){
   const surface=(roughness,metalness,options={})=>new T.MeshStandardMaterial({
     color:0xffffff,vertexColors:true,roughness,metalness,envMapIntensity:.87,...options})
   const finishes={
@@ -412,7 +413,7 @@ export function hardware(T){
     B.bridge('machined',196,outline(10.43),-4.0,outline(10.31),-3.87)
     B.plate('polymer',25,outline(10.31),-3.87,-3.63)
     B.plate('machined',136,outline(10.43),-3.63,-3.08)
-    B.plate('board',46,outline(8.62,2.24),-3.08,-2.34)
+    if(!fine)B.plate('board',46,outline(8.62,2.24),-3.08,-2.34)
     B.rim('machined',149,outline(10.43),outline(8.65,2.23),-3.08,-.455)
     B.bridge('machined',206,outline(10.43),-.455,outline(10.17,2.93),-.196)
     B.bridge('machined',176,outline(10.17,2.93),-.196,outline(8.79,2.23),-.196)
@@ -434,8 +435,12 @@ export function hardware(T){
     }
     // Registration mark on the chamfer identifies the keyed corner after assembly.
     B.plate('polymer',27,[[-8.08,-8.08],[-7.01,-8.08],[-8.08,-7.01]],-.196,-.185)
-    const parts=boardGeometry(B,cpu)
-    markings(root,cpu,parts)
+    if(fine){
+      const pcb=makePCBA(T,cpu?'core':'reader',false).group
+      pcb.position.z=-2.34
+      pcb.traverse(n=>{n.userData.electronics=true})
+      root.add(pcb)
+    }else markings(root,cpu,boardGeometry(B,cpu))
     B.rim('polymer',23,outline(8.67,2.23),outline(8.24,2.03),-.748,-.136)
     B.bridge('glass',182,outline(8.52,2.15),-.134,outline(8.40,2.1),-.003)
     B.plate('glass',103,outline(8.40,2.1),-.003,0)

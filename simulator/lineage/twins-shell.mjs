@@ -1,3 +1,4 @@
+import {fixedShape,portArea,portCuff,fixedWaterMask} from './fixed-shell.mjs'
 // Shared Double Wall chamber. SI coordinates, +Z up. Each half grows from
 // the reference cuff, so the two existing tails dock without an adapter.
 // The only material on the glass is the seal joining the two membranes.
@@ -62,6 +63,7 @@ function section(z,sill,base,gate){
 // Four reflected quadrants. Use the inner membrane at the fill line
 // so the displacement calculation follows changes to the shell.
 export function sharedArea(J){
+  if(J.fixedPort)return portArea(J)
   const dock=J.hull.dock
   const path=section(level,dock[29],J.tank.zf,dock[0])
   let area=0
@@ -136,6 +138,7 @@ function profile(J) {
 }
 
 export function sharedCuff(J){
+  if(J.fixedPort)return portCuff(J)
   const {rows,cuts}=profile(J)
   const low=rows.indexOf(slot.keel)
   return cuts.slice(low).map((row,k)=>{
@@ -146,6 +149,7 @@ export function sharedCuff(J){
 
 // Pure indexed mesh for collision tests in Node and in the browser.
 export function sharedShellShape(J,gate=0) {
+  if(J.fixedPort)return fixedShape(J)
   const {base,rows,cuts}=profile(J)
   const p=[],q=[],uv=[],pattern=[],i=[],rim=[],seen=new Map(),border=new Map()
   function vertex({p:a,q:b,uv:[u,v]},sx,sy,t,j){
@@ -237,6 +241,7 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
   }
   const strip=(name,start,end,mat,order)=>{
     const g=new T.BufferGeometry()
+    if(J.fixedPort)g.userData.fixedPort=true
     g.setAttribute('position',positions)
     g.setAttribute('uv',uv)
     g.setIndex(new T.BufferAttribute(shape.i.subarray(start,end),1))
@@ -246,11 +251,12 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
   const outside=new T.MeshPhysicalMaterial({color:0xffffff,roughness:.62,clearcoat:.04,
     clearcoatRoughness:.7,transparent:true,opacity:.5,depthWrite:false,side:T.FrontSide,clippingPlanes:clip})
   outside.bumpScale=0
+  if(J.fixedPort){outside.roughness=.33;outside.clearcoat=.16;outside.clearcoatRoughness=.28}
   const inside=new T.MeshStandardMaterial({color:new T.Color(0xdfe6ea).convertSRGBToLinear(),
     roughness:.5,transparent:true,opacity:.28,depthWrite:false,side:T.DoubleSide,clippingPlanes:clip})
-  const weld=clayMat(0xe9edee,{opacity:.75,rough:.36,side:T.DoubleSide,sub:.3,clip,line:0})
+  const weld=clayMat(0xe9edee,{opacity:J.fixedPort?.32:.75,rough:.36,side:T.DoubleSide,sub:.3,clip,line:0})
   function setTexture(tex){
-    if(tex?.map&&outside.map!==tex.map){
+    if(!J.fixedPort&&tex?.map&&outside.map!==tex.map){
       outside.map=tex.map
       outside.needsUpdate=true
     }
@@ -267,7 +273,11 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
   const loop=shape.loop.map(([x,y])=>new T.Vector2(x,y))
   const surface=new T.ShapeGeometry(new T.Shape(loop))
   surface.translate(0,0,shape.level)
-  const liquid=clayMat(0xd6e6ec,{opacity:.115,rough:.43,side:T.DoubleSide,sub:.18,line:0,clip})
+  // With an open arch there is no crossbar at the bath level. Taper
+  // the optical contrast of the support medium at the two open ends.
+  const liquid=clayMat(0xd6e6ec,{opacity:J.fixedPort?.075:.115,rough:.43,side:T.DoubleSide,
+    sub:.18,line:0,clip,pre:J.fixedPort?
+      'gl_FragColor.a*=smoothstep(.020,.090,min(vOPw.x,.480-vOPw.x));':'',grain:J.fixedPort?.08:undefined})
   const top=add(gel,'Gel surface',surface,liquid,6)
   const open=shape.animate(outer,inner,rim)
   return {body,gel,outer,inner,rim,top,shape,setTexture,open}
@@ -277,7 +287,7 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
 // so neither the free surface nor the glass needs a fictitious bottom
 // face. The inside triangles wind in the opposite direction. Volumes in m³.
 const measurements=new WeakMap()
-function measure(J,{v,i,outer}) {
+function measure(J,{v,i,outer,wet:nominal}) {
   let wall=0,inside=0,outside=0,area=0
   const wet=Math.fround(level)
   for(let k=0;k<i.length;k+=3){
@@ -293,6 +303,7 @@ function measure(J,{v,i,outer}) {
     if(k<outer)outside+=flux
     else inside-=flux
   }
+  if(nominal)({inside,outside}=nominal)
   // Reuse the Double Wall area allowance for silicone, webs and cuffs.
   // Only the remaining space inside the two skins contains sealed air.
   const q=J.q.silicone,scale=area/q.area_face_m2
@@ -334,6 +345,7 @@ export function sharedLoad(J,H,program,loads,fill) {
 
 // The immersed footprint includes the two short returns beside the gate.
 export function sharedWaterMask(J,stride=1.8) {
+  if(J.fixedPort)return fixedWaterMask(J,stride)
   const dock=J.hull.dock[0],left=cutX(J.WL),width=edge(J.WL)
   return `{
     float dx = vXY.x - ${stride}*clamp(floor((vXY.x-${centre})/${stride}+.5),0.,uLineage.x);

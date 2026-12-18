@@ -264,6 +264,67 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
   .hybrid .app .time .seg span {font-size:0}
   .hybrid .app .time .seg span:after {font-size:0}
 }
+html.fixed .top .s2,html.fixed #sharedLink,html.fixed #modeLink,html.fixed #hybridLink,html.fixed #armPrint{display:none!important}
+html.fixed #hybridSteps{display:flex;overflow:auto;flex-wrap:nowrap;gap:3px;scrollbar-width:thin;justify-content:space-between;min-width:0}
+html.fixed #hybridSteps button{flex:none;font-size:12px;padding:6px!important;white-space:nowrap}
+html.fixed .app .ov .stg{font-size:20px}
+html.fixed #vp .ov{max-width:min(340px,96%)}
+html.fixed #vp:not(.detail) .ov{background:linear-gradient(110deg,#060606ae,transparent)}
+html.fixed .time .seg span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html.fixed #code {white-space:pre-wrap;line-height:1.5}
+@media(max-width:950px){html.fixed #hybridSteps{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;justify-items:start}html.fixed #hybridSteps button{font-size:11px;padding:3px!important}html.fixed .app #vp .ov .stg{font-size:16px}}
+html.fixed:not(.details) .app{
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:42px minmax(360px,calc(100dvh - 179px)) 125px;
+  grid-template-areas:"top" "view" "time";
+}
+html.fixed:not(.details) .app .side,html.fixed:not(.details) .app .bottom,
+html.fixed .lab,html.fixed .callsvg,html.fixed .notes,html.fixed .app>.view>.ahead>b{display:none!important}
+html.fixed .app .top .btn{font-size:13px!important}
+html.fixed .app .view .ov{
+  position:static!important;display:grid;grid-template-columns:minmax(175px,22fr) 47fr minmax(265px,31fr);
+  align-items:center;gap:20px;min-height:66px;max-width:none!important;width:100%;
+  padding:9px 15px!important;background:#080808!important;border:none!important;box-sizing:border-box
+}
+html.fixed .app .ov .stg{font-size:20px;line-height:1.05}
+html.fixed .app .ov .stepl,html.fixed .app .ov .clk{margin:0;line-height:1.42}
+html.fixed .app .ov .clk{text-align:right}
+html.fixed .app .ov .stepl{font-size:13px;color:#cacaca!important}
+html.fixed .app .view .ahead{height:30px;min-height:30px}
+html.fixed:not(.captions) .app .ov,html.fixed.studio .view .ov,html.fixed.studio .view .ahead,html.fixed.studio .time,html.fixed.studio .bottom,html.fixed.studio .side,html.fixed.studio #benchTools,html.fixed.studio #compareSite,html.fixed.studio #showData{
+  display:none!important
+}
+html.fixed .top .btn[aria-pressed=true]{color:white!important;font-weight:600}
+html.fixed.studio .app{grid-template-columns:100%;grid-template-rows:42px minmax(360px,calc(100dvh - 50px));grid-template-areas:"top" "view"}
+html.fixed.studio canvas{cursor:grab;touch-action:none}
+html.fixed.studio .top a[href="?v=film"]{display:none}
+html.fixed.studio canvas:active{cursor:grabbing}
+html.fixed.studio .view:after{content:"Drag to rotate";position:absolute;bottom:12px;left:16px;color:#aaa;pointer-events:none;font-size:12px}
+html.fixed .doc a{color:#efefef!important;text-decoration:underline;text-underline-offset:3px}
+html.fixed #hybridSteps button{min-height:26px}
+html.fixed .app .time .track span{font-size:0}
+html.fixed .app .time .track span:after{font-size:0}
+html.fixed .time .track{height:12px!important;min-height:12px!important;flex-basis:12px!important}
+@media(max-width:1150px){
+  html.fixed .app .view .ov{grid-template-columns:1fr 1.9fr;gap:5px 18px}
+  html.fixed .app .ov .clk{display:none}
+  html.fixed .app .view .ov .stepl{font-size:12px}
+}
+@media(max-width:950px){
+  html.fixed:not(.details):not(.studio) .app{grid-template-rows:40px minmax(365px,calc(100dvh - 215px)) 166px}
+  html.fixed .app .view>.ahead{height:auto}
+  html.fixed .app .ov .stg{font-size:17px}
+  html.fixed .app .time .track{flex-shrink:0}
+  html.fixed .view .ahead .sp{display:none}
+}
+@media(max-width:700px){
+  html.fixed .app .view .ov{display:flex;flex-direction:column;align-items:start;justify-content:center;gap:5px;padding:8px 10px!important;min-height:86px}
+  html.fixed .view [data-cam=rack],html.fixed .view [data-cam=tailcam],html.fixed .view [data-cam=print],html.fixed #feedTime{display:none!important}
+  html.fixed .app .top{gap:9px;padding:0 8px}
+  html.fixed .app .top .sub,html.fixed .top a[href="?v=film"]{display:none}
+  html.fixed .app #hybridSteps button{min-height:21px}
+  html.fixed .app .time .tl{padding-top:4px}
+}
 </style>
 </head><body>
 
@@ -275,7 +336,7 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
     <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
     <a class="home" href="?v=film" target="_top">Film Studies</a>
-    <a class="home" id="hybridLink" href="?v=hybrid2">Hybrid</a>
+    <a class="home" id="hybridLink" href="?v=hybrid3">Hybrid</a>
     <a class="home" id="sharedLink" href="?v=shared12">Shared head</a>
     <a class="home pairedLink" href="?v=pair2">Paired</a>
     <a class="home" id="modeLink" href="?v=well1">Original</a>
@@ -435,11 +496,11 @@ import {buildWrist,buildBellows} from './wrist-clearance.mjs?v=pair2'
 import {driveSlot,slot,slotOnFold,dockCentre} from './drive-slot.mjs?v=pair2'
 import {stores} from './fixtures.mjs?v=pair2'
 import {buildOffspring} from './offspring.mjs?v=shared8'
-import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=shared8'
-import {makeTwins} from './twins.mjs?v=shared8'
-import {fitJoints} from './dock-finish.mjs?v=shared11'
-import {sharedPorts} from './twin-ports.mjs?v=shared8'
-import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=round12'
+import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=fixed3'
+import {makeTwins} from './twins.mjs?v=fixed3'
+import {fitJoints} from './dock-finish.mjs?v=fixed3'
+import {sharedPorts} from './twin-ports.mjs?v=fixed3'
+import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=fixed3'
 import {makePaired,pairTrace,applyDrop} from './paired.mjs?v=pair2'
 import {pairedKit,tileLap,kitMass} from './mate.mjs?v=pair2'
 import {pairCamera,collisionView,glassContact} from './pairview.mjs?v=shared8'
@@ -449,8 +510,9 @@ import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
 const FILM=params.get('v')==='film'
 let study=null
-const HYBRID=FILM||['hybrid1','hybrid2'].includes(params.get('v'))||params.get('mode')==='hybrid'
-let hybrid,describeHybrid,bench
+const HYBRID=FILM||['hybrid1','hybrid2','hybrid3'].includes(params.get('v'))||params.get('mode')==='hybrid'||!params.has('v')&&!params.has('mode')
+const FIXED=!FILM&&HYBRID&&params.get('legacy')!=='1'
+let hybrid,describeHybrid,bench,fabGuide,studio
 const SHARED=HYBRID||['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9','shared10','shared11','shared12'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
 const PAIRED=SHARED||FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
@@ -483,6 +545,25 @@ if(HYBRID){
   document.querySelector('.view .opt').textContent='Hybrid · simulated assembly'
   document.documentElement.classList.add('hybrid')
   document.querySelector('.top .sub').textContent='Hybrid · four generations'
+  if(FIXED){
+    document.documentElement.classList.add('fixed')
+    document.querySelector('.top .sp').insertAdjacentHTML('beforebegin','<button class="btn" id="studio" aria-pressed="false" title="Inspect the shell without the internal hardware">Shell</button><button class="btn" id="showData" aria-pressed="false">Data</button>')
+    document.getElementById('showData').onclick=e=>{
+      const show=document.documentElement.classList.toggle('details')
+      e.currentTarget.setAttribute('aria-pressed',show)
+    }
+    document.querySelector('.view').appendChild(document.querySelector('.ov'))
+    document.querySelector('.view .ahead b').textContent=''
+    document.querySelector('#txtBtn').title='Show or hide captions'
+    document.querySelector('.top .sub').textContent='Fixed port'
+    document.querySelector('.view .opt').textContent=''
+    document.querySelector('.cams[aria-label=Camera]').insertAdjacentHTML('afterbegin','<button class="btn" data-cam="port">Port</button>')
+    document.querySelector('#hybridSteps').innerHTML=[
+      ['approach','Chamber'],['stack','PCB'],['smt','SMT'],['power','Power'],['core','Controller'],['reader','Reader'],['carrier','Bus'],
+      ['printLinkage','Print arm'],['exit','Exit'],['laser','Sensor'],['flex','Copper'],['bond','Bond'],['tail_print','Tail'],['verify','Bend'],['flood','Handoff']
+    ].map(([key,label])=>'<button class="btn" data-step="'+key+'">'+label+'</button>').join('')
+    document.querySelector('#armPrint').hidden=true
+  }
   if(FILM)document.title='Film Studies · Born, Not Made'
   const link=document.getElementById('hybridLink')
   link.href='?v=shared12';link.textContent='Shared head'
@@ -693,6 +774,8 @@ void main() {
   float und = step(vW.z, uWL) * step(uTankZ, vW.z);
   float cau = causW(vec2(along, vW.z * 0.42 + 3.0), uTime, 1.15) * und;
   float dust = fbm(vec2(along, vW.z) * 2.3) * 0.6 + fbm(vec2(along * 31.0, vW.z * 7.0)) * 0.4;
+  // Suppress the bright back corner of the aquarium behind the aperture.
+  ${FIXED?'float cornerK = mix(.008,1.,1.-smoothstep(0.,.02,vH.z-abs(vL.z))); edge *= cornerK; hair *= cornerK;':''}
   vec3 col = vec3(0.74, 1.0, 0.93) * lit * (0.07 * edge + 0.12 * hair) * (0.7 + 0.6 * dust) + vec3(spec) + vec3(0.8, 0.95, 1.0) * lit * (0.0045 * cau + 0.0022 * dust) + innerGlow(vW) * 0.004;
   gl_FragColor = vec4(col, clamp(0.5 * F + 0.012 + 0.3 * edge + 0.02 * und, 0.0, 0.9));
 }` });
@@ -1795,12 +1878,12 @@ function poseCopies(S) {
   TC.paths(C?.fab)
   if(SHARED){
     const b=C.mate,partner=TC.partner,pass=C.pass,dx=S.st.s.dx
+    if(FIXED)TC.future.forEach((m,i)=>m.visible=i+2>g+1)
     TC.pathsB(b.fab)
-    TC.common.open(pass?.gate??0)
-    TC.offspring.pose(pass?.dome)
-    // No cutout in the water until the new head has actually arrived.
-    const next=pass?.dome
-    WMASK.uLineage.value.set(g,next?.open===1&&!next.lift?dx+next.dx:-20)
+    if(!FIXED)TC.common.open(pass?.gate??0)
+    const next=pass?.dome||C.soloDome
+    TC.offspring.pose(next)
+    WMASK.uLineage.value.set(FIXED?names.length:g,next?.open===1&&!next.lift?dx+next.dx:-20)
     TC.common.top.position.z=C.level-TC.common.shape.level
     PARTS.stores.visible=g===0
     WMASK.uMF.value.x=-20
@@ -1847,7 +1930,7 @@ function poseCopies(S) {
       setTail(TC.tail,pass.tail,true,pass.tailDz)
       WMASK.uChild.value.set(dx+pass.tail[0],pass.tail[1],pass.tail[2])
     }
-    TC.joints.pose(b.red,pass)
+    TC.joints.pose(b.red,pass,FIXED?C.red:null)
     TC.wire.update(S,b)
     TC.contact(S)
     S.arms=rigs.slice(0,g+2).map((rig,i)=>({
@@ -2036,6 +2119,7 @@ function resumeRun(){
   setCam(back.cam,true);play(back.playing)
 }
 function seek(t) {
+  if(FIXED)studio?.toggle(false,false)
   if(HYBRID)bench.clear()
   dropRun=null;
   TL.T = clamp(t, 0, TL.total - .0001);
@@ -2127,6 +2211,7 @@ function evalState(T) {
     if(dropRun){
       S.drop={key:dropRun.clip.key,seconds:dropRun.time,duration:dropRun.clip.seconds}
       applyDrop(S.copy,dropRun.clip,dropRun.time)
+      if(FIXED)S.copy.fab.vac=false
       if(SHARED)S.gel=LINE.program.setLevel(S.copy)
       S.vac=S.copy.fab.vac
     }
@@ -2145,7 +2230,7 @@ function assembleLineage() {
     R3.history=[]
     R3.chamber.visible=false
     TC.common=buildSharedShell(THREE,local,J,{clayMat,shellMat,clip:[SECT],texture:PARTS.qTex})
-    if(!PARTS.qTex)BB.quiltMats?.push(TC.common.outer.material)
+    if(!FIXED&&!PARTS.qTex)BB.quiltMats?.push(TC.common.outer.material)
     partMats()
     buildTailCopy()
     for(let i=0;i<=names.length;i++)rigs.push(newRig(i))
@@ -2154,7 +2239,29 @@ function assembleLineage() {
     TC.stock=LINE.program.sample(LINE.rounds[0][0],0)
     // The loose drive sets rest on glass. The next shell is absent
     // until printed in this chamber. A completed chamber stays behind.
-    TC.offspring=buildOffspring(THREE,local,J,TC.common,SECT)
+    if(FIXED){
+      // Each bay is permanently registered to the tank. Never sample the old
+      // printed packet, moving leaf, raised corner or lowering sequence.
+      const fixed=buildSharedShell(THREE,local,J,{clayMat,shellMat,clip:[SECT]})
+      const holder=new THREE.Group()
+      local.add(holder)
+      holder.position.x=LINE.stride
+      holder.add(fixed.body,fixed.gel)
+      TC.offspring={...fixed,group:holder,pose(h){
+        fixed.gel.visible=h?.fill>0
+        fixed.gel.position.z=(J.tank.zf-fixed.shape.level)*(1-(h?.fill||0))
+      },fade(){
+        fixed.outer.material.opacity=TC.common.outer.material.opacity
+        fixed.inner.material.opacity=TC.common.inner.material.opacity
+      }}
+      TC.future=[]
+      for(let j=2;j<=names.length;j++){
+        const m=TC.common.body.clone()
+        m.position.x=LINE.stride*j
+        R3.scene.add(m)
+        TC.future.push(m)
+      }
+    }else TC.offspring=buildOffspring(THREE,local,J,TC.common,SECT)
     TC.endStock=newRig(names.length+1)
     splitArm(TC.endStock,TC.stock,names.length*LINE.stride)
     const stationary=TC.common.body.clone()
@@ -2176,7 +2283,7 @@ function assembleLineage() {
     TC.wire=collisionView(THREE,local,J,LINE.program,TC.common.shape,TC.offspring)
     TC.contact=glassContact(THREE,local,J)
     if(HYBRID)hybrid=hybrid.build(THREE,R3,TC,rigs,J,LINE,
-      buildSharedShell(THREE,local,J,{clayMat,shellMat,clip:[SECT],texture:PARTS.qTex}),study,PARTS)
+      FIXED?null:buildSharedShell(THREE,local,J,{clayMat,shellMat,clip:[SECT],texture:PARTS.qTex}),study,PARTS)
     return
   }
   // Keep a separate chamber and tail around each earlier arm.
@@ -2363,8 +2470,8 @@ function viewFade() {
   if (BB.mesh) { const showPack = !kv; BB.mesh.visible = showPack; BB.back.visible = showPack; if (BB.slabs) BB.slabs.visible = showPack; if (BB.edges2) BB.edges2.visible = showPack; if (BB.outline) BB.outline.visible = kv; if (BB.edges) BB.edges.material.opacity = kv ? 0.18 : 0.62; }
   if(SHARED&&TC.common){
     const near=!["overview","section","wide"].includes(CAM) && !(AUTO&&["approach","park"].includes(STATE.k))
-    TC.common.outer.material.opacity=near?.16:.32
-    TC.common.inner.material.opacity=near?.10:.16
+    TC.common.outer.material.opacity=FIXED?.268:near?.16:.32
+    TC.common.inner.material.opacity=FIXED?.092:near?.10:.16
     TC.offspring.fade()
     TC.joints.fade()
   }
@@ -2457,6 +2564,7 @@ const CAMS = {
   lobecam: () => ({ p: [0.62, -0.5, 0.16], t: [0.2, 0, 0.06] }),
   kit: () => { const gs = callGroups(), b = new THREE.Vector3(); if (gs.length) { for (const g of gs) { g.updateWorldMatrix(true, false); b.add(new THREE.Vector3().setFromMatrixPosition(g.matrixWorld)); } b.multiplyScalar(1 / gs.length); } else b.setFromMatrixPosition(BB.kitG.matrix); return { p: [b.x - 0.04, b.y - 0.26, b.z + 0.13], t: [b.x, b.y, b.z] }; },
 };
+if(FIXED)CAMS.port=()=>({p:[1.407,-.81,.538],t:[.402,0,.128]})
 if(SHARED)Object.assign(CAMS,{
   overview:()=>({p:[.24,-1.585,.44],t:[.24,0,.153]}),
   section:()=>({p:[.24,-1.465,.172],t:[.24,0,.145]}),
@@ -2466,6 +2574,16 @@ if(SHARED)Object.assign(CAMS,{
   plancam:()=>({p:[.24,-.001,1.73],t:[.24,0,.07]})
 })
 function sharedFocus(S){
+  if(FIXED){
+    if(CAM==='port')return .24
+    if(S.k==='join')return .91+.57*mj(S.st.f)
+    if(S.k==='push')return 1.48+(LINE.stride+.24-1.48)*mj(S.st.f)
+    if(['meet','flood','verify'].includes(S.k))return LINE.stride+.24
+    if(S.k==='drivein')return .79
+    if(S.k==='exit'||S.k==='tail_birth')return .46
+    if(S.k==='head_clear')return LINE.stride+.24
+    return .24
+  }
   if(!S.copy?.pass)return .24
   const f=S.st.f
   const {pass:p,mate:b}=S.copy
@@ -2491,6 +2609,19 @@ function sharedCamera(S){
   if(S.drop){
     const {p}=S.copy.physics[S.drop.key]
     return {p:[.435,-.537,.46],t:[lerp(.24,p[0],.7),p[1]*.6,.082]}
+  }
+  if(FIXED){
+    const x=sharedFocus(S),mode=S.copy?.soloMode
+    if(mode==='transfer'||mode==='printTravel')return {p:[.24,-.52,3.32],t:[.24,0,.1]}
+    if(k==='approach'||k==='clear'||k==='exit'||k==='tail_birth')return CAMS.port()
+    if(k==='head_clear'||k==='push'||k==='meet'||k==='flood'||k==='join')
+      return {p:[x+.56,-1.30,.62],t:[x-.07,0,.116]}
+    if(k==='drivein')return {p:[x+.36,-1.25,.79],t:[x,0,.11]}
+    if(k==='tail_print'||k==='tail_cure')return inside
+    if(k==='printLinkage')return {p:[.24,-1.18,.79],t:[.24,0,.146]}
+    if(mode==='far')return {p:[.13,-.662,.508],t:[.325,0,.11]}
+    if(k==='seatLinkage'||k==='insertLeft'||k==='raiseLinkage'||k==='unfold')return near
+    return wide
   }
   if(S.copy?.pass){
     const x=sharedFocus(S)
@@ -2537,7 +2668,7 @@ function sharedCamera(S){
 }
 function setCam(name, snap = false) { CAM = name; camGoal = CAMS[name](); SECT.constant = name === "section" ? 0 : 100; document.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === name)); if (snap) CAMSNAP = true; }
 let TEXTON = false;
-function setText(v) { TEXTON = v; $("#vp").classList.toggle("notext", !v); const b = $("#txtBtn"); if (b) { b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); } }
+function setText(v) { TEXTON = v; if(FIXED)document.documentElement.classList.toggle('captions',v); $("#vp").classList.toggle("notext", !v); const b = $("#txtBtn"); if (b) { b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); } }
 function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
 function autoCam(S) {
   if(S.copy) {
@@ -2549,6 +2680,7 @@ function autoCam(S) {
       drivein:'twotails',prime:'twotails',ballast:'twotails',leave:'twotails',
       return:'rejoin',join:'rejoin',relay_gel:'child'
     })[S.k];
+    if(FIXED){if(CAM!=='fabrication')setCam('fabrication');return}
     if(want!==CAM) setCam(want);
     return;
   }
@@ -2565,7 +2697,7 @@ function stepCam(dt, S) {
   if(SHARED){
     // Keep the chosen orbit when a child drives to the next chamber.
     const focus=S.st.s.dx+sharedFocus(S)
-    if(fixed){c.position.x+=focus-lastFocus;tg.x+=focus-lastFocus}
+    if(fixed&&!(FIXED&&CAM==='port')){c.position.x+=focus-lastFocus;tg.x+=focus-lastFocus}
     lastFocus=focus
   }
   if(fixed)return
@@ -2663,7 +2795,7 @@ function renderCopy(S) {
     }
     if(c.pass){
       const p=c.pass
-      h+=rr(S.k==='verify'?'Child gate':'Seal',f0((S.k==='verify'?c.hybrid.gate:p.gate)*100),'%')
+      if(!FIXED)h+=rr(S.k==='verify'?'Child gate':'Seal',f0((S.k==='verify'?c.hybrid.gate:p.gate)*100),'%')
       if(p.stroke){
         const head=S.k==='head_print',label=head?'Head':'Tail'
         const path=head?LINE.program.headPath:LINE.program.foldPath
@@ -2744,7 +2876,8 @@ function renderOverlay(S) {
     bench.update(S,AUTO)
     const compare=$("#compareSite")
     compare.hidden=!!S.drop||S.k!=='verify'
-    if(!compare.hidden)compare.textContent=S.copy.hybrid.trial?'Restore fold & resume':'Test outer edge'
+    if(FIXED&&!compare.hidden)compare.textContent=S.copy.hybrid.trial?'Restore flexure':'Test stiff edge'
+    else if(!compare.hidden)compare.textContent=S.copy.hybrid.trial?'Restore fold & resume':'Test outer edge'
     if(!S.drop){
       const d=describeHybrid(S)
       $("#ovStage").textContent=bench.view()==='section'&&AUTO&&!S.copy.pick?.blocked?(TL.playing?'Socket section · ¼ speed':'Socket section'):d.title
@@ -2847,12 +2980,13 @@ function renderCode(S) {
   $("#code").innerHTML = GCL.slice(a, a + 10).map((l, i) => `<div class="${a + i === cur ? "cur" : ""}"><span class="ln">${a + i + 1}</span><span class="${l[0] === ";" ? "cm" : l.startsWith("G0") ? "g0" : l.startsWith("G1") ? "g1" : "mc"}">${esc(l)}</span></div>`).join(""); $("#gcPos").textContent = `line ${cur + 1} / ${GCL.length}`;
 }
 function renderDoc() {
+  if(FIXED){$("#how").innerHTML=fabGuide+'<p><a id="exportArm" href="#how" download="lineage-motion.txt">Download motion trace</a></p>';return}
   if(SHARED){
     $("#how").innerHTML=`<h2>${HYBRID?'Hybrid · four births':'Shared head'}</h2>
-      ${HYBRID?`<p>Arm I seats a supplied controller and reader in chassis II. Use <a href="?v=hybrid2&amp;stage=core&amp;bench=wide">Fixed view</a> to follow the entire transfer. <a href="?v=hybrid2&amp;stage=core&amp;bench=pins">Pin section</a> replays one row of three contacts at a quarter of the selected speed. The section shows the moving pins and seal with schematic internal wiring.</p>
-      <p>Try a <a href="?v=hybrid2&amp;stage=core&amp;fault=leak">vacuum leak</a> or <a href="?v=hybrid2&amp;stage=reader&amp;fault=shim">short stroke</a>. With 0.55 mm left to travel, all six pins touch but the two catches remain open. Retry repeats the operation from the last supported pose. The lift check compares ideal suction against twice the module weight. It assumes a 12 mm effective diameter, a pressure difference of 22 kPa and masses of 6.2 g and 5.8 g.</p>
-      <p>The <a href="?v=hybrid2&amp;stage=laser">dry station</a> writes a carbon path, rolls on a cover and touches two pads. A second fixture fits the strip to the new gate. One end slides under a guide, keeping 27.85 mm of film against the moving surface. At half opening the free end travels 3.64 mm at the fold.</p>
-      <p>The <a href="?v=hybrid2&amp;stage=verify">gate check</a> compares the turn along the strip with a proposed 10° threshold. Test outer edge holds the handoff. Restore fold resumes the sequence. <a href="?v=hybrid2&amp;stage=core&amp;gen=II">Watch II build III</a> or <a href="?v=hybrid2&amp;founder=fold&amp;stage=probe">start with a fold sensor on I</a>.</p>
+      ${HYBRID?`<p>Arm I seats a supplied controller and reader in chassis II. Use <a href="?v=hybrid2&amp;legacy=1&amp;stage=core&amp;bench=wide">Fixed view</a> to follow the entire transfer. <a href="?v=hybrid2&amp;legacy=1&amp;stage=core&amp;bench=pins">Pin section</a> replays one row of three contacts at a quarter of the selected speed. The section shows the moving pins and seal with schematic internal wiring.</p>
+      <p>Try a <a href="?v=hybrid2&amp;legacy=1&amp;stage=core&amp;fault=leak">vacuum leak</a> or <a href="?v=hybrid2&amp;legacy=1&amp;stage=reader&amp;fault=shim">short stroke</a>. With 0.55 mm left to travel, all six pins touch but the two catches remain open. Retry repeats the operation from the last supported pose. The lift check compares ideal suction against twice the module weight. It assumes a 12 mm effective diameter, a pressure difference of 22 kPa and masses of 6.2 g and 5.8 g.</p>
+      <p>The <a href="?v=hybrid2&amp;legacy=1&amp;stage=laser">dry station</a> writes a carbon path, rolls on a cover and touches two pads. A second fixture fits the strip to the new gate. One end slides under a guide, keeping 27.85 mm of film against the moving surface. At half opening the free end travels 3.64 mm at the fold.</p>
+      <p>The <a href="?v=hybrid2&amp;legacy=1&amp;stage=verify">gate check</a> compares the turn along the strip with a proposed 10° threshold. Test outer edge holds the handoff. Restore fold resumes the sequence. <a href="?v=hybrid2&amp;legacy=1&amp;stage=core&amp;gen=II">Watch II build III</a> or <a href="?v=hybrid2&amp;legacy=1&amp;founder=fold&amp;stage=probe">start with a fold sensor on I</a>.</p>
       <p>The dry station, modules and drives come from outside. Transfer between fixtures, attached leads and the reader response are assumed. Grip, contact force, sealing, electrical response and film life need bench tests. Bench timing is illustrative. The force panel and exported trace cover the original mechanical study only.</p>`:''}
       <p>Two arms print the linkage and motor seat in one bath. The assembled child picks up its wrist and drives out. A alone prints both the head and the tail. B returns between prints to draw out the cured head. The child backs in, latches and drives the new head to the next set of parts. B rejoins it.</p>
       <p><a href="?v=shared12&amp;stage=printLinkage&amp;f=.223">Arm</a> · <a href="?v=shared12&amp;stage=insertRight&amp;f=.69">Drives</a> · <a href="?v=shared12&amp;stage=head_print&amp;f=.68">Head</a> · <a href="?v=shared12&amp;stage=head_pull&amp;f=.24">Release</a> · <a href="?v=shared12&amp;stage=tail_birth&amp;f=.5">Tail</a> · <a href="?v=shared12&amp;stage=push&amp;f=.63">Handoff</a></p>
@@ -2894,15 +3028,22 @@ async function loadAll() {
   if (!j || !a || !d) { $("#ovStage").textContent = "The data files did not load"; throw new Error("data"); }
   D = d; tailCode=tc.split("\n").filter(Boolean);
   await Promise.all([unpack(j),unpackD(D)]);
-  J = SHARED ? sharedPorts(j) : j;
+  J = SHARED ? sharedPorts(FIXED?{...j,fixedPort:true}:j) : j;
   const loose=sampleTail(D,590,J.tank.zf)
   const program=SHARED?followGenerations(makeTwins(J,D,await getJSON('./physics/shared.json?v=shared8')),J,D,tailCode,g.split('\n')):PAIRED?makePaired(J,D,await getJSON('./physics/replay.json?v=pair2')):FOLDED?makeFolded(J,D):makeProgram(J,D,sliceArm(THREE,J,D,a,loose),loose)
   if(HYBRID){
-    describeHybrid=(await import('./hybrid-caption.mjs?v=bench2')).describe
-    const {inspection}=await import('./bench-controls.mjs')
+    describeHybrid=(await import('./hybrid-caption.mjs?v=fixed3')).describe
+    const {inspection}=await import('./bench-controls.mjs?v=fixed3')
     const {installHybrid}=await import('./hybrid-program.mjs?v=bench2')
-    const {hybridView}=await import('./hybrid-view.mjs?v=print2')
-    installHybrid(program,J,params.get('founder')==='fold'?'bend':'edge')
+    const {hybridView}=await import('./hybrid-view.mjs?v=fixed3')
+    const founder=params.get('founder')==='fold'?'bend':'edge'
+    if(FIXED){
+      const [{installSolo},{installFab},{explain,guide}]=await Promise.all([import('./solo.mjs'),import('./fab-program.mjs'),import('./fab-caption.mjs')])
+      installSolo(program,J,D)
+      installFab(program,J,founder)
+      describeHybrid=explain
+      fabGuide=guide
+    }else installHybrid(program,J,founder)
     hybrid={build:hybridView};bench=inspection
   }
   LINE = makeLineage(J,D,program);
@@ -2950,7 +3091,12 @@ async function loadAll() {
       {group:'Paired assembly',name:'Support after suction loss',value:['Glass','Gel'].map(v=>[Object.values(program.replay.drops).filter(d=>d.contacts.at(-1)===v).length,v.toLowerCase()]).filter(([n])=>n).map(([n,v])=>n+' on '+v).join(' · '),ok:Object.values(program.replay.drops).every(d=>['Glass','Gel'].includes(d.contacts.at(-1))) },
       {group:'Paired assembly',name:'Soft shell contact and seal strength validated on hardware',value:'open',ok:false})
   }
-  if(HYBRID){
+  if(FIXED){
+    J.checks.unshift(
+      {group:'Fixed port',name:'Active tails outside arm printing',value:'one',ok:true},
+      {group:'Fixed port',name:'Gel retention through open ends',value:'untested',ok:false},
+      {group:'Electronics',name:'Power, seal and sensing',value:'bench tests pending',ok:false})
+  }else if(HYBRID){
     const h=program.history.read('bend',.5)
     J.checks.unshift(
       {group:'Hybrid · geometry',name:'Fold sensor at half opening',value:f1(h.angle)+'° · '+f2(h.slipMm)+' mm slip',ok:h.angle>=program.history.threshold},
@@ -3011,6 +3157,7 @@ function seatOnWalls() {
 let lastNow = 0, lastRO = 0, DRAG = false;
 function frame() {
   requestAnimationFrame(frame);
+  if(studio?.draw()){hybrid.invalidate();return}
   const now = performance.now() / 1000, dt = Math.min(0.1, now - lastNow); lastNow = now;
   if(study){
     if(!study.advance(dt))return
@@ -3050,7 +3197,7 @@ function frame() {
   }
   const detail=HYBRID&&hybrid.render(S,AUTO,bench.view())
   if(HYBRID)R3.host.classList.toggle("detail",detail)
-  if(!detail){cineRender(now, dt); updateCallouts(); updateLabels()}
+  if(!detail){cineRender(now, dt); if(!FIXED){updateCallouts(); updateLabels()}}
   if (now - lastRO > (S.drop?.03:.12)) { lastRO = now; renderReadouts(S); updateForces?.(S); renderOverlay(S); renderCode(S); updateTrack(S.st); if (TAB === "birth") drawChart(); }
 }
 function wireUI() {
@@ -3069,7 +3216,7 @@ function wireUI() {
     setAuto(true)
     play(true)
   }
-  document.querySelectorAll("[data-cam]").forEach((b) => b.addEventListener("click", () => { setAuto(false); setCam(b.dataset.cam); CAMMOVE = true; }));
+  document.querySelectorAll("[data-cam]").forEach((b) => b.addEventListener("click", () => { setAuto(false); setCam(b.dataset.cam,FIXED); CAMMOVE = !FIXED; }));
   document.querySelectorAll("[data-inner]").forEach((b) => b.addEventListener("click", () => setInner(b.dataset.inner === "on")));
   let inner0 = false; try { inner0 = localStorage.getItem("bnm.sim.innerLight") === "on"; } catch (e) { /* storage may be blocked */ }
   setInner(inner0, false); INNER.mix = inner0 ? 1 : 0;
@@ -3145,6 +3292,7 @@ window.lineage = {
     if(!SHARED)shapeAudit();
     if(study)study.start(); else seek(startTime(LINE, params));
     if(HYBRID)bench.launch()
+    if(FIXED)studio=(await import('./fab-inspect.mjs')).formInspector(THREE,R3,J,play,TL)
     STATE = evalState(TL.T);
     applyState(STATE, 0);
     const view = !study && params.get("view");
@@ -3154,6 +3302,7 @@ window.lineage = {
     setText(HYBRID?params.get("text")!=="0":params.get("text") === "1");
     play(params.get("pause") !== "1" && (!study || !study.reduced));
     renderProps();
+    if(FIXED&&view==='form')studio.toggle(true)
     if(PAIRED&&params.has('drop'))release(params.get('drop'))
     if(PAIRED&&params.get('forces')==='1')$('#forces').click()
     requestAnimationFrame(frame);

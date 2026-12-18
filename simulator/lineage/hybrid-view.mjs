@@ -1,14 +1,18 @@
+import {makeCarrierCell} from './fab-carrier.mjs'
+import {boardCell} from './fab-board.mjs'
+import {makeFlexCell} from './fab-flex.mjs'
+import {makeSensorCell} from './fab-sensor.mjs'
 import {contactSection} from './bench-section.mjs'
 import {modules,phase} from './bench-cycle.mjs'
 import {mountHousing,feedLift,trayDrop} from './bench-chassis.mjs'
-import {hardware} from './bench-hardware.mjs'
+import {hardware} from './bench-hardware.mjs?v=fixed3'
 import {fitWrist} from './bench-wrist.mjs'
 import {optics} from './bench-optics.mjs'
 import {makeSkin} from './hybrid-skin.mjs?v=bench2'
 import {makeLaserCell} from './hybrid-laser.mjs?v=bench2'
 
 export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null,parts=null){
-  const {socket,capsule}=hardware(T)
+  const {socket,capsule}=hardware(T,J.fixedPort)
   const laser=makeLaserCell(T)
   const labels=line.rounds[0].map(s=>s.key)
   const wrists=[...rigs,TC.partner.rig].map(rig=>fitWrist(T,rig,J))
@@ -24,14 +28,18 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null,parts=null){
       return {m,base,local,tray,lift,shoe,...capsule(base,m)}
     })
   })
-  const parent=makeSkin(T,J),next=makeSkin(T,J)
-  R3.local.add(parent.group,next.group)
-  TC.sites.forEach((site,i)=>{
-    const skin=makeSkin(T,J)
-    skin.pose(0,line.program.history.rounds[i].parent,1)
-    site.group.add(skin.group)
-  })
-  testShell.gel.visible=false
+  const fixed=!!J.fixedPort
+  let parent,next,boards,flex,sensor,carrier
+  if(!fixed){
+    parent=makeSkin(T,J);next=makeSkin(T,J)
+    R3.local.add(parent.group,next.group)
+    TC.sites.forEach((site,i)=>{
+      const skin=makeSkin(T,J)
+      skin.pose(0,line.program.history.rounds[i].parent,1)
+      site.group.add(skin.group)
+    })
+    testShell.gel.visible=false
+  }
   function pose(S){
     const {s,f}=S.st,{g}=s,c=S.copy,h=c.hybrid,k=S.k,at=labels.indexOf(k)
     for(const [j,set] of wrists.entries())set(j===g?c.pick?.compression||0:0)
@@ -55,6 +63,7 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null,parts=null){
       signal.visible=i<=g||current&&(at>labels.indexOf('boot')||
         k==='boot'&&f>(m.key==='core'?.15:.55))
     }
+    if(fixed)return
     const first=parent.pose(c.pass?.gate||0,h.parent,1,0,k==='probe'?h.probeStroke:0)
     if(k==='probe')h.fixture=first
     const dome=c.pass?.dome
@@ -73,7 +82,8 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null,parts=null){
 
   // Actual world matrices, including the wrist, keep the same identities
   // across the macro camera, the chamber view and the subsequent build.
-  const {scene,camera,look,draw}=optics(T,R3.renderer)
+  const optical=optics(T,R3.renderer)
+  const {scene,camera,look,draw}=optical
   const section=contactSection(T,scene)
   const gray=(color,roughness,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide})
   const shell=gray(0x737373,.57,.03),ceramic=gray(0xbababa,.43,.12)
@@ -220,7 +230,7 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null,parts=null){
   }
   let lastFrame=null
   function render(S,auto,wide=false){
-    if(!study&&(!S.st.s.hold||S.drop||(!auto&&S.k!=='laser'))){lastFrame=null;return false}
+    if(!study&&(!S.st.s.hold||S.drop||(!auto&&(fixed||S.k!=='laser')))){lastFrame=null;return false}
     const {s:{dx},f}=S.st,k=S.k,c=S.copy
     const r=R3.renderer,aspect=R3.camera.aspect
     // The canvas preserves its buffer. A paused inspection only needs
@@ -233,7 +243,15 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null,parts=null){
     r.setRenderTarget(null)
     r.autoClear=true
     try{
-      if(k==='laser'){
+      const isBoard=fixed&&['stack','smt','power'].includes(k)
+      if(boards)boards.bed.visible=isBoard
+      if(fixed&&['flex','probe','verify','bond','carrier'].includes(k)){
+        const cell=k==='flex'?(flex??=makeFlexCell(T)):k==='carrier'?(carrier??=makeCarrierCell(T)):(sensor??=makeSensorCell(T))
+        if(!cell.scene.environment)cell.scene.environment=scene.environment
+        if(cell===sensor)cell.pose(k,f,c.hybrid.site,aspect,wide)
+        else cell.pose(f,aspect)
+        r.render(cell.scene,cell.camera)
+      }else if(k==='laser'){
         laser.pose(f,c.hybrid.child,aspect)
         if(study)study.photograph(laser.scene,laser.camera,S);else r.render(laser.scene,laser.camera)
       }else{
@@ -241,12 +259,13 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null,parts=null){
         R3.scene.updateMatrixWorld(true)
         camera.aspect=aspect
         const film=k==='probe'||k==='verify'||k==='bond'
-        floor.visible=back.visible=liquid.visible=!film
+        floor.visible=back.visible=liquid.visible=!film&&!isBoard
         floor.position.set(dx+.18,0,J.tank.zf)
         back.position.set(dx+.12,.33,.26)
         liquid.position.set(dx+.236,0,c.level)
         if(study)floor.scale.set(1,1,1)
         if(study&&!S.st.s.hold)waterShot(S)
+        else if(isBoard){boards??=boardCell(T,optical);boards.pose(k,f,wide)}
         else if(film)inspectFilm(S,wide)
         else inspectArm(S,wide)
         if(study)study.photograph(scene,camera,S);else draw()
@@ -257,5 +276,5 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null,parts=null){
       r.setRenderTarget(null);r.autoClear=clear;r.outputEncoding=encoding;r.clippingPlanes=planes
     }
   }
-  return {pose,render}
+  return {pose,render,invalidate:()=>{lastFrame=null}}
 }

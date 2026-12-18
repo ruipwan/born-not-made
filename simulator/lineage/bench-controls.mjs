@@ -67,7 +67,7 @@ export function inspection({line,tl,params,seek,setAuto,play,at}){
     }
   }
   function update(S,auto){
-    const active=S.st.s.hold&&!S.drop&&S.k!=='laser'
+    const active=S.st.s.hold&&!S.drop&&!['laser','flex','carrier'].includes(S.k)
     const pick=!!S.copy?.pick
     $('benchTools').hidden=!active
     if(!active)return

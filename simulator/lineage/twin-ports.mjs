@@ -1,6 +1,7 @@
 // The two transparent tails are copies of this shell, rotated through pi.
 // Each open cuff follows the same vertices as the head, down to the keel.
-import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=shared8'
+import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=fixed3'
+import {portX} from './fixed-shell.mjs'
 const n=110,anchor=106,last=150,top=n/2,lip=4
 const at=(v,i)=>v.slice(3*i,3*i+3)
 const mix=(a,b,t)=>a+(b-a)*t
@@ -98,6 +99,7 @@ export function sharedPorts(J){
   const tailRim=rim.slice(3,-3).map((x,i)=>i%3?x:x-.0016)
   const magnets=J.magnets.filter(m=>m.c[2]<.207).map(m=>{
     const z=Math.min(m.c[2],.195)
+    if(J.fixedPort)return {...m,c:[portX(z,J.tank.zf),Math.sign(m.c[1])*.164,z],angle:Math.atan(.218)}
     return {...m,c:[cutX(z),Math.sign(m.c[1])*.146,z],angle}
   })
   // Longitudinal material coordinate for registering the unfolded print.

@@ -1,6 +1,6 @@
 // The two shells already share a polygon ring. A closed joint has just
 // one outside surface. Only the *free* end shows a rounded return and cord.
-import {cutX} from './twins-shell.mjs?v=shared8'
+import {cutX} from './twins-shell.mjs?v=fixed3'
 
 const span=.48
 function seat(p,x,yaw,dz=0){
@@ -35,15 +35,28 @@ const joint=`
     return max(smoothstep(cheek()-.002,cheek()-.0005,abs(vDock.y)),smoothstep(.145,.22,vDock.z));
   }
 `
+// Match the rounded foot and continuous oblique arch in fixed-shell.mjs.
+// No fade for a gate or a moving cheek is needed on a stationary opening.
+const archJoint=`
+  varying vec3 vDock;
+  uniform vec2 uSeated;
+  float sideWeight(){return vDock.x < .24 ? uSeated.x : uSeated.y;}
+  float edgeDistance(){
+    float a=clamp((.024-vDock.z)/.039,0.,1.);
+    float plane=.002+.218*vDock.z+.039*(1.-sqrt(max(0.,1.-a*a)));
+    return abs(min(vDock.x,.48-vDock.x)-plane);
+  }
+  float flank(){return 1.;}
+`
 function applyJoint(shader,state,membrane=false){
   shader.uniforms.uSeated=state
   shader.vertexShader='varying vec3 vDock;\n'+shader.vertexShader.replace(
     '#include <begin_vertex>', '#include <begin_vertex>\nvDock=position;')
-  shader.fragmentShader=joint+shader.fragmentShader
+  shader.fragmentShader=(state.fixed?archJoint:joint)+shader.fragmentShader
   // Below the sill the seal folds back against the seated flank. Avoid
   // counting this buried reflection twice. The movable gel gate ends at
   // |y|=111.4 mm and must keep its own optical interface.
-  if(membrane)shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',`
+  if(membrane&&!state.fixed)shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',`
     float recess=sideWeight()*(1.-smoothstep(.1063,.1113,vDock.z));
     float fold=smoothstep(.1114,.120,abs(vDock.y))*(1.-smoothstep(cheek()-.0048,cheek(),abs(vDock.y)));
     gl_FragColor.a*=1.-recess*fold;
@@ -53,10 +66,15 @@ function applyJoint(shader,state,membrane=false){
 // Match the normals on the two sides of the same rounded cross-section.
 // The contact normal lies in the transverse plane, so rotating a tail
 // through pi produces exactly the opposite end without a left/right flag.
-function shoulder(shader){
+function shoulder(shader,fixed){
+  const shape=fixed?
+    `float a=clamp((.194-position.z)/.209,0.,1.);
+    float nz=position.z<.194 ? -abs(position.y)*(.075/.209)*a*a :
+      (position.z-.194)*(.169*.169)/(.147*.147);`:
+    'float nz=.235*smoothstep(.243,.35,position.z)-.024*(1.-smoothstep(.19,.245,position.z));'
   shader.vertexShader='varying vec3 vFlank;\n'+shader.vertexShader.replace(
     '#include <begin_vertex>',`#include <begin_vertex>
-    float nz=.235*smoothstep(.243,.35,position.z)-.024*(1.-smoothstep(.19,.245,position.z));
+    ${shape}
     vFlank=normalMatrix*vec3(0.,position.y,nz);`)
   shader.fragmentShader='varying vec3 vFlank;\n'+shader.fragmentShader.replace(
     '#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -65,14 +83,14 @@ function shoulder(shader){
 }
 
 function coat(T,[outer,inner,rim],env,addWater){
-  const state={value:new T.Vector2()}
+  const state={value:new T.Vector2(),fixed:outer.geometry.userData.fixedPort}
   outer.renderOrder=9.1
   const surface=outer.material
   surface.envMap=env
   surface.envMapIntensity=1.5
   surface.onBeforeCompile=shader=>{
     applyJoint(shader,state,true)
-    shoulder(shader)
+    shoulder(shader,state.fixed)
     addWater(shader,{sub:.25,sss:.27,sssi:.08,line:.36,weight:"joinCoat"})
     // Transfer the tail's studio reflection into the last strip of quilt.
     const ibl=T.ShaderChunk.envmap_physical_pars_fragment.replaceAll('envMapIntensity','(envMapIntensity*pearl())')
@@ -104,12 +122,12 @@ function coat(T,[outer,inner,rim],env,addWater){
 }
 
 function cord(T,{wall,rim}){
-  const state={value:new T.Vector2()}
+  const state={value:new T.Vector2(),fixed:wall.geometry.userData.fixedPort}
   const m=wall.material,fn=m.onBeforeCompile
   m.onBeforeCompile=shader=>{
     fn.call(m,shader)
     applyJoint(shader,state)
-    shoulder(shader)
+    shoulder(shader,state.fixed)
   }
   const edge=rim.material
   rim.material=edge.clone()
@@ -126,6 +144,7 @@ function cord(T,{wall,rim}){
 
 export function fitJoints(T,TC,PARTS,stationary,addWater){
   const env=PARTS.tail.material.envMap
+  if(TC.common.shape.fixed)PARTS.tail.geometry.userData.fixedPort=true
   // Clones of earlier heads all have the same exposed right end, but
   // must not follow the live partner or a partially unfolded new head.
   for(const m of stationary.children){
@@ -138,13 +157,16 @@ export function fitJoints(T,TC,PARTS,stationary,addWater){
   coat(T,stationary.children,env,addWater)(1,0)
   const main=coat(T,TC.common.body.children,env,addWater)
   const child=coat(T,TC.offspring.body.children,env,addWater)
-  cord(T,{wall:PARTS.tail,rim:PARTS.tailRim})(1)
+  const active=cord(T,{wall:PARTS.tail,rim:PARTS.tailRim})
+  active(1)
   const mate=cord(T,TC.partner.tail),tail=cord(T,TC.tail)
   return {
     retained(skin){cord(T,skin)(1)},
-    pose(red,pass){
+    pose(red,pass,donor=null){
       const {parent,left,right}=engagement(red,pass)
-      main(1,parent)
+      const near=donor?seat(donor,0,0):1,far=donor?seat(donor,span,Math.PI):0
+      if(donor)active(Math.max(near,far))
+      main(near,Math.max(parent,far))
       child(left,right)
       mate(Math.max(parent,right))
       tail(left)

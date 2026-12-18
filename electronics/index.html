@@ -5,19 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Who makes the chip? · Born, Not Made</title>
-<meta name="description" content="Compare laser fabrication and modular electronics in a two-tailed robot. Move a sensing strip across the release gate and measure what changes.">
+<meta name="description" content="Explore a four-layer board, modular electronics and laser-patterned sensing films in Lineage.">
 <link rel="stylesheet" href="study.css">
 <script>if(self!==top)document.documentElement.classList.add('inside')</script>
 </head>
 <body>
 <main>
-<header><a href="../#lineage" target="_top">Born, Not Made</a><a href="../simulator/lineage/?v=hybrid2" target="_top">Hybrid in Lineage ↗</a></header>
+<header><a href="../#lineage" target="_top">Born, Not Made</a><a href="../simulator/lineage/?v=hybrid3" target="_top">Hybrid in Lineage ↗</a></header>
 <article>
 <div class="intro">
   <div><p class="eyebrow">Lineage &nbsp; / &nbsp; Electronics</p>
   <h1>Who makes the chip?</h1></div>
-  <p class="lede">Each generation builds an arm. Its controller still comes from a factory. Could the robot make the part that lets its successor feel the gate opening?</p>
+  <p class="lede">Each generation builds an arm. Its controller still comes from a factory. Which part of its successor’s sense of touch can it change?</p>
 </div>
+<p class="decision"><a href="../simulator/lineage/?v=hybrid3&amp;stage=stack" target="_top">Four-layer PCB ↗</a> &nbsp; · &nbsp;
+<a href="../simulator/lineage/?v=hybrid3&amp;stage=power" target="_top">Power stage ↗</a> &nbsp; · &nbsp;
+<a href="../simulator/lineage/?v=hybrid3&amp;stage=carrier" target="_top">Contacts ↗</a> &nbsp; · &nbsp;
+<a href="../simulator/lineage/?v=hybrid3&amp;stage=flex" target="_top">Copper flex ↗</a></p>
+<details class="sources"><summary>Archive · earlier moving gate and Pi carrier</summary>
 <figure id="anatomy">
   <div class="stage">
     <canvas id="model" tabindex="0" aria-label="Shared head and two mirrored tails at rest. Drag or use arrow keys to rotate. Home resets the view."></canvas>
@@ -45,8 +50,9 @@
     </div>
     <span id="hint">Side section</span>
   </div>
-  <figcaption id="caption" aria-live="polite">Two tails share the chamber during arm fabrication. A and B print the arm parts together. A alone prints the new head and tail.</figcaption>
+  <figcaption id="caption" aria-live="polite">Earlier study with a moving gate. The current design uses a fixed arch and puts the sensor on the tail.</figcaption>
 </figure>
+</details>
 
 <section class="split paths">
   <div><p class="eyebrow">01 &nbsp; / &nbsp; Fabrication</p><h2>What can the arm<br> actually build?</h2>
@@ -115,7 +121,7 @@
         <button data-method="module" aria-pressed="false">Assembly</button>
         <button data-method="hybrid" aria-pressed="true">Hybrid</button>
       </div>
-      <figcaption id="routeNote" aria-live="polite">Pattern a flexible resistor. A rigid reader measures its change as the gate folds.</figcaption>
+      <figcaption id="routeNote" aria-live="polite">A flexible resistor bends with the tail. A rigid reader would measure the change in resistance.</figcaption>
     </figure>
   </div>
   <div class="routes">
@@ -129,14 +135,20 @@
     </div>
     <div><h3>Combine a standard core with a unique skin</h3>
       <p>At MIT, Babatain and colleagues patterned graphene and plated copper on a flexible circuit. A separately made SAMD11 read the strain sensor.<sup><a href="https://cba.mit.edu/docs/papers/25.04.LIG.pdf#page=8">3</a></sup> A soft gripper has also sensed finger bending with graphene embedded in silicone.<sup><a href="https://doi.org/10.1002/aisy.202401071">4</a></sup></p>
-      <p>For Baby Robot, fabricate and seal the sensor at a dry station. Bring the leads to a sealed reader on the fixed edge. Give it local power and test whether it can send readings through the seam to the tail’s optical receiver. Cloudy gel and misalignment could interrupt the signal.</p>
+      <p>The proposed cell patterns a carbon resistor on one film and removes copper from a second film to isolate two conductors. Their pads overlap outside the bend. Four fingers at the connector join in pairs at the reader. Bond strength and sealing need bench tests.</p>
       <p class="decision">Longer term &nbsp;·&nbsp; A laser could also place prefabricated devices. Researchers have already transferred microLEDs onto silicone this way.<sup><a href="https://www.nature.com/articles/s41377-025-02170-9#Fig5">5</a></sup></p>
     </div>
   </div>
 </section>
 
+<section class="split">
+  <div><p class="eyebrow">02 &nbsp; / &nbsp; Tail sample</p><h2>Where does the film bend?</h2></div>
+  <div><p>Clamp a sample of the tail laminate. Move the fixture by 21.56 mm. The simulated strip turns 45° at the flexure and 3° along the stiff edge. A 10° threshold separates the two cases. The test measures geometry alone.</p>
+  <p class="decision"><a href="../simulator/lineage/?v=hybrid3&amp;stage=verify&amp;f=.15" target="_top">Try both positions ↗</a></p></div>
+</section>
+<details class="sources"><summary>Archive · moving gate geometry</summary>
 <section id="experiment">
-  <p class="eyebrow">02 &nbsp; / &nbsp; A test on the release gate</p>
+  <p class="eyebrow">Earlier test on the release gate</p>
   <h2>Where should the next robot feel?</h2>
   <p>Set the opening, then move the white sensing strip from the fold to the edge. Both positions cover the same length of material. Only the bending changes.</p>
   <div class="bench">
@@ -163,7 +175,7 @@
       <span>Turn across four gate segments</span>
       <strong id="degrees">—</strong>
       <p id="result"></p>
-      <a href="../simulator/lineage/?v=hybrid2&amp;stage=verify&amp;f=.12" target="_top">See the gate in Lineage ↗</a>
+      <a href="../simulator/lineage/?v=hybrid2&amp;legacy=1&amp;stage=verify&amp;f=.12" target="_top">See the archived study ↗</a>
     </div>
   </div>
   <details><summary>How the geometry is measured</summary>
@@ -173,19 +185,20 @@
   </details>
 </section>
 
+</details>
 <section class="split end">
   <div><p class="eyebrow">03 &nbsp; / &nbsp; Inheritance</p><h2>What could change<br> in one generation?</h2></div>
   <div>
-    <p class="lead">Suppose a release fails because one leaf catches. The next robot receives the same processor, but its sensing strip sits closer to the fold that failed.</p>
-    <p>Let the parent choose between two prepared sensor layouts using its release history. Keep the controller and code identical. A change in placement gives the offspring a different view of the same movement. It can learn when to pause from its own gate cycles.</p>
+    <p class="lead">If the parent’s sensing strip barely turns during a bend, move the next strip closer to the flexure.</p>
+    <p>The chamber keeps the same open profile. The controller and code stay the same. Each new builder uses the strip position that passed the last bend test.</p>
     <h3>First physical trial</h3>
     <ol>
       <li><b>Dry assembly.</b> Use a mass-matched dummy first. Try 20 keyed insertions. Count clean seats, missed grips and false confirmations. A partially seated carrier must keep motion disabled.</li>
-      <li><b>Gate sensing.</b> Film identical movements with a strip at the fold, near the edge, and with no strip. Compare actual gap, normalized resistance change, drift and added stiffness. Repeat after encapsulation. Discard a layout if it prevents closure.</li>
-      <li><b>Independence.</b> Disconnect the teacher. Have the successor detect a deliberately incomplete opening on a benchtop replica. Then let it choose a strip for the third robot. Compare its choice with a random layout over repeated trials.</li>
+      <li><b>Tail sensing.</b> Film identical bends with a strip at the flexure, near the edge and with no strip. Compare measured angle, normalized resistance change, drift and added stiffness. Repeat after encapsulation.</li>
+      <li><b>Independence.</b> Disconnect the teacher. Have the successor detect a deliberately limited bend on a benchtop replica. Then let it choose a strip for the third robot. Compare its choice with a random layout over repeated trials.</li>
     </ol>
     <p>MIT assemblers provide a precedent for the handoff. A partially built robot moved to help its maker fit its final two modules. People still supplied modules and connected power.<sup><a href="https://cba.mit.edu/docs/papers/24.05.ICRA.pdf#page=5">6</a></sup> In a separate RoboFab trial, only 11 of 20 assemblies succeeded.<sup><a href="https://www.mdpi.com/2218-6581/13/11/157">7</a></sup> That makes the grip and connector the first things to test here.</p>
-    <p class="decision"><a href="../simulator/lineage/?v=hybrid2&amp;stage=core" target="_top">Watch the hybrid build in Lineage ↗</a> The simulation splits the electronics into two small sealed modules on the chassis. These represent a controller and reader. The larger Pi carrier above is a separate bench proposal. The link from the gate to the reader is assumed. Each new robot still depends on factory-made parts and a dry station.</p>
+    <p class="decision"><a href="../simulator/lineage/?v=hybrid3&amp;stage=core" target="_top">Watch the hybrid build in Lineage ↗</a> The simulation splits the electronics into two small sealed modules on the chassis. These represent a controller and reader. The larger Pi carrier in the archive is a separate proposal. The link from the film to the reader is assumed. Each new robot still depends on factory-made parts and a dry station.</p>
   </div>
 </section>
 <details class="sources">
@@ -200,10 +213,10 @@
     <li><a href="https://www.mdpi.com/2218-6581/13/11/157">Buchanan et al. · RoboFab integration trials</a> · Robotics, 2024, Table 2</li>
   </ol>
 </details>
-<footer><a target="_top" href="../#inheritance">Inheritance ↗</a><a target="_top" href="../simulator/lineage/?v=hybrid2&amp;gen=II&amp;stage=core">Watch the next generation build ↗</a></footer>
+<footer><a target="_top" href="../#inheritance">Inheritance ↗</a><a target="_top" href="../simulator/lineage/?v=hybrid3&amp;gen=II&amp;stage=core">Watch the next generation build ↗</a></footer>
 </article>
 </main>
 <script src="../assets/vendor/three-r147/three.min.js"></script>
-<script type="module" src="page.mjs?v=hybrid2"></script>
+<script type="module" src="page.mjs?v=hybrid3"></script>
 </body>
 </html>

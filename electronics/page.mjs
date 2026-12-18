@@ -1,18 +1,17 @@
 import {measure} from './study.mjs'
-import {anatomy} from './anatomy.mjs'
 const $=s=>document.querySelector(s)
 const travel=$('#travel'),cycle=$('#cycle')
 const captions={
   body:$('#caption').textContent,
   core:'Proposed carrier with the lid removed. The 85 × 56 mm board follows the Raspberry Pi 5 envelope in the founder’s tail. Component positions are schematic. Seal clearance, cooling, ballast and grip still need a fit test.',
-  film:'Two flexible leaves seen in isolation at 64% travel. The white meanders mark possible sensing strips on the inside of the folds. Hybrid in Lineage places a single strip on the outward face of the right leaf.'
+  film:'Two flexible leaves seen in isolation at 64% travel. The white meanders mark possible sensing strips on the inside of the folds. This earlier gate study is archived. The current sensor sits on the tail.'
 }
 function choose(group,selected){
   for(const btn of group.querySelectorAll('button')) btn.setAttribute('aria-pressed',btn===selected?'true':'false')
 }
 const notes={
   laser:'A laser converts selected regions of a precursor film. Making a transistor requires multiple patterned materials.',
-  module:'Place and connect packaged chips on a board at a dry station. The robot handles the finished carrier as one part.',
+  module:'Place and connect packaged chips on a board at a dry station. The arm places a controller and a reader into separate sockets on the same carrier.',
   hybrid:$('#routeNote').textContent
 }
 for(const b of $('#methods').querySelectorAll('button'))b.onclick=()=>{
@@ -56,25 +55,37 @@ function graph(sample){
   new IntersectionObserver(entries=>{if(!entries[0].isIntersecting)stop()}).observe($('#experiment'))
   update()
 }
-let measured=false
-const model=$('#model')
-try{
-  const show=await anatomy(model,s=>{graph(s);measured=true})
-  $('#anatomy').classList.add('ready')
-  $('#hint').textContent='Drag to rotate'
-  for(const b of $('#views').querySelectorAll('button'))b.onclick=()=>{
-    const key=b.dataset.view;show(key)
-    choose($('#views'),b)
-    $('#caption').textContent=captions[key]
-    model.setAttribute('aria-label',b.textContent+'. Drag or use arrow keys to rotate. Home resets the view.')
+// The two archived gate studies share a single optional WebGL instance.
+let started=false
+async function openArchive(){
+  if(started)return
+  started=true
+  let measured=false
+  const model=$('#model')
+  try{
+    const {anatomy}=await import('./anatomy.mjs')
+    const show=await anatomy(model,s=>{graph(s);measured=true})
+    $('#anatomy').classList.add('ready')
+    $('#hint').textContent='Drag to rotate'
+    for(const b of $('#views').querySelectorAll('button'))b.onclick=()=>{
+      const key=b.dataset.view;show(key)
+      choose($('#views'),b)
+      $('#caption').textContent=captions[key]
+      model.setAttribute('aria-label',b.textContent+'. Drag or use arrow keys to rotate. Home resets the view.')
+    }
+  }catch(e){
+    console.warn('Lineage cutaway could not load',e)
+    $('#views').hidden=true
+    $('#views').style.display='none'
+    $('#hint').textContent='Side section · 3D view unavailable'
+    if(!measured){
+      $('.bench').style.display='none'
+      $('#experiment>p:nth-of-type(2)').textContent='The 3D files did not load. In the shared-head model at half travel the opening is 59.7 mm. The strip turns 79.5° across the fold and 1.1° near the edge.'
+    }
   }
-}catch(e){
-  console.warn('Lineage cutaway could not load',e)
-  $('#views').hidden=true
-  $('#views').style.display='none'
-  $('#hint').textContent='Side section · 3D view unavailable'
-  if(!measured){
-    $('.bench').style.display='none'
-    $('#experiment>p:nth-of-type(2)').textContent='The 3D files did not load. In the shared-head model at half travel the opening is 59.7 mm. The strip turns 79.5° across the fold and 1.1° near the edge.'
-  }
+}
+for(const id of ['#anatomy','#experiment']){
+  const group=$(id).closest('details')
+  if(group.open)openArchive()
+  group.addEventListener('toggle',()=>{if(group.open)openArchive()})
 }
