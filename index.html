@@ -379,8 +379,8 @@ footer { border-top: 1px solid var(--line); padding: 26px max(16px, env(safe-are
 <link rel="stylesheet" href="assets/css/bibliography.css?v=2"><link rel="stylesheet" href="assets/css/monochrome.css">
 <style>
 @media (max-width: 780px) {
-  .org-doc:has(#lineage.on, #electronics.on) #subnav { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: thin; }
-  .org-doc:has(#lineage.on, #electronics.on) #subnav a { flex-shrink: 0; white-space: nowrap; }
+  .org-doc:has(#lineage.on, #film.on, #electronics.on) #subnav { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: thin; }
+  .org-doc:has(#lineage.on, #film.on, #electronics.on) #subnav a { flex-shrink: 0; white-space: nowrap; }
   #lineage .tabhead p { display: none; }
   #lineage .tabhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 }
@@ -1505,6 +1505,11 @@ footer { border-top: 1px solid var(--line); padding: 26px max(16px, env(safe-are
   <div class="fullframe" style="height:880px;background:#000"><iframe id="electronicsFrame" data-src="electronics/" title="Who makes the chip? Compare electronics for the baby robot."></iframe></div>
   <a class="btn" href="electronics/" target="_blank" rel="noopener">Open Chips in a new tab</a>
 </section>
+<section class="tab" id="film" aria-label="Film Studies">
+  <div style="height:clamp(360px,calc(100dvh - 158px),1080px);background:#030b10">
+    <iframe style="display:block;width:100%;height:100%;border:0" id="filmFrame" title="Born, Not Made · Film Studies" data-src="simulator/lineage/?v=film" allowfullscreen></iframe>
+  </div>
+</section>
 <section class="tab" id="lineage" style="scroll-margin-top:100vh">
   <div class="tabhead"><div><p class="kicker">Simulator</p><h2>Lineage</h2><p>A parent arm seats two electronic modules. A laser writes a sensor for the new gate. Watch the child test it and build the next generation.</p></div>
     <div><a class="btn" href="#electronics">Chips</a>
@@ -1771,7 +1776,7 @@ footer { border-top: 1px solid var(--line); padding: 26px max(16px, env(safe-are
 <script>
 const GROUPS = [
   { g: "work", label: "The Prototype", tabs: [["work", "The Prototype"], ["exhibition", "The Exhibition", "the room, the path, the voices"]] },
-  { g: "sim", label: "Simulator", tabs: [["simulator", "Printing console", "signal, G-code, print, birth"], ["lineage", "Lineage", "four generations, modular electronics and laser-written sensors"], ["electronics", "Chips", "laser fabrication, modular assembly and a sensing film"], ["transparent", "Original form", "white tail, clear head, clear arm, one air driven head"], ["doublewall", "Quilted version", "every head a quilted double membrane"], ["tailcopy", "Tail copy", "the parent prints a new tail"], ["simplever", "Simple version", "two printed parts, a fixed arm"], ["breath", "Breath version", "no arm, one pump: the newborn is pushed out and blown up while joined"], ["complex", "Complex machine", "a steel body whose skin works"], ["eco62", "ECO62 version", "a separate design"], ["inheritance", "Inheritance", "print, distill, learn"], ["grow", "Grow", "three ways to fill the folds"], ["physics", "Physics", "birth and printing, simulated"], ["eating", "Eating parts", "robots eat electronic parts and reproduce tails"], ["society", "Society", "tailed ones talk and bear generations"]] },
+  { g: "sim", label: "Simulator", tabs: [["simulator", "Printing console", "signal, G-code, print, birth"], ["lineage", "Lineage", "four generations, modular electronics and laser-written sensors"], ["film", "Film Studies", "Lineage in colour and light"], ["electronics", "Chips", "laser fabrication, modular assembly and a sensing film"], ["transparent", "Original form", "white tail, clear head, clear arm, one air driven head"], ["doublewall", "Quilted version", "every head a quilted double membrane"], ["tailcopy", "Tail copy", "the parent prints a new tail"], ["simplever", "Simple version", "two printed parts, a fixed arm"], ["breath", "Breath version", "no arm, one pump: the newborn is pushed out and blown up while joined"], ["complex", "Complex machine", "a steel body whose skin works"], ["eco62", "ECO62 version", "a separate design"], ["inheritance", "Inheritance", "print, distill, learn"], ["grow", "Grow", "three ways to fill the folds"], ["physics", "Physics", "birth and printing, simulated"], ["eating", "Eating parts", "robots eat electronic parts and reproduce tails"], ["society", "Society", "tailed ones talk and bear generations"]] },
   { g: "think", label: "Think", tabs: [["ideas", "Ideas", "questions the work raises"], ["culture", "Culture", "stories, screens and art"], ["machines", "Machines", "what birth has meant for machines"], ["nature", "Nature", "how other species give birth"], ["academia", "Academia Research", "labs, works and PhD paths"], ["birth-in-water", "Birth in Water", "the film and its research"]] },
   { g: "make", label: "Make", tabs: [["prototypes", "Prototypes", "versions one to three"], ["build", "Build", "every part, with sources"], ["process", "Process", "how the work changed"]] },
   { g: "talk", label: "Talk", tabs: [["conversations", "Conversations", "one to one"], ["voices", "Voices", "open to everyone"]] },
@@ -1799,11 +1804,14 @@ function show() {
   document.querySelectorAll("nav.tabs a").forEach((a) => { if (a.dataset.g === grp.g) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   const live = grp.tabs.filter((t) => document.getElementById(t[0]));
   document.getElementById("subnav").innerHTML = live.length > 1 ? live.map((t) => `<a href="#${t[0]}"${t[0] === id ? ' aria-current="page"' : ""}>${esc(t[1])}</a>`).join("") : "";
-  if(id === "electronics") {
+  if(id === "electronics" || id === "film") {
     const nav = document.getElementById("subnav"), here = nav.querySelector('[aria-current="page"]');
     if (here) nav.scrollLeft = Math.max(0, here.offsetLeft - nav.clientWidth / 2);
   }
   const f = document.querySelector("#" + id + " iframe[data-src]"); if (f && !f.src) f.src = f.dataset.src;
+  // Unload the study and release its targets when leaving this tab.
+  const reel = document.getElementById("filmFrame");
+  if (id !== "film" && reel.hasAttribute("src")) reel.removeAttribute("src");
   const artisticFrame = document.getElementById("artisticFrame");
   if (artisticFrame.getAttribute("src")) artisticFrame.contentWindow?.postMessage({ bnm: "artistic-visible", active: id === "artistic" }, location.origin);
   document.querySelectorAll("section.tab:not(.on) video").forEach((v) => v.pause());

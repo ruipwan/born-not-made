@@ -7,7 +7,7 @@ import {optics} from './bench-optics.mjs'
 import {makeSkin} from './hybrid-skin.mjs?v=bench2'
 import {makeLaserCell} from './hybrid-laser.mjs?v=bench2'
 
-export function hybridView(T,R3,TC,rigs,J,line,testShell){
+export function hybridView(T,R3,TC,rigs,J,line,testShell,study=null){
   const {socket,capsule}=hardware(T)
   const laser=makeLaserCell(T)
   const labels=line.rounds[0].map(s=>s.key)
@@ -88,6 +88,7 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell){
   const back=new T.Mesh(new T.PlaneGeometry(1.2,.55),gray(0x151515,.7))
   back.rotation.x=Math.PI/2
   scene.add(back)
+  if(study)study.lightStage({scene,camera,laser,floor,liquid,back,shell,ceramic,graphite,aluminum})
   const pool=new Map()
   function show(node,material){
     node.traverseVisible(o=>{
@@ -100,6 +101,7 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell){
           finish=material===shell?shell:shape?.radiusTop?aluminum:
             o.material.color?.r<.12?graphite:material
         }
+        if(study&&o.userData.electronics)finish=study.finish(finish,o.name)
         copy=new T.Mesh(o.geometry,finish)
         copy.castShadow=!finish.transparent
         copy.receiveShadow=true
@@ -122,6 +124,7 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell){
     const place=(t,cam,z)=>look([t[0]+offset,t[1],t[2]],cam,z,true)
     const {terminal,center}=h.fixture
     const narrow=Math.max(1,.9/camera.aspect)
+    if(study){study.skinCamera(S,camera,place,terminal,center);return}
     if(wide){
       const y=h.site==='bend'?.076:.097
       place([.442,y,.0805],[.154,-.095,.048],Math.max(1,1.35/camera.aspect))
@@ -143,6 +146,7 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell){
     show(rigs[g+1].R3.arm,ceramic)
     for(const {tray,lift,g:unit} of pair){show(lift.g);show(tray);show(unit)}
     const from=k==='reader'?1:0
+    if(study){study.armCamera(S,camera,place,modules[from]);return}
     if(wide==='section'&&c.pick){
       const m=modules[from]
       const t=[m.seat[0],m.seat[1]-.00267,m.seat[2]-.009]
@@ -187,7 +191,7 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell){
     const r=R3.renderer,aspect=R3.camera.aspect
     // The canvas preserves its buffer. A paused inspection only needs
     // another draw after a change of pose, intervention, camera or size.
-    const key=[S.st.i,dx,k,f,wide,c.hybrid.site,c.pick?.reason,aspect,r.domElement.width,r.domElement.height].join('/')
+    const key=[S.st.i,dx,k,f,wide,study?.look,c.hybrid.site,c.pick?.reason,aspect,r.domElement.width,r.domElement.height].join('/')
     if(lastFrame===key)return true
     section(null)
     const clear=r.autoClear,encoding=r.outputEncoding,planes=r.clippingPlanes
@@ -197,7 +201,7 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell){
     try{
       if(k==='laser'){
         laser.pose(f,c.hybrid.child,aspect)
-        r.render(laser.scene,laser.camera)
+        if(study)study.photograph(laser.scene,laser.camera,S);else r.render(laser.scene,laser.camera)
       }else{
         for(const copy of pool.values())copy.visible=false
         R3.scene.updateMatrixWorld(true)
@@ -209,7 +213,7 @@ export function hybridView(T,R3,TC,rigs,J,line,testShell){
         liquid.position.set(dx+.236,0,c.level)
         if(film)inspectFilm(S,wide)
         else inspectArm(S,wide)
-        draw()
+        if(study)study.photograph(scene,camera,S);else draw()
       }
       lastFrame=key
       return true

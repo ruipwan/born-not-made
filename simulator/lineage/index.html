@@ -1,5 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+if(new URLSearchParams(location.search).get('v')==='film'){
+  document.documentElement.classList.add('film')
+  const link=document.createElement('link')
+  link.rel='stylesheet'; link.href='./film.css?v=q1'; document.head.append(link)
+}
+</script>
 <title>Lineage · Born, Not Made</title>
 <meta name="description" content="Lineage · An onboard arm prints and assembles the next arm before making the double-walled head and tail.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -260,12 +267,14 @@ html.bnm-embed .bottom .area, html.bnm-embed .info { overflow: visible; }
 </style>
 </head><body>
 
+<div id="film-load" hidden><span>Born, Not Made</span><small role="status">Loading the simulation</small></div>
 <div class="app">
   <header class="area top">
     <div class="logo" aria-hidden="true"></div>
     <span class="file">Lineage</span>
     <span class="sub">Born, Not Made · four generations</span>
     <span class="sp"></span>
+    <a class="home" href="?v=film" target="_top">Film Studies</a>
     <a class="home" id="hybridLink" href="?v=hybrid2">Hybrid</a>
     <a class="home" id="sharedLink" href="?v=shared12">Shared head</a>
     <a class="home pairedLink" href="?v=pair2">Paired</a>
@@ -438,7 +447,9 @@ import {createLedger} from './ledger.mjs?v=shared8'
 import {makeHydro} from './hydro.mjs?v=pair2'
 import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
-const HYBRID=['hybrid1','hybrid2'].includes(params.get('v'))||params.get('mode')==='hybrid'
+const FILM=params.get('v')==='film'
+let study=null
+const HYBRID=FILM||['hybrid1','hybrid2'].includes(params.get('v'))||params.get('mode')==='hybrid'
 let hybrid,describeHybrid,bench
 const SHARED=HYBRID||['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9','shared10','shared11','shared12'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
@@ -472,6 +483,7 @@ if(HYBRID){
   document.querySelector('.view .opt').textContent='Hybrid · simulated assembly'
   document.documentElement.classList.add('hybrid')
   document.querySelector('.top .sub').textContent='Hybrid · four generations'
+  if(FILM)document.title='Film Studies · Born, Not Made'
   const link=document.getElementById('hybridLink')
   link.href='?v=shared12';link.textContent='Shared head'
 }
@@ -2164,7 +2176,7 @@ function assembleLineage() {
     TC.wire=collisionView(THREE,local,J,LINE.program,TC.common.shape,TC.offspring)
     TC.contact=glassContact(THREE,local,J)
     if(HYBRID)hybrid=hybrid.build(THREE,R3,TC,rigs,J,LINE,
-      buildSharedShell(THREE,local,J,{clayMat,shellMat,clip:[SECT],texture:PARTS.qTex}))
+      buildSharedShell(THREE,local,J,{clayMat,shellMat,clip:[SECT],texture:PARTS.qTex}),study)
     return
   }
   // Keep a separate chamber and tail around each earlier arm.
@@ -2889,7 +2901,7 @@ async function loadAll() {
     describeHybrid=(await import('./hybrid-caption.mjs?v=bench2')).describe
     const {inspection}=await import('./bench-controls.mjs')
     const {installHybrid}=await import('./hybrid-program.mjs?v=bench2')
-    const {hybridView}=await import('./hybrid-view.mjs?v=bench2b')
+    const {hybridView}=await import('./hybrid-view.mjs?v=print1')
     installHybrid(program,J,params.get('founder')==='fold'?'bend':'edge')
     hybrid={build:hybridView};bench=inspection
   }
@@ -3000,7 +3012,9 @@ let lastNow = 0, lastRO = 0, DRAG = false;
 function frame() {
   requestAnimationFrame(frame);
   const now = performance.now() / 1000, dt = Math.min(0.1, now - lastNow); lastNow = now;
-  if(dropRun&&TL.playing){
+  if(study){
+    if(!study.advance(dt))return
+  }else if(dropRun&&TL.playing){
     dropRun.time=Math.min(dropRun.clip.seconds,dropRun.time+dt*.5*TL.speed)
     if(dropRun.time>=dropRun.clip.seconds)play(false)
   }else if (TL.playing && !DRAG) {
@@ -3025,9 +3039,15 @@ function frame() {
   const S = evalState(TL.T);
   if(S.late?.review&&TL.review!==S.k){TL.review=S.k;log(S.late.review,"w")}
   if (S.st.i !== TL.lastStage) { TL.lastStage = S.st.i; log(names[S.st.s.g] + " · " + S.st.s.name, "a"); }
-  applyState(S, now); if (AUTO) autoCam(S); placeLineage(S); stepCam(dt, S);
+  const clock=study?study.time:now
+  applyState(S, clock); if (AUTO) autoCam(S); placeLineage(S); stepCam(dt, S);
   for (const lamp of GAL.lamp) lamp.visible = R3.camera.position.z < TANK.lamp[2];
-  R3.controls.update(); viewFade(); stepInner(S, now, dt);
+  R3.controls.update(); viewFade(); stepInner(S, clock, dt);
+  if(study){
+    if(!hybrid.render(S,true,study.wide(S)))cineRender(clock,dt)
+    study.present(S)
+    return
+  }
   const detail=HYBRID&&hybrid.render(S,AUTO,bench.view())
   if(HYBRID)R3.host.classList.toggle("detail",detail)
   if(!detail){cineRender(now, dt); updateCallouts(); updateLabels()}
@@ -3112,6 +3132,10 @@ window.lineage = {
 (async function main() {
   try {
     initThree(); await loadAll(); wireUI(); buildStages();
+    if(FILM){
+      const {filmStudies}=await import('./film.mjs?v=q1')
+      study=filmStudies({T:THREE,R3,CINE,TL,LINE,params,seek,play})
+    }
     STATE = evalState(0); applyState(STATE, 0);
     assembleLineage();
     if(PAIRED)updateForces=createLedger(LINE.program.hydro,LINE.program,
@@ -3119,22 +3143,28 @@ window.lineage = {
     // Repeated generations use the same local coordinates. Check each
     // distinct head pose once here. Browser tests exercise all four arms.
     if(!SHARED)shapeAudit();
-    seek(startTime(LINE, params));
+    if(study)study.start(); else seek(startTime(LINE, params));
     if(HYBRID)bench.launch()
     STATE = evalState(TL.T);
     applyState(STATE, 0);
-    const view = params.get("view");
+    const view = !study && params.get("view");
     if (view && Object.hasOwn(CAMS,view)) {
       setAuto(false); setCam(view,true);
     } else { autoCam(STATE); CAMSNAP = true; }
     setText(HYBRID?params.get("text")!=="0":params.get("text") === "1");
-    play(params.get("pause") !== "1");
+    play(params.get("pause") !== "1" && (!study || !study.reduced));
     renderProps();
     if(PAIRED&&params.has('drop'))release(params.get('drop'))
     if(PAIRED&&params.get('forces')==='1')$('#forces').click()
     requestAnimationFrame(frame);
   }
-  catch (e) { console.error(e); $("#ovStage").textContent = "The simulator did not start"; $("#ovStep").textContent = String(e.message || e); }
+  catch (e) {
+    if(FILM){
+      document.querySelector('#film-load small').textContent='This study requires WebGL. Try a graphics-enabled browser.'
+      const a=document.createElement('a');a.href='?v=hybrid2&stage=core&bench=wide';a.textContent='Return to Lineage'
+      document.getElementById('film-load').appendChild(a)
+    }
+    console.error(e); $("#ovStage").textContent = "The simulator did not start"; $("#ovStep").textContent = String(e.message || e); }
 })();
 
 </script>
