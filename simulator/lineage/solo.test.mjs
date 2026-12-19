@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {fixedShape} from './fixed-shell.mjs'
+import T from '../../assets/vendor/three-r147/three.min.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {sharedPorts} from './twin-ports.mjs'
@@ -98,8 +100,17 @@ test('Parent arm envelopes clear the waiting child through outbound and return t
   }
 })
 test('The moving air probe clears the rounded roof during the near drive pickup',()=>{
-  // This is the crown half-ellipse of the fixed 8 mm wall. Only the
-  // tool return is sampled. The shell can swell between the end rings.
+  // Evaluate the actual roof mesh, including both skins and lip, at
+  // each corner of the probe's oriented envelope. Reject triangles by
+  // their bounding box before calculating the point-to-triangle distance.
+  const {v,i:idx}=fixedShape(J),tris=[]
+  const point=i=>new T.Vector3().fromArray(v,3*i)
+  for(let j=0;j<idx.length;j+=3){
+    const tri=new T.Triangle(point(idx[j]),point(idx[j+1]),point(idx[j+2]))
+    const bounds=new T.Box3().setFromPoints([tri.a,tri.b,tri.c]).expandByScalar(.003)
+    if(bounds.max.z>.19)tris.push({tri,bounds})
+  }
+  const q=new T.Vector3()
   for(let i=0;i<=40;i++){
     const c=get('insertLeft',.09+i*.0025)
     const arm=parentSolids(J,c)
@@ -111,12 +122,11 @@ test('The moving air probe clears the rounded roof during the near drive pickup'
       const px=bar.p[0]+u+w*h+y*l-z*r
       const py=bar.p[1]+v+w*r+z*h-x*l
       const pz=bar.p[2]+k+w*l+x*r-y*h
-      const cut=.002+.218*pz
-      if(px<cut||pz<.194)continue
-      const swell=Math.sin(Math.PI*(px-cut)/(.48-2*cut))**2
-      const width=.169+.012*swell-.008,height=.147+.009*swell-.008
-      const gap=height*(1-Math.hypot(py/width,(pz-.194)/height))
-      assert.ok(gap>.003, 'Clearance proxy below 3 mm')
+      const p=new T.Vector3(px,py,pz)
+      for(const {tri,bounds} of tris){
+        if(!bounds.containsPoint(p))continue
+        assert.ok(tri.closestPointToPoint(p,q).distanceTo(p)>.003,'Probe within 3 mm of the roof')
+      }
     }
   }
 })

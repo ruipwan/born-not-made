@@ -1,6 +1,6 @@
 // The two shells already share a polygon ring. A closed joint has just
 // one outside surface. Only the *free* end shows a rounded return and cord.
-import {cutX} from './twins-shell.mjs?v=fixed3'
+import {cutX} from './twins-shell.mjs?v=form4'
 
 const span=.48
 function seat(p,x,yaw,dz=0){
@@ -42,8 +42,8 @@ const archJoint=`
   uniform vec2 uSeated;
   float sideWeight(){return vDock.x < .24 ? uSeated.x : uSeated.y;}
   float edgeDistance(){
-    float a=clamp((.024-vDock.z)/.039,0.,1.);
-    float plane=.002+.218*vDock.z+.039*(1.-sqrt(max(0.,1.-a*a)));
+    float a=clamp((vDock.z+.015)/.369,0.,1.);
+    float plane=.089-.342*sqrt(a)+.362*a;
     return abs(min(vDock.x,.48-vDock.x)-plane);
   }
   float flank(){return 1.;}
@@ -68,9 +68,9 @@ function applyJoint(shader,state,membrane=false){
 // through pi produces exactly the opposite end without a left/right flag.
 function shoulder(shader,fixed){
   const shape=fixed?
-    `float a=clamp((.194-position.z)/.209,0.,1.);
-    float nz=position.z<.194 ? -abs(position.y)*(.075/.209)*a*a :
-      (position.z-.194)*(.169*.169)/(.147*.147);`:
+    `float a=clamp((position.z+.015)/.369,0.,1.);
+    float b=.147+a*(.170+.107*a);
+    float nz=b*(.5*b-(1.-a)*(.170+.214*a))/.369;`:
     'float nz=.235*smoothstep(.243,.35,position.z)-.024*(1.-smoothstep(.19,.245,position.z));'
   shader.vertexShader='varying vec3 vFlank;\n'+shader.vertexShader.replace(
     '#include <begin_vertex>',`#include <begin_vertex>

@@ -1,5 +1,6 @@
 import {describe} from './hybrid-caption.mjs?v=fixed3'
-import {supply} from './fab-program.mjs'
+import {supply} from './fab-program.mjs?v=gene1'
+import {registration} from './gene-write.mjs'
 import {flexCycle} from './fab-flex.mjs'
 import {carrierPhase} from './fab-carrier.mjs'
 import {boardPose} from './fab-board.mjs'
@@ -9,10 +10,44 @@ const site=s=>s==='edge'?'Stiff edge':'Flexure'
 const pc=v=>Math.round(v*100)+'%'
 export function explain(S){
   const k=S.k,c=S.copy,h=c.hybrid,{s,f}=S.st,g=s.g,a=ids[g],b=ids[g+1]
-  if(c.pick||k==='boot'||k==='laser')return describe(S)
+  if(c.pick||k==='boot')return describe(S)
   let title=s.name,caption=c.soloNote||s.text,status='',note='',rows=[]
   const joint=k==='printLinkage'&&c.soloMode!=='single'&&c.soloMode!=='printTravel'
-  if(k==='stack'){
+  if(k==='scan'){
+    const r=c.scan
+    title=r.blocked&&f>=.74?'No reading':'Self scan'
+    const start=h.erased?'Placement file erased. ':''
+    caption=r.blocked?(f>=.74?'No terminals found. Writing is locked until the arm reads its own film.':'A cover blocks the wrist optics. The arm repeats the same pass.'):
+      r.complete?start+'Both terminals found. Their centre line sits '+mm(r.readMm)+' from the bend datum.':
+      r.stage==='approach'?start+'Arm '+a+' turns the reader toward a strip on the inside of its own tail.':
+      !r.registered?'The wrist finds a pair of reference marks at the start of the bend.':
+      'The line sensor sweeps the strip for two metal terminals. Their position encodes the gene.'
+    status=r.blocked?'Reader blocked   /   '+r.count+' of 2 pads':
+      r.complete?'Gene   /   '+mm(r.readMm)+'   /   '+site(h.parent):
+      r.scanning?'Pass   /   '+mm(31*r.progress)+' of 31 mm':'Arm '+a+'   /   optical reader'
+    rows=[['Reader','on wrist '+a],['Placement file',h.erased?'erased':'unused'],['Reference',r.registered?'found':'seeking'],['Terminals',r.count+' / 2'],['Standoff',mm(r.gapMm)],['Offset',r.complete?mm(r.readMm):'no reading']]
+    note='The optical line spans 18 mm. The offset is the mean position of two terminal centres relative to two fixed reference marks. Detection uses the model geometry.'
+  }else if(k==='mutate'){
+    const v=h.gene,p=registration(f,v)
+    title=v.changed?'Directed mutation':v.copyOnly?'Unchanged trial':'Copy position'
+    const previous=deg(h.prior.angle)
+    caption=v.changed?f<.28?'At full travel the film turns '+previous+', below the '+deg(h.acceptance)+' threshold. Try the flexure.':
+      f<.78?'The fixture shifts the blank '+mm(v.sourceMm-v.targetMm)+' toward the bend. Only the mounting position changes.':
+      'The objective checks the new pad position before writing. The track shape stays the same.':
+      v.copyOnly?'Use the unmodified position to test whether the child would pass.':
+      'A '+previous+' turn passed the bend test. Keep the offset read from '+a+' for '+b+'.'
+    status=mm(v.sourceMm)+'   →   '+mm(p.registerMm)+'   /   '+p.phase
+    rows=[['Parent turn',previous],['Threshold',deg(h.acceptance)],['Read',mm(v.sourceMm)],['Current offset',mm(p.registerMm)],['Target',mm(v.targetMm)],['Lift',mm(p.liftMm)]]
+    note='This rule chooses between two fixture stops. A low local turn selects the flexure. The inherited information is the pad offset, independent of the bend angle.'
+  }else if(k==='laser'){
+    const v=h.gene,d=describe(S)
+    title='Write the film'
+    caption=f<.08?'The dry cell aligns the laser over the first pad on '+b+'’s film.':f<.63?
+      'The laser writes a continuous carbon track on '+b+'’s soft film at the '+mm(v.targetMm)+' setting.':d.caption
+    status=mm(v.targetMm)+'   /   '+(v.changed?'mutated':'copied')+'   /   '+(f<.63?pc(Math.max(0,(f-.08)/.55))+' written':f<.945?'cover':'test')
+    rows=[['Read from '+a,mm(v.sourceMm)],['Written for '+b,mm(v.targetMm)],...d.rows]
+    note=d.note
+  }else if(k==='stack'){
     title='Controller PCB'
     caption='A section through the supplied board separates four copper layers and their insulating cores.'
     status='L1 signal   /   L2 ground   /   L3 power   /   L4 contacts'
@@ -57,8 +92,8 @@ export function explain(S){
     const p=h.reading,prior=k==='probe',ref=prior?h.prior:h.check
     title=prior?'Parent tail sample':h.trial?'Stiff edge test':'Child tail sample'
     caption=f<.46?'A separate fixture bends a strip of the tail laminate. The chamber stays fixed.':
-      prior?(h.child===h.parent?'Keep the sensing position for the next tail.':'The edge barely bends. Move the next strip onto the flexure.'):
-      h.ready?'Local bend exceeds the chosen threshold. The child can take control.':'The edge falls below the threshold. Handoff is paused.'
+      prior?(h.prior.angle>=h.acceptance?'The parent sample clears the threshold. The next scan can copy its placement.':'The edge turns only 3°. After scanning, the builder will try the flexure.'):
+      h.ready?'The film reached '+deg(ref.angle)+' in the test. The child can take control.':'Only '+deg(ref.angle)+' at the edge. The child cannot take control.'
     status=site(h.site)+'   /   '+deg(p.angle)+'   /   '+mm(p.travelMm)+' travel'
     rows=[['Location',site(h.site)],['Probe contact',p.contact?'yes':'no'],['Local turn',deg(p.angle)],['Target','≥ '+deg(h.acceptance)],['Reference',f<.46?'sampling':deg(ref.angle)]]
     note='A clamped tail coupon models bend geometry. Electrical resistance and repeatability remain unmeasured.'
@@ -73,13 +108,18 @@ export function explain(S){
 }
 export const guide=`
 <h2>Lineage</h2>
-<p><a href="?v=hybrid3&amp;view=form">Inspect the shell</a> · <a href="?v=hybrid3&amp;stage=exit&amp;f=.1">Watch the exit</a> · <a href="?v=hybrid3&amp;stage=printLinkage&amp;f=.22">Two tails printing</a></p>
-<p>The mouth is a single open arch. Each bay is already in place. The second tail helps print the arm, then parks. The first tail moves around the chamber to reach both sides. The child takes its new tail to the next bay, 2.4 m away.</p>
+<p><a href="?v=hybrid4&amp;view=form">Inspect the shell</a> · <a href="?v=hybrid4&amp;view=form&amp;shell=layers&amp;z=60">Cut a section</a> · <a href="?v=hybrid4&amp;stage=exit&amp;f=.1">Watch the exit</a> · <a href="?v=hybrid4&amp;stage=printLinkage&amp;f=.22">Two tails printing</a></p>
+<p>The arch stays fixed on the glass. Two recessed gel passages follow its sides. Layers cuts the same wall and passages every 0.5 mm. The installation supplies the bays. The model assumes a seal at the connectors and omits fluid flow through them. The second tail helps print the arm, then parks. The first tail moves around the chamber to reach both sides. The child takes its new tail to the next bay, 2.4 m away.</p>
+<h3>What survives a reset?</h3>
+<p><a href="?v=hybrid4&amp;stage=scan">Scan the parent</a> · <a href="?v=hybrid4&amp;stage=mutate">See the mutation</a> · <a href="?v=hybrid4&amp;gen=II&amp;stage=scan&amp;erase=1">Read the child after erasure</a></p>
+<p>The wrist reads a 31 mm strip on the inner return of its own tail. The gene is one distance along the flat material, from the start of the bend to the centre of the two metal contacts. Try <b>Erase file</b> to remove the simulated placement file and previous test record. The shared reader and the physical pattern remain. <a href="?v=hybrid4&amp;stage=scan&amp;erase=1&amp;fault=blind">Block the reader</a> and the write step cannot start. Unblock it to repeat the pass.</p>
+<p>With 21.56 mm of fixture travel the first strip turns through 3°. The model requires 10°, so the dry fixture tries its other stop. This directed mutation moves the registration from 22.52 to 2.55 mm. The laser writes the same pattern at this new position. The new sample turns through 45° and the next generation copies its placement unchanged. <a href="?v=hybrid4&amp;stage=mutate&amp;trial=copy">Copy unchanged</a> keeps the original offset for a comparison. Choose Test position to go straight to the bend test. Seeking elsewhere exits the comparison.</p>
+<p>The optical reader detects ideal model features. The placement rule uses a fresh bend test. Real underwater imaging, film installation and sensor calibration remain untested.</p>
 <h3>Who makes what?</h3>
-<p>At the supplier, patterned copper layers are laminated, drilled and plated. The last part placed here is the power inductor. Solder reflow and inspection happen off screen. The <a href="?v=hybrid3&amp;stage=power">power stage</a> uses an ideal 5 V to 3.3 V example. Its traces and part positions still need electrical and thermal checks.</p>
-<p>One arm seats a controller and a reader on a shared carrier. Look inside a <a href="?v=hybrid3&amp;stage=reader&amp;bench=pins">socket</a> or try a <a href="?v=hybrid3&amp;stage=core&amp;fault=leak">vacuum leak</a> and a <a href="?v=hybrid3&amp;stage=reader&amp;fault=shim">short stroke</a>. In the second case all six pins touch, but the catches stay open. Retry repeats the movement.</p>
-<p>On a dry bench a laser writes the <a href="?v=hybrid3&amp;stage=laser">carbon sensor</a>. Removing copper from a separate <a href="?v=hybrid3&amp;stage=flex">flex circuit</a> leaves two insulated paths. A press joins the pads. The bench, stock, supplied electronics and transfer to the tail remain external dependencies.</p>
-<p>The <a href="?v=hybrid3&amp;stage=verify&amp;f=.1">bend test</a> compares two positions on a tail sample at the same travel. A local turn of 10° allows handoff. The threshold is a design choice. Resistance, fatigue, open-port gel retention, arm travel and sealing require physical tests. <a href="?v=hybrid3&amp;gen=II&amp;stage=core">Follow the next builder</a>.</p>
+<p>At the supplier, patterned copper layers are laminated, drilled and plated. The last part placed here is the power inductor. Solder reflow and inspection happen off screen. The <a href="?v=hybrid4&amp;stage=power">power stage</a> uses an ideal 5 V to 3.3 V example. Its traces and part positions still need electrical and thermal checks.</p>
+<p>One arm seats a controller and a reader on a shared carrier. Look inside a <a href="?v=hybrid4&amp;stage=reader&amp;bench=pins">socket</a> or try a <a href="?v=hybrid4&amp;stage=core&amp;fault=leak">vacuum leak</a> and a <a href="?v=hybrid4&amp;stage=reader&amp;fault=shim">short stroke</a>. In the second case all six pins touch, but the catches stay open. Retry repeats the movement.</p>
+<p>On a dry bench a laser writes the <a href="?v=hybrid4&amp;stage=laser">carbon sensor</a>. Removing copper from a separate <a href="?v=hybrid4&amp;stage=flex">flex circuit</a> leaves two insulated paths. A press joins the pads. The bench, stock, supplied electronics and transfer to the tail remain external dependencies.</p>
+<p>The <a href="?v=hybrid4&amp;stage=verify&amp;f=.1">bend test</a> compares two positions on a tail sample at the same travel. A local turn of 10° allows handoff. The threshold is a design choice. Resistance, fatigue, open-port gel retention, arm travel and sealing require physical tests. <a href="?v=hybrid4&amp;gen=II&amp;stage=core">Follow the next builder</a>.</p>
 <h3>Process references</h3>
 <p><a href="https://www.asml.com/en/company/stories/2021/semiconductor-manufacturing-process-steps" target="_blank" rel="noopener">ASML · chip fabrication</a><br>
 <a href="https://www.eurocircuits.com/technical-guidelines/pcb-manufacturing-technology/making-a-pcb-pcb-manufacture-step-by-step/" target="_blank" rel="noopener">Eurocircuits · multilayer boards</a> · <a href="https://www.eurocircuits.com/technical-guidelines/assembly-manufacturing-technology/pick-place/" target="_blank" rel="noopener">placement</a><br>

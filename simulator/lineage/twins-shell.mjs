@@ -1,4 +1,4 @@
-import {fixedShape,portArea,portCuff,fixedWaterMask} from './fixed-shell.mjs'
+import {fixedShape,portArea,portCuff,fixedWaterMask,gelStrip} from './fixed-shell.mjs?v=form4'
 // Shared Double Wall chamber. SI coordinates, +Z up. Each half grows from
 // the reference cuff, so the two existing tails dock without an adapter.
 // The only material on the glass is the seal joining the two membranes.
@@ -271,8 +271,51 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
   // The gel touches the inner skin and the glass. Only its exposed surface
   // is an optical interface. Do not draw a second vessel inside the wall.
   const loop=shape.loop.map(([x,y])=>new T.Vector2(x,y))
-  const surface=new T.ShapeGeometry(new T.Shape(loop))
-  surface.translate(0,0,shape.level)
+  let surface,refill
+  if(shape.channels){
+    const lining=clayMat(0xc6c7c8,{opacity:.26,rough:.32,side:T.FrontSide,clip,line:0})
+    const seat=clayMat(0xb2b3b4,{opacity:.69,rough:.38,side:T.FrontSide,clip,line:0})
+    for(const [k,channel] of shape.channels.entries()){
+      const g=new T.BufferGeometry()
+      g.setAttribute('position',new T.BufferAttribute(channel.v,3))
+      g.setIndex(new T.BufferAttribute(channel.i,1))
+      g.computeVertexNormals()
+      for(const [name,first,count,mat] of [
+        ['Gel passage',0,channel.collar,lining],
+        ['Recessed coupling',channel.collar,channel.i.length-channel.collar,seat]
+      ]){
+        const band=g.clone()
+        band.setDrawRange(first,count)
+        add(body,name+' '+(k+1),band,mat,7.15)
+      }
+      g.dispose()
+    }
+    const n=loop.length/2,points=new T.BufferAttribute(new Float32Array(n*6),3),idx=[]
+    surface=new T.BufferGeometry()
+    surface.setAttribute('position',points)
+    for(let i=0;i<n-1;i++){
+      const a=i*2
+      idx.push(a,a+2,a+1,a+1,a+2,a+3)
+    }
+    surface.setIndex(idx)
+    let lastZ
+    refill=z=>{
+      if(z===lastZ)return
+      lastZ=z
+      const row=gelStrip(Math.max(J.tank.zf,z),J.tank.zf)
+      row.forEach(([x,y],j)=>{
+        points.setXYZ(2*j,x,-y,shape.level)
+        points.setXYZ(2*j+1,x,y,shape.level)
+      })
+      points.needsUpdate=true
+      surface.computeBoundingSphere()
+    }
+    refill(shape.level)
+    surface.computeVertexNormals()
+  }else{
+    surface=new T.ShapeGeometry(new T.Shape(loop))
+    surface.translate(0,0,shape.level)
+  }
   // With an open arch there is no crossbar at the bath level. Taper
   // the optical contrast of the support medium at the two open ends.
   const liquid=clayMat(0xd6e6ec,{opacity:J.fixedPort?.075:.115,rough:.43,side:T.DoubleSide,
@@ -280,14 +323,14 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
       'gl_FragColor.a*=smoothstep(.020,.090,min(vOPw.x,.480-vOPw.x));':'',grain:J.fixedPort?.08:undefined})
   const top=add(gel,'Gel surface',surface,liquid,6)
   const open=shape.animate(outer,inner,rim)
-  return {body,gel,outer,inner,rim,top,shape,setTexture,open}
+  return {body,gel,outer,inner,rim,top,shape,setTexture,open,refill}
 }
 
 // Integrate div(x,0,0)=1. A level cut is already a complete mesh row,
 // so neither the free surface nor the glass needs a fictitious bottom
 // face. The inside triangles wind in the opposite direction. Volumes in m³.
 const measurements=new WeakMap()
-function measure(J,{v,i,outer,wet:nominal}) {
+function measure(J,{v,i,outer,wet:nominal,channels=[]}) {
   let wall=0,inside=0,outside=0,area=0
   const wet=Math.fround(level)
   for(let k=0;k<i.length;k+=3){
@@ -307,9 +350,14 @@ function measure(J,{v,i,outer,wet:nominal}) {
   // Reuse the Double Wall area allowance for silicone, webs and cuffs.
   // Only the remaining space inside the two skins contains sealed air.
   const q=J.q.silicone,scale=area/q.area_face_m2
-  const silicone=q.mass_kg*scale,air=wall-q.V_L*.001*scale
+  // The two liners replace air. Assume the same elastomer and a
+  // continuously primed bore, independent of the open bath fill.
+  const voids=channels.reduce((sum,c)=>sum+c.envelope,0)
+  const primed=channels.reduce((sum,c)=>sum+c.lumen,0)
+  const air=wall-q.V_L*.001*scale-voids
+  const silicone=q.mass_kg*(scale+(voids-primed)/(q.V_L*.001))
   if(!(air>0&&outside>inside&&inside>0))throw Error('Invalid double wall volumes')
-  const data={wall,inside,outside,area,silicone,air}
+  const data={wall,inside,outside,area,silicone,air,primed}
   measurements.set(J,data)
   return data
 }
@@ -332,7 +380,7 @@ export function sharedLoad(J,H,program,loads,fill) {
   const displaced=m.outside-occupied
   if(!(gel>=0&&occupied>=0))throw Error('Invalid shared gel occupancy')
   const parts=[
-    {name:'Double wall, cuffs and webs',mass:m.silicone},
+    {name:m.primed?'Double wall and primed channels':'Double wall, cuffs and webs',mass:m.silicone+m.primed*env.gelDensity},
     {name:'Sealed air',mass:m.air*env.airDensity},
     {name:'Chamber gel',mass:gel*env.gelDensity}
   ]
@@ -340,7 +388,7 @@ export function sharedLoad(J,H,program,loads,fill) {
   const weight=mass*env.g,buoyancy=displaced*env.waterDensity*env.g
   return {mass,weight,buoyancy,apparent:weight-buoyancy,displaced,
     fraction:displaced/(m.wall+gel),parts,
-    volumes:{wall:m.wall,inside:gel+occupied,outside:m.outside,air:m.air,gel,occupied}}
+    volumes:{wall:m.wall,inside:gel+occupied,outside:m.outside,air:m.air,gel,occupied,primed:m.primed}}
 }
 
 // The immersed footprint includes the two short returns beside the gate.

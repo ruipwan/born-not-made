@@ -1,9 +1,9 @@
 // Inspection of the fixed arch, showing the same cut, slotted tail and
 // continuous rolled return as the live build. No secondary animation.
 
-import {sharedPorts} from './twin-ports.mjs?v=fixed3'
-import {buildSharedShell} from './twins-shell.mjs?v=fixed3'
-import {fitJoints} from './dock-finish.mjs?v=fixed3'
+import {sharedPorts} from './twin-ports.mjs?v=form4'
+import {buildSharedShell} from './twins-shell.mjs?v=form4'
+import {fitJoints} from './dock-finish.mjs?v=form4'
 import {driveSlot} from './drive-slot.mjs?v=pair2'
 
 const cache=new WeakMap()
@@ -50,7 +50,7 @@ export function makeForm(T,renderer,model){
   common.gel.visible=false
   common.outer.material.opacity=.25
   common.inner.material.opacity=.058
-  common.rim.material.opacity=.55
+  common.rim.material.opacity=.61
   common.outer.material.roughness=.194
   common.outer.material.clearcoat=.42
   common.outer.material.clearcoatRoughness=.09
@@ -77,9 +77,9 @@ export function makeForm(T,renderer,model){
   void main(){
     vec2 u=wpos;
     float y=abs(u.y);
-    float x0=.036;
+    float x0=.089;
     float e=(u.x-x0)/(.48-2.*x0);
-    float rim=.144+.012*sq(sin(3.14159*e));
+    float rim=.147+.013*pow(max(0.,sin(3.14159*e)),3.);
     float d=length(vec2(u.x-clamp(u.x,x0,.48-x0),y-rim+.004));
     float shadow=.74*exp(-sq(d/.011))+.29*exp(-sq(d/.048));
     float belly=sq((u.x-.008)/.437)+sq((u.y+.016)/.172);
@@ -121,23 +121,23 @@ export function makeForm(T,renderer,model){
   }
 
   dock.pose([1,0,Math.PI],null,[0,0,0])
-  const home=new T.Vector3(1.145,-1.10,.623)
-  const focus=new T.Vector3(.155,0,.127)
+  const home=new T.Vector3(1.004,-1.266,.502)
+  const focus=new T.Vector3(.08,0,.126)
   const yaw=Math.atan2(home.y,home.x)
   const pitch=Math.atan2(home.z,Math.hypot(home.x,home.y))
   function pose(aspect=5/3,azimuth=0,elevation=0){
     cam.aspect=Math.max(.1,aspect)
     const a=yaw+azimuth,h=Math.max(.065,Math.min(1.48,pitch+elevation))
     const u=Math.min(1,Math.abs(azimuth)*1.3+Math.abs(elevation)*1.9)
-    focus.x=.155-.115*u*u*(3-2*u)
-    const d=home.length()*Math.max(1,1.46/cam.aspect)*(1+.11*u)
+    focus.x=.098-.064*u*u*(3-2*u)
+    const d=home.length()*Math.max(1,1.58/cam.aspect)*(1+.16*u+.37*Math.max(0,Math.sin(h)-.56)*2)
     cam.position.set(Math.cos(a)*Math.cos(h),Math.sin(a)*Math.cos(h),Math.sin(h))
     cam.position.multiplyScalar(d).add(focus)
     cam.lookAt(focus)
     cam.updateProjectionMatrix()
   }
   pose()
-  const view={scene:world,camera:cam,pose}
+  const view={scene:world,camera:cam,pose,shape:common.shape,yaw,pitch}
   cache.set(renderer,{model,view})
   return view
 }

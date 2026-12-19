@@ -299,7 +299,12 @@ html.fixed.studio .app{grid-template-columns:100%;grid-template-rows:42px minmax
 html.fixed.studio canvas{cursor:grab;touch-action:none}
 html.fixed.studio .top a[href="?v=film"]{display:none}
 html.fixed.studio canvas:active{cursor:grabbing}
-html.fixed.studio .view:after{content:"Drag to rotate";position:absolute;bottom:12px;left:16px;color:#aaa;pointer-events:none;font-size:12px}
+#shellViews{display:none}
+html.fixed.studio #shellViews{display:flex;align-items:center;gap:20px;position:absolute;bottom:14px;left:16px;z-index:8}
+#shellViews button{font:inherit;font-size:14px;background:none;border:0;padding:5px 0;color:#b8b8b8;cursor:pointer;min-height:34px}
+#shellViews button[aria-pressed=true],#shellViews button:hover{color:#fff;font-weight:600}
+html.fixed.studio #geneStart{display:none}
+@media(min-width:951px) and (max-width:1100px){html.fixed #hybridSteps button{padding-inline:4px!important}}
 html.fixed .doc a{color:#efefef!important;text-decoration:underline;text-underline-offset:3px}
 html.fixed #hybridSteps button{min-height:26px}
 html.fixed .app .time .track span{font-size:0}
@@ -325,6 +330,15 @@ html.fixed .time .track{height:12px!important;min-height:12px!important;flex-bas
   html.fixed .app #hybridSteps button{min-height:21px}
   html.fixed .app .time .tl{padding-top:4px}
 }
+#geneTools{display:flex;flex-wrap:wrap;align-items:center;gap:2px;position:absolute;left:12px;bottom:11px;z-index:6;background:#070707e8;border:1px solid #414141;max-width:calc(100% - 24px)}
+#geneTools[hidden],#geneTools button[hidden],html.studio #geneTools{display:none!important}
+@layer cinema{html.fixed .app #vp #geneTools button.btn{padding:7px 10px!important;color:#e3e3e3!important;font-size:12px!important}
+html.fixed .app #vp #geneTools button:is(:hover,[aria-pressed=true]){color:white!important;font-weight:600!important}}
+@media(max-width:950px){html.fixed:not(.details):not(.studio) .app{grid-template-rows:40px minmax(345px,calc(100dvh - 243px)) 194px}
+html.fixed .app #hybridSteps{grid-template-columns:repeat(6,minmax(0,1fr))}
+html.fixed .app #hybridSteps button{padding:3px 1px!important;font-size:11px}}
+@media(max-width:580px){html.fixed .app #hybridSteps{grid-template-columns:repeat(5,minmax(0,1fr))}
+html.fixed .app .top .btn{font-size:12px!important}html.fixed.studio #geneStart{display:none}}
 </style>
 </head><body>
 
@@ -498,9 +512,9 @@ import {stores} from './fixtures.mjs?v=pair2'
 import {buildOffspring} from './offspring.mjs?v=shared8'
 import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=fixed3'
 import {makeTwins} from './twins.mjs?v=fixed3'
-import {fitJoints} from './dock-finish.mjs?v=fixed3'
-import {sharedPorts} from './twin-ports.mjs?v=fixed3'
-import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=fixed3'
+import {fitJoints} from './dock-finish.mjs?v=form4'
+import {sharedPorts} from './twin-ports.mjs?v=form4'
+import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=form4'
 import {makePaired,pairTrace,applyDrop} from './paired.mjs?v=pair2'
 import {pairedKit,tileLap,kitMass} from './mate.mjs?v=pair2'
 import {pairCamera,collisionView,glassContact} from './pairview.mjs?v=shared8'
@@ -510,9 +524,9 @@ import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
 const FILM=params.get('v')==='film'
 let study=null
-const HYBRID=FILM||['hybrid1','hybrid2','hybrid3'].includes(params.get('v'))||params.get('mode')==='hybrid'||!params.has('v')&&!params.has('mode')
+const HYBRID=FILM||['hybrid1','hybrid2','hybrid3','hybrid4'].includes(params.get('v'))||params.get('mode')==='hybrid'||!params.has('v')&&!params.has('mode')
 const FIXED=!FILM&&HYBRID&&params.get('legacy')!=='1'
-let hybrid,describeHybrid,bench,fabGuide,studio
+let hybrid,describeHybrid,bench,fabGuide,studio,geneUI
 const SHARED=HYBRID||['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9','shared10','shared11','shared12'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
 const PAIRED=SHARED||FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
@@ -547,7 +561,7 @@ if(HYBRID){
   document.querySelector('.top .sub').textContent='Hybrid · four generations'
   if(FIXED){
     document.documentElement.classList.add('fixed')
-    document.querySelector('.top .sp').insertAdjacentHTML('beforebegin','<button class="btn" id="studio" aria-pressed="false" title="Inspect the shell without the internal hardware">Shell</button><button class="btn" id="showData" aria-pressed="false">Data</button>')
+    document.querySelector('.top .sp').insertAdjacentHTML('beforebegin','<button class="btn" id="geneStart" title="Scan the builder’s own tail">Gene</button><button class="btn" id="studio" aria-pressed="false" title="Inspect the shell without the internal hardware">Shell</button><button class="btn" id="showData" aria-pressed="false">Data</button>')
     document.getElementById('showData').onclick=e=>{
       const show=document.documentElement.classList.toggle('details')
       e.currentTarget.setAttribute('aria-pressed',show)
@@ -560,7 +574,7 @@ if(HYBRID){
     document.querySelector('.cams[aria-label=Camera]').insertAdjacentHTML('afterbegin','<button class="btn" data-cam="port">Port</button>')
     document.querySelector('#hybridSteps').innerHTML=[
       ['approach','Chamber'],['stack','PCB'],['smt','SMT'],['power','Power'],['core','Controller'],['reader','Reader'],['carrier','Bus'],
-      ['printLinkage','Print arm'],['exit','Exit'],['laser','Sensor'],['flex','Copper'],['bond','Bond'],['tail_print','Tail'],['verify','Bend'],['flood','Handoff']
+      ['printLinkage','Print arm'],['probe','Test'],['exit','Exit'],['scan','Scan'],['mutate','Mutation'],['laser','Laser'],['flex','Copper'],['bond','Bond'],['tail_print','Tail'],['verify','Bend'],['flood','Handoff']
     ].map(([key,label])=>'<button class="btn" data-step="'+key+'">'+label+'</button>').join('')
     document.querySelector('#armPrint').hidden=true
   }
@@ -1884,6 +1898,7 @@ function poseCopies(S) {
     const next=pass?.dome||C.soloDome
     TC.offspring.pose(next)
     WMASK.uLineage.value.set(FIXED?names.length:g,next?.open===1&&!next.lift?dx+next.dx:-20)
+    if(FIXED)TC.common.refill(C.level)
     TC.common.top.position.z=C.level-TC.common.shape.level
     PARTS.stores.visible=g===0
     WMASK.uMF.value.x=-20
@@ -2090,6 +2105,7 @@ const stageAt = T => locate(LINE, T);
 
 function play(playing) {
   if(HYBRID&&playing)bench.beforePlay()
+  if(playing)geneUI?.beforePlay()
   if(HYBRID&&playing&&LINE.program.history.control!=null){
     const s=stageAt(TL.T)
     if(s.s.key==='verify'&&s.f>=.50)seek(s.s.d0+.00001)
@@ -2121,6 +2137,7 @@ function resumeRun(){
 function seek(t) {
   if(FIXED)studio?.toggle(false,false)
   if(HYBRID)bench.clear()
+  geneUI?.clear()
   dropRun=null;
   TL.T = clamp(t, 0, TL.total - .0001);
   CAMSNAP = true;
@@ -2250,6 +2267,7 @@ function assembleLineage() {
       TC.offspring={...fixed,group:holder,pose(h){
         fixed.gel.visible=h?.fill>0
         fixed.gel.position.z=(J.tank.zf-fixed.shape.level)*(1-(h?.fill||0))
+        if(fixed.gel.visible)fixed.refill(fixed.shape.level+fixed.gel.position.z)
       },fade(){
         fixed.outer.material.opacity=TC.common.outer.material.opacity
         fixed.inner.material.opacity=TC.common.inner.material.opacity
@@ -2874,8 +2892,9 @@ function gelFrac(z) { return clamp(z / J.read.gel_z, 0, 1) ** 1.25; }
 function renderOverlay(S) {
   if(HYBRID){
     bench.update(S,AUTO)
+    geneUI?.update(S,AUTO)
     const compare=$("#compareSite")
-    compare.hidden=!!S.drop||S.k!=='verify'
+    compare.hidden=!!S.drop||S.k!=='verify'||!!S.copy.hybrid?.gene?.copyOnly
     if(FIXED&&!compare.hidden)compare.textContent=S.copy.hybrid.trial?'Restore flexure':'Test stiff edge'
     else if(!compare.hidden)compare.textContent=S.copy.hybrid.trial?'Restore fold & resume':'Test outer edge'
     if(!S.drop){
@@ -3035,10 +3054,10 @@ async function loadAll() {
     describeHybrid=(await import('./hybrid-caption.mjs?v=fixed3')).describe
     const {inspection}=await import('./bench-controls.mjs?v=fixed3')
     const {installHybrid}=await import('./hybrid-program.mjs?v=bench2')
-    const {hybridView}=await import('./hybrid-view.mjs?v=fixed3')
+    const {hybridView}=await import(FIXED?'./fab-view.mjs':'./hybrid-view.mjs?v=fixed3')
     const founder=params.get('founder')==='fold'?'bend':'edge'
     if(FIXED){
-      const [{installSolo},{installFab},{explain,guide}]=await Promise.all([import('./solo.mjs'),import('./fab-program.mjs'),import('./fab-caption.mjs')])
+      const [{installSolo},{installFab},{explain,guide}]=await Promise.all([import('./solo.mjs'),import('./fab-program.mjs?v=gene1'),import('./fab-caption.mjs?v=gene1')])
       installSolo(program,J,D)
       installFab(program,J,founder)
       describeHybrid=explain
@@ -3048,6 +3067,7 @@ async function loadAll() {
   }
   LINE = makeLineage(J,D,program);
   if(HYBRID)bench=bench({line:LINE,tl:TL,params,seek,setAuto,play,at:stageAt})
+  if(FIXED)geneUI=(await import('./gene-tools.mjs')).geneTools({line:LINE,tl:TL,params,seek,setAuto,play,at:stageAt})
   if(PAIRED){
     for(const s of LINE.sequence)if(s.key==="kit")s.text="The first arm lifts the pump and controller sets from the bottom of its own chamber to their pockets in the gel."
     for(const check of J.checks)if(!check.ok)check.group="Double Wall reference · "+check.group
@@ -3176,6 +3196,7 @@ function frame() {
     }
   }
   if(HYBRID)bench.step()
+  geneUI?.step()
   if(HYBRID&&LINE.program.history.control!=null){
     const test=stageAt(TL.T)
     if(test.s.key==='verify'&&test.f>=.52){
@@ -3292,7 +3313,8 @@ window.lineage = {
     if(!SHARED)shapeAudit();
     if(study)study.start(); else seek(startTime(LINE, params));
     if(HYBRID)bench.launch()
-    if(FIXED)studio=(await import('./fab-inspect.mjs')).formInspector(THREE,R3,J,play,TL)
+    geneUI?.launch()
+    if(FIXED)studio=(await import('./fab-inspect.mjs?v=form4')).formInspector(THREE,R3,J,play,TL)
     STATE = evalState(TL.T);
     applyState(STATE, 0);
     const view = !study && params.get("view");

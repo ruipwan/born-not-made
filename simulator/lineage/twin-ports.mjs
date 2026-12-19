@@ -1,7 +1,7 @@
 // The two transparent tails are copies of this shell, rotated through pi.
 // Each open cuff follows the same vertices as the head, down to the keel.
-import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=fixed3'
-import {portX} from './fixed-shell.mjs'
+import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=form4'
+import {portX,portSlope,widthAt} from './fixed-shell.mjs?v=form4'
 const n=110,anchor=106,last=150,top=n/2,lip=4
 const at=(v,i)=>v.slice(3*i,3*i+3)
 const mix=(a,b,t)=>a+(b-a)*t
@@ -28,7 +28,7 @@ function waterline(J,v,cuff){
     path.push([mix(a[0],b[0],f),mix(a[1],b[1],f)])
     return true
   }
-  for(let r=anchor;r<=last;r++)for(let j=0;j<top;j++){
+  for(let r=J.fixedPort?0:anchor;r<=last;r++)for(let j=0;j<top;j++){
     const i=r*n+j
     if(intersect(at(v,i),at(v,i+1)))break
   }
@@ -53,7 +53,7 @@ export function sharedPorts(J){
   const {hull}=J,{v:raw,t:idx}=hull.tail
   const cuff=sharedCuff(J),to=lengthMap(cuff)
   const guide=Array.from({length:top-lip+1},(_,j)=>at(raw,126*n+lip+j))
-  const from=lengthMap(guide)
+  const from=J.fixedPort?guide.map((_,i)=>i/(top-lip)):lengthMap(guide)
   const v=raw.slice(0,3*(last+1)*n),t=[],end=[]
   // Preserve the rounded nose, lands, and the rear axle stop. Re-loft
   // just the clear end, so the old slot never folds back across the cut.
@@ -63,6 +63,29 @@ export function sharedPorts(J){
     if(col<lip)p[1]*=col/lip
     if(j>top)p[1]*=-1
     end.push(...p)
+    if(J.fixedPort){
+      // Loft a rounded stern from the single pole to the common ring.
+      // Use the same material indices for inflation, contact and display.
+      // The last few rows arrive tangent to the fixed longitudinal meridian.
+      const length=p[0]+.410
+      for(let r=0;r<=last;r++){
+        const a=r/(last+1)*Math.PI*.5,u=1-Math.cos(a)
+        const x=-.410+length*u
+        const i=3*(r*n+j),theta=j*Math.PI/top
+        const radius=Math.sqrt(1-(1-u)**2.3)
+        const k=Math.min(1,u/.84),w=k*k*k*(10-15*k+6*k*k)
+        const y=mix(.174*Math.sin(theta),p[1],w)
+        const z=mix(.148-.177*Math.cos(theta),p[2],w)
+        // The broad sole reaches the glass ahead of the rear axle.
+        const low=Math.min(1,u/.415),floor=Math.sqrt(1-(1-low)**3)
+        const under=Math.min(1,Math.max(0,(.135-z)/.128))
+        const slope=under*under*(3-2*under)
+        v[i]=x
+        v[i+1]=y*radius
+        v[i+2]=Math.max(-.012,.148+mix(radius,floor,slope)*(z-.148))
+      }
+      continue
+    }
     const a=at(raw,anchor*n+j),b=at(raw,126*n+j)
     for(let r=anchor+1;r<=last;r++){
       const u=(r-anchor)/(last-anchor),w=u*u*(3-2*u)
@@ -99,11 +122,11 @@ export function sharedPorts(J){
   const tailRim=rim.slice(3,-3).map((x,i)=>i%3?x:x-.0016)
   const magnets=J.magnets.filter(m=>m.c[2]<.207).map(m=>{
     const z=Math.min(m.c[2],.195)
-    if(J.fixedPort)return {...m,c:[portX(z,J.tank.zf),Math.sign(m.c[1])*.164,z],angle:Math.atan(.218)}
+    if(J.fixedPort)return {...m,c:[portX(z,J.tank.zf),Math.sign(m.c[1])*(widthAt(z,J.tank.zf)-.004),z],angle:Math.atan(portSlope(z,J.tank.zf))}
     return {...m,c:[cutX(z),Math.sign(m.c[1])*.146,z],angle}
   })
   // Longitudinal material coordinate for registering the unfolded print.
-  const stations=Array.from({length:last+2},(_,r)=>r<anchor?raw[r*n*3]:
+  const stations=Array.from({length:last+2},(_,r)=>J.fixedPort?mix(-.410,hull.dock[0],1-Math.cos(r/(last+1)*Math.PI*.5)):r<anchor?raw[r*n*3]:
     mix(raw[anchor*n*3],hull.dock[0],(r-anchor)/(last+1-anchor)))
   const scene={...J.scene,wp_tail:waterline(J,v,cuff)}
   return {...J,scene,hull:{...hull,tail:{...hull.tail,v,t},tailRim,tailEnd:end,stations},magnets}

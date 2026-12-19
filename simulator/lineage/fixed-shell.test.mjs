@@ -1,3 +1,4 @@
+import {widthAt,portX} from './fixed-shell.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -42,7 +43,7 @@ test('The arch has a continuous rounded cuff and mates with the slotted tail at 
       const i=t[k],j=t[k%3===2?k-2:k+1]
       verts.add(i);edges.add(key(i,j))
     }
-    const ring=[...verts].filter(i=>Math.abs(v[3*i]-.24)>.16).map(i=>[i,v.slice(3*i,3*i+3)])
+    const ring=[...verts].filter(i=>Math.abs(v[3*i]-.24)>.127).map(i=>[i,v.slice(3*i,3*i+3)])
     const vertex=points.map(p=>ring.find(([i,a])=>seam(p,a))?.[0])
     for(let k=1;k<points.length;k++){
       const a=vertex[k-1],b=vertex[k]
@@ -81,4 +82,45 @@ test('Two closed skins and rolled rims form a manifold with positive volume',()=
     const [X,Y]=loop[(i+1)%loop.length]
     return s+x*Y-y*X
   },0))*.5)
+})
+
+test('The new end cut leaves the floor horizontally and turns continuously over the crown',()=>{
+  const n=head.sectionSize
+  const a=(i,k)=>head.v[3*i+k]
+  const half=(n-1)/2
+  assert.ok((a(1,2)-a(0,2))/(a(0,0)-a(1,0))<.02)
+  assert.ok(Math.abs(a(half,2)-a(half-1,2))/(a(half-1,1)-a(half,1))<.02)
+  for(let j=1;j<n-1;j++){
+    const p=i=>head.v.slice(3*i,3*i+3)
+    const u=d(p(j),p(j-1)),v=d(p(j+1),p(j))
+    const dot=u.reduce((s,x,k)=>s+x*v[k],0)
+    assert.ok(dot/(norm(u)*norm(v))>Math.cos(.07))
+  }
+})
+
+test('Both gel passages, their bores and their end seats fit in the double wall',()=>{
+  assert.equal(head.channels.length,2)
+  for(const {v,i,path,length} of head.channels){
+    const side=Math.sign(v[1])
+    assert.ok(length>.46&&length<.48)
+    assert.ok(path[0][2]>path[path.length>>1][2]+.035)
+    const edges=new Set()
+    for(let j=0;j<i.length;j++){
+      const a=i[j],b=i[j%3===2?j-2:j+1]
+      assert.ok(!edges.has(a*1e6+b))
+      if(!edges.delete(b*1e6+a))edges.add(a*1e6+b)
+    }
+    assert.equal(edges.size,0)
+    // Compare every swept vertex to the flanks at its actual height,
+    // allowing for the half-round bead on the two ends.
+    for(let j=0;j<v.length;j+=3){
+      const x=v[j],y=side*v[j+1],z=v[j+2],cut=portX(z,J.tank.zf)
+      const u=Math.max(0,Math.min(1,(x-cut)/(.48-2*cut)))
+      const t=(z-J.tank.zf)/(.354-J.tank.zf)
+      const outer=widthAt(z,J.tank.zf)+Math.sqrt(1-t)*.013*Math.sin(Math.PI*u)**3*(1+.65*t)
+      const centre=outer-.004
+      const past=Math.max(0,cut-x,x-.48+cut)
+      assert.ok(.004-Math.hypot(y-centre,past)>.00065)
+    }
+  }
 })
