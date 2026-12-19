@@ -12,11 +12,11 @@ export const depth=.092
 // flanks with horizontal tangents, without a straight face or corner.
 export function footprint(){
   const p=[]
-  const side=(i,sign)=>[.047+.386*i/longitudinal,sign*(.147+.013*sin(PI*i/longitudinal)**3)]
+  const side=(i,sign)=>[.047+.386*i/longitudinal,sign*(.159)]
   for(let i=0;i<longitudinal;i++)p.push(side(i,-1))
-  for(let i=-turn;i<turn;i++)p.push([.433+.027*cos(.5*PI*i/turn),.147*sin(.5*PI*i/turn)])
+  for(let i=-turn;i<turn;i++)p.push([.433+.027*cos(.5*PI*i/turn),.159*sin(.5*PI*i/turn)])
   for(let i=longitudinal;i>0;i--)p.push(side(i,1))
-  for(let i=turn;i>-turn;i--)p.push([.047-.027*cos(.5*PI*i/turn),.147*sin(.5*PI*i/turn)])
+  for(let i=turn;i>-turn;i--)p.push([.047-.027*cos(.5*PI*i/turn),.159*sin(.5*PI*i/turn)])
   return p
 }
 function area(points){
@@ -56,7 +56,7 @@ export function buildKeel(){
     for(let j=0;j<loops;j++){
       const angle=j*PI/(2*loops),z=dock.deck-dz-H*sin(angle)
       for(const [x,y] of outline){
-        v.push(.24+(x-.24)*(1-inset/.22)*cos(angle),y*(1-inset/.147)*cos(angle),z)
+        v.push(.24+(x-.24)*(1-inset/.22)*cos(angle),y*(1-inset/.159)*cos(angle),z)
       }
     }
     const bottom=v.length/3,top=bottom+1

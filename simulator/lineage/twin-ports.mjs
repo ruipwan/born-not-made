@@ -1,8 +1,8 @@
 // The two transparent tails are copies of this shell, rotated through pi.
 // Each open cuff follows the same vertices as the head, down to the keel.
-import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=port6'
-import {portX,portSlope,widthAt} from './fixed-shell.mjs?v=port6'
-import {dock} from './port-keel.mjs?v=port6'
+import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=port7'
+import {portX,portSlope,widthAt,profile} from './fixed-shell.mjs?v=port7'
+import {dock} from './port-keel.mjs?v=port7'
 const n=110,anchor=106,last=150,top=n/2,lip=4
 const at=(v,i)=>v.slice(3*i,3*i+3)
 const mix=(a,b,t)=>a+(b-a)*t
@@ -69,21 +69,22 @@ export function sharedPorts(J){
       // Use the same material indices for inflation, contact and display.
       // The last few rows arrive tangent to the fixed longitudinal meridian.
       const length=p[0]+.410
+      // Extend the actual meridian tangents from the head through the
+      // dock. The leading term is elliptic, with no hold or flat spot.
+      const c=j>top?-1:1,step=.00001
+      const sample=u=>profile(J.tank.zf,{c,z:p[2]},u)
+      const A=sample(0),B=sample(step)
+      const dy=length*(B[1]-A[1])/(B[0]-A[0])
+      const dz=length*(B[2]-A[2])/(B[0]-A[0])
       for(let r=0;r<=last;r++){
         const a=r/(last+1)*Math.PI*.5,u=1-Math.cos(a)
         const x=-.410+length*u
-        const i=3*(r*n+j),theta=j*Math.PI/top
-        const radius=Math.sqrt(1-(1-u)**2.3)
-        const k=Math.min(1,u/.84),w=k*k*k*(10-15*k+6*k*k)
-        const y=mix(.174*Math.sin(theta),p[1],w)
-        const z=mix(.148-.177*Math.cos(theta),p[2],w)
-        // The broad sole reaches the glass ahead of the rear axle.
-        const low=Math.min(1,u/.415),floor=Math.sqrt(1-(1-low)**3)
-        const under=Math.min(1,Math.max(0,(.135-z)/.128))
-        const slope=under*under*(3-2*under)
+        const i=3*(r*n+j),radius=Math.sin(a)
+        const low=Math.min(1,u/.49),floor=Math.sqrt(1-(1-low)**2.5)
+        const under=Math.min(1,Math.max(0,(.148-p[2])/.160))
         v[i]=x
-        v[i+1]=y*radius
-        v[i+2]=Math.max(-.012,.148+mix(radius,floor,slope)*(z-.148))
+        v[i+1]=radius*(p[1]-dy*(1-u)*u)
+        v[i+2]=Math.max(-.012,.148+mix(radius,floor,under*(2-under))*(p[2]-.148-dz*(1-u)*u))
       }
       continue
     }

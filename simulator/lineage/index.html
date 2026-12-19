@@ -523,18 +523,18 @@ import {buildWrist,buildBellows} from './wrist-clearance.mjs?v=pair2'
 import {driveSlot,slot,slotOnFold,dockCentre} from './drive-slot.mjs?v=pair2'
 import {stores} from './fixtures.mjs?v=pair2'
 import {buildOffspring} from './offspring.mjs?v=shared8'
-import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=port6'
-import {makeTwins} from './twins.mjs?v=port6'
-import {fitJoints} from './dock-finish.mjs?v=port6'
-import {sharedPorts} from './twin-ports.mjs?v=port6'
-import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=port6'
+import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=port7'
+import {makeTwins} from './twins.mjs?v=port7'
+import {fitJoints} from './dock-finish.mjs?v=port7'
+import {sharedPorts} from './twin-ports.mjs?v=port7'
+import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=port7'
 import {makePaired,pairTrace,applyDrop} from './paired.mjs?v=pair2'
 import {pairedKit,tileLap,kitMass} from './mate.mjs?v=pair2'
 import {pairCamera,collisionView,glassContact} from './pairview.mjs?v=shared8'
-import {dock,waterCheck} from './port-keel.mjs'
-import {station,bayCamera} from './bay-layout.mjs?v=port6'
-import {driveGlass} from './port-surface.mjs?v=port6'
-import {createLedger} from './ledger.mjs?v=port6'
+import {dock,waterCheck} from './port-keel.mjs?v=port7'
+import {station,bayCamera} from './bay-layout.mjs?v=port7'
+import {driveGlass} from './port-surface.mjs?v=port7'
+import {createLedger} from './ledger.mjs?v=port7'
 import {makeHydro} from './hydro.mjs?v=pair2'
 import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
@@ -542,7 +542,7 @@ const FILM=params.get('v')==='film'
 let study=null
 const HYBRID=FILM||['hybrid1','hybrid2','hybrid3','hybrid4','hybrid5','hybrid6'].includes(params.get('v'))||params.get('mode')==='hybrid'||!params.has('v')&&!params.has('mode')
 const FIXED=!FILM&&HYBRID&&params.get('legacy')!=='1'
-let workshops,makeWorkshops,hybrid,describeHybrid,bench,fabGuide,studio,geneUI
+let workshops,makeWorkshops,membraneLight,hybrid,describeHybrid,bench,fabGuide,studio,geneUI
 const SHARED=HYBRID||['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9','shared10','shared11','shared12'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
 const PAIRED=SHARED||FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
@@ -2319,7 +2319,11 @@ function assembleLineage() {
     TC.pathsB=drawPaths(THREE,dock,LINE.program.mate.jobs,[SECT])
     TC.wire=collisionView(THREE,local,J,LINE.program,TC.common.shape,TC.offspring)
     TC.contact=glassContact(THREE,local,J)
-    if(FIXED)workshops=makeWorkshops(THREE,R3,J,TC,PARTS,LINE)
+    if(FIXED){
+      workshops=makeWorkshops(THREE,R3,J,TC,PARTS,LINE)
+      membraneLight(R3.scene)
+      membraneLight(workshops.hardware.membrane)
+    }
     if(HYBRID)hybrid=hybrid.build(THREE,R3,TC,rigs,J,LINE,
       FIXED?null:buildSharedShell(THREE,local,J,{clayMat,shellMat,clip:[SECT],texture:PARTS.qTex}),study,PARTS)
     return
@@ -3091,11 +3095,12 @@ async function loadAll() {
     describeHybrid=(await import('./hybrid-caption.mjs?v=fixed3')).describe
     const {inspection}=await import('./bench-controls.mjs?v=fixed3')
     const {installHybrid}=await import('./hybrid-program.mjs?v=bench2')
-    const {hybridView}=await import(FIXED?'./fab-view.mjs?v=port6':'./hybrid-view.mjs?v=fixed3')
+    const {hybridView}=await import(FIXED?'./fab-view.mjs?v=port7':'./hybrid-view.mjs?v=fixed3')
     const founder=params.get('founder')==='fold'?'bend':'edge'
     if(FIXED){
-      const [{installSolo},{installFab},{explain,guide}]=await Promise.all([import('./solo.mjs?v=port6'),import('./fab-program.mjs?v=port6'),import('./fab-caption.mjs?v=port6')])
-      makeWorkshops=(await import('./workshops.mjs?v=port6')).makeWorkshops
+      const [{installSolo},{installFab},{explain,guide}]=await Promise.all([import('./solo.mjs?v=port7'),import('./fab-program.mjs?v=port7'),import('./fab-caption.mjs?v=port7')])
+      makeWorkshops=(await import('./workshops.mjs?v=port7')).makeWorkshops
+      membraneLight=(await import('./membrane-light.mjs')).membraneLight
       installSolo(program,J,D)
       installFab(program,J,founder)
       describeHybrid=explain
@@ -3380,7 +3385,7 @@ window.lineage = {
     }
     if(HYBRID)bench.launch()
     geneUI?.launch()
-    if(FIXED)studio=(await import('./fab-inspect.mjs?v=port6')).formInspector(THREE,R3,J,play,TL)
+    if(FIXED)studio=(await import('./fab-inspect.mjs?v=port7')).formInspector(THREE,R3,J,play,TL)
     STATE = evalState(TL.T);
     applyState(STATE, 0);
     const view = !study && params.get("view");

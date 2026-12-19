@@ -1,34 +1,42 @@
 // The fixed mouth joins the two membrane skins to a sealed lower
 // shell. Both ends of the drive surface sit above the exterior bath.
-import {station} from './bay-layout.mjs?v=port6'
-import {buildKeel,dock} from './port-keel.mjs?v=port6'
+import {station} from './bay-layout.mjs?v=port7'
+import {buildKeel,dock} from './port-keel.mjs?v=port7'
 import {membraneTies} from './membrane-ties.mjs'
-import {courses} from './gel-course.mjs'
+import {courses} from './gel-course.mjs?v=port7'
 import {slot} from './drive-slot.mjs?v=pair2'
 const {sin,cos,PI,max,min,sqrt}=Math
-// The whole meridian is a single smooth curve. t = sin²(a), 0 at
-// the foot, 1 at the crown. sqrt(t) and sqrt(1-t) give the two ends
-// horizontal tangents, with no vertical jamb or shoulder segment.
-const span=.480,crown=.354,thickness=.008,level=.0805,bulge=.013
+// Dimensions of the original Double Wall quilt, including its taper from
+// the inflated field to the contact edge. The gel passages use an independent
+// 8 mm land below the air volume. No ridges are embossed in either skin.
+const span=.480,crown=.354,thickness=.008,level=.0805
+const footWidth=.159,field=.0142,edge=.0043
 const N=108
 const rise=(z,base)=>min(1,max(0,(z-base)/(crown-base)))
+const smooth=t=>{t=min(1,max(0,t));return t*t*t*(10+t*(-15+6*t))}
+// One convex meridian. The quarter ellipse eases the last part of the
+// ascent almost parallel to the roof, without a lip, bevel or rolled edge.
+// Regularising the ellipse keeps its two halves tangent across y=0.
+const soft=.042,s0=sqrt(1+soft*soft),gain=.120/(s0-soft)
 export function portX(z,base=-.015){
-  // A single cubic in h = sin(a). The derivative with respect to h
-  // at the deck sets a 29.7 mm radius. No separate foot arc, hook or fillet.
-  const h=sqrt(rise(z,base))
-  return .047+h*(-.148+h*(.080+.130*h))
+  const t=rise(z,base),h=sqrt(t)
+  return .047+h*(-.148+h*(.080-.016*h))+gain*(s0-sqrt(1+soft*soft-t))
 }
 export function portSlope(z,base=-.015){
-  const h=sqrt(max(1e-10,rise(z,base)))
-  return (-.148+h*(.160+.390*h))/(2*h*(crown-base))
+  const t=rise(z,base),h=sqrt(max(1e-10,t))
+  return ((-.148+h*(.160-.048*h))/h+gain/sqrt(1+soft*soft-t))/(2*(crown-base))
 }
+export const archGLSL=`
+  float portX(float a) {
+    float h=sqrt(a);
+    return .047+h*(-.148+h*(.080-.016*h))+${gain.toFixed(10)}*(${s0.toFixed(10)}-sqrt(${(1+soft*soft).toFixed(10)}-a));
+  }`
 export function widthAt(z,base=-.015){
   const t=rise(z,base)
-  return sqrt(1-t)*(.147+t*(.170+.107*t))
+  return sqrt(1-t)*(footWidth+t*(.180+.085*t))
 }
 const xAt=(left,u)=>left+(span-2*left)*u
-// Zero longitudinal slope and curvature where tail and head join.
-const swell=u=>sin(PI*u)**3
+const swell=u=>4*u*(1-u)
 
 function jambs(base){
   const h=new Set([base,slot.keel,level,base+(crown-base)*sin(PI/1024)**2])
@@ -40,16 +48,23 @@ function jambs(base){
 
 // The waterline is a complete row. Lift only above that row. Turn the
 // offset towards the vertical as the section bends over the roof.
-function profile(base,{c,z},u,d=0){
+export function profile(base,{c,z},u,d=0){
   const w=swell(u),x=xAt(portX(z,base),u)
   const t=rise(z,base),r=sqrt(1-t),v=max(0,(z-level)/(crown-level))
-  const b=.147+t*(.170+.107*t),B=b+bulge*w*(1+.65*t)
-  const slope=.170+.214*t+.65*bulge*w
+  // A single, broad transverse arch. The lower service lane stays
+  // straight. The only longitudinal bulge develops above the gel.
+  const B=footWidth+t*(.180+.085*t)+.024*w*v*v
+  const slope=.180+.170*t+.048*w*v*(crown-base)/(crown-level)
   const m=(.5*B-(1-t)*slope)/(crown-base)
-  const k=max(0,(v-.15)/.50),f=min(k,1)**2*(3-2*min(k,1))
-  const h=1+.009*w*3*v*v/(crown-level)
+  const f=smooth(v/.70)
+  const h=1+.007*w*3*v*v/(crown-level)
   const ny=r*h,nz=m*f,n=Math.hypot(ny,nz)
-  return [x,c*(r*B-d*ny/n),z+.009*w*v**3-d*nz/n]
+  // Both skins arrive tangent to the matching tail. The slight outward
+  // bias of the thicker centre protects the clear space over the wrist.
+  const envelope=smooth(v/.49)
+  const gap=thickness+(edge+(field-edge)*w-thickness)*envelope
+  const normalOffset=d*gap/thickness-.0041*w*envelope
+  return [x,c*(r*B-normalOffset*ny/n),z+.007*w*v**3-normalOffset*nz/n]
 }
 export function portCuff(J,d=0){
   const base=J.tank.zf,h=jambs(base)
@@ -100,23 +115,16 @@ export function fixedShape(J){
   // ends are untextured contact surfaces, aligned with the docking tail.
   const s=[0],path=rows.map(r=>profile(base,r,.5))
   for(let i=1;i<m;i++)s.push(s[i-1]+Math.hypot(path[i][1]-path[i-1][1],path[i][2]-path[i-1][2]))
-  const smooth=t=>{t=min(1,max(0,t));return t*t*(3-2*t)}
   const n=(N+1)*m
   function ring(i){
     const u=i/N
     for(let j=0;j<m;j++){
       const row=rows[j],b=profile(base,row,u),e=profile(base,row,u,thickness)
-      const v=s[j]/s.at(-1),margin=smooth((min(u,1-u)-.025)/.095)
-      const top=smooth((row.z-.081)/.042)
-      // A slightly scalloped outer sheet above a taut inner lining.
-      // The centre line of each heat seam follows the curvature of the
-      // sheet. Both sheets flatten before the open end.
-      const run=v+.0065*sin(2*PI*v)*sin(PI*u)**2
-      const flute=.5-.5*cos(2*PI*32*run)
-      const loft=.00134*margin*top*flute
-      for(let k=1;k<3;k++)b[k]+=loft*(b[k]-e[k])/thickness
+      const v=s[j]/s.at(-1)
+      // The staggered welds are internal webs. Leave the air-facing
+      // surfaces fair, including where they cross a web.
       p.push(...b);q.push(...e)
-      uv.push(u,1-run)
+      uv.push(u,1-v)
       pattern.push(u,(.5+v)%1)
     }
   }
@@ -165,9 +173,8 @@ export function fixedWaterMask(J,stride){
     float k=clamp((${dock.deck.toFixed(7)}-vW.z)/.092,0.,.999999);
     float r=sqrt(1.-k*k);
     float u=dx/r;
-    float w=cos(3.14159265*min(.193,u)/.386);
     float c=clamp((u-.193)/.027,0.,1.);
-    float wB=(.147+.013*w*w*w)*sqrt(1.-c*c);
+    float wB=${footWidth.toFixed(6)}*sqrt(1.-c*c);
     eM=length(vec2(max(0.,u-.220),max(0.,Y/r-wB)));
     if(u<=.22 && Y<=wB*r)discard;
   }`

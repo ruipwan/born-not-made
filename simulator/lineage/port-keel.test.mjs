@@ -68,8 +68,11 @@ test('The keel meets both flanks at deck height and leaves the glass wheel track
     const p=head.i[j]*3
     if(Math.abs(head.v[p+2]-top)<1e-7)feet.add(head.v[p]+','+head.v[p+1])
   }
-  for(const [x,y] of edge){
-    if(Math.abs(y)<.147-1e-8)continue
+  assert.equal(feet.size,218)
+  const lands=edge.filter(([x,y])=>x>=.047-1e-8 && x<=.433+1e-8)
+  assert.equal(lands.length,feet.size)
+  for(const [x,y] of lands){
+    near(Math.abs(y),.159)
     assert.ok(feet.has(Math.fround(x)+','+Math.fround(y)),'Wall foot gap at '+[x,y])
   }
 })
@@ -113,6 +116,27 @@ test('The rendered underside contains only the two closed sheets, with no raised
     near(highest,dock.deck-(k===0?.006:0))
     assert.ok(mesh.material.transparent&&!mesh.material.depthWrite)
   }
+})
+
+test('The crown descends in one arc from the head apex through the tail, with no saddle at the joint',()=>{
+  const {tail,stations,tailEnd}=J.hull,m=head.sectionSize
+  const ring=tailEnd.length/3
+  const points=[]
+  // Walk from the welded tail pole to the head, sharing the joint just once.
+  const add=(v,j)=>{
+    near(v[3*j+1],0)
+    points.push([v[3*j],v[3*j+2]])
+  }
+  for(let k=0;k<stations.length-1;k++)add(tail.v,k*ring+ring/2)
+  const join=points.length
+  for(let k=0;k<=54;k++)add(head.v,k*m+(m-1)/2)
+  const slopes=points.slice(1).map(([x,z],k)=>{
+    assert.ok(x>points[k][0]&&z>points[k][1])
+    return (z-points[k][1])/(x-points[k][0])
+  })
+  for(let k=1;k<slopes.length;k++)assert.ok(slopes[k]<slopes[k-1],'Crown bends back at '+k)
+  // The neighbouring chords differ by less than a quarter degree.
+  assert.ok(Math.atan(slopes[join-1])-Math.atan(slopes[join])<Math.PI/720)
 })
 
 test('The slotted tail is closed across the two skins and registers at both docking faces',()=>{

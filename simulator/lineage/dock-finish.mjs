@@ -1,9 +1,9 @@
 // The two shells already share a polygon ring. A closed joint has just
 // one outside surface. Free fixed ends meet across the membrane thickness.
-import {cutX} from './twins-shell.mjs?v=port6'
-import {innerSection,portX,widthAt,portCuff} from './fixed-shell.mjs?v=port6'
+import {cutX} from './twins-shell.mjs?v=port7'
+import {innerSection,portX,widthAt,portCuff,archGLSL} from './fixed-shell.mjs?v=port7'
 import {slot} from './drive-slot.mjs?v=pair2'
-import {dock} from './port-keel.mjs?v=port6'
+import {dock} from './port-keel.mjs?v=port7'
 
 const span=.48
 function seat(p,x,yaw,dz=0){
@@ -41,13 +41,13 @@ const joint=`
 // Match the rounded foot and continuous oblique arch in fixed-shell.mjs.
 // No fade for a gate or a moving cheek is needed on a stationary opening.
 const archJoint=`
+  ${archGLSL}
   varying vec3 vDock;
   uniform vec2 uSeated;
   float sideWeight(){return vDock.x < .24 ? uSeated.x : uSeated.y;}
   float edgeDistance(){
     float a=clamp((vDock.z+.015)/.369,0.,1.);
-    float h=sqrt(a);
-    float plane=.047+h*(-.148+h*(.080+.130*h));
+    float plane=portX(a);
     return abs(min(vDock.x,.48-vDock.x)-plane);
   }
   float flank(){return 1.;}
@@ -73,8 +73,8 @@ function applyJoint(shader,state,membrane=false){
 function shoulder(shader,fixed){
   const shape=fixed?
     `float a=clamp((position.z+.015)/.369,0.,1.);
-    float b=.147+a*(.170+.107*a);
-    float nz=b*(.5*b-(1.-a)*(.170+.214*a))/.369;`:
+    float b=.159+a*(.180+.085*a);
+    float nz=b*(.5*b-(1.-a)*(.180+.170*a))/.369;`:
     'float nz=.235*smoothstep(.243,.35,position.z)-.024*(1.-smoothstep(.19,.245,position.z));'
   shader.vertexShader='varying vec3 vFlank;\n'+shader.vertexShader.replace(
     '#include <begin_vertex>',`#include <begin_vertex>
@@ -197,20 +197,8 @@ function cord(T,{wall,rim}){
   m.onBeforeCompile=shader=>{
     fn.call(m,shader)
     applyJoint(shader,state)
-    if(state.fixed){
-      // Pressure cells in the white tail converge towards the rounded
-      // pole. The laminate fades into the same cuff as the clear half.
-      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-        float angA=atan(abs(vDock.y),vDock.z-.149);
-        float landA=smoothstep(-.405,-.24,vDock.x)*(1.-smoothstep(-.088,.006,vDock.x));
-        float seamA=cos(27.*angA+.4*sin(12.*vDock.x));
-        vec3 webA=normalize(vec3(.0001,vDock.z-.149,-vDock.y));
-        normal=normalize(normal+mat3(viewMatrix)*webA*(sign(vDock.y)*.047*landA*seamA));
-        float seamB=pow(.5+.5*sin(27.*angA+.4*sin(12.*vDock.x)),13.);
-        diffuseColor.rgb*=1.-.115*seamB*landA;
-        roughnessFactor+=.05*landA*seamA;
-      `)
-    }
+    // A continuous optical normal across the joint. Only the buried
+    // web geometry carries the pattern of the pressure cells.
     shoulder(shader,state.fixed)
   }
   if(state.fixed){

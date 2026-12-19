@@ -104,13 +104,17 @@ export function explain(S){
         joint?(f<.284?'Two tails print the arm on the left. One tail prints the head on the right.':'One tail prints the linkage. The other prints its motor seat at the same time.'):
         f<.45?'The motor seat is complete. The helper leaves while the builder finishes the arm.':
         f<.82?'The head printer folds two skins into a compact stack, one pass at a time.':
-        f<.88?'The nozzle clears the completed double membrane.':'The folded head slides out through the fixed opening.'
+        f<.88?'The wrist clears the folded membrane. The opening stays fixed.':
+        f<.935?'Bellows inside the parent press the folded head outward in short strokes.':
+        'The leading folds clear the opening and begin to fill with air.'
     }
     if(k==='setLinkage'){
-      title=f<.32?'Open the folds':'Seat the head'
-      caption=f<.32?'The double membrane unfolds as the arm cures in the other bay.':
-        f<.738?'The new head moves across the glass. Its two open ends stay at the same height.':
-        'The arch slides over the drive parts and seats on the next sealed base.'
+      title=f<.32?'Inflate the head':f<.352?'Settle the shell':f<.738?'Cross the aisle':'Seat the head'
+      caption=f<.32?'Air fills the space between the two skins, opening the folds from front to back.':
+        f<.352?'The shell opens fully. Both contact strips settle onto the glass.':
+        f<.738?'Two soft contact strips flex against the glass to move the shell sideways.':
+        f<.965?'The shell advances over the drive parts and aligns with the sealed base.':
+        'The new head rests on its base. Both openings stay fixed.'
     }
     if(k==='tail_print')caption='The arm printer now makes the tail. Its assistant stays parked.'
     if(k==='drivein'){title='Fit the arm';caption='The new arm folds and rolls into the printed tail.'}
@@ -119,11 +123,15 @@ export function explain(S){
     if(k==='exit')caption='The wheels cross the glass at a constant height. The lower membrane stays in the bath.'
     if(k==='flood')caption=g===3?'The fourth handoff is complete. V is ready for another build.':b+' takes control. It carries the sensor placement forward to '+ids[g+2]+'.'
     status=k==='printLinkage'?(joint?'Two tails    /    arm print':'Print assistant    /    '+(c.soloMode==='single'?'parked':'in transit')):'Fixed chamber    /    single-tail cycle'
-    if(k==='printLinkage')status=joint?'Two tails    /    One tail':f<.82?'Head printer    /    one tail':'Release tray'
-    if(k==='setLinkage')status=f<.32?'Arm curing    /    Head opening':f<.965?'Transfer':'Head seated'
+    if(k==='printLinkage')status=joint?'Two tails    /    One tail':f<.82?'Head printer    /    one tail':f<.88?'Wrist clear':f<.935?'Bellows    /    push':'Push    /    first air'
+    if(k==='setLinkage')status=f<.32?'Head    /    progressive inflation':f<.352?'Glass contact':f<.738?'Pneumatic steps':f<.965?'Alignment':'Head seated'
     rows=[['Builder',a],['Child',b],['Aperture','fixed'],['Print assistant',joint?'printing':c.soloMode==='printTravel'?'moving':'parked'],['Tail sensor',site(h.parent)]]
     if(k==='approach'||k==='exit')rows.push(['Freeboard','30 mm'])
     if(S.workshops)rows.push(['Head printer',S.workshops.phase])
+    if((k==='printLinkage'&&f>=.88||k==='setLinkage'&&f<.352)&&
+       Number.isFinite(S.workshops?.feed)&&Number.isFinite(S.workshops?.inflate)){
+      rows.push(['Bellows travel',mm(S.workshops.feed*1000)],['Unfolding',pc(S.workshops.inflate)])
+    }
     note=caption
   }
   return {title:a+' → '+b+' · '+title,caption,status,rows,note}
@@ -133,9 +141,9 @@ export const guide=`
 <p><a href="?v=hybrid6&amp;view=form">Inspect the shell</a> · <a href="?v=hybrid6&amp;view=form&amp;shell=water">Check the waterline</a> · <a href="?v=hybrid6&amp;view=form&amp;shell=layers&amp;z=60">Cut a section</a> · <a href="?v=hybrid6&amp;stage=exit&amp;f=.1">Watch the exit</a> · <a href="?v=hybrid6&amp;stage=printLinkage&amp;f=.22">Two tails printing</a></p>
 <p>Two skins meet around the fixed opening. Short ties span the cavity above the gel passages. Layers cuts the same geometry every 0.5 mm.</p>
 <p>The glass track sits 30 mm above the bath. Water lets you raise the level in section and compare it with a 3 mm crest allowance. This only checks clearance. The model assumes sealed joints and a confined gel bed. Splashes, leaks and gel flow are untested.</p>
-<p><a href="?v=hybrid6&amp;stage=printLinkage&amp;f=.24">Both printers</a> · <a href="?v=hybrid6&amp;stage=printLinkage&amp;f=.62&amp;view=headbay">Head printing</a> · <a href="?v=hybrid6&amp;stage=setLinkage&amp;f=.1">Deployment</a> · <a href="?v=hybrid6&amp;stage=tail_print">Tail printing</a> · <a href="?v=hybrid6&amp;stage=drivein">Arm insertion</a> · <a href="?v=hybrid6&amp;stage=push">Docking</a></p>
+<p><a href="?v=hybrid6&amp;stage=printLinkage&amp;f=.24">Both printers</a> · <a href="?v=hybrid6&amp;stage=printLinkage&amp;f=.62&amp;view=headbay">Head printing</a> · <a href="?v=hybrid6&amp;stage=printLinkage&amp;f=.91">Internal push</a> · <a href="?v=hybrid6&amp;stage=setLinkage&amp;f=.15">Inflation</a> · <a href="?v=hybrid6&amp;stage=tail_print">Tail printing</a> · <a href="?v=hybrid6&amp;stage=drivein">Arm insertion</a> · <a href="?v=hybrid6&amp;stage=push">Docking</a></p>
 <p>Two tails share the arm print. The assistant prints the motor seat, then parks. The remaining tail finishes the linkage, assembles the arm and prints a folded tail. Across the aisle a single tail makes the next head. Each station has its own fixed opening.</p>
-<p>The new head is the double membrane above the glass. Its underwater base is supplied. The model assumes a release tray, a guided transfer on the glass and a sealed seat. The force readout covers the arm station. It excludes the head printer, membrane stress and transfer forces.</p>
+<p>Bellows inside the parent push against the folded head in short strokes. As each section clears the opening, air spreads between the two skins. Soft contact strips move the new shell across the glass to a supplied underwater base. The force readout covers the arm station. Inflation, grip and seating follow prescribed motion. The required pressures and seal strength still need testing.</p>
 <h3>What survives a reset?</h3>
 <p><a href="?v=hybrid6&amp;stage=scan">Scan the parent</a> · <a href="?v=hybrid6&amp;stage=mutate">See the mutation</a> · <a href="?v=hybrid6&amp;gen=II&amp;stage=scan&amp;erase=1">Read the child after erasure</a></p>
 <p>The wrist reads a 31 mm strip on the inner return of its own tail. The gene is one distance along the flat material, from the start of the bend to the centre of the two metal contacts. Try <b>Erase file</b> to remove the simulated placement file and previous test record. The shared reader and the physical pattern remain. <a href="?v=hybrid6&amp;stage=scan&amp;erase=1&amp;fault=blind">Block the reader</a> and the write step cannot start. Unblock it to repeat the pass.</p>

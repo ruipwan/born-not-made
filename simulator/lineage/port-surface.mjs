@@ -1,51 +1,38 @@
 // Quiet milky highlights in stretched film, darker narrow fusion lines.
 // Tension and seam pitch use the same UVs as the loft, not screen space.
-import {dock,footprint} from './port-keel.mjs?v=port6'
+import {dock,footprint} from './port-keel.mjs?v=port7'
 const {sin,cos,PI,min,max,exp}=Math
 const fields=new WeakMap()
+// Subsurface bond witness on the inner sheet only. This is an optical
+// difference in the film, never a corrugation of the outside silhouette.
 function grain(T){
   if(fields.has(T))return fields.get(T)
-  const W=512,H=1536,data=new Uint8Array(4*W*H),normal=new Uint8Array(4*W*H)
+  const W=512,H=1536,data=new Uint8Array(4*W*H)
   let seed=310487
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
-  const byte=f=>min(255,max(0,Math.round(f)))
   for(let j=0;j<H;j++){
-    const v=(j+.5)/H,turn=32*v,phi=turn-Math.round(turn)
-    const seam=exp(-((phi/.054)**2)),pressed=exp(-((phi/.118)**2))
-    const cell=Math.floor(turn)
-    const stitch=.5+.5*cos(2*PI*(7*v+.2))
+    const v=(j+.5)/H,turn=32*v,phi=turn-Math.round(turn),cell=Math.floor(turn)
+    const seam=exp(-((phi/.047)**2))
     for(let i=0;i<W;i++){
       const u=(i+.5)/W,at=(j*W+i)*4,edge=min(u,1-u)
-      let ramp=min(1,max(0,(edge-.021)/.093))
+      let ramp=min(1,max(0,(edge-.055)/.069))
       ramp*=ramp*(3-2*ramp)
-      const grain=(rand()+rand()-1),streak=sin(v*2*PI*272+.45*sin(7*u+v*48))
-      // Short offset ties, staggered on neighbouring air cells.
-      const row=6.5*u+.5*(cell%2)+.38*sin(v*12+.18)
-      const tie=exp(-(((row-Math.round(row))/.019)**2)-((phi/.245)**4))*ramp
-      const rib=pressed*ramp,matte=ramp*seam+.62*tie
-      const c=byte(239+grain*15+2.6*streak-67*matte-16*rib+7*stitch)
-      data.set([c,c,c,byte(209+grain*11+39*matte-19*rib+8*streak)],at)
-      const n=byte(198-150*rib-49*matte+grain*30+4*streak)
-      normal.set([n,n,n,255],at)
+      const row=4*u+.5*(cell%2)
+      const tie=exp(-(((row-Math.round(row))/.014)**2))
+      const weld=ramp*min(1,seam+tie)
+      const c=Math.round(242+(rand()+rand()-1)*13-18*weld)
+      data.set([c,c,c,Math.round(213+26*weld)],at)
     }
   }
-  const field=b=>{
-    const m=new T.DataTexture(b,W,H,T.RGBAFormat)
-    m.magFilter=T.LinearFilter;m.minFilter=T.LinearMipmapLinearFilter
-    m.generateMipmaps=true;m.needsUpdate=true;m.anisotropy=4
-    return m
-  }
-  const map={tone:field(data),press:field(normal)}
+  const map=new T.DataTexture(data,W,H,T.RGBAFormat)
+  map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true;map.needsUpdate=true;map.anisotropy=4
   fields.set(T,map)
   return map
 }
 export function finishWall(T,outer,inner,rim){
-  const {tone,press}=grain(T)
-  Object.assign(outer.material,{roughness:.385,clearcoat:.29,clearcoatRoughness:.24,
-    map:tone,bumpMap:press,bumpScale:.00043})
-  Object.assign(inner.material,{roughness:.55,map:tone,bumpMap:press,bumpScale:.00017})
-  // Keep the exposed cut transparent. A white highlight around the
-  // whole mouth would read as a solid trim strip.
+  Object.assign(outer.material,{roughness:.385,clearcoat:.29,clearcoatRoughness:.24})
+  Object.assign(inner.material,{roughness:.55,map:grain(T)})
   rim.material.opacity=.105
 }
 // The contact face and two closed lower membranes share one exact
@@ -72,8 +59,7 @@ export function fitKeel(T,body,keel,clip){
       shader.fragmentShader='varying vec3 vShoe;\n'+shader.fragmentShader.replace('#include <output_fragment>',`#include <output_fragment>
         float wall=1.-smoothstep(-.038,-.018,vShoe.z);
         float waterContact=exp(-pow(abs(vShoe.z+.045)*950.,2.));
-        float lamina=pow(abs(sin(195.*vShoe.y+.55*sin(18.*vShoe.x))),8.);
-        gl_FragColor.a*=mix(.085,1.,wall)*(.90+.18*lamina);
+        gl_FragColor.a*=mix(.085,.90,wall);
         gl_FragColor.rgb+=.12*waterContact;
       `)
     }

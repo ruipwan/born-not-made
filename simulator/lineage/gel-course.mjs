@@ -11,8 +11,8 @@ export function courses(point){
   return [1,-1].map(side=>{
     function axis(s){
       const u=.002+.996*s
-      // Rounded low point, level entries at both identical cuffs.
-      return point(u,.073-.036*sin(PI*u)**2,side)
+      // The service duct runs inside the straight lower land.
+      return point(u,.073,side)
     }
     const v=[],i=[],path=[],outside=[],inside=[],ends=[]
     let length=0,envelope=0,lumen=0,prevOuter,prevBore

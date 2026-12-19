@@ -1,10 +1,11 @@
 // Inspection of the fixed arch, showing the same cut, slotted tail and
 // double membrane as the live build. No secondary animation.
 
-import {driveGlass} from './port-surface.mjs?v=port6'
-import {sharedPorts} from './twin-ports.mjs?v=port6'
-import {buildSharedShell} from './twins-shell.mjs?v=port6'
-import {fitJoints} from './dock-finish.mjs?v=port6'
+import {membraneLight} from './membrane-light.mjs'
+import {driveGlass} from './port-surface.mjs?v=port7'
+import {sharedPorts} from './twin-ports.mjs?v=port7'
+import {buildSharedShell} from './twins-shell.mjs?v=port7'
+import {fitJoints} from './dock-finish.mjs?v=port7'
 import {driveSlot} from './drive-slot.mjs?v=pair2'
 
 const cache=new WeakMap()
@@ -102,32 +103,7 @@ export function makeForm(T,renderer,model){
   contact.renderOrder=5;contact.position.set(-.17,0,J.tank.zf+.00001)
   world.add(contact)
   const dock=fitJoints(T,TC,{tail:wall,tailRim:rim},common.body.clone(),()=>{})
-  // An extra pair of softbox reflections keeps the clear surface legible
-  // against the dark floor. Different keys isolate these from the tank.
-  for(const m of [common.outer.material,wall.material]){
-   const key=m.customProgramCacheKey()
-   m.customProgramCacheKey=()=>key+'-form'
-   const prev=m.onBeforeCompile
-   m.onBeforeCompile=sh=>{
-    prev.call(m,sh)
-    const gl=`
-     vec3 ref=reflect(normalize(-vViewPosition),normal);
-     vec3 ray=inverseTransformDirection(ref,viewMatrix);
-     float fres=pow(1.-min(1.,abs(dot(normal,normalize(vViewPosition)))),3.);
-     float strip=exp(-pow(abs(ray.y+ray.x*.34-.254)*8.,4.))*smoothstep(.3,.7,ray.z);
-     float strip2=exp(-pow(abs(ray.y+ray.x*.34-.413)*80.,2.))*smoothstep(.3,.7,ray.z);
-     float side=exp(-pow(abs(ray.z-.37)*2.45,4.))*exp(-pow(abs(ray.x+.214)*17.,4.));
-     float side2=exp(-pow(abs(ray.z-.015)*8.,2.))*exp(-pow(abs(ray.x+.214)*1.5,8.));
-     float broad=exp(-pow(abs(ray.x+.57)*4.,3.))*exp(-pow(abs(ray.z-.71)*5.,2.));
-     float high=.25*broad+1.08*strip+.51*strip2+.71*side+.16*side2;
-     float c=high*.64+fres*.64;
-     gl_FragColor.a = min(.92,gl_FragColor.a+c*.48);
-     gl_FragColor.rgb += (high*.43+fres*.32);
-    `
-    sh.fragmentShader=sh.fragmentShader.replace('#include <tonemapping_fragment>',gl+'\n#include <tonemapping_fragment>')
-   }
-  }
-
+  membraneLight(world)
   dock.pose([1,0,Math.PI],null,[0,0,0])
   const home=new T.Vector3(1.28,-1.19,.49)
   const focus=new T.Vector3(.08,0,.094)

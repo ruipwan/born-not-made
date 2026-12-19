@@ -1,5 +1,5 @@
-import {fixedShape,portArea,portCuff,fixedWaterMask,gelStrip} from './fixed-shell.mjs?v=port6'
-import {finishWall,fitKeel} from './port-surface.mjs?v=port6'
+import {fixedShape,portArea,portCuff,fixedWaterMask,gelStrip} from './fixed-shell.mjs?v=port7'
+import {finishWall,fitKeel} from './port-surface.mjs?v=port7'
 // Shared Double Wall chamber. SI coordinates, +Z up. Each half grows from
 // the reference cuff, so the two existing tails dock without an adapter.
 // The only material on the glass is the seal joining the two membranes.

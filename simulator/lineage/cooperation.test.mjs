@@ -38,3 +38,21 @@ test('There is space between the transfer route and the waiting base',()=>{
   cut.p[0]+=pitch
   assert.notDeepEqual(cut,bayCamera('printLinkage',1))
 })
+
+test('The free head crosses then seats with small axial pulses and no backward jump',()=>{
+  let last=parallelState('setLinkage',0),cross=0,seat=0
+  for(let i=1;i<=2500;i++){
+    const a=parallelState('setLinkage',i/2500)
+    assert.ok(a.x>=last.x && a.y<=last.y)
+    assert.ok(Math.hypot(a.x-last.x,a.y-last.y)<.003)
+    assert.ok(Math.abs(a.sx-1)<=.012 && Math.abs(a.sy-1)<=.012)
+    if(a.phase!=='seat')near(a.sx,1)
+    if(a.phase!=='cross')near(a.sy,1)
+    if(a.sx>1 && last.sx<=1)seat++
+    if(a.sy>1 && last.sy<=1)cross++
+    last=a
+  }
+  assert.equal(cross,9)
+  assert.equal(seat,4)
+  near(last.x,pitch);near(last.y,0)
+})

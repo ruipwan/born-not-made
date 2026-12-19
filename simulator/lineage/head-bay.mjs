@@ -2,12 +2,13 @@
 // shell. The folded membrane leaves through it on the same glass datum as the
 // drive units. Distances in m. The laminated strip and inflation schedule
 // are a geometric study, not a pressure or cure simulation.
-import {fixedShape} from './fixed-shell.mjs?v=port6'
+import {station,pressure} from './bay-layout.mjs?v=port7'
+import {fixedShape} from './fixed-shell.mjs?v=port7'
 const {PI,sin,cos,hypot,atan2,acos,min,max,abs,sqrt}=Math
 const clip=t=>max(0,min(1,t)),ease=x=>(x=clip(x),x*x*(3-2*x))
 const mix=(a,b,u)=>a+(b-a)*u
 const passes=64,folds=16,levels=4,r=.007,halfGap=.00155
-const h=.041,foot=-.0008,turn=PI*r/2
+const h=.041,foot=-.015+r+halfGap,turn=PI*r/2
 const length=h+2*turn,band=length/levels
 const x0=.094,x1=.305,bed=-.015
 const bx=-.071,bz=.126,reach=.099,drop=.107
@@ -48,7 +49,14 @@ export function bayPose(t){
   const d=hypot(tip[0]-bx,tip[1])-reach,v=tip[2]-bz+drop,w=hypot(d,v)
   const a=atan2(v,d)+acos(max(-1,min(1,(ua*ua+w*w-fa*fa)/(2*ua*w))))
   const b=atan2(v-ua*sin(a),d-ua*cos(a))
-  return {i,u,tip,yaw,a,b,w,dx:.98*ease((t-.74)/.12),inflate:ease((t-.86)/.14)}
+  const dx=station.extension*pressure((t-.74)/.12,4)
+  const feed=dx*(1-ease((t-.86)/.046))
+  // Feed pressure and wall inflation are separate circuits. The leading
+  // edge can open once it is beyond the rim. The back stays folded in
+  // contact with the two soft pushers until they start retracting.
+  const inflate=t<=.86?.315*pressure(ease((t-.778)/.082),2):
+      .315+.685*pressure(ease((t-.86)/.14),3)
+  return {i,u,tip,yaw,a,b,w,dx,feed,inflate}
 }
 function assembly(T,root){
   function group(p,name,x=0,y=0,z=0){
@@ -132,14 +140,34 @@ function assembly(T,root){
     box(tool,anod,0,s*halfGap,.0078,.005,.0018,.0156)
     for(let j=0;j<6;j++)box(tool,metal,0,s*(halfGap+.00096),.0013+.0024*j,.003,.00035,.0012)
   }
-  const carrier=group(root,'Sliding release cassette')
-  box(carrier,glass,.20,0,bed+.0025,.27,.249,.005)
-  // A thin release liner supports the hinge valleys on the carrier.
-  box(carrier,glass,.20,0,bed+.005325,.262,.228,.00065)
+  // Two pressure sleeves pay out from a fixed manifold on the body's
+  // far wall. The blunt ends press against the pleats, never below them.
+  // Inflated material is paid out through the tip, not stretched 30x.
+  const feed=group(root,'Paired pneumatic everters')
+  const sleeve=mat(0xd9dcde,.36,.07,.38)
+  const cushion=mat(0xc3cbcc,.4,.12,.67)
+  const extend=[]
   for(const s of [-1,1]){
-    box(carrier,metal,.20,s*.122,bed+.0027,.273,.003,.005)
-    box(carrier,anod,.20,s*.115,bed+.0048,.267,.0015,.0013)
-    for(const x of [.070,.33])cyl(carrier,metal,x,s*.115,bed+.00455,.0028,.002,'z')
+    const y=s*.061,z=.009,out=.067
+    const hub=group(feed,'Pressure manifold',.042,y,z)
+    box(hub,anod,0,0,-.001,.024,.041,.042)
+    box(hub,metal,0,0,-.023,.031,.054,.002)
+    for(const [x,r,d,m] of [[.011,.020,.006,metal],[.015,.019,.003,rubber],[.019,.018,.006,frost],[.023,.017,.004,anod]])
+      cyl(hub,m,x,0,0,r,d,'x')
+    const tube=cyl(feed,sleeve,out,y,z,.015,.012,'x')
+    tube.name='Soft pressure sleeve'
+    const toe=group(feed,'Compliant contact',0,y,z)
+    cyl(toe,cushion,-.0075,0,0,.016,.014,'x')
+    cyl(toe,frost,-.0115,0,0,.0164,.0018,'x')
+    cyl(toe,rubber,-.0023,0,0,.0162,.0009,'x')
+    const cap=mesh(toe,new T.SphereGeometry(.016,24,14),cushion,-.0006,0,0)
+    cap.scale.x=.0375
+    extend.push(s=>{
+      const end=x0+s.feed
+      tube.scale.y=end-.014-out
+      tube.position.x=out+tube.scale.y*.5
+      toe.position.x=end
+    })
   }
   const gel=group(root,'Optically clear gel bed')
   const bath=mat(0xc9d2d5,.25,0,.056)
@@ -148,20 +176,20 @@ function assembly(T,root){
   function drive(s){
     axis.rotation.z=s.yaw;upper.rotation.y=-s.a;fore.rotation.y=s.a-s.b
     wrist.rotation.y=s.b;tool.rotation.z=-s.yaw
-    carrier.position.x=membrane.position.x=s.dx
-    carrier.position.y=membrane.position.y=0
+    for(const update of extend)update(s)
+    membrane.position.x=s.dx
   }
-  return {drive,membrane,carrier,arm,tool,gel,mat}
+  return {drive,membrane,feed,arm,tool,gel,mat}
 }
 // Construct the actual two sheets in material coordinates. Within a pass,
 // index order follows the moving die. Each band ends on the same vertices
 // as its neighbour, even on the inside radius of a pleat.
 function blank(T,J,rig){
   const shape=fixedShape(J),m=shape.sectionSize,half=shape.v.length/6
-  const nx=(half/m)-1,steps=6,ny=passes*steps,stride=nx+1,N=(ny+1)*stride
+  const sourceNx=(half/m)-1,nx=sourceNx,steps=3,ny=passes*steps,stride=nx+1,N=(ny+1)*stride
   const current=new Float32Array(N*2*3),deployed=new Float32Array(current.length)
   const attr=new T.BufferAttribute(current,3),normal=new T.BufferAttribute(new Float32Array(current.length),3)
-  const table=[]
+  const uv=new Float32Array(N*4),table=[]
   for(let j=0;j<=ny;j++){
     const v=j/ny,fold=min(folds-1,Math.floor(v*folds))
     const w=(v*folds-fold)*length,l=fold%2?length-w:w
@@ -169,11 +197,13 @@ function blank(T,J,rig){
     const angle=atan2(Y-y,Z-z),cy=r*(folds-1)*(1-2*v)
     table.push({cy,y:y-cy,z:z-(foot+h/2),angle})
     for(let c=0;c<=nx;c++){
-      let a=c*m
-      while(a<(c+1)*m-2&&1-shape.uv[2*a+3]<v)a++
+      const column=Math.round(c*sourceNx/nx)
+      let a=column*m
+      while(a<(column+1)*m-2&&1-shape.uv[2*a+3]<v)a++
       const f=clip((v-1+shape.uv[2*a+1])/(shape.uv[2*a+1]-shape.uv[2*a+3]))
       for(let side=0;side<2;side++){
         const b=3*(a+side*half),id=3*(j*stride+c+side*N)
+        uv[id/3*2]=c/nx;uv[id/3*2+1]=1-v
         for(let k=0;k<3;k++)deployed[id+k]=mix(shape.v[b+k],shape.v[b+k+3],f)
       }
     }
@@ -194,7 +224,7 @@ function blank(T,J,rig){
         if(x===nx-1)quad(caps,a+1,b+1,N+b+1,N+a+1)
         if(q===0)quad(caps,a,a+1,N+a+1,N+a)
         if(q===ny-1)quad(caps,b,N+b,N+b+1,b+1)
-        if(q>0&&q%(ny/32)===0&&q/ny>.1&&q/ny<.90&&x>6&&x<nx-7&&(x+q)%24>1){
+        if(q>0&&q%(ny/32)===0&&deployed[3*(q*stride+x+N)+2]>.100&&x>=9&&x<nx-9&&(x+3*q*32/ny)%25>1){
           quad(ties,a,N+a,N+a+1,a+1)
         }
       }
@@ -205,7 +235,7 @@ function blank(T,J,rig){
   function skin(name,list,progress,color,alpha,roughness,order){
     const g=new T.BufferGeometry();g.setAttribute('position',attr);g.setIndex(list)
     const material=rig.mat(color,roughness,.16,alpha)
-    g.setAttribute('normal',normal)
+    g.setAttribute('normal',normal);g.setAttribute('uv',new T.BufferAttribute(uv,2))
     material.flatShading=progress!==counts
     const o=new T.Mesh(g,material)
     o.name=name;o.renderOrder=order;o.frustumCulled=false
@@ -280,31 +310,38 @@ function blank(T,J,rig){
     if(s===last)return
     last=s
     if(s===1)current.set(deployed)
-    else for(let j=0;j<=ny;j++){
-      const {cy,y,z,angle}=table[j]
-      const da=angle*(1-s),ca=cos(da),sa=sin(da)
-      for(let c=0;c<=nx;c++){
+    else for(let c=0;c<=nx;c++){
+      // A front of air moves from the end exposed to the air towards
+      // the parent. The lower seams touch glass throughout inflation.
+      const u=c/nx,fill=ease((s-.40*(1-u))/.60)
+      const x=mix(x0,x1,u)
+      // The tight folds release before the broad arch reaches its final
+      // pressure. Keep the remaining pleat and its normal in the same frame.
+      const residual=(1-fill)**3
+      let bottom=Infinity
+      for(let j=0;j<=ny;j++){
+        const {cy,y,z,angle}=table[j]
+        const da=angle*residual,ca=cos(da),sa=sin(da)
         const a=3*(j*stride+c),b=a+3*N
         const ay=deployed[a+1],az=deployed[a+2],by=deployed[b+1],bz=deployed[b+2]
         const dy=(ay-by)/2,dz=(az-bz)/2,d=hypot(dy,dz)
-        // Transport the residual corrugation in the tangent frame of
-        // the opening arch, allowing the pleat to relax as it rises.
-        const tangentY=s*dy/d,tangentZ=mix(.21,dz/d,s)
+        const tangentY=fill*dy/d,tangentZ=mix(.21,dz/d,fill)
         const norm=hypot(tangentY,tangentZ)
-        const ny=tangentY/norm,nz=tangentZ/norm
-        const centerY=mix(cy,(ay+by)/2,s)+(1-s)*(nz*y+ny*z)
-        const centerZ=mix(foot+h/2,(az+bz)/2,s)+(1-s)*(nz*z-ny*y)
-        const dist=mix(halfGap,d,s)
-        const offY=dist*(ny*ca+nz*sa),offZ=dist*(nz*ca-ny*sa)
-        current[a]=current[b]=mix(mix(x0,x1,c/nx),deployed[a],s)
+        const ny1=tangentY/norm,nz=tangentZ/norm
+        const centerY=mix(cy,(ay+by)/2,fill)+residual*(nz*y+ny1*z)
+        const centerZ=mix(foot+h/2,(az+bz)/2,fill)+residual*(nz*z-ny1*y)
+        const dist=mix(halfGap,d,fill)
+        const offY=dist*(ny1*ca+nz*sa),offZ=dist*(nz*ca-ny1*sa)
+        current[a]=current[b]=mix(x,deployed[a],fill)
         current[a+1]=centerY+offY;current[b+1]=centerY-offY
         current[a+2]=centerZ+offZ;current[b+2]=centerZ-offZ
+        bottom=min(bottom,current[a+2],current[b+2])
+      }
+      for(let j=0;j<=ny;j++){
+        const a=3*(j*stride+c)+2
+        current[a]+=bed-bottom;current[a+3*N]+=bed-bottom
       }
     }
-    // The foot remains supported while it spreads. Once the shoes are
-    // laterally outside the cassette they settle onto the plain glass.
-    const z=bed+.00565*(1-ease((s-.80)/.20)),dz=z-current[2]
-    if(s>0&&s<1)for(let k=2;k<current.length;k+=3)current[k]+=dz
     attr.needsUpdate=true
     // One central-difference normal field for all batches. Rebuilding
     // normals over four separate triangle lists stalls the transfer.
@@ -340,5 +377,5 @@ export function headBay(T,J,group){
     return phase
   }
   pose(0)
-  return {pose,membrane:rig.membrane,carrier:rig.carrier,arm:rig.arm,tool:rig.tool,gel:rig.gel}
+  return {pose,membrane:rig.membrane,feed:rig.feed,arm:rig.arm,tool:rig.tool,gel:rig.gel}
 }

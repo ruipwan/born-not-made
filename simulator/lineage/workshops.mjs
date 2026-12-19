@@ -1,6 +1,6 @@
-import {headBay} from './head-bay.mjs?v=port6'
-import {lineTail} from './dock-finish.mjs?v=port6'
-import {station,parallelState} from './bay-layout.mjs?v=port6'
+import {headBay} from './head-bay.mjs?v=port7'
+import {lineTail} from './dock-finish.mjs?v=port7'
+import {station,parallelState} from './bay-layout.mjs?v=port7'
 
 // Attach the single-tail head printers to the same tank, clock and coordinate
 // frame as the original two-tail linkage solver. Each tool has its own drive.
@@ -42,7 +42,7 @@ export function makeWorkshops(T,R3,J,TC,PARTS,line){
   // equipment. Use shared geometry for the other three bays.
   hardware.pose(0)
   const idle=new T.Group()
-  for(const m of [hardware.gel,hardware.arm,hardware.carrier])idle.add(m.clone())
+  for(const m of [hardware.gel,hardware.arm,hardware.feed])idle.add(m.clone())
   const cells=line.rounds.map((_,i)=>{
     const g=new T.Group()
     g.name='Head printer '+(i+1)
@@ -55,7 +55,7 @@ export function makeWorkshops(T,R3,J,TC,PARTS,line){
   })
   const top=TC.offspring.body.children.filter(m=>!m.userData.keel)
   for(const bay of TC.future)for(const m of bay.children)if(!m.userData.keel)m.visible=false
-  // A newly printed upper membrane travels flat on the existing glass.
+  // The two lower seams of the new membrane alternate their grip on glass.
   // The underwater keel, the support plate and all loose drives stay put.
   const upper=shell()
   upper.name='Printed head in transit'
@@ -71,15 +71,15 @@ export function makeWorkshops(T,R3,J,TC,PARTS,line){
     }
     const d=S.copy.headJob??parallelState(S.k,f,pitch)
     if(d.t!==previous){phase=hardware.pose(d.t);previous=d.t}
-    S.workshops={...d,tip:phase.tip}
+    S.workshops={...d,tip:phase.tip,inflate:phase.inflate,feed:phase.feed}
     const inspection=d.print||d.carry
     lamp.intensity=inspection?2.10:.32;back.intensity=inspection?1.20:.21
     delivery.intensity=d.ready?0:Math.min(1,phase.dx/.93)*1.76*Math.min(1,(pitch-d.x)*3.6)
     delivery.position.set(d.x+.35,d.y-.285,.84)
-    hardware.carrier.position.x=phase.dx*(1-d.returning)
     hardware.membrane.visible=d.t<1
     upper.visible=d.t>=1&&!d.ready
     upper.position.set(d.x,d.y,0)
+    upper.scale.set(d.sx,d.sy,1)
     for(const m of top)m.visible=d.ready
   }
   return {pose,cells,hardware,upper}
