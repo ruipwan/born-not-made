@@ -1,6 +1,6 @@
 // The two shells already share a polygon ring. A closed joint has just
 // one outside surface. Only the *free* end shows a rounded return and cord.
-import {cutX} from './twins-shell.mjs?v=form4'
+import {cutX} from './twins-shell.mjs?v=port5'
 
 const span=.48
 function seat(p,x,yaw,dz=0){
@@ -43,7 +43,7 @@ const archJoint=`
   float sideWeight(){return vDock.x < .24 ? uSeated.x : uSeated.y;}
   float edgeDistance(){
     float a=clamp((vDock.z+.015)/.369,0.,1.);
-    float plane=.089-.342*sqrt(a)+.362*a;
+    float plane=.089-.342*sqrt(a)+.362*a-.042*pow(max(0.,1.-sqrt(a)/.46),2.6);
     return abs(min(vDock.x,.48-vDock.x)-plane);
   }
   float flank(){return 1.;}
@@ -82,8 +82,19 @@ function shoulder(shader,fixed){
     if(w>0.)normal=normalize(mix(normal,normalize(vFlank),w));`)
 }
 
-function coat(T,[outer,inner,rim],env,addWater){
+function coat(T,[outer,inner,rim,...layers],env,addWater){
   const state={value:new T.Vector2(),fixed:outer.geometry.userData.fixedPort}
+  if(state.fixed)for(const w of layers){
+    if(!['Corner bond','Lower rolled seam'].includes(w.name))continue
+    const m=w.material,prev=m.onBeforeCompile,key=m.customProgramCacheKey()
+    m.onBeforeCompile=shader=>{
+      prev.call(m,shader)
+      applyJoint(shader,state)
+      shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',
+        'gl_FragColor.a*=1.-.95*sideWeight();\n#include <tonemapping_fragment>')
+    }
+    m.customProgramCacheKey=()=>key+'-seated'
+  }
   outer.renderOrder=9.1
   const surface=outer.material
   surface.envMap=env
@@ -127,6 +138,20 @@ function cord(T,{wall,rim}){
   m.onBeforeCompile=shader=>{
     fn.call(m,shader)
     applyJoint(shader,state)
+    if(state.fixed){
+      // Pressure cells in the white tail converge towards the rounded
+      // pole. The laminate fades into the same cuff as the clear half.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        float angA=atan(abs(vDock.y),vDock.z-.149);
+        float landA=smoothstep(-.405,-.24,vDock.x)*(1.-smoothstep(-.088,.006,vDock.x));
+        float seamA=cos(27.*angA+.4*sin(12.*vDock.x));
+        vec3 webA=normalize(vec3(.0001,vDock.z-.149,-vDock.y));
+        normal=normalize(normal+mat3(viewMatrix)*webA*(sign(vDock.y)*.047*landA*seamA));
+        float seamB=pow(.5+.5*sin(27.*angA+.4*sin(12.*vDock.x)),13.);
+        diffuseColor.rgb*=1.-.115*seamB*landA;
+        roughnessFactor+=.05*landA*seamA;
+      `)
+    }
     shoulder(shader,state.fixed)
   }
   const edge=rim.material

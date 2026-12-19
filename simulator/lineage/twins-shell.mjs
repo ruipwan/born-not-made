@@ -1,4 +1,5 @@
-import {fixedShape,portArea,portCuff,fixedWaterMask,gelStrip} from './fixed-shell.mjs?v=form4'
+import {fixedShape,portArea,portCuff,fixedWaterMask,gelStrip} from './fixed-shell.mjs?v=port5'
+import {finishWall,fitKeel} from './port-surface.mjs'
 // Shared Double Wall chamber. SI coordinates, +Z up. Each half grows from
 // the reference cuff, so the two existing tails dock without an adapter.
 // The only material on the glass is the seal joining the two membranes.
@@ -270,6 +271,17 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
   const rim=strip('Joined cuffs',2*n,shape.i.length-shape.seal,weld,7.3)
   // The gel touches the inner skin and the glass. Only its exposed surface
   // is an optical interface. Do not draw a second vessel inside the wall.
+  if(shape.keel){
+    finishWall(T,outer,inner,rim)
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.BufferAttribute(shape.webs.v,3))
+    g.setIndex(new T.BufferAttribute(shape.webs.i,1))
+    g.computeVertexNormals()
+    const tie=new T.MeshStandardMaterial({color:0xd4d4d4,transparent:true,opacity:.085,
+      roughness:.6,clippingPlanes:clip,depthWrite:false,side:T.DoubleSide})
+    add(body,'Interlayer ties',g,tie,7.12)
+    fitKeel(T,body,shape.keel,clip)
+  }
   const loop=shape.loop.map(([x,y])=>new T.Vector2(x,y))
   let surface,refill
   if(shape.channels){
@@ -330,7 +342,7 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
 // so neither the free surface nor the glass needs a fictitious bottom
 // face. The inside triangles wind in the opposite direction. Volumes in m³.
 const measurements=new WeakMap()
-function measure(J,{v,i,outer,wet:nominal,channels=[]}) {
+function measure(J,{v,i,outer,wet:nominal,channels=[],keel}) {
   let wall=0,inside=0,outside=0,area=0
   const wet=Math.fround(level)
   for(let k=0;k<i.length;k+=3){
@@ -358,13 +370,24 @@ function measure(J,{v,i,outer,wet:nominal,channels=[]}) {
   const silicone=q.mass_kg*(scale+(voids-primed)/(q.V_L*.001))
   if(!(air>0&&outside>inside&&inside>0))throw Error('Invalid double wall volumes')
   const data={wall,inside,outside,area,silicone,air,primed}
+  if(keel){
+    // The upper skin encloses no outer water. Only the curved shoe
+    // below the deck displaces water. Treat the lower sandwich and
+    // sealed core separately from the pressurised fabric above it.
+    const polymer=keel.area*q.V_L*.001/q.area_face_m2
+    data.keelWet=keel.wet
+    data.keelEnvelope=keel.envelope
+    data.silicone+=polymer*q.mass_kg/(q.V_L*.001)
+    data.keelAir=keel.envelope-polymer
+    data.keelWall=keel.wall
+  }
   measurements.set(J,data)
   return data
 }
 
 // With just three arguments, report the supplied parts before printing.
 // The live ledger passes the already measured rows, including partial beads.
-// The initial gel charge stays in the bath until the exit seal opens.
+// The support bed and outer water have independent volumes.
 // Only the outer waterline is fixed. Allocate each part its own buoyancy
 // and debit that displacement from the load transmitted to the shell.
 export function sharedLoad(J,H,program,loads,fill) {
@@ -374,21 +397,20 @@ export function sharedLoad(J,H,program,loads,fill) {
     loads=['base','left','right','wrist'].map(id=>immersion(H[id],physics[id]))
   }
   const occupied=loads.reduce((sum,b)=>sum+(b.fluid==='water'?0:b.displaced),0)
-  // Opening the lip allows exchange with the tank. Once the child has
-  // left, only bodies still in the bath displace its contents.
+  // Freeboard and keel displacement do not depend on occupancy.
   const gel=fill==null?m.inside-program.initialDisplaced:m.inside+program.area*(fill-level)-occupied
-  const displaced=m.outside-occupied
+  const displaced=m.keelWet??(m.outside-occupied)
   if(!(gel>=0&&occupied>=0))throw Error('Invalid shared gel occupancy')
   const parts=[
     {name:m.primed?'Double wall and primed channels':'Double wall, cuffs and webs',mass:m.silicone+m.primed*env.gelDensity},
-    {name:'Sealed air',mass:m.air*env.airDensity},
+    {name:'Sealed air',mass:(m.air+(m.keelAir||0))*env.airDensity},
     {name:'Chamber gel',mass:gel*env.gelDensity}
   ]
   const mass=parts.reduce((s,p)=>s+p.mass,0)
   const weight=mass*env.g,buoyancy=displaced*env.waterDensity*env.g
   return {mass,weight,buoyancy,apparent:weight-buoyancy,displaced,
-    fraction:displaced/(m.wall+gel),parts,
-    volumes:{wall:m.wall,inside:gel+occupied,outside:m.outside,air:m.air,gel,occupied,primed:m.primed}}
+    fraction:displaced/(m.keelEnvelope??(m.wall+gel)),parts,
+    volumes:{wall:m.wall,keelWet:m.keelWet,keelEnvelope:m.keelEnvelope,keelWall:m.keelWall,keelAir:m.keelAir,inside:gel+occupied,outside:m.outside,air:m.air,gel,occupied,primed:m.primed}}
 }
 
 // The immersed footprint includes the two short returns beside the gate.

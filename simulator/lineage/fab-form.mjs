@@ -1,9 +1,10 @@
 // Inspection of the fixed arch, showing the same cut, slotted tail and
 // continuous rolled return as the live build. No secondary animation.
 
-import {sharedPorts} from './twin-ports.mjs?v=form4'
-import {buildSharedShell} from './twins-shell.mjs?v=form4'
-import {fitJoints} from './dock-finish.mjs?v=form4'
+import {driveGlass} from './port-surface.mjs'
+import {sharedPorts} from './twin-ports.mjs?v=port5'
+import {buildSharedShell} from './twins-shell.mjs?v=port5'
+import {fitJoints} from './dock-finish.mjs?v=port5'
 import {driveSlot} from './drive-slot.mjs?v=pair2'
 
 const cache=new WeakMap()
@@ -48,12 +49,12 @@ export function makeForm(T,renderer,model){
   }
   const common=buildSharedShell(T,world,J,{clayMat,clip:[]})
   common.gel.visible=false
-  common.outer.material.opacity=.25
-  common.inner.material.opacity=.058
+  common.outer.material.opacity=.37
+  common.inner.material.opacity=.118
   common.rim.material.opacity=.61
-  common.outer.material.roughness=.194
-  common.outer.material.clearcoat=.42
-  common.outer.material.clearcoatRoughness=.09
+  common.outer.material.roughness=.334
+  common.outer.material.clearcoat=.28
+  common.outer.material.clearcoatRoughness=.185
   const geom=driveSlot(J.hull.tail),g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(geom.v,3));g.setIndex(geom.t);g.computeVertexNormals()
   const wall=new T.Mesh(g,new T.MeshPhysicalMaterial({color:0xffffff,roughness:.36,transparent:true,opacity:.63,depthWrite:false,envMap:env,envMapIntensity:1.32})),rim=new T.Mesh(new T.BufferGeometry(),clayMat(0xaaaaaa,{rough:.45,opacity:.45,side:T.DoubleSide}))
@@ -77,22 +78,33 @@ export function makeForm(T,renderer,model){
   void main(){
     vec2 u=wpos;
     float y=abs(u.y);
-    float x0=.089;
+    float x0=.047;
     float e=(u.x-x0)/(.48-2.*x0);
     float rim=.147+.013*pow(max(0.,sin(3.14159*e)),3.);
     float d=length(vec2(u.x-clamp(u.x,x0,.48-x0),y-rim+.004));
-    float shadow=.74*exp(-sq(d/.011))+.29*exp(-sq(d/.048));
+    float shadow=.8*exp(-sq((u.x-.24)/.152)-sq(y/.098));
     float belly=sq((u.x-.008)/.437)+sq((u.y+.016)/.172);
     float edge=sq((u.x+.162)/.235)+sq(u.y/.123);
     float floorLight=clamp(.142-.061*length(u),.027,.135)+.027*exp(-sq(u.x+.12)-sq(u.y-.22));
     float ground=floorLight*(1.-.76*exp(-belly*1.2))*(1.-.96*exp(-edge*1.16));
     ground*=max(.03,1.-shadow);
-    float spill=exp(-sq((d-.008)/.011))*.018;
+    float spill=0.;
     float noise=grain(gl_FragCoord.xy);
     gl_FragColor=vec4(vec3(ground+noise*.018+spill),1.);
   }`
   }))
-  plane.position.z=J.tank.zf;world.add(plane)
+  plane.position.z=J.tank.zf-.092;world.add(plane)
+  const deck=driveGlass(T,world,{x0:-3,x1:3,y0:-3,y1:3},2.4,1)
+  deck.material.opacity=.019
+  const contact=new T.Mesh(new T.PlaneGeometry(.72,.54),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{},
+    vertexShader:`varying vec2 xy;void main(){xy=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 xy;void main(){
+      float shade=exp(-dot(xy*vec2(6.7,10.6),xy*vec2(6.7,10.6)));
+      gl_FragColor=vec4(vec3(.0),.78*shade);}`
+  }))
+  contact.renderOrder=5;contact.position.set(-.17,0,J.tank.zf+.00001)
+  world.add(contact)
   const dock=fitJoints(T,TC,{tail:wall,tailRim:rim},common.body.clone(),()=>{})
   // An extra pair of softbox reflections keeps the clear surface legible
   // against the dark floor. Different keys isolate these from the tank.
@@ -121,8 +133,8 @@ export function makeForm(T,renderer,model){
   }
 
   dock.pose([1,0,Math.PI],null,[0,0,0])
-  const home=new T.Vector3(1.004,-1.266,.502)
-  const focus=new T.Vector3(.08,0,.126)
+  const home=new T.Vector3(1.28,-1.19,.49)
+  const focus=new T.Vector3(.08,0,.094)
   const yaw=Math.atan2(home.y,home.x)
   const pitch=Math.atan2(home.z,Math.hypot(home.x,home.y))
   function pose(aspect=5/3,azimuth=0,elevation=0){

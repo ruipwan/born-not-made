@@ -1,7 +1,8 @@
 // The two transparent tails are copies of this shell, rotated through pi.
 // Each open cuff follows the same vertices as the head, down to the keel.
-import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=form4'
-import {portX,portSlope,widthAt} from './fixed-shell.mjs?v=form4'
+import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=port5'
+import {portX,portSlope,widthAt} from './fixed-shell.mjs?v=port5'
+import {dock} from './port-keel.mjs'
 const n=110,anchor=106,last=150,top=n/2,lip=4
 const at=(v,i)=>v.slice(3*i,3*i+3)
 const mix=(a,b,t)=>a+(b-a)*t
@@ -128,6 +129,6 @@ export function sharedPorts(J){
   // Longitudinal material coordinate for registering the unfolded print.
   const stations=Array.from({length:last+2},(_,r)=>J.fixedPort?mix(-.410,hull.dock[0],1-Math.cos(r/(last+1)*Math.PI*.5)):r<anchor?raw[r*n*3]:
     mix(raw[anchor*n*3],hull.dock[0],(r-anchor)/(last+1-anchor)))
-  const scene={...J.scene,wp_tail:waterline(J,v,cuff)}
-  return {...J,scene,hull:{...hull,tail:{...hull.tail,v,t},tailRim,tailEnd:end,stations},magnets}
+  const scene={...J.scene,wp_tail:J.fixedPort?{...J.scene.wp_tail,b:J.scene.wp_tail.b.map(()=>0)}:waterline(J,v,cuff)}
+  return {...J,...(J.fixedPort?{WL:dock.water}:{}),scene,hull:{...hull,tail:{...hull.tail,v,t},tailRim,tailEnd:end,stations},magnets}
 }

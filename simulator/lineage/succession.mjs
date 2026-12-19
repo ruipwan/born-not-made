@@ -5,8 +5,8 @@ import {partnerMotion,pitch} from './partner-run.mjs?v=shared8'
 import {solveTip} from './reach.mjs?v=fold1'
 import {linkageNodes} from './linkage.mjs?v=fold1'
 import {clearanceCrank} from './wrist-clearance.mjs?v=pair2'
-import {sharedLoad} from './twins-shell.mjs?v=fixed3'
-import {gelLevel,sharedTrace} from './twins.mjs?v=fixed3'
+import {sharedLoad} from './twins-shell.mjs?v=port5'
+import {gelLevel,sharedTrace} from './twins.mjs?v=port5'
 
 const {cos,sin,PI,min,max}=Math
 const lerp=(a,b,t)=>a+(b-a)*t

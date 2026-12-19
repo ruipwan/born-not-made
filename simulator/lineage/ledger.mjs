@@ -1,6 +1,6 @@
 // Read-only view of the same masses, displaced volumes and motion used by
 // the solver. Pose samples are in metres. The numbers in the panel are SI.
-import {sharedLoad} from './twins-shell.mjs?v=shared8'
+import {sharedLoad} from './twins-shell.mjs?v=port5'
 import {env,heads,immersion} from './hydro.mjs?v=pair2'
 
 const labels={link:'Linkage',yoke:'Yoke',left:'Left drive',right:'Right drive',wrist:'Wrist',base:'Base'}
@@ -10,8 +10,23 @@ const newtons=f=>round(f,Math.abs(f)<.1?3:2)
 const norm=v=>Array.isArray(v)?Math.hypot(...v):Math.abs(v)
 const measured=(b,state)=>({mass:b.mass,parts:b.parts,...state,...immersion(b,state)})
 
-function assemblyRows(H,program,J,S){
-  const c=S.copy
+// Both bays are already attached to the deck. Priming the successor adds
+// mass to a fixed envelope. Its water displacement is independent of fill.
+// Gel support acts down on the carrier and up on each supported part.
+function dockRow(id,name,load,fill,gelReaction=0){
+  const parts=load.parts.map(p=>p.name==='Chamber gel'?{...p,mass:p.mass*fill}:p)
+  const mass=parts.reduce((sum,p)=>sum+p.mass,0),weight=mass*env.g
+  const {keelWet:displaced,keelEnvelope}=load.volumes
+  const buoyancy=displaced*env.waterDensity*env.g
+  const reaction=weight+gelReaction-buoyancy
+  return {id,name,mass,weight,buoyancy,parts,fluid:'water',contact:'Anchor',
+    displaced,fraction:displaced/keelEnvelope,gelReaction,
+    normal:Math.max(0,reaction),tieDown:Math.max(0,-reaction)}
+}
+
+export function assemblyRows(H,program,J,S){
+  const c=S.copy,dry=J?.fixedPort
+  const deck=dry?{fluid:'air',level:J.WL}:undefined
   const rows=Object.entries(labels).map(([id,name])=>{
     const state=c.physics[id],model=H[id]
     // A partial print still has every deposited bead under gel. Do not
@@ -31,16 +46,23 @@ function assemblyRows(H,program,J,S){
     rows.push({id:'print',name:'Tail skins',mass,weight:mass*env.g,fluid:'gel',contact:'Gel',
       buoyancy:volume*env.gelDensity*env.g,displaced:volume,fraction:1,parts:[{name:skin.name,mass}]})
   }
-  const dome=c.pass?.dome
+  const dome=c.pass?.dome??(dry?c.soloDome:null)
   if(dome?.print>0&&dome.out<1){
     const mass=dome.dryMass*(1-dome.out),displaced=dome.volume*(1-dome.out)
     rows.push({id:'headPrint',name:'Head skins',mass,weight:mass*env.g,fluid:'gel',
       contact:c.mate.holding==='Head'?'Cup B':'Gel',displaced,fraction:1,
       buoyancy:displaced*env.gelDensity*env.g})
   }
-  if(c.shared)rows.push({id:'head',name:'Shared head',contact:'Glass',
+  if(dry){
+    // The support envelope can change shape while a part is withdrawn.
+    // Recomputing the charge from that outline would add gel at each exit.
+    const active=sharedLoad(J,H,program,rows)
+    const down=rows.reduce((sum,b)=>sum+(b.fluid==='gel'?b.buoyancy:0),0)
+    rows.push(dockRow('head','Shared head',active,1,down))
+    if(dome)rows.push(dockRow('newHead','New head',program.shell,dome.fill))
+  }else if(c.shared)rows.push({id:'head',name:'Shared head',contact:'Glass',
     ...sharedLoad(J,H,program,rows,c.pass?c.level:undefined)})
-  if(dome?.out>0){
+  if(!dry&&dome?.out>0){
     // Interpolate submerged volume between the two measured endpoints.
     // Material in the departing gel is already accounted for above.
     const {parts,volumes:v}=program.shell
@@ -56,7 +78,7 @@ function assemblyRows(H,program,J,S){
     // Split the skin across the two media during release. Approximate
     // the emerging fraction by the same fraction of the open shell.
     const {tail,mounted,tailDz,released}=c.pass
-    const model=measured(H.bareShell,{p:[0,0,tailDz]})
+    const model=measured(H.bareShell,{p:[0,0,tailDz],...deck})
     for(const k of ['mass','weight','buoyancy','displaced'])model[k]*=released
     model.parts=model.parts.map(({name,mass})=>({name,mass:released*mass}))
     rows.push({id:'newTail',name:'New tail',contact:mounted?'Chassis':tail?'Glass':'Opening',...model})
@@ -72,9 +94,9 @@ function assemblyRows(H,program,J,S){
     }
     const successor=side==='A'&&S.st.s.g>0
     const shell=c.shared?H.bareShell:H.shell
-    const tail=measured(successor?shell:H.tail)
+    const tail=measured(successor?shell:H.tail,deck)
     if(successor){
-      const arm=measured(H.pack,{p:J?.base??[-.115,0,.005]})
+      const arm=measured(H.pack,{p:J?.base??[-.115,0,.005],...deck})
       for(const k of ['mass','weight','buoyancy','displaced'])tail[k]+=arm[k]
       tail.fraction=tail.displaced/(shell.volume+H.pack.volume)
       tail.parts=tail.parts.concat(arm.parts)
@@ -127,13 +149,16 @@ function detail(body,capacity){
   if(body.lipDemand>0)list.push(['Lip support required',newtons(body.lipDemand)+' N · unverified'])
   if(Number.isFinite(body.yieldLimit))list.push(['Gel support limit',newtons(body.yieldLimit)+' N'])
   if(contact?.length>10)list.push(['Contact',contact])
-  if(body.mass>0&&Number.isFinite(body.displaced)&&Number.isFinite(body.fraction)){
+  if(body.fluid==='air')list.push(['Medium','Air above deck'])
+  else if(body.mass>0&&Number.isFinite(body.displaced)&&Number.isFinite(body.fraction)){
     const fluid=body.fluid==='gel'?'Gel':'Water'
     list.push([fluid+' displaced',round(body.displaced*1e6,1)+' mL · '+round(100*body.fraction,1)+'%'])
   }
   if(v)list.push(['Velocity along Z',round(v[2],3)+' m/s'])
   if(v&&Number.isFinite(norm(drag)))list.push(['Drag',newtons(norm(drag))+' N'])
-  if(Number.isFinite(normal))list.push(['Floor reaction',newtons(normal)+' N'])
+  if(body.gelReaction>0)list.push(['Gel reaction on bay',newtons(body.gelReaction)+' N ↓'])
+  if(body.tieDown>0)list.push(['Hold-down required',newtons(body.tieDown)+' N ↓'])
+  else if(Number.isFinite(normal))list.push(['Floor reaction',newtons(normal)+' N'])
   if(Number.isFinite(drive))list.push(['Horizontal drive',newtons(drive)+' N'])
   if(support>0&&support!==normal)list.push([body.fluid==='gel'?'Gel support limit':'Support force',newtons(support)+' N'])
   if(/^Cup [AB]/.test(contact))list.push(['Cup force limit',newtons(capacity)+' N'])
@@ -208,13 +233,28 @@ export function createLedger(H,program,actions,J){
   const wire=$('#wireToggle'),run=$('.run'),table=$('.bodies')
   const releases=panel.querySelectorAll('[data-release]')
   const rows=new Map()
-  let last,late,wired=false
+  const dataToggle=J?.fixedPort?document.getElementById('showData'):null
+  let last,late,wired=false,openedDetails=false
   function colliders(on){
     wired=on
     wire.setAttribute('aria-pressed',String(on))
     actions.wire(on)
   }
   function open(on){
+    // In the fixed studio the entire data column starts hidden. Reveal
+    // it with the ledger, and restore the user's layout when closing.
+    if(dataToggle){
+      const layout=document.documentElement.classList
+      if(on&&!layout.contains('details')){
+        layout.add('details')
+        dataToggle.setAttribute('aria-pressed','true')
+        openedDetails=true
+      }else if(!on&&openedDetails){
+        layout.remove('details')
+        dataToggle.setAttribute('aria-pressed','false')
+        openedDetails=false
+      }
+    }
     panel.hidden=!on
     side.classList.toggle('inspection',on)
     toggle.setAttribute('aria-expanded',String(on))
@@ -224,6 +264,9 @@ export function createLedger(H,program,actions,J){
       if(last?.drop)actions.reset()
     }else if(last)draw()
   }
+  dataToggle?.addEventListener('click',()=>{
+    if(!panel.hidden&&!document.documentElement.classList.contains('details'))open(false)
+  })
   toggle.onclick=()=>open(panel.hidden)
   $('#closeLedger').onclick=()=>{open(false);toggle.focus({preventScroll:true})}
   wire.onclick=()=>colliders(!wired)
@@ -237,7 +280,9 @@ export function createLedger(H,program,actions,J){
       const speed=norm(last.copy?.physics?.[drop.key]?.v)
       write(run.firstElementChild,labels[drop.key]+' · '+round(drop.seconds)+' s · '+round(speed,3)+' m/s')
     }
-    write($('.hint'),late?.review||'Expand a body for estimated loads and component masses.')
+    write($('.hint'),late?.review||(J?.fixedPort?
+      'Only the sealed underside displaces water. Gel retention is assumed. Loads are static estimates.':
+      'Expand a body for estimated loads and component masses.'))
     const data=late?.bodies??(last.copy?.physics?assemblyRows(H,program,J,last):[])
     data.forEach((body,i)=>{
       if(!rows.has(body.id))rows.set(body.id,row(body.id,program.capacity))

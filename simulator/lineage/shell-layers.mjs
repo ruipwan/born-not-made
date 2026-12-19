@@ -116,7 +116,7 @@ const style=`
 
 export function shellLayers(parent,shape){
   const bounds=extent(shape),{x0,x1,z0,z1,r}=bounds
-  const H=(z1-z0)*1000
+  const H=(z1-z0)*1000,low=shape.keel?-.092:0
   // The exact apex has zero section area. Stop at the last plane below it.
   const max=.5*(Math.ceil(H*2-1e-4)-1)
   const box=(x,y,w,h)=>[x,y,w,h].map(mm).join(' ')
@@ -128,18 +128,20 @@ export function shellLayers(parent,shape){
       <svg class="plan" role="img" aria-label="Horizontal section through the shell and gel channels"
         viewBox="${box(x0-.01,-r-.01,x1-x0+.02,2*r+.02)}">
         <path fill="none" stroke="#303030" stroke-width=".75" d="${context(shape)}"/>
-        <path class="wall" fill="#969696" stroke="#efefef" stroke-width="1.15"/>
+        <path class="wall" fill="#2a2a2a" fill-rule="evenodd" stroke="#efefef" stroke-width="1.25"/>
+        <path class="bridges" fill="#acacac" stroke="#c3c3c3" stroke-width=".42"/>
         <path class="tubes" fill="#272727" stroke="#202020" stroke-width=".45"/>
       </svg>
       <div class="locator">
-        <svg class="projection" viewBox="${box(x0-.029,-z1-.012,x1-x0+.058,z1-z0+.024)}" aria-hidden="true">
+        <svg class="projection" viewBox="${box(x0-.029,-z1-.012,x1-x0+.058,z1-z0+.024-low)}" aria-hidden="true">
           <path fill="#161616" stroke="#747474" d="${path(elevation(shape,bounds))}"/>
+          ${shape.keel?'<path fill="#171717" stroke="#6b6b6b" d="'+path(elevation(shape.keel,{z0:z0+low,z1:z0}))+'"/>':''}
           <path fill="none" stroke="#666" d="${shape.channels?.[0]?.path?line(shape.channels[0].path.map(([x,y,z])=>[x,z])):''}"/>
           <path class="plane" fill="none" stroke="#f2f2f2" stroke-width="1.4"/>
         </svg>
         <label class="cutHeight"><strong>Geometric section</strong>
-          <output></output> above glass
-          <input type="range" aria-label="Section height above glass" min="0" max="${max}" step="0.5" value="60">
+          <output></output> <span class="refHeight"></span>
+          <input type="range" aria-label="Height relative to the glass" min="${1000*low+.5}" max="${max}" step="0.5" value="60">
         </label>
       </div>
     </div>`
@@ -151,17 +153,20 @@ export function shellLayers(parent,shape){
     const h=slider.valueAsNumber
     if(root.hidden||h===drawn)return
     const z=z0+.001*h
-    find('.wall').setAttribute('d',cuts(shape,z))
+    find('.wall').setAttribute('d',cuts(h<0?shape.keel:shape,z))
+    find('.bridges').setAttribute('d',shape.webs&&h>=0?cuts(shape.webs,z):'')
     find('.tubes').setAttribute('d',(shape.channels||[]).map(c=>cuts(c,z)).join(''))
     find('.plane').setAttribute('d','M'+mm(x0-.026)+' '+mm(-z)+'H'+mm(x1+.026))
     drawn=h
   }
   function setHeight(h){
     if(!Number.isFinite(h))return
-    slider.value=Math.max(0,Math.min(max,Math.round(h*2)*.5))
-    const label=slider.valueAsNumber.toFixed(1)+' mm'
+    slider.value=Math.max(low*1000+.5,Math.min(max,Math.round(h*2)*.5))
+    const label=Math.abs(slider.valueAsNumber).toFixed(1)+' mm'
+    const where=slider.valueAsNumber<0?'below glass':'above glass'
+    find('.refHeight').textContent=where
     readout.value=label
-    slider.setAttribute('aria-valuetext',label+' above glass')
+    slider.setAttribute('aria-valuetext',label+' '+where)
     draw()
   }
   function show(active){
@@ -176,6 +181,6 @@ export function shellLayers(parent,shape){
   }
   svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);drag(e)})
   svg.addEventListener('pointermove',e=>{if(svg.hasPointerCapture(e.pointerId))drag(e)})
-  setHeight(60)
+  setHeight(shape.webs?320:60)
   return {show,setHeight}
 }

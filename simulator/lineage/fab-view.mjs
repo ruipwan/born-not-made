@@ -166,7 +166,13 @@ export function hybridView(T,R3,TC,rigs,J,line,_shell,_study,parts){
   const pearl=veil.clone(),seam=veil.clone()
   pearl.opacity=.43;seam.opacity=.55
   const coats={veil,pearl,seam}
-  const arch=node=>{show(node.outer,null,coats.veil);show(node.rim,null,coats.seam)}
+  const arch=node=>{
+    coats.veil.map=node.outer.material.map
+    coats.veil.bumpMap=node.outer.material.bumpMap
+    coats.veil.bumpScale=.00039
+    show(node.outer,null,coats.veil);show(node.rim,null,coats.seam)
+    for(const o of node.body.children)if(o.userData.keel)show(o,null,o.material)
+  }
   function hull(wall,rim){show(wall,null,coats.pearl);show(rim,null,coats.seam)}
   function scanShot(S,wide){
     const {s:{g,dx},f}=S.st
@@ -176,13 +182,13 @@ export function hybridView(T,R3,TC,rigs,J,line,_shell,_study,parts){
     show(rigs[g].R3.arm,ceramic)
     // The same optical sensor stays on the wrist across the two edits.
     // During the pass only the foreground wall is removed for inspection.
-    floor.position.x=dx
+    floor.position.x=dx;floor.position.z=J.tank.zf-.092
     floor.scale.set(3.2,3.2,1)
     back.visible=liquid.visible=false
     if(context){
       hull(parts.tail,parts.tailRim)
       arch(TC.common)
-      place([-.008,-.018,.145],[.29,-.945,.46],ratio)
+      place([.002,-.018,.111],[.35,-1.056,.46],ratio)
     }else{
       const [x,y,z]=S.copy.scan.datum
       if(f>=.49&&f<=.80)place([x+.005,y,z],[-.009,-.038,.066],Math.max(1,1.25/camera.aspect))

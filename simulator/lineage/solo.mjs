@@ -73,11 +73,22 @@ function holdDrive(c,ref,key){
   c.fixed[key]=ref.fixed[key]
   c.held[key]=false
 }
-function driveParts(c,latched){
+function driveParts(c,latched,floor){
   // Occupancy is per drive. A placed reducer must neither jump back to
   // its tray nor become a second live vacuum pickup during the far pass.
   c.installed=['M1','P']
   for(const [key,id] of [['left','M2'],['right','M3']]){
+    const body=c.physics[key]
+    // The sampled contact solver leaves a few micrometres of sink and
+    // tilt in the stock plates. The soft cup can take up that compression
+    // until lift-off. Leave the wrist path and installed reducers alone.
+    if(floor!=null&&!latched[key]&&(body.contact==='Bowl'||c.held[key])&&body.p[2]<floor+.047){
+      const p=[body.p[0],body.p[1],floor+.047]
+      const [,,z,w]=body.q,r=Math.hypot(z,w)
+      c.physics[key]={...body,p,q:[0,0,z/r,w/r]}
+      c.fab.drives[key==='left'?1:2]=p
+      if(key==='right')c.mate.drive=p
+    }
     if(latched[key])c.installed.push(id)
     c.parts[id][4]=latched[key]?3:0
   }
@@ -152,7 +163,7 @@ export function installSolo(program,J,D){
       c=original(yoke?lookup.seatYoke:motor,to?0:1)
       if(!yoke){
         holdDrive(c,seated,'left')
-        driveParts(c,c.fixed)
+        driveParts(c,c.fixed,J.fixedPort?J.tank.zf:null)
         program.setLevel(c)
       }
       pose(c)
@@ -169,7 +180,7 @@ export function installSolo(program,J,D){
         c.crank+=.06*(phase(f,.06,.13)-phase(f,.47,.62))
       }
       else{useFarTool(c);holdDrive(c,seated,'left')}
-      driveParts(c,c.fixed)
+      driveParts(c,c.fixed,J.fixedPort?J.tank.zf:null)
       program.setLevel(c)
     }else{
       c=original(lookup[k]||s,task)
@@ -181,6 +192,12 @@ export function installSolo(program,J,D){
       // chassis at the next bay. That bay is now bolted to the floor.
       c.pass.gate=0
       c.pass.dome=k==='flood'?{...chamber,fill:c.pass.dome.fill}:chamber
+      // Keep the original gel boundary for each part during exit. Beyond
+      // that boundary the carriage runs on the dry top of the deck.
+      // The sealed underside alone displaces the surrounding water.
+      if(J.fixedPort)for(const body of Object.values(c.physics)){
+        if(body.fluid==='water')body.fluid='air'
+      }
     }
     c.soloMode??='single'
     c.soloNote=s.text

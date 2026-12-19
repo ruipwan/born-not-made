@@ -510,21 +510,23 @@ import {buildWrist,buildBellows} from './wrist-clearance.mjs?v=pair2'
 import {driveSlot,slot,slotOnFold,dockCentre} from './drive-slot.mjs?v=pair2'
 import {stores} from './fixtures.mjs?v=pair2'
 import {buildOffspring} from './offspring.mjs?v=shared8'
-import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=fixed3'
-import {makeTwins} from './twins.mjs?v=fixed3'
-import {fitJoints} from './dock-finish.mjs?v=form4'
-import {sharedPorts} from './twin-ports.mjs?v=form4'
-import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=form4'
+import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=port5'
+import {makeTwins} from './twins.mjs?v=port5'
+import {fitJoints} from './dock-finish.mjs?v=port5'
+import {sharedPorts} from './twin-ports.mjs?v=port5'
+import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=port5'
 import {makePaired,pairTrace,applyDrop} from './paired.mjs?v=pair2'
 import {pairedKit,tileLap,kitMass} from './mate.mjs?v=pair2'
 import {pairCamera,collisionView,glassContact} from './pairview.mjs?v=shared8'
-import {createLedger} from './ledger.mjs?v=shared8'
+import {dock,waterCheck} from './port-keel.mjs'
+import {driveGlass} from './port-surface.mjs'
+import {createLedger} from './ledger.mjs?v=port5'
 import {makeHydro} from './hydro.mjs?v=pair2'
 import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
 const FILM=params.get('v')==='film'
 let study=null
-const HYBRID=FILM||['hybrid1','hybrid2','hybrid3','hybrid4'].includes(params.get('v'))||params.get('mode')==='hybrid'||!params.has('v')&&!params.has('mode')
+const HYBRID=FILM||['hybrid1','hybrid2','hybrid3','hybrid4','hybrid5'].includes(params.get('v'))||params.get('mode')==='hybrid'||!params.has('v')&&!params.has('mode')
 const FIXED=!FILM&&HYBRID&&params.get('legacy')!=='1'
 let hybrid,describeHybrid,bench,fabGuide,studio,geneUI
 const SHARED=HYBRID||['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9','shared10','shared11','shared12'].includes(params.get('v'))||params.get('mode')==='shared'
@@ -615,7 +617,7 @@ function log(msg, cls = "") {
 const UW = { uTime: { value: 0 }, uWL: { value: -0.13 } };
 /* the gallery: one square glass tank on a dark plinth, one spotlight straight above. CU holds what every shader needs to know about the light, the tank and the inner lights. */
 const TANK = { x0: -1.078, x1: 1.032, y0: -0.400, y1: 0.400, zf: -0.053, zt: 0.532, th: 0.015, zr: -0.95, lamp: [-0.023, 0, 2.6] };   /* outline round: replaced from quilt.json (tank) at load: the bodies 50 mm nearer the rear glass, the floor 50 mm lower under the keels, the lamp over the middle of the tank */
-function syncTank() { const t = J.tank; if (!t || t.zf === undefined) return; Object.assign(TANK, { x0: t.x0, x1: t.x1, zf: t.zf, zt: t.zt, lamp: t.lamp.slice() }); CU.uLP.value.set(...TANK.lamp); CU.uTank.value.set(TANK.x0, TANK.y0, TANK.x1, TANK.y1); CU.uTankZ.value = TANK.zf; if (R3 && R3.spot) { R3.spot.position.set(...TANK.lamp); R3.spot.target.position.set(TANK.lamp[0], TANK.lamp[1], -1); R3.spot.target.updateMatrixWorld(); } }   /* round 7: the tank made to order, inner size from quilt.json (was the 0.57 m UNS 150U) */
+function syncTank() { const t = J.tank; if (!t || t.zf === undefined) return; Object.assign(TANK, { x0: t.x0, x1: t.x1, zf: FIXED?dock.bottom:t.zf, zt: t.zt, lamp: t.lamp.slice() }); CU.uLP.value.set(...TANK.lamp); CU.uTank.value.set(TANK.x0, TANK.y0, TANK.x1, TANK.y1); CU.uTankZ.value = TANK.zf; if (R3 && R3.spot) { R3.spot.position.set(...TANK.lamp); R3.spot.target.position.set(TANK.lamp[0], TANK.lamp[1], -1); R3.spot.target.updateMatrixWorld(); } }   /* round 7: the tank made to order, inner size from quilt.json (was the 0.57 m UNS 150U) */
 const LAMP_ANG = 0.56;
 /* the tank as drawn is made to order: no stock aquarium found is wide enough. Clear acrylic 1190 kg/m3; the volume is the water up to the waterline, the weight is that water plus the four walls. */
 const TANKF = () => { const T = TANK, W = T.x1 - T.x0, D = T.y1 - T.y0, dep = J.WL - T.zf, V = W * D * dep, walls = (2 * (W + 2 * T.th) + 2 * D) * T.th * (T.zt - T.zf) * 1190; return { W, D, dep, L: V * 1000, kg: V * 1000 + walls }; };
@@ -730,6 +732,7 @@ float hbM(float x) { float u = (x - uMF.z) / uMF.w; if (u < 0.0 || u > 63.0) ret
 float hbN(float x) { float u = (x - uNF.z) / uNF.w; if (u < 0.0 || u > 63.0) return -1.0; int i = int(floor(u)); return mix(uNB[i], uNB[min(i + 1, 63)], u - float(i)); }
 float hbT(float x) { float u = (x - uTF.z) / uTF.w; if (u < 0.0 || u > 63.0) return -1.0; int i = int(floor(u)); return mix(uTB[i], uTB[min(i + 1, 63)], u - float(i)); }
 void main() {
+  ${FIXED?`float eM=1.,eT=1.; ${sharedWaterMask(J,LINE.stride)}`:`
   ${SHARED?sharedWaterMask(J,LINE.stride):''}
   ${SHARED?`
   vec2 partner=localP(vXY-uPartner.xy,uPartner.z);
@@ -746,6 +749,7 @@ void main() {
   if(abs(gc.y)<hbT(gc.x)-0.002) discard;
   float eM=abs(gh.y)-hbM(gh.x)+.002,eT=abs(gt.y)-hbT(gt.x)+.002;
   float eN = abs(vXY.y - uNF.y) - (hbN(vXY.x - uNF.x) - 0.002); if (eM < 0.0) discard; if (eT < 0.0) discard; if (eN < 0.0) discard; eM = min(eM, eN);
+  `}
   vec2 gr = vec2(0.0);
   for (int i = 0; i < 6; i++) { float fi = float(i); float th = 0.3 + 1.63 * fi + 0.11 * fi * fi; float k = 9.0 + 2.2 * fi + 0.45 * fi * fi; vec2 d = vec2(cos(th), sin(th)); gr += d * cos(k * dot(d, vXY) - 0.33 * sqrt(9.81 * k) * uTime + 1.7 * fi) * (0.026 - 0.002 * fi); }
   gr += 0.008 * vec2(cos(61.0 * vXY.x + 23.0 * vXY.y - 2.1 * uTime), cos(-37.0 * vXY.x + 53.0 * vXY.y + 1.7 * uTime));
@@ -762,6 +766,7 @@ void main() {
 }` });
   const surf = new THREE.Mesh(g, m); surf.renderOrder = 9; surf.frustumCulled = false; R3.scene.add(surf);
   WATER = { surf };
+  if(FIXED)WATER.track=driveGlass(THREE,R3.scene,TANK,LINE.stride,names.length+1)
 }
 
 const GAL = { walls: [], figures: [] };
@@ -1700,7 +1705,7 @@ function newRig(i) {
     for(const source of part.items) {
       // The same wheel radius on the lower Double Wall glass floor.
       const it={...source,c:source.c.slice()}
-      if(id==='M1' && it.axis==='y' && it.s[0]===.017) it.c[2]=TANK.zf+it.s[0]-J.base[2]
+      if(id==='M1' && it.axis==='y' && it.s[0]===.017) it.c[2]=(FIXED?dock.deck:TANK.zf)+it.s[0]-J.base[2]
       if(id==='M1' && it.axis==='z' && it.s[0]===.003) { it.c[2]=-.013; it.s=[.003,.014] }
       if(id==='P' && it.m==='print'){it.c=[0,0,.0213];it.s=[.0693,.0603,.003];it.yaw=0}
       if(id==='P' && it.m==='cell'){it.c[2]=.0106;it.s=[.0085,.063]}
@@ -2364,11 +2369,12 @@ function placeLineage(S) {
 
 function applyState(S, now) {
   if (R3.local) R3.local.position.x = S.st.s.dx;
-  CLOCK = S.clock; R3.tail.position.x = S.dock + (S.tdx || 0); R3.tail.position.y = S.tdy || 0; R3.chamber.position.set(S.hdx || 0, S.hdy || 0, S.copy?.headDz??S.late?.headDz??0); const wl = J.read.wl[S.i]; UW.uWL.value = wl; J.WL = Math.max(wl, 0.002); WATER.surf.visible = wl > 0.003;
+  CLOCK = S.clock; R3.tail.position.x = S.dock + (S.tdx || 0); R3.tail.position.y = S.tdy || 0; R3.chamber.position.set(S.hdx || 0, S.hdy || 0, S.copy?.headDz??S.late?.headDz??0); const wl = FIXED ? dock.water : J.read.wl[S.i]
+  UW.uWL.value=wl;J.WL=FIXED?wl:Math.max(wl,.002);WATER.surf.visible=FIXED||wl>.003;
   R3.tail.rotation.z=S.tailYaw||0; R3.chamber.rotation.z=S.headYaw||0;
   if(rigs.length) intactArm(rigs[S.st.s.g],R3.tail,[S.q0,S.q1,S.q2],S,now);
   const SS = sillStates(S); S.sill = SS; applySill(SS.uh); NB.u = SS.un; NB.fl = SS.fl; NB.mask = PAIRED ? S.nbi>=180 : SS.un > 0.5 || /^relay_dock|^relay_gel|^next/.test(S.k);          // round 23
-  sillWaterMasks(S, SS.uh);
+  if(!FIXED)sillWaterMasks(S, SS.uh);
   WMASK.uYaw.value.set(S.headYaw||0,S.tailYaw||0);
   WMASK.uMF.value.x += S.st.s.dx; WMASK.uTF.value.x += S.st.s.dx;
   setGel(S.gel, S);
@@ -2488,8 +2494,8 @@ function viewFade() {
   if (BB.mesh) { const showPack = !kv; BB.mesh.visible = showPack; BB.back.visible = showPack; if (BB.slabs) BB.slabs.visible = showPack; if (BB.edges2) BB.edges2.visible = showPack; if (BB.outline) BB.outline.visible = kv; if (BB.edges) BB.edges.material.opacity = kv ? 0.18 : 0.62; }
   if(SHARED&&TC.common){
     const near=!["overview","section","wide"].includes(CAM) && !(AUTO&&["approach","park"].includes(STATE.k))
-    TC.common.outer.material.opacity=FIXED?.268:near?.16:.32
-    TC.common.inner.material.opacity=FIXED?.092:near?.10:.16
+    TC.common.outer.material.opacity=FIXED?.32:near?.16:.32
+    TC.common.inner.material.opacity=FIXED?.106:near?.10:.16
     TC.offspring.fade()
     TC.joints.fade()
   }
@@ -3054,10 +3060,10 @@ async function loadAll() {
     describeHybrid=(await import('./hybrid-caption.mjs?v=fixed3')).describe
     const {inspection}=await import('./bench-controls.mjs?v=fixed3')
     const {installHybrid}=await import('./hybrid-program.mjs?v=bench2')
-    const {hybridView}=await import(FIXED?'./fab-view.mjs':'./hybrid-view.mjs?v=fixed3')
+    const {hybridView}=await import(FIXED?'./fab-view.mjs?v=port5':'./hybrid-view.mjs?v=fixed3')
     const founder=params.get('founder')==='fold'?'bend':'edge'
     if(FIXED){
-      const [{installSolo},{installFab},{explain,guide}]=await Promise.all([import('./solo.mjs'),import('./fab-program.mjs?v=gene1'),import('./fab-caption.mjs?v=gene1')])
+      const [{installSolo},{installFab},{explain,guide}]=await Promise.all([import('./solo.mjs?v=port5'),import('./fab-program.mjs?v=port5'),import('./fab-caption.mjs?v=port5')])
       installSolo(program,J,D)
       installFab(program,J,founder)
       describeHybrid=explain
@@ -3126,8 +3132,14 @@ async function loadAll() {
   Object.assign(J.tank,{x0:LINE.x0,x1:LINE.x1,y1:LINE.y1});
   TANK.y0=-LINE.y1; TANK.y1=LINE.y1;
   J.read.tank_text = "The glass basin measures " + f0(1000 * (LINE.x1 - LINE.x0)) + " × "+ f0(2000*LINE.y1) +" mm inside. The waterline and head dimensions follow Double Wall. Each new docking face is " + f0(1000 * LINE.stride) + " mm farther along. The original checks below refer to the reference basin.";
+  if(FIXED){
+    J.read.tank_text="The glass track and the mouth share one fixed height, 30 mm above the water. The two lower skins of the chamber extend into the bath."
+    const limit=waterCheck()
+    J.checks.push({group:"Fixed mouth",name:"Freeboard after a 3 mm wave allowance",ok:!limit.spill,value:f1(1000*limit.clearance)+" mm"},
+      {group:"Fixed mouth",name:"Swell, seal life and gel retention tested on hardware",ok:false,value:"unverified"})
+  }
   syncTank(); wallSync(); J.read.wlz = J.WL; UW.uWL.value = J.WL; Object.assign(ARMD, a); headCode = g.split("\n").filter((l) => l.length);
-  sillDraft();          // round 23 (the texts of the moving sill are not used: one fixed shape)
+  if(!FIXED)sillDraft();          // round 23 (the texts of the moving sill are not used: one fixed shape)
   buildWater(); buildBody(); buildArm(R3,ORG,PARTS,HEAD1); buildBaby(); buildNewbornGel(); buildGallery(); setShadows(); buildLabels(); buildCallouts(); renderDoc();
   seatOnWalls();
 
@@ -3314,7 +3326,7 @@ window.lineage = {
     if(study)study.start(); else seek(startTime(LINE, params));
     if(HYBRID)bench.launch()
     geneUI?.launch()
-    if(FIXED)studio=(await import('./fab-inspect.mjs?v=form4')).formInspector(THREE,R3,J,play,TL)
+    if(FIXED)studio=(await import('./fab-inspect.mjs?v=port5')).formInspector(THREE,R3,J,play,TL)
     STATE = evalState(TL.T);
     applyState(STATE, 0);
     const view = !study && params.get("view");
