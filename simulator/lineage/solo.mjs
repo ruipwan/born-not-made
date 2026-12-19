@@ -1,5 +1,6 @@
 // Fixed work bays. The child, the mobile tail and the assistant travel.
 // The two apertures are permanent features of each bay. SI units.
+import {parallelState} from './bay-layout.mjs?v=port6'
 import {solveTip} from './reach.mjs?v=fold1'
 import {clearanceCrank} from './wrist-clearance.mjs?v=pair2'
 
@@ -101,8 +102,8 @@ const travelNames={
 }
 const descriptions={
   approach:['Fixed chamber','The parent occupies one end. The other port stays open until the arm print begins.'],
-  printLinkage:['Print the arm','The two tails print the linkage and its motor seat on opposite sides of the same workpiece.'],
-  setLinkage:['Hold in gel','The parent retracts the nozzle while the printed assembly cures in the support bath.'],
+  printLinkage:['Parallel printing','The two tails print the linkage and its motor seat on opposite sides of the same workpiece.'],
+  setLinkage:['Deploy the head','The second printer releases the folded head while the linkage cures.'],
   seatYoke:['Fit the motor seat','The parent lifts the printed yoke, turns it through a quarter turn and lands it on the yaw disk.'],
   seatLinkage:['Fit the linkage','The same parent lifts the linkage and seats its bearing before releasing the cup.'],
   insertLeft:['Fit the near drive','One cup transfers the first drive. The other unit remains on the floor.'],
@@ -111,11 +112,11 @@ const descriptions={
   park:['Four axes ready','The child folds its wrist into the travel envelope.'],
   clear:['Exit clearance','The exit is permanently open. The child aligns with the centre of the wheel lane.'],
   exit:['First drive','The child leaves through the fixed port and parks clear of the next print.'],
-  head_clear:['Inspect the next bay','The next chamber is already on the floor. A second set of supplied parts waits inside.'],
-  tail_print:['Print the tail','The parent prints one folded tail in the original bath. The child waits outside.'],
+  head_clear:['Inspect the next bay','The membrane from the head printer is seated. A second set of supplied parts waits inside.'],
+  tail_print:['Print the tail','The arm station now prints the folded tail. Its second tail is parked.'],
   tail_birth:['Open the folds','The parent inflates the tail. The empty deck settles on the glass.'],
   join:['Turn the new tail','The child turns the tail about its own wheel axle and lines up with the next bay.'],
-  push:['Enter the next bay','The child approaches the fixed port under its own drive. Only the tail advances.'],
+  push:['Enter the next bay','The new tail carries its arm into the head made at the other station. The head stays fixed.'],
   meet:['Check registration','The child rests against the fixed port. The opposite end stays clear.'],
   flood:['Take control','The support bath fills. The child becomes the builder for the next cycle.']
 }
@@ -142,6 +143,7 @@ export function installSolo(program,J,D){
   const stages=program.stages.flatMap(raw=>{
     const s=label(raw)
     switch(s.key){
+      case 'setLinkage':return [{...s,disp:16,real:Math.max(s.real||0,80)}]
       case 'printLinkage':return [{...s,disp:42,approach:210,real:210+s.run}]
       case 'seatYoke':return [travel('toYoke'),s,travel('fromYoke')]
       case 'insertRight':return [label({...s,key:'insertLeft',k:'insertLeft',motor:1}),
@@ -186,6 +188,9 @@ export function installSolo(program,J,D){
       c=original(lookup[k]||s,task)
       if(k==='seatYoke')useFarTool(c)
     }
+    // One shared phase drives the deposited head, its release and the
+    // load ledger. The sealed base is present before the upper sheet arrives.
+    if(J.fixedPort)c.headJob=parallelState(k,f,pitch)
     c.soloDome=chamber
     if(c.pass){
       // The original tail and drive trajectories already put a new

@@ -1,12 +1,53 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {fixedShape} from './fixed-shell.mjs'
+import {fixedShape,portX,portSlope} from './fixed-shell.mjs'
 import {sectionRings} from './shell-layers.mjs'
 import {dock} from './port-keel.mjs'
 
 const shape=fixedShape({tank:{zf:dock.deck}})
 const {webs}=shape
 const dist=(v,a,b)=>Math.hypot(...[0,1,2].map(k=>v[3*a+k]-v[3*b+k]))
+
+test('The untrimmed aperture closes directly across the two sheets, sharing every edge',()=>{
+  const {v,i,sectionSize:m,outer,seal}=shape,n=v.length/6
+  assert.equal(n,m*109)
+  const ends=i.subarray(2*outer,i.length-seal)
+  assert.equal(ends.length,2*(m-1)*6)
+  for(const a of ends)assert.ok(a%n<m||a%n>=n-m)
+  for(let j=0;j<m;j++){
+    for(const k of [j,n-m+j]){
+      const [x,y,z]=v.subarray(3*k,3*k+3)
+      assert.equal(v[3*(n+k)],x)
+      assert.ok(Math.abs(dist(v,k,n+k)-.008)<1e-7)
+      assert.ok(Math.abs((k<m?x:.48-x)-portX(z===Math.fround(dock.deck)?dock.deck:z))<1e-7)
+      if(z<.10)assert.ok(Math.abs(y)>.146)
+    }
+  }
+  // Verify opposite winding across all connections including both
+  // end faces, the two deck contacts and the crown.
+  const edges=new Set()
+  for(let j=0;j<i.length;j++){
+    const a=i[j],b=i[j%3===2?j-2:j+1],key=a*(2*n)+b
+    assert.ok(a!==b&&!edges.has(key))
+    edges.add(key)
+  }
+  for(const key of edges)assert.ok(edges.has((key%(2*n))*(2*n)+Math.floor(key/(2*n))))
+  assert.equal(2*n-edges.size/2+i.length/3,2)
+})
+
+test('Each side has one broad continuous turn from the deck to the crown',()=>{
+  const base=dock.deck,h=.354-base
+  let prev=-Infinity
+  for(let i=1;i<500;i++){
+    const z=base+h*(i/500)**2,slope=portSlope(z)
+    assert.ok(slope>prev)
+    assert.ok(Math.abs((portX(z+1e-10)-portX(z-1e-10))/2e-10-slope)<1e-5)
+    prev=slope
+  }
+  const run=portX(base)-portX(base+1e-8)
+  assert.ok(run**2/(2e-8)>.029)
+  assert.ok(portSlope(base)<-1000&&portSlope(.354)>.5)
+})
 
 test('The film has measurable relief that vanishes at the joint, with ties at the troughs',()=>{
   const {v,sectionSize:m}=shape,n=v.length/6

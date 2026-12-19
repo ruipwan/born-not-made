@@ -1,10 +1,10 @@
 // Inspection of the fixed arch, showing the same cut, slotted tail and
-// continuous rolled return as the live build. No secondary animation.
+// double membrane as the live build. No secondary animation.
 
-import {driveGlass} from './port-surface.mjs'
-import {sharedPorts} from './twin-ports.mjs?v=port5'
-import {buildSharedShell} from './twins-shell.mjs?v=port5'
-import {fitJoints} from './dock-finish.mjs?v=port5'
+import {driveGlass} from './port-surface.mjs?v=port6'
+import {sharedPorts} from './twin-ports.mjs?v=port6'
+import {buildSharedShell} from './twins-shell.mjs?v=port6'
+import {fitJoints} from './dock-finish.mjs?v=port6'
 import {driveSlot} from './drive-slot.mjs?v=pair2'
 
 const cache=new WeakMap()
@@ -51,7 +51,6 @@ export function makeForm(T,renderer,model){
   common.gel.visible=false
   common.outer.material.opacity=.37
   common.inner.material.opacity=.118
-  common.rim.material.opacity=.61
   common.outer.material.roughness=.334
   common.outer.material.clearcoat=.28
   common.outer.material.clearcoatRoughness=.185
@@ -69,7 +68,7 @@ export function makeForm(T,renderer,model){
   const TC={common,offspring:{body:common.body.clone()},partner:{tail:{wall:wall.clone(),rim:rim.clone()}},tail:{wall:wall.clone(),rim:rim.clone()}}
   for(const o of TC.offspring.body.children)o.material=o.material.clone()
   for(const t of [TC.partner.tail,TC.tail])t.wall.material=t.wall.material.clone()
-  // Analytic contact shading follows the two rails of the actual foot.
+  // Below the clear drive surface the light falls off over the tank floor.
   const plane=new T.Mesh(new T.PlaneGeometry(38,38),new T.ShaderMaterial({
   vertexShader:`varying vec2 wpos;void main(){wpos=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec2 wpos;
@@ -78,30 +77,27 @@ export function makeForm(T,renderer,model){
   void main(){
     vec2 u=wpos;
     float y=abs(u.y);
-    float x0=.047;
-    float e=(u.x-x0)/(.48-2.*x0);
-    float rim=.147+.013*pow(max(0.,sin(3.14159*e)),3.);
-    float d=length(vec2(u.x-clamp(u.x,x0,.48-x0),y-rim+.004));
     float shadow=.8*exp(-sq((u.x-.24)/.152)-sq(y/.098));
     float belly=sq((u.x-.008)/.437)+sq((u.y+.016)/.172);
     float edge=sq((u.x+.162)/.235)+sq(u.y/.123);
     float floorLight=clamp(.142-.061*length(u),.027,.135)+.027*exp(-sq(u.x+.12)-sq(u.y-.22));
     float ground=floorLight*(1.-.76*exp(-belly*1.2))*(1.-.96*exp(-edge*1.16));
     ground*=max(.03,1.-shadow);
-    float spill=0.;
     float noise=grain(gl_FragCoord.xy);
-    gl_FragColor=vec4(vec3(ground+noise*.018+spill),1.);
+    gl_FragColor=vec4(vec3(ground+noise*.018),1.);
   }`
   }))
   plane.position.z=J.tank.zf-.092;world.add(plane)
   const deck=driveGlass(T,world,{x0:-3,x1:3,y0:-3,y1:3},2.4,1)
-  deck.material.opacity=.019
+  deck.material.opacity=.051
   const contact=new T.Mesh(new T.PlaneGeometry(.72,.54),new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:{},
     vertexShader:`varying vec2 xy;void main(){xy=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 xy;void main(){
-      float shade=exp(-dot(xy*vec2(6.7,10.6),xy*vec2(6.7,10.6)));
-      gl_FragColor=vec4(vec3(.0),.78*shade);}`
+      vec2 p=xy*vec2(6.7,10.6);
+      float shade=exp(-dot(p,p));
+      float side=exp(-pow(abs(abs(xy.y)-.108)*57.,2.)-pow(abs(xy.x-.077)*10.,4.));
+      gl_FragColor=vec4(vec3(.0),.74*shade+.35*side);}`
   }))
   contact.renderOrder=5;contact.position.set(-.17,0,J.tank.zf+.00001)
   world.add(contact)

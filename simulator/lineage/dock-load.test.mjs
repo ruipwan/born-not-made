@@ -97,3 +97,18 @@ test('The stock plates stay on the glass through cup contact and separate cleanl
     }
   }
 })
+
+test('Only the sealed base is installed until the upper wall reaches it',()=>{
+  for(let g=0;g<4;g++){
+    const a=inspect('printLinkage',.24,g)
+    const b=inspect('setLinkage',.7,g)
+    const c=inspect('setLinkage',.98,g)
+    assert.equal(a.copy.soloMode,'print')
+    assert.equal(a.copy.headJob.phase,'printing')
+    assert.equal(b.copy.headJob.ready,false)
+    assert.equal(c.copy.headJob.ready,true)
+    near(a.byId.newHead.mass,b.byId.newHead.mass)
+    assert.ok(c.byId.newHead.mass>b.byId.newHead.mass)
+    near(a.byId.newHead.displaced,c.byId.newHead.displaced)
+  }
+})

@@ -1,6 +1,6 @@
 // Read-only view of the same masses, displaced volumes and motion used by
 // the solver. Pose samples are in metres. The numbers in the panel are SI.
-import {sharedLoad} from './twins-shell.mjs?v=port5'
+import {sharedLoad} from './twins-shell.mjs?v=port6'
 import {env,heads,immersion} from './hydro.mjs?v=pair2'
 
 const labels={link:'Linkage',yoke:'Yoke',left:'Left drive',right:'Right drive',wrist:'Wrist',base:'Base'}
@@ -59,7 +59,13 @@ export function assemblyRows(H,program,J,S){
     const active=sharedLoad(J,H,program,rows)
     const down=rows.reduce((sum,b)=>sum+(b.fluid==='gel'?b.buoyancy:0),0)
     rows.push(dockRow('head','Shared head',active,1,down))
-    if(dome)rows.push(dockRow('newHead','New head',program.shell,dome.fill))
+    if(dome){
+      if(c.headJob&&!c.headJob.ready){
+        const v=program.shell.volumes
+        const parts=[{name:'Sealed lower wall',mass:v.keelMass},{name:'Sealed air',mass:v.keelAir*env.airDensity}]
+        rows.push(dockRow('newHead','Next base',{volumes:v,parts},0))
+      }else rows.push(dockRow('newHead','New head',program.shell,dome.fill))
+    }
   }else if(c.shared)rows.push({id:'head',name:'Shared head',contact:'Glass',
     ...sharedLoad(J,H,program,rows,c.pass?c.level:undefined)})
   if(!dry&&dome?.out>0){

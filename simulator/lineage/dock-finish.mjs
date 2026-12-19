@@ -1,6 +1,9 @@
 // The two shells already share a polygon ring. A closed joint has just
-// one outside surface. Only the *free* end shows a rounded return and cord.
-import {cutX} from './twins-shell.mjs?v=port5'
+// one outside surface. Free fixed ends meet across the membrane thickness.
+import {cutX} from './twins-shell.mjs?v=port6'
+import {innerSection,portX,widthAt,portCuff} from './fixed-shell.mjs?v=port6'
+import {slot} from './drive-slot.mjs?v=pair2'
+import {dock} from './port-keel.mjs?v=port6'
 
 const span=.48
 function seat(p,x,yaw,dz=0){
@@ -43,7 +46,8 @@ const archJoint=`
   float sideWeight(){return vDock.x < .24 ? uSeated.x : uSeated.y;}
   float edgeDistance(){
     float a=clamp((vDock.z+.015)/.369,0.,1.);
-    float plane=.089-.342*sqrt(a)+.362*a-.042*pow(max(0.,1.-sqrt(a)/.46),2.6);
+    float h=sqrt(a);
+    float plane=.047+h*(-.148+h*(.080+.130*h));
     return abs(min(vDock.x,.48-vDock.x)-plane);
   }
   float flank(){return 1.;}
@@ -82,19 +86,8 @@ function shoulder(shader,fixed){
     if(w>0.)normal=normalize(mix(normal,normalize(vFlank),w));`)
 }
 
-function coat(T,[outer,inner,rim,...layers],env,addWater){
+function coat(T,[outer,inner,rim],env,addWater){
   const state={value:new T.Vector2(),fixed:outer.geometry.userData.fixedPort}
-  if(state.fixed)for(const w of layers){
-    if(!['Corner bond','Lower rolled seam'].includes(w.name))continue
-    const m=w.material,prev=m.onBeforeCompile,key=m.customProgramCacheKey()
-    m.onBeforeCompile=shader=>{
-      prev.call(m,shader)
-      applyJoint(shader,state)
-      shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',
-        'gl_FragColor.a*=1.-.95*sideWeight();\n#include <tonemapping_fragment>')
-    }
-    m.customProgramCacheKey=()=>key+'-seated'
-  }
   outer.renderOrder=9.1
   const surface=outer.material
   surface.envMap=env
@@ -132,8 +125,74 @@ function coat(T,[outer,inner,rim,...layers],env,addWater){
   return (a,b)=>state.value.set(a,b)
 }
 
+// The inflated fixed tail has an open bottom for the wheel train. Its
+// lining follows the actual slotted triangles; a scale copy would pinch
+// the 183.2 mm slot and leave a step between the two inner membranes.
+const liners=new WeakMap()
+function liningGeometry(T,g){
+  if(liners.has(g))return liners.get(g)
+  const p=g.attributes.position.array,i=g.index.array,n=p.length/3
+  const v=new Float32Array(2*p.length),faces=[],boundary=new Map()
+  const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
+  // Copy the inner edge directly from the matching head. Rebuilding it
+  // from a rounded outer coordinate loses precision near the crown.
+  const J={tank:{zf:dock.deck}},inside=portCuff(J,.008)
+  const match=new Map(portCuff(J).map(([x,y,z],j)=>[z,{x,y,inner:inside[j]}]))
+  v.set(p)
+  for(let k=0;k<p.length;k+=3){
+    const x=p[k],y=p[k+1],z=p[k+2],w=Math.abs(y)
+    const pair=match.get(z)
+    if(pair&&x===pair.x&&w===pair.y){
+      const [X,Y,Z]=pair.inner
+      v.set([X,Math.sign(y)*Y,Z],k+p.length)
+      continue
+    }
+    const rear=ease((-x-.045)/.25),pole=ease((-x-.24)/.170)
+    const [inset,drop]=innerSection(z)
+    // Keep the side and back edges of the motor slot exactly vertical.
+    // Ease from a thin sole into the full chamber section at the cheek.
+    const side=ease((w-slot.half)/.055),low=1-ease((z+.012)/.061)
+    // The 13 mm blend keeps both triangles of each end face outward.
+    const lift=.0025*(1-side*(1-ease((portX(z)-x)/.013)))
+    const crown=Math.min(1,w/Math.max(1e-8,.9*widthAt(z)))
+    const dy=inset*crown*Math.sign(y)*(1-low*(1-side))
+    v[k+p.length]=x+.006*pole
+    v[k+1+p.length]=y-dy*(1-rear)-rear*.035*y*(1-low*(1-side))
+    v[k+2+p.length]=z+low*lift-(1-low)*(drop*(1-rear)+rear*.035*(z-.148))
+  }
+  for(let k=0;k<i.length;k++){
+    const a=i[k],b=i[k%3===2?k-2:k+1]
+    if(!boundary.delete(b*n+a))boundary.set(a*n+b,[a,b])
+    if(k%3===0)faces.push(a+n,i[k+2]+n,b+n)
+  }
+  // Close the two sheets only where the slotted outer surface ends.
+  // No line primitive or swept bead is required at the open end.
+  for(const [a,b] of boundary.values())faces.push(b,a,a+n,b,a+n,b+n)
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.BufferAttribute(v,3))
+  geo.setIndex(faces);geo.computeVertexNormals()
+  liners.set(g,geo)
+  return geo
+}
+
+export function lineTail(T,wall){
+  const current=wall.children.find(o=>o.userData.tailLining)
+  if(current)return current
+  const m=new T.MeshStandardMaterial({color:0xc2cbce,roughness:.54,
+    transparent:true,opacity:.076,depthWrite:false,side:T.DoubleSide,
+    clippingPlanes:wall.material.clippingPlanes})
+  const skin=new T.Mesh(liningGeometry(T,wall.geometry),m)
+  skin.name='Tail inner membrane'
+  skin.userData.tailLining=true
+  skin.renderOrder=wall.renderOrder-.1
+  skin.onBeforeRender=()=>{m.opacity=.076*Math.min(1,wall.material.opacity/.5)}
+  wall.add(skin)
+  return skin
+}
+
 function cord(T,{wall,rim}){
   const state={value:new T.Vector2(),fixed:wall.geometry.userData.fixedPort}
+  if(state.fixed)lineTail(T,wall)
   const m=wall.material,fn=m.onBeforeCompile
   m.onBeforeCompile=shader=>{
     fn.call(m,shader)
@@ -153,6 +212,12 @@ function cord(T,{wall,rim}){
       `)
     }
     shoulder(shader,state.fixed)
+  }
+  if(state.fixed){
+    // Legacy moving ports use a separate cord. Only the membrane end
+    // faces are present in this version, in both docked and free poses.
+    rim.visible=false
+    return amount=>state.value.set(amount,amount)
   }
   const edge=rim.material
   rim.material=edge.clone()

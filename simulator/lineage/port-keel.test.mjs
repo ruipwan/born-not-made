@@ -1,3 +1,4 @@
+import {station} from './bay-layout.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -8,6 +9,9 @@ import {sectionRings} from './shell-layers.mjs'
 import {env} from './hydro.mjs'
 import T from '../../assets/vendor/three-r147/three.min.js'
 import {driveGlass,fitKeel} from './port-surface.mjs'
+import {driveSlot,slot} from './drive-slot.mjs'
+import {lineTail} from './dock-finish.mjs'
+import {portCuff} from './fixed-shell.mjs'
 
 const model=JSON.parse(readFileSync(new URL('../doublewall/quilt.json',import.meta.url)))
 const J=sharedPorts({...model,fixedPort:true}),head=sharedShellShape(J)
@@ -70,9 +74,9 @@ test('The keel meets both flanks at deck height and leaves the glass wheel track
   }
 })
 
-test('All five actual glass cutouts coincide with the rim without a face covering any opening',()=>{
-  const tank={x0:-1,x1:11,y0:-1,y1:1},stride=2.4,count=5
-  const deck=driveGlass(T,new T.Scene(),tank,stride,count)
+for(const rear of [false,true])test('Glass cutouts coincide with all '+(rear?9:5)+' sealed bases',()=>{
+  const tank={x0:-1,x1:11,y0:-1,y1:rear?station.bank:1},stride=2.4,count=5
+  const deck=driveGlass(T,new T.Scene(),tank,stride,count,rear?station:null)
   const p=deck.geometry.attributes.position,top=new Set()
   near(deck.position.z,dock.deck-dock.glass)
   let area=0
@@ -87,38 +91,75 @@ test('All five actual glass cutouts coincide with the rim without a face coverin
   const edge=footprint()
   for(let i=0;i<edge.length;i++){
     const [x,y]=edge[i],[u,v]=edge[(i+1)%edge.length]
-    expected-=count*(x*v-y*u)/2
+    expected-=(rear?2*count-1:count)*(x*v-y*u)/2
+    if(rear)for(let bay=0;bay<count-1;bay++)assert.ok(top.has(Math.fround(x+bay*stride+station.x)+','+Math.fround(y+station.y)))
     for(let bay=0;bay<count;bay++)assert.ok(top.has(Math.fround(x+bay*stride)+','+Math.fround(y)))
   }
   near(area,expected,1e-6)
 })
 
-test('Both lower seam rolls clear the glass and remain below every wheel contact',()=>{
-  const group=new T.Group(),cut=footprint()
+test('The rendered underside contains only the two closed sheets, with no raised trim',()=>{
+  const group=new T.Group()
   fitKeel(T,group,head.keel,[])
-  const seams=group.children.filter(mesh=>mesh.name==='Lower rolled seam')
-  assert.equal(seams.length,2)
-  const corners=group.children.filter(mesh=>mesh.name==='Corner bond')
-  assert.equal(corners.length,4)
-  // Each bay uses the same translated polygon, checked against the
-  // extruded glass above. Cast a horizontal ray through each seam vertex.
-  for(const mesh of [...seams,...corners]){
-    const p=mesh.geometry.attributes.position
-    assert.ok(p.count>0)
-    for(let j=0;j<p.count;j++){
-      const x=p.getX(j),y=p.getY(j),z=p.getZ(j)
-      if(mesh.name==='Corner bond'){
-        assert.ok(Math.abs(y)>.138)
-        if(z>=dock.deck)continue
-      }else assert.ok(z<dock.deck-.0003,'Seam fouls the deck contact plane')
-      let inside=false,[a,b]=cut.at(-1)
-      for(const [c,d] of cut){
-        if((d>y)!==(b>y)&&x<c+(a-c)*(y-d)/(b-d))inside=!inside
-        a=c;b=d
-      }
-      assert.ok(inside,'Seam crosses a glass cutout at '+[x,y,z])
+  assert.deepEqual(group.children.map(o=>o.name),['Lower lining','Immersed double wall'])
+  const {v,i,outer}=head.keel
+  for(const [k,mesh] of group.children.entries()){
+    const g=mesh.geometry
+    assert.equal(g.attributes.position.array,v)
+    assert.deepEqual(g.index.array,k===0?i.subarray(outer):i.subarray(0,outer))
+    assert.equal(mesh.children.length,0)
+    let highest=-Infinity
+    for(const index of g.index.array)highest=Math.max(highest,v[index*3+2])
+    near(highest,dock.deck-(k===0?.006:0))
+    assert.ok(mesh.material.transparent&&!mesh.material.depthWrite)
+  }
+})
+
+test('The slotted tail is closed across the two skins and registers at both docking faces',()=>{
+  const {v,t}=driveSlot(J.hull.tail)
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(v,3))
+  g.setIndex(t)
+  const wall=new T.Mesh(g,new T.MeshStandardMaterial())
+  const lining=lineTail(T,wall)
+  assert.equal(lineTail(T,wall),lining)
+  assert.equal(wall.children.length,1)
+  const q=lining.geometry.attributes.position.array,n=q.length/6
+  assert.deepEqual(q.subarray(0,3*n),g.attributes.position.array)
+  const records=new Map()
+  const coord=k=>q.slice(3*k,3*k+3)
+  for(let i=0;i<n;i++){
+    records.set(coord(i).join(),i)
+    const [x,y,z]=coord(n+i)
+    assert.ok(z>=slot.keel-1e-7)
+    if(z<slot.height&&x>slot.stop+1e-7)assert.ok(Math.abs(y)>=slot.half-1e-7)
+  }
+  const inner=portCuff(J,.008)
+  for(const [k,[x,y,z]] of portCuff(J).entries()){
+    for(const s of [1,-1]){
+      const i=records.get([x,s*y,z].join())
+      assert.ok(i!=null,'Missing joint at '+[x,s*y,z])
+      const [X,Y,Z]=inner[k]
+      const p=coord(n+i)
+      assert.deepEqual([...p],[X,s*Y||0,Z])
     }
   }
+  // Each boundary segment is closed by a pair of triangles. In
+  // particular the short turn at the slot must never fold through itself.
+  const caps=lining.geometry.index.array.subarray(t.length)
+  const normal=k=>{
+    const points=Array.from(caps.subarray(k,k+3),i=>new T.Vector3().fromArray(q,3*i))
+    return T.Triangle.getNormal(...points,new T.Vector3())
+  }
+  for(let i=0;i<caps.length;i+=6)assert.ok(normal(i).dot(normal(i+3))>.95)
+  const indices=t.concat([...lining.geometry.index.array]),edges=new Set()
+  for(let j=0;j<indices.length;j++){
+    const a=indices[j],b=indices[j%3===2?j-2:j+1],key=a*2*n+b
+    assert.ok(a!==b&&!edges.has(key))
+    edges.add(key)
+  }
+  for(const key of edges)assert.ok(edges.has((key%(2*n))*2*n+Math.floor(key/(2*n))))
+  assert.equal(2*n-edges.size/2+indices.length/3,2)
 })
 
 test('Freeboard is 30 mm at rest. Wave risk begins 3 mm before the static spill level',()=>{

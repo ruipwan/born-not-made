@@ -1,7 +1,7 @@
 // Isolate the real fixed-port shell without moving the live scene or clock.
-import {makeForm} from './fab-form.mjs?v=port5'
+import {makeForm} from './fab-form.mjs?v=port6'
 import {waterSection} from './water-section.mjs'
-import {shellLayers} from './shell-layers.mjs?v=port5'
+import {shellLayers} from './shell-layers.mjs?v=port6'
 export function formInspector(T,R3,J,play,tl){
   const root=document.documentElement
   const canvas=R3.renderer.domElement

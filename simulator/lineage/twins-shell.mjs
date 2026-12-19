@@ -1,5 +1,5 @@
-import {fixedShape,portArea,portCuff,fixedWaterMask,gelStrip} from './fixed-shell.mjs?v=port5'
-import {finishWall,fitKeel} from './port-surface.mjs'
+import {fixedShape,portArea,portCuff,fixedWaterMask,gelStrip} from './fixed-shell.mjs?v=port6'
+import {finishWall,fitKeel} from './port-surface.mjs?v=port6'
 // Shared Double Wall chamber. SI coordinates, +Z up. Each half grows from
 // the reference cuff, so the two existing tails dock without an adapter.
 // The only material on the glass is the seal joining the two membranes.
@@ -255,7 +255,10 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
   if(J.fixedPort){outside.roughness=.33;outside.clearcoat=.16;outside.clearcoatRoughness=.28}
   const inside=new T.MeshStandardMaterial({color:new T.Color(0xdfe6ea).convertSRGBToLinear(),
     roughness:.5,transparent:true,opacity:.28,depthWrite:false,side:T.DoubleSide,clippingPlanes:clip})
-  const weld=clayMat(0xe9edee,{opacity:J.fixedPort?.32:.75,rough:.36,side:T.DoubleSide,sub:.3,clip,line:0})
+  const weld=J.fixedPort?
+    new T.MeshStandardMaterial({color:0xbac1c5,opacity:.105,roughness:.53,transparent:true,
+      clippingPlanes:clip,depthWrite:false,side:T.DoubleSide}):
+    clayMat(0xe9edee,{opacity:.75,rough:.36,side:T.DoubleSide,sub:.3,clip,line:0})
   function setTexture(tex){
     if(!J.fixedPort&&tex?.map&&outside.map!==tex.map){
       outside.map=tex.map
@@ -277,7 +280,7 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
     g.setAttribute('position',new T.BufferAttribute(shape.webs.v,3))
     g.setIndex(new T.BufferAttribute(shape.webs.i,1))
     g.computeVertexNormals()
-    const tie=new T.MeshStandardMaterial({color:0xd4d4d4,transparent:true,opacity:.085,
+    const tie=new T.MeshStandardMaterial({color:0xd4d4d4,transparent:true,opacity:.039,
       roughness:.6,clippingPlanes:clip,depthWrite:false,side:T.DoubleSide})
     add(body,'Interlayer ties',g,tie,7.12)
     fitKeel(T,body,shape.keel,clip)
@@ -285,8 +288,8 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
   const loop=shape.loop.map(([x,y])=>new T.Vector2(x,y))
   let surface,refill
   if(shape.channels){
-    const lining=clayMat(0xc6c7c8,{opacity:.26,rough:.32,side:T.FrontSide,clip,line:0})
-    const seat=clayMat(0xb2b3b4,{opacity:.69,rough:.38,side:T.FrontSide,clip,line:0})
+    const lining=clayMat(0xc6c7c8,{opacity:.135,rough:.42,side:T.FrontSide,clip,line:0})
+    const seat=clayMat(0xb2b3b4,{opacity:.155,rough:.44,side:T.FrontSide,clip,line:0})
     for(const [k,channel] of shape.channels.entries()){
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.BufferAttribute(channel.v,3))
@@ -377,7 +380,8 @@ function measure(J,{v,i,outer,wet:nominal,channels=[],keel}) {
     const polymer=keel.area*q.V_L*.001/q.area_face_m2
     data.keelWet=keel.wet
     data.keelEnvelope=keel.envelope
-    data.silicone+=polymer*q.mass_kg/(q.V_L*.001)
+    data.keelMass=polymer*q.mass_kg/(q.V_L*.001)
+    data.silicone+=data.keelMass
     data.keelAir=keel.envelope-polymer
     data.keelWall=keel.wall
   }
@@ -410,7 +414,7 @@ export function sharedLoad(J,H,program,loads,fill) {
   const weight=mass*env.g,buoyancy=displaced*env.waterDensity*env.g
   return {mass,weight,buoyancy,apparent:weight-buoyancy,displaced,
     fraction:displaced/(m.keelEnvelope??(m.wall+gel)),parts,
-    volumes:{wall:m.wall,keelWet:m.keelWet,keelEnvelope:m.keelEnvelope,keelWall:m.keelWall,keelAir:m.keelAir,inside:gel+occupied,outside:m.outside,air:m.air,gel,occupied,primed:m.primed}}
+    volumes:{wall:m.wall,keelMass:m.keelMass,keelWet:m.keelWet,keelEnvelope:m.keelEnvelope,keelWall:m.keelWall,keelAir:m.keelAir,inside:gel+occupied,outside:m.outside,air:m.air,gel,occupied,primed:m.primed}}
 }
 
 // The immersed footprint includes the two short returns beside the gate.

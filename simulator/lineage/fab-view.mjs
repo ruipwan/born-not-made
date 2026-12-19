@@ -164,7 +164,7 @@ export function hybridView(T,R3,TC,rigs,J,line,_shell,_study,parts){
   const veil=new T.MeshPhongMaterial({color:0xe2e4e5,specular:0xffffff,shininess:60,
     opacity:.19,transparent:true,depthWrite:false,side:T.DoubleSide})
   const pearl=veil.clone(),seam=veil.clone()
-  pearl.opacity=.43;seam.opacity=.55
+  pearl.opacity=.43;seam.opacity=.085
   const coats={veil,pearl,seam}
   const arch=node=>{
     coats.veil.map=node.outer.material.map
@@ -173,7 +173,7 @@ export function hybridView(T,R3,TC,rigs,J,line,_shell,_study,parts){
     show(node.outer,null,coats.veil);show(node.rim,null,coats.seam)
     for(const o of node.body.children)if(o.userData.keel)show(o,null,o.material)
   }
-  function hull(wall,rim){show(wall,null,coats.pearl);show(rim,null,coats.seam)}
+  function hull(wall){show(wall,null,coats.pearl)}
   function scanShot(S,wide){
     const {s:{g,dx},f}=S.st
     const place=(t,d,z=1)=>look([dx+t[0],t[1],t[2]],d,z,true)

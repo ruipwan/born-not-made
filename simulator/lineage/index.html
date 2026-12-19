@@ -330,6 +330,19 @@ html.fixed .time .track{height:12px!important;min-height:12px!important;flex-bas
   html.fixed .app #hybridSteps button{min-height:21px}
   html.fixed .app .time .tl{padding-top:4px}
 }
+@media(min-width:951px) and (max-width:1260px) {
+  html.fixed .app #hybridSteps{display:grid;grid-template-columns:repeat(10,1fr);gap:1px;justify-items:start}
+  html.fixed .app #hybridSteps button{min-height:22px;padding:3px 6px!important}
+}
+@media(max-width:950px) and (min-width:581px) {
+  html.fixed .app .time #hybridSteps{grid-template-columns:repeat(5,1fr)}
+}
+@media(max-width:580px) {
+  html.fixed .view [data-cam=section],html.fixed .view [data-cam=overview],html.fixed .view [data-cam=plancam]{display:none}
+  html.fixed .app .view .ahead .btn{padding:4px!important}
+  html.fixed .app .view .ov{min-height:83px}
+  html.fixed .app .time #hybridSteps button{font-size:11px!important;padding:3px 0!important}
+}
 #geneTools{display:flex;flex-wrap:wrap;align-items:center;gap:2px;position:absolute;left:12px;bottom:11px;z-index:6;background:#070707e8;border:1px solid #414141;max-width:calc(100% - 24px)}
 #geneTools[hidden],#geneTools button[hidden],html.studio #geneTools{display:none!important}
 @layer cinema{html.fixed .app #vp #geneTools button.btn{padding:7px 10px!important;color:#e3e3e3!important;font-size:12px!important}
@@ -510,25 +523,26 @@ import {buildWrist,buildBellows} from './wrist-clearance.mjs?v=pair2'
 import {driveSlot,slot,slotOnFold,dockCentre} from './drive-slot.mjs?v=pair2'
 import {stores} from './fixtures.mjs?v=pair2'
 import {buildOffspring} from './offspring.mjs?v=shared8'
-import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=port5'
-import {makeTwins} from './twins.mjs?v=port5'
-import {fitJoints} from './dock-finish.mjs?v=port5'
-import {sharedPorts} from './twin-ports.mjs?v=port5'
-import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=port5'
+import {followGenerations,launch,settleFold,slotContact,fourTrace,toolMode} from './succession.mjs?v=port6'
+import {makeTwins} from './twins.mjs?v=port6'
+import {fitJoints} from './dock-finish.mjs?v=port6'
+import {sharedPorts} from './twin-ports.mjs?v=port6'
+import {buildSharedShell,sharedWaterMask} from './twins-shell.mjs?v=port6'
 import {makePaired,pairTrace,applyDrop} from './paired.mjs?v=pair2'
 import {pairedKit,tileLap,kitMass} from './mate.mjs?v=pair2'
 import {pairCamera,collisionView,glassContact} from './pairview.mjs?v=shared8'
 import {dock,waterCheck} from './port-keel.mjs'
-import {driveGlass} from './port-surface.mjs'
-import {createLedger} from './ledger.mjs?v=port5'
+import {station,bayCamera} from './bay-layout.mjs?v=port6'
+import {driveGlass} from './port-surface.mjs?v=port6'
+import {createLedger} from './ledger.mjs?v=port6'
 import {makeHydro} from './hydro.mjs?v=pair2'
 import {paceGlide,lateLoads} from './late.mjs?v=pair2'
 const params = new URLSearchParams(location.search);
 const FILM=params.get('v')==='film'
 let study=null
-const HYBRID=FILM||['hybrid1','hybrid2','hybrid3','hybrid4','hybrid5'].includes(params.get('v'))||params.get('mode')==='hybrid'||!params.has('v')&&!params.has('mode')
+const HYBRID=FILM||['hybrid1','hybrid2','hybrid3','hybrid4','hybrid5','hybrid6'].includes(params.get('v'))||params.get('mode')==='hybrid'||!params.has('v')&&!params.has('mode')
 const FIXED=!FILM&&HYBRID&&params.get('legacy')!=='1'
-let hybrid,describeHybrid,bench,fabGuide,studio,geneUI
+let workshops,makeWorkshops,hybrid,describeHybrid,bench,fabGuide,studio,geneUI
 const SHARED=HYBRID||['shared1','shared2','shared4','shared5','shared6','shared7','shared8','shared9','shared10','shared11','shared12'].includes(params.get('v'))||params.get('mode')==='shared'
 const FOLDED=SHARED||params.get('v')!=='well1' && params.get('mode')!=='original'
 const PAIRED=SHARED||FOLDED&&params.get('v')!=='fold1'&&params.get('mode')!=='solo'
@@ -571,12 +585,12 @@ if(HYBRID){
     document.querySelector('.view').appendChild(document.querySelector('.ov'))
     document.querySelector('.view .ahead b').textContent=''
     document.querySelector('#txtBtn').title='Show or hide captions'
-    document.querySelector('.top .sub').textContent='Fixed port'
+    document.querySelector('.top .sub').textContent='Cooperative build'
     document.querySelector('.view .opt').textContent=''
-    document.querySelector('.cams[aria-label=Camera]').insertAdjacentHTML('afterbegin','<button class="btn" data-cam="port">Port</button>')
+    document.querySelector('.cams[aria-label=Camera]').insertAdjacentHTML('afterbegin','<button class="btn" data-cam="workshops">Both</button><button class="btn" data-cam="armbay">Arm</button><button class="btn" data-cam="headbay">Head</button><button class="btn" data-cam="port">Port</button>')
     document.querySelector('#hybridSteps').innerHTML=[
-      ['approach','Chamber'],['stack','PCB'],['smt','SMT'],['power','Power'],['core','Controller'],['reader','Reader'],['carrier','Bus'],
-      ['printLinkage','Print arm'],['probe','Test'],['exit','Exit'],['scan','Scan'],['mutate','Mutation'],['laser','Laser'],['flex','Copper'],['bond','Bond'],['tail_print','Tail'],['verify','Bend'],['flood','Handoff']
+      ['stack','PCB'],['smt','SMT'],['power','Power'],['core','Controller'],['reader','Reader'],['carrier','Bus'],
+      ['printLinkage','Arm + head'],['setLinkage','Deploy'],['probe','Test'],['exit','Exit'],['scan','Scan'],['mutate','Mutation'],['laser','Laser'],['flex','Copper'],['bond','Bond'],['tail_print','Print tail'],['drivein','Fit arm'],['push','Join'],['verify','Bend'],['flood','Handoff']
     ].map(([key,label])=>'<button class="btn" data-step="'+key+'">'+label+'</button>').join('')
     document.querySelector('#armPrint').hidden=true
   }
@@ -766,7 +780,7 @@ void main() {
 }` });
   const surf = new THREE.Mesh(g, m); surf.renderOrder = 9; surf.frustumCulled = false; R3.scene.add(surf);
   WATER = { surf };
-  if(FIXED)WATER.track=driveGlass(THREE,R3.scene,TANK,LINE.stride,names.length+1)
+  if(FIXED)WATER.track=driveGlass(THREE,R3.scene,TANK,LINE.stride,names.length+1,station)
 }
 
 const GAL = { walls: [], figures: [] };
@@ -2305,6 +2319,7 @@ function assembleLineage() {
     TC.pathsB=drawPaths(THREE,dock,LINE.program.mate.jobs,[SECT])
     TC.wire=collisionView(THREE,local,J,LINE.program,TC.common.shape,TC.offspring)
     TC.contact=glassContact(THREE,local,J)
+    if(FIXED)workshops=makeWorkshops(THREE,R3,J,TC,PARTS,LINE)
     if(HYBRID)hybrid=hybrid.build(THREE,R3,TC,rigs,J,LINE,
       FIXED?null:buildSharedShell(THREE,local,J,{clayMat,shellMat,clip:[SECT],texture:PARTS.qTex}),study,PARTS)
     return
@@ -2346,6 +2361,7 @@ function placeLineage(S) {
   });
 
   poseCopies(S);
+  workshops?.pose(S)
   if(HYBRID)hybrid.pose(S)
   // Plan raises the one light to take in the entire basin.
   const k=S.k;
@@ -2364,6 +2380,10 @@ function placeLineage(S) {
   CU.uLC.value.set(Math.cos(angle),Math.cos(angle * .19));
   R3.spot.angle = angle;
   R3.spot.position.x = R3.spot.target.position.x = x;
+  if(FIXED&&S.workshops?.carry){
+    const focus=dx+S.workshops.x+.24
+    CU.uLP.value.x=R3.spot.position.x=R3.spot.target.position.x=focus
+  }
   for (const o of GAL.lamp) o.position.x = x;
 }
 
@@ -2588,6 +2608,11 @@ const CAMS = {
   lobecam: () => ({ p: [0.62, -0.5, 0.16], t: [0.2, 0, 0.06] }),
   kit: () => { const gs = callGroups(), b = new THREE.Vector3(); if (gs.length) { for (const g of gs) { g.updateWorldMatrix(true, false); b.add(new THREE.Vector3().setFromMatrixPosition(g.matrixWorld)); } b.multiplyScalar(1 / gs.length); } else b.setFromMatrixPosition(BB.kitG.matrix); return { p: [b.x - 0.04, b.y - 0.26, b.z + 0.13], t: [b.x, b.y, b.z] }; },
 };
+if(FIXED){
+  CAMS.workshops=()=>bayCamera(null,0,'workshops')
+  CAMS.armbay=()=>bayCamera(null,0,'armbay')
+  CAMS.headbay=()=>bayCamera(null,0,'headbay')
+}
 if(FIXED)CAMS.port=()=>({p:[1.407,-.81,.538],t:[.402,0,.128]})
 if(SHARED)Object.assign(CAMS,{
   overview:()=>({p:[.24,-1.585,.44],t:[.24,0,.153]}),
@@ -2599,7 +2624,7 @@ if(SHARED)Object.assign(CAMS,{
 })
 function sharedFocus(S){
   if(FIXED){
-    if(CAM==='port')return .24
+    if(CAM==='port'||CAM==='workshops'||CAM==='headbay'||CAM==='armbay')return .24
     if(S.k==='join')return .91+.57*mj(S.st.f)
     if(S.k==='push')return 1.48+(LINE.stride+.24-1.48)*mj(S.st.f)
     if(['meet','flood','verify'].includes(S.k))return LINE.stride+.24
@@ -2635,6 +2660,8 @@ function sharedCamera(S){
     return {p:[.435,-.537,.46],t:[lerp(.24,p[0],.7),p[1]*.6,.082]}
   }
   if(FIXED){
+    const combined=bayCamera(k,f)
+    if(combined)return combined
     const x=sharedFocus(S),mode=S.copy?.soloMode
     if(mode==='transfer'||mode==='printTravel')return {p:[.24,-.52,3.32],t:[.24,0,.1]}
     if(k==='approach'||k==='clear'||k==='exit'||k==='tail_birth')return CAMS.port()
@@ -2754,6 +2781,10 @@ function stepCam(dt, S) {
   if(SHARED){
     const d=Math.hypot(...camGoal.p.map((x,i)=>x-camGoal.t[i]))
     k=Math.max(1,lerp(1.10,1.32,mj((d-.87)/.55))/c.aspect)
+  }
+  if(FIXED&&camGoal.span){
+    const distance=Math.hypot(...camGoal.p.map((x,i)=>x-camGoal.t[i]))
+    k=Math.max(.78,camGoal.span/(2*distance*Math.tan(c.fov*D2R/2)*Math.max(.18,c.aspect)))
   }
   V.gt.set(...camGoal.t); V.gp.set(camGoal.t[0] + (camGoal.p[0] - camGoal.t[0]) * k, camGoal.t[1] + (camGoal.p[1] - camGoal.t[1]) * k, camGoal.t[2] + (camGoal.p[2] - camGoal.t[2]) * k);
   if (AUTO && !SHARED && CAM !== "wide" && CAM !== "plancam") { const u = S.st.f - 0.5; V.d.subVectors(V.gt, V.gp); const len = V.d.length(); V.gp.addScaledVector(V.d, 0.08 * u); V.gp.x += 0.04 * len * u; V.gp.z += 0.03 * len * u; }
@@ -3060,10 +3091,11 @@ async function loadAll() {
     describeHybrid=(await import('./hybrid-caption.mjs?v=fixed3')).describe
     const {inspection}=await import('./bench-controls.mjs?v=fixed3')
     const {installHybrid}=await import('./hybrid-program.mjs?v=bench2')
-    const {hybridView}=await import(FIXED?'./fab-view.mjs?v=port5':'./hybrid-view.mjs?v=fixed3')
+    const {hybridView}=await import(FIXED?'./fab-view.mjs?v=port6':'./hybrid-view.mjs?v=fixed3')
     const founder=params.get('founder')==='fold'?'bend':'edge'
     if(FIXED){
-      const [{installSolo},{installFab},{explain,guide}]=await Promise.all([import('./solo.mjs?v=port5'),import('./fab-program.mjs?v=port5'),import('./fab-caption.mjs?v=port5')])
+      const [{installSolo},{installFab},{explain,guide}]=await Promise.all([import('./solo.mjs?v=port6'),import('./fab-program.mjs?v=port6'),import('./fab-caption.mjs?v=port6')])
+      makeWorkshops=(await import('./workshops.mjs?v=port6')).makeWorkshops
       installSolo(program,J,D)
       installFab(program,J,founder)
       describeHybrid=explain
@@ -3119,7 +3151,7 @@ async function loadAll() {
   }
   if(FIXED){
     J.checks.unshift(
-      {group:'Fixed port',name:'Active tails outside arm printing',value:'one',ok:true},
+      {group:'Fixed port',name:'Working tails per robot outside arm printing',value:'one',ok:true},
       {group:'Fixed port',name:'Gel retention through open ends',value:'untested',ok:false},
       {group:'Electronics',name:'Power, seal and sensing',value:'bench tests pending',ok:false})
   }else if(HYBRID){
@@ -3130,7 +3162,7 @@ async function loadAll() {
   }
   if(push&&!SHARED) J.checks.splice(3,0,{group:"Tail Copy reference",name:push.name,ok:false});
   Object.assign(J.tank,{x0:LINE.x0,x1:LINE.x1,y1:LINE.y1});
-  TANK.y0=-LINE.y1; TANK.y1=LINE.y1;
+  TANK.y0=-LINE.y1; TANK.y1=FIXED?station.bank:LINE.y1;
   J.read.tank_text = "The glass basin measures " + f0(1000 * (LINE.x1 - LINE.x0)) + " × "+ f0(2000*LINE.y1) +" mm inside. The waterline and head dimensions follow Double Wall. Each new docking face is " + f0(1000 * LINE.stride) + " mm farther along. The original checks below refer to the reference basin.";
   if(FIXED){
     J.read.tank_text="The glass track and the mouth share one fixed height, 30 mm above the water. The two lower skins of the chamber extend into the bath."
@@ -3201,7 +3233,12 @@ function frame() {
     if(TL.feed && a.s.source==="fab" && !(HYBRID&&a.s.hold)){
       const t=Math.min(a.s.real,a.tau+dt*TL.speed)
       TL.T=a.s.d0+a.s.disp*stageTime(a.s,t)
-    }else TL.T+=dt*TL.speed*(HYBRID?bench.rate():1)
+    }else{
+      // Hold both printers in view before inspecting their tools. The time
+      // slider and feed-time playback retain the actual recorded positions.
+      const together=FIXED&&a.s.key==='printLinkage'&&a.f>=.20&&a.f<.322
+      TL.T+=dt*TL.speed*(HYBRID?bench.rate():1)*(together?.255:1)
+    }
     if (TL.T >= TL.total) {
       if(PAIRED){TL.T=TL.total-.0001;play(false)}
       else seek(0)
@@ -3245,11 +3282,20 @@ function wireUI() {
   }
   if(HYBRID)for(const b of document.querySelectorAll('[data-step]'))b.onclick=()=>{
     const step=LINE.rounds[TL.g].find(s=>s.key===b.dataset.step)
-    seek(step.d0+.00001)
+    seek(step.d0+(FIXED&&step.key==='printLinkage'?.24*step.disp:.00001))
     setAuto(true)
     play(true)
   }
-  document.querySelectorAll("[data-cam]").forEach((b) => b.addEventListener("click", () => { setAuto(false); setCam(b.dataset.cam,FIXED); CAMMOVE = !FIXED; }));
+  document.querySelectorAll("[data-cam]").forEach(b=>b.addEventListener('click',()=>{
+    const key=b.dataset.cam
+    if(FIXED&&['workshops','armbay','headbay'].includes(key)){
+      const s=LINE.rounds[TL.g].find(st=>st.key==='printLinkage')
+      const f=key==='headbay'?.605:key==='armbay'?.281:.24
+      const st=stageAt(TL.T)
+      if(st.s.key!=='printLinkage'||st.f>.82||(key!=='headbay'&&st.f>.317))seek(s.d0+f*s.disp)
+    }
+    setAuto(false);setCam(key,FIXED);CAMMOVE=!FIXED
+  }))
   document.querySelectorAll("[data-inner]").forEach((b) => b.addEventListener("click", () => setInner(b.dataset.inner === "on")));
   let inner0 = false; try { inner0 = localStorage.getItem("bnm.sim.innerLight") === "on"; } catch (e) { /* storage may be blocked */ }
   setInner(inner0, false); INNER.mix = inner0 ? 1 : 0;
@@ -3323,10 +3369,18 @@ window.lineage = {
     // Repeated generations use the same local coordinates. Check each
     // distinct head pose once here. Browser tests exercise all four arms.
     if(!SHARED)shapeAudit();
-    if(study)study.start(); else seek(startTime(LINE, params));
+    if(study)study.start()
+    else{
+      const start=new URLSearchParams(params)
+      if(FIXED&&!start.has('stage')&&!start.has('t')&&!start.has('drop')&&!start.has('bench')&&!start.has('fault')){
+        start.set('stage','printLinkage')
+        start.set('f',params.get('view')==='headbay'?'.605':'.24')
+      }
+      seek(startTime(LINE,start))
+    }
     if(HYBRID)bench.launch()
     geneUI?.launch()
-    if(FIXED)studio=(await import('./fab-inspect.mjs?v=port5')).formInspector(THREE,R3,J,play,TL)
+    if(FIXED)studio=(await import('./fab-inspect.mjs?v=port6')).formInspector(THREE,R3,J,play,TL)
     STATE = evalState(TL.T);
     applyState(STATE, 0);
     const view = !study && params.get("view");

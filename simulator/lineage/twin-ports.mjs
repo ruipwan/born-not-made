@@ -1,8 +1,8 @@
 // The two transparent tails are copies of this shell, rotated through pi.
 // Each open cuff follows the same vertices as the head, down to the keel.
-import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=port5'
-import {portX,portSlope,widthAt} from './fixed-shell.mjs?v=port5'
-import {dock} from './port-keel.mjs'
+import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=port6'
+import {portX,portSlope,widthAt} from './fixed-shell.mjs?v=port6'
+import {dock} from './port-keel.mjs?v=port6'
 const n=110,anchor=106,last=150,top=n/2,lip=4
 const at=(v,i)=>v.slice(3*i,3*i+3)
 const mix=(a,b,t)=>a+(b-a)*t
@@ -96,9 +96,13 @@ export function sharedPorts(J){
       for(let c=1;c<=2;c++)v[i+c]=mix(mix(a[c],b[c],h*(2-h)),p[c],w)
     }
   }
+  // The printed pattern needs all 110 coordinates at station zero.
+  // In the inflated solid they converge to one pole. Weld their indices
+  // and skip collapsed triangles so the stern has no open edge.
+  const point=k=>J.fixedPort&&k<n?0:k
   for(let i=0;i<idx.length;i+=3){
-    const a=idx[i],b=idx[i+1],c=idx[i+2]
-    if(Math.min(a,b,c)<n*last)t.push(a,b,c)
+    const a=point(idx[i]),b=point(idx[i+1]),c=point(idx[i+2])
+    if(a!==b&&a!==c&&b!==c&&Math.min(a,b,c)<n*last)t.push(a,b,c)
   }
 
   // Triangulate the unequal pitches without omitting a single edge.
