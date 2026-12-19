@@ -1,7 +1,8 @@
 // Isolate the real fixed-port shell without moving the live scene or clock.
-import {makeForm} from './fab-form.mjs?v=port7'
+import {makeForm} from './fab-form.mjs?v=port8'
+import {profileCut} from './profile-cut.mjs?v=port8'
 import {waterSection} from './water-section.mjs'
-import {shellLayers} from './shell-layers.mjs?v=port7'
+import {shellLayers} from './shell-layers.mjs?v=port8'
 export function formInspector(T,R3,J,play,tl){
   const root=document.documentElement
   const canvas=R3.renderer.domElement
@@ -13,8 +14,10 @@ export function formInspector(T,R3,J,play,tl){
   menu.setAttribute('role','group')
   menu.setAttribute('aria-label','Shell inspection')
   vp.appendChild(menu)
-  const choices=['Form','Side','Mouth','Water','Layers']
-  let layers,water,mode=0,first=true
+  // Keep every view reachable without wrapping across the drawing.
+  Object.assign(menu.style,{gap:'clamp(8px,3vw,20px)',maxWidth:'calc(100% - 32px)',overflowX:'auto'})
+  const choices=['Form','Side','Mouth','Water','Layers','Section']
+  let section,layers,water,mode=0,first=true
   let zoom=1,fingers=new Map(),span=0
   function magnify(amount){
     zoom=Math.max(.68,Math.min(4.5,zoom*amount))
@@ -30,6 +33,8 @@ export function formInspector(T,R3,J,play,tl){
     zoom=i===2?Math.min(2.3,1.17*Math.max(1,1.39*canvas.height/canvas.width)):1
     mode=i
     mark()
+    if(i===5)section??=profileCut(vp,scene.shape,scene.tail)
+    section?.show(i===5)
     if(i===4)layers??=shellLayers(vp,scene.shape)
     if(i===3)water??=waterSection(vp,scene.shape)
     layers?.show(i===4)
@@ -58,7 +63,7 @@ export function formInspector(T,R3,J,play,tl){
       view(Math.max(0,choices.findIndex(c=>c.toLowerCase()===preset)))
       if(mode===3&&params.has('rise'))water.setLevel(Number(params.get('rise')))
       if(mode===4&&params.has('z'))layers.setHeight(Number(params.get('z')))
-    }else{layers?.show(false);water?.show(false)}
+    }else{layers?.show(false);water?.show(false);section?.show(false)}
     root.classList.toggle('studio',show)
     button.setAttribute('aria-pressed',String(show))
     button.textContent=show?'Back to Lineage':'Shell'

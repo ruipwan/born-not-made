@@ -47,7 +47,7 @@ function blend(a,b,u){
   return {p:vec(a.p,b.p),t:vec(a.t,b.t),span:mix(a.span,b.span)}
 }
 const rising={p:[2.758,.164,.634],t:[1.966,1.405,.146],span:1.212}
-const open={p:[2.785,.266,.627],t:[2.088,1.405,.152],span:1.029}
+const open={p:[2.785,.266,.627],t:[2.088,1.405,.152],span:1.254}
 export function bayCamera(key,f,manual){
   // Follow the leading edge in the ejection shot, then move with the
   // growing arch across the glass. The aperture and stations never move.
@@ -60,8 +60,8 @@ export function bayCamera(key,f,manual){
   }
   if(!v&&key==='setLinkage'){
     const x=2.10+.54*clamp((f-.738)/.227),y=station.y*(1-clamp((f-.352)/.383))
-    const track={p:[x+1.016,y-1.342,1.23],t:[x,y,.13],span:1.39}
-    const arrival={p:[3.557,-.96,.605],t:[2.605,0,.136],span:1.07}
+    const track={p:[x+1.016,y-1.342,1.23],t:[x,y,.13],span:1.60}
+    const arrival={p:[3.557,-.96,.605],t:[2.605,0,.136],span:1.288}
     v=f<.175?blend(rising,open,ease(f,0,.175)):f<.352?blend(open,track,ease(f,.2,.352)):
       blend(track,arrival,ease(f,.71,.95))
   }

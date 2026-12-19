@@ -1,6 +1,6 @@
 // Quiet milky highlights in stretched film, darker narrow fusion lines.
 // Tension and seam pitch use the same UVs as the loft, not screen space.
-import {dock,footprint} from './port-keel.mjs?v=port7'
+import {dock,footprint} from './port-keel.mjs?v=port8'
 const {sin,cos,PI,min,max,exp}=Math
 const fields=new WeakMap()
 // Subsurface bond witness on the inner sheet only. This is an optical

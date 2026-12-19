@@ -248,3 +248,20 @@ test('Internal fill and occupied volume cannot change the external buoyancy of a
     near(load.apparent,load.weight-load.buoyancy)
   }
 })
+
+test('Profile has a low pole and two fixed, swept jambs that return to the deck',()=>{
+  const {v,sectionSize:m}=head
+  const tip=J.hull.tail.v.slice(0,3)
+  near(tip[0],-.472);near(tip[1],0);near(tip[2],.101)
+  const side=portCuff(J)
+  const extremum=Math.min(...side.map(p=>p[0]))
+  assert.ok(extremum<-.066&&extremum>-.069)
+  const gap=.80+extremum-(.48-extremum)-.168
+  assert.ok(gap>.016,'No turning room for both wheels')
+  near(v[0],.047);near(v[3*108*m],.433,3e-8)
+  near(v[3*((m-1)/2)],.083)
+  for(let j=0;j<m;j++)near(v[3*j]+v[3*(108*m+j)],.480,5e-8)
+  const sideX=z=>side.reduce((a,b)=>Math.abs(a[2]-z)<Math.abs(b[2]-z)?a:b)[0]
+  assert.ok(sideX(.11)<-.055 && sideX(.25)<-.001)
+  assert.ok(sideX(.32)>.040 && sideX(.32)<.063)
+})

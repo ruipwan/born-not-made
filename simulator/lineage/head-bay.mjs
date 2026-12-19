@@ -2,8 +2,8 @@
 // shell. The folded membrane leaves through it on the same glass datum as the
 // drive units. Distances in m. The laminated strip and inflation schedule
 // are a geometric study, not a pressure or cure simulation.
-import {station,pressure} from './bay-layout.mjs?v=port7'
-import {fixedShape} from './fixed-shell.mjs?v=port7'
+import {station,pressure} from './bay-layout.mjs?v=port8'
+import {fixedShape} from './fixed-shell.mjs?v=port8'
 const {PI,sin,cos,hypot,atan2,acos,min,max,abs,sqrt}=Math
 const clip=t=>max(0,min(1,t)),ease=x=>(x=clip(x),x*x*(3-2*x))
 const mix=(a,b,u)=>a+(b-a)*u

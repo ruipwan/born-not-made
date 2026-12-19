@@ -2,10 +2,10 @@
 // double membrane as the live build. No secondary animation.
 
 import {membraneLight} from './membrane-light.mjs'
-import {driveGlass} from './port-surface.mjs?v=port7'
-import {sharedPorts} from './twin-ports.mjs?v=port7'
-import {buildSharedShell} from './twins-shell.mjs?v=port7'
-import {fitJoints} from './dock-finish.mjs?v=port7'
+import {driveGlass} from './port-surface.mjs?v=port8'
+import {sharedPorts} from './twin-ports.mjs?v=port8'
+import {buildSharedShell} from './twins-shell.mjs?v=port8'
+import {fitJoints} from './dock-finish.mjs?v=port8'
 import {driveSlot} from './drive-slot.mjs?v=pair2'
 
 const cache=new WeakMap()
@@ -121,7 +121,7 @@ export function makeForm(T,renderer,model){
     cam.updateProjectionMatrix()
   }
   pose()
-  const view={scene:world,camera:cam,pose,shape:common.shape,yaw,pitch}
+  const view={scene:world,camera:cam,pose,shape:common.shape,tail:wall,yaw,pitch}
   cache.set(renderer,{model,view})
   return view
 }

@@ -6,7 +6,7 @@ import {solveTip} from './reach.mjs?v=fold1'
 import {axleY} from './twins-wrist.mjs?v=shared5'
 
 const {sin,cos,PI,min,max}=Math
-const wheel=.005,turn=.630,wait=-.350,tail=.800,next=1.240
+const wheel=.005,wait=-.350,tail=.800,next=1.240
 const rad=PI/180,stow=71.5*rad,rest=solveTip([.123,0,.130],0,0,0).q
 const phase=(v,a,b)=>{
   const u=max(0,min(1,(v-a)/(b-a)))
@@ -14,6 +14,8 @@ const phase=(v,a,b)=>{
 }
 
 export function childMotion(J,k,f) {
+  // Centre the turn between the two extended, fixed lower returns.
+  const turn=J.fixedPort?.640:.630
   const seated=tail-J.base[0]-wheel
   let x=.240,y=axleY-wheel,h=-PI/2,sh=0,el=stow
   let lift=0,mounted=false,yaw=0

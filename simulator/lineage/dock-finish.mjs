@@ -1,9 +1,9 @@
 // The two shells already share a polygon ring. A closed joint has just
 // one outside surface. Free fixed ends meet across the membrane thickness.
-import {cutX} from './twins-shell.mjs?v=port7'
-import {innerSection,portX,widthAt,portCuff,archGLSL} from './fixed-shell.mjs?v=port7'
+import {cutX} from './twins-shell.mjs?v=port8'
+import {innerSection,portX,widthAt,portCuff,archGLSL} from './fixed-shell.mjs?v=port8'
 import {slot} from './drive-slot.mjs?v=pair2'
-import {dock} from './port-keel.mjs?v=port7'
+import {dock} from './port-keel.mjs?v=port8'
 
 const span=.48
 function seat(p,x,yaw,dz=0){
@@ -147,18 +147,18 @@ function liningGeometry(T,g){
       v.set([X,Math.sign(y)*Y,Z],k+p.length)
       continue
     }
-    const rear=ease((-x-.045)/.25),pole=ease((-x-.24)/.170)
+    const rear=ease((-x-.091)/.25),pole=ease((-x-.27)/.202)
     const [inset,drop]=innerSection(z)
     // Keep the side and back edges of the motor slot exactly vertical.
     // Ease from a thin sole into the full chamber section at the cheek.
-    const side=ease((w-slot.half)/.055),low=1-ease((z+.012)/.061)
+    const side=ease((w-slot.half)/.055),low=1-ease((z+.006)/.055)
     // The 13 mm blend keeps both triangles of each end face outward.
     const lift=.0025*(1-side*(1-ease((portX(z)-x)/.013)))
     const crown=Math.min(1,w/Math.max(1e-8,.9*widthAt(z)))
     const dy=inset*crown*Math.sign(y)*(1-low*(1-side))
     v[k+p.length]=x+.006*pole
     v[k+1+p.length]=y-dy*(1-rear)-rear*.035*y*(1-low*(1-side))
-    v[k+2+p.length]=z+low*lift-(1-low)*(drop*(1-rear)+rear*.035*(z-.148))
+    v[k+2+p.length]=z+low*lift-(1-low)*(drop*(1-rear)+rear*.035*(z-.101))
   }
   for(let k=0;k<i.length;k++){
     const a=i[k],b=i[k%3===2?k-2:k+1]

@@ -1,9 +1,9 @@
 // The fixed mouth joins the two membrane skins to a sealed lower
 // shell. Both ends of the drive surface sit above the exterior bath.
-import {station} from './bay-layout.mjs?v=port7'
-import {buildKeel,dock} from './port-keel.mjs?v=port7'
+import {station} from './bay-layout.mjs?v=port8'
+import {buildKeel,dock} from './port-keel.mjs?v=port8'
 import {membraneTies} from './membrane-ties.mjs'
-import {courses} from './gel-course.mjs?v=port7'
+import {courses} from './gel-course.mjs?v=port8'
 import {slot} from './drive-slot.mjs?v=pair2'
 const {sin,cos,PI,max,min,sqrt}=Math
 // Dimensions of the original Double Wall quilt, including its taper from
@@ -14,22 +14,21 @@ const footWidth=.159,field=.0142,edge=.0043
 const N=108
 const rise=(z,base)=>min(1,max(0,(z-base)/(crown-base)))
 const smooth=t=>{t=min(1,max(0,t));return t*t*t*(10+t*(-15+6*t))}
-// One convex meridian. The quarter ellipse eases the last part of the
-// ascent almost parallel to the roof, without a lip, bevel or rolled edge.
-// Regularising the ellipse keeps its two halves tangent across y=0.
-const soft=.042,s0=sqrt(1+soft*soft),gain=.120/(s0-soft)
+// The seam sweeps out from the shoulder and returns tangent to the foot.
+// Both docking faces, the inner skin, the forming blank and shader share
+// this meridian. Dock length and crown height remain fixed.
+const reach=.118,soft=.0055,riseX=.036+reach/Math.sqrt(1+soft)
 export function portX(z,base=-.015){
-  const t=rise(z,base),h=sqrt(t)
-  return .047+h*(-.148+h*(.080-.016*h))+gain*(s0-sqrt(1+soft*soft-t))
+  const t=rise(z,base)
+  return .047-reach*sqrt(t/(t+soft))+riseX*t**2.46
 }
 export function portSlope(z,base=-.015){
-  const t=rise(z,base),h=sqrt(max(1e-10,t))
-  return ((-.148+h*(.160-.048*h))/h+gain/sqrt(1+soft*soft-t))/(2*(crown-base))
+  const t=max(1e-12,rise(z,base))
+  return (-.5*reach*soft/(sqrt(t)*(t+soft)**1.5)+2.46*riseX*t**1.46)/(crown-base)
 }
 export const archGLSL=`
   float portX(float a) {
-    float h=sqrt(a);
-    return .047+h*(-.148+h*(.080-.016*h))+${gain.toFixed(10)}*(${s0.toFixed(10)}-sqrt(${(1+soft*soft).toFixed(10)}-a));
+    return .047-${reach.toFixed(7)}*sqrt(a/(a+${soft.toFixed(7)}))+${riseX.toFixed(9)}*pow(a,2.46);
   }`
 export function widthAt(z,base=-.015){
   const t=rise(z,base)
@@ -42,7 +41,7 @@ function jambs(base){
   const h=new Set([base,slot.keel,level,base+(crown-base)*sin(PI/1024)**2])
   for(let i=1;i<16;i++)h.add(base+(crown-base)*sin((i-.5)*PI/256)**2)
   for(let i=1;i<128;i++)h.add(base+(crown-base)*sin(i*PI/256)**2)
-  const right=[...h].sort((x,y)=>x-y).map(z=>({z,c:1}))
+  const right=[...h].sort((x,y)=>x-y).map(z=>({z:z>base&&z<slot.keel?Math.fround(z):z,c:1}))
   return right.concat({z:crown,c:0},right.slice().reverse().map(p=>({...p,c:-1})))
 }
 
