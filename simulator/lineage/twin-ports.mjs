@@ -1,11 +1,12 @@
 // The two transparent tails are copies of this shell, rotated through pi.
 // Each open cuff follows the same vertices as the head, down to the keel.
-import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=port8'
-import {portX,portSlope,widthAt,profile} from './fixed-shell.mjs?v=port8'
-import {dock} from './port-keel.mjs?v=port8'
+import {tailPoleX,tailIntervals} from './side-landing.mjs?v=join1'
+import {angle,cutX,sharedCuff} from './twins-shell.mjs?v=join1'
+import {portX,portSlope,widthAt,profile} from './fixed-shell.mjs?v=join1'
+import {dock} from './port-keel.mjs?v=join1'
 // The low, rounded tip is the common pole of all meridians.
-const offset=.472,pole=.101
-const n=110,anchor=106,last=150,top=n/2,lip=4
+const offset=-tailPoleX,pole=.101
+const n=110,anchor=106,last=tailIntervals-1,top=n/2,lip=4
 const at=(v,i)=>v.slice(3*i,3*i+3)
 const mix=(a,b,t)=>a+(b-a)*t
 function lengthMap(points){

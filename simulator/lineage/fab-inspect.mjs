@@ -1,8 +1,8 @@
 // Isolate the real fixed-port shell without moving the live scene or clock.
-import {makeForm} from './fab-form.mjs?v=port8'
-import {profileCut} from './profile-cut.mjs?v=port8'
+import {makeForm} from './fab-form.mjs?v=join1'
+import {profileCut} from './profile-cut.mjs?v=join1'
 import {waterSection} from './water-section.mjs'
-import {shellLayers} from './shell-layers.mjs?v=port8'
+import {shellLayers} from './shell-layers.mjs?v=join1'
 export function formInspector(T,R3,J,play,tl){
   const root=document.documentElement
   const canvas=R3.renderer.domElement
@@ -16,8 +16,9 @@ export function formInspector(T,R3,J,play,tl){
   vp.appendChild(menu)
   // Keep every view reachable without wrapping across the drawing.
   Object.assign(menu.style,{gap:'clamp(8px,3vw,20px)',maxWidth:'calc(100% - 32px)',overflowX:'auto'})
-  const choices=['Form','Side','Mouth','Water','Layers','Section']
-  let section,layers,water,mode=0,first=true
+  const choices=['Form','Side','Mouth','Water','Layers','Section','Center','Below']
+  const titles=['Orbit','Side elevation','Fixed opening','Water level','Horizontal layers','Offset cut through the supporting membrane, 130 mm off centre at the wheel track','Centre cut through the wheel track','Underside and wheel clearance']
+  let section,centre,layers,water,mode=0,first=true
   let zoom=1,fingers=new Map(),span=0
   function magnify(amount){
     zoom=Math.max(.68,Math.min(4.5,zoom*amount))
@@ -33,14 +34,17 @@ export function formInspector(T,R3,J,play,tl){
     zoom=i===2?Math.min(2.3,1.17*Math.max(1,1.39*canvas.height/canvas.width)):1
     mode=i
     mark()
+    if(active)menu.scrollLeft=menu.children[mode].offsetLeft-16
     if(i===5)section??=profileCut(vp,scene.shape,scene.tail)
+    if(i===6)centre??=profileCut(vp,scene.shape,scene.tail,true)
     section?.show(i===5)
+    centre?.show(i===6)
     if(i===4)layers??=shellLayers(vp,scene.shape)
     if(i===3)water??=waterSection(vp,scene.shape)
     layers?.show(i===4)
     water?.show(i===3)
-    if(i>=3)return
-    angle=i===0?0:(i===1?-Math.PI/2:0)-scene.yaw
+    if(i>=3&&i!==7)return
+    angle=i===0?0:(i===1||i===7?-Math.PI/2:0)-scene.yaw
     pitch=i===0?0:-scene.pitch+.07
     dirty=true
   }
@@ -48,6 +52,7 @@ export function formInspector(T,R3,J,play,tl){
     const b=document.createElement('button')
     b.type='button'
     b.textContent=text
+    b.title=titles[i]
     b.onclick=()=>view(i)
     menu.appendChild(b)
   })
@@ -61,9 +66,10 @@ export function formInspector(T,R3,J,play,tl){
       const preset=first?params.get('shell'):null
       first=false
       view(Math.max(0,choices.findIndex(c=>c.toLowerCase()===preset)))
+      requestAnimationFrame(()=>{if(active)menu.scrollLeft=menu.children[mode].offsetLeft-16})
       if(mode===3&&params.has('rise'))water.setLevel(Number(params.get('rise')))
       if(mode===4&&params.has('z'))layers.setHeight(Number(params.get('z')))
-    }else{layers?.show(false);water?.show(false);section?.show(false)}
+    }else{layers?.show(false);water?.show(false);section?.show(false);centre?.show(false)}
     root.classList.toggle('studio',show)
     button.setAttribute('aria-pressed',String(show))
     button.textContent=show?'Back to Lineage':'Shell'
@@ -111,12 +117,12 @@ export function formInspector(T,R3,J,play,tl){
   canvas.addEventListener('dblclick',()=>{if(active)view(0)})
   return {toggle,draw(){
     if(!active)return false
-    if(mode>=3)return true
+    if(mode>=3&&mode!==7)return true
     const r=R3.renderer,s=canvas.width+'x'+canvas.height
     if(!dirty&&s===size)return true
     const enc=r.outputEncoding,clear=r.autoClear
     scene.camera.zoom=zoom
-    scene.pose(canvas.width/canvas.height,angle,pitch)
+    scene.pose(canvas.width/canvas.height,angle,pitch,mode===7)
     try{
       r.setRenderTarget(null);r.autoClear=true
       r.outputEncoding=T.sRGBEncoding

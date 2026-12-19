@@ -2,10 +2,10 @@
 // double membrane as the live build. No secondary animation.
 
 import {membraneLight} from './membrane-light.mjs'
-import {driveGlass} from './port-surface.mjs?v=port8'
-import {sharedPorts} from './twin-ports.mjs?v=port8'
-import {buildSharedShell} from './twins-shell.mjs?v=port8'
-import {fitJoints} from './dock-finish.mjs?v=port8'
+import {driveGlass} from './port-surface.mjs?v=join1'
+import {sharedPorts} from './twin-ports.mjs?v=join1'
+import {buildSharedShell} from './twins-shell.mjs?v=join1'
+import {fitJoints} from './dock-finish.mjs?v=join1'
 import {driveSlot} from './drive-slot.mjs?v=pair2'
 
 const cache=new WeakMap()
@@ -109,11 +109,13 @@ export function makeForm(T,renderer,model){
   const focus=new T.Vector3(.08,0,.094)
   const yaw=Math.atan2(home.y,home.x)
   const pitch=Math.atan2(home.z,Math.hypot(home.x,home.y))
-  function pose(aspect=5/3,azimuth=0,elevation=0){
+  function pose(aspect=5/3,azimuth=0,elevation=0,below=false){
+    plane.visible=deck.visible=contact.visible=!below
     cam.aspect=Math.max(.1,aspect)
-    const a=yaw+azimuth,h=Math.max(.065,Math.min(1.48,pitch+elevation))
+    const a=yaw+azimuth,h=below?-1.31:Math.max(.065,Math.min(1.48,pitch+elevation))
     const u=Math.min(1,Math.abs(azimuth)*1.3+Math.abs(elevation)*1.9)
     focus.x=.098-.064*u*u*(3-2*u)
+    focus.z=below?.025:.094
     const d=home.length()*Math.max(1,1.58/cam.aspect)*(1+.16*u+.37*Math.max(0,Math.sin(h)-.56)*2)
     cam.position.set(Math.cos(a)*Math.cos(h),Math.sin(a)*Math.cos(h),Math.sin(h))
     cam.position.multiplyScalar(d).add(focus)

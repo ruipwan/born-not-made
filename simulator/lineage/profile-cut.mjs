@@ -1,6 +1,6 @@
-// Centre plane Y=0, in the same local frame as the seated shell inspector.
-// Pale cuts are intersections of the actual outer and inner triangles.
-// The darker elevation behind them locates the far cheek of the opening.
+// Offset section through the flank return, with a separate true axial view.
+import {sectionDepth,sideCut} from './side-landing.mjs?v=join1'
+import {sectionRings} from './shell-layers.mjs?v=port5'
 import {longitudinal} from './water-section.mjs'
 
 const mm=t=>Math.round(t*1e6)/1e3
@@ -39,7 +39,16 @@ function projection({v,i,outer}){
   return rings
 }
 
-export function profileGeometry(head,wall){
+export function flankSection({v,i},offset){
+  const a=new Float64Array(v.length)
+  for(let k=0;k<v.length;k+=3){
+    a[k]=v[k];a[k+1]=v[k+2]
+    a[k+2]=v[k+1]-offset(v[k],v[k+2])
+  }
+  return sectionRings({v:a,i},0)
+}
+
+export function profileGeometry(head,wall,centre=false){
   // The lining buffer starts with the outer vertices in matching order,
   // then the inner vertices. Its indices include the bonds around the slot.
   const liner=wall.children.find(m=>m.userData.tailLining).geometry
@@ -48,13 +57,15 @@ export function profileGeometry(head,wall){
   i.set(shell);i.set(inner,shell.length)
   const tail={v:liner.attributes.position.array,i,outer:shell.length}
   return {
-    tail:longitudinal(tail),head:longitudinal(head),keel:longitudinal(head.keel),
+    tail:centre?longitudinal(tail):flankSection(tail,sectionDepth),
+    behind:centre?flankSection(tail,sectionDepth):[],
+    lands:flankSection(head.lands,()=>sideCut),head:longitudinal(head),keel:longitudinal(head.keel),
     tailView:projection(tail),headView:projection(head)
   }
 }
 
-export function profileCut(vp,head,wall){
-  const draw=profileGeometry(head,wall)
+export function profileCut(vp,head,wall,centre=false){
+  const draw=profileGeometry(head,wall,centre)
   const bounds=[Infinity,Infinity,-Infinity,-Infinity]
   for(const ring of Object.values(draw).flat())for(const [x,z] of ring){
     bounds[0]=Math.min(bounds[0],mm(x))
@@ -69,7 +80,7 @@ export function profileCut(vp,head,wall){
   Object.assign(pane.style,{position:'absolute',inset:'0',background:'#090909',zIndex:4})
   const paths=part=>part.map(polygon).join('')
   pane.innerHTML=`
-    <svg role="img" aria-label="Longitudinal centre section. Bright faces show the cut through the tail, upper membrane and keel. The far wall and mating seam are in elevation."
+    <svg role="img" aria-label="${centre?'Centre plane through the open wheel track. The grey line behind it shows the supporting flank.':'Offset section through the side support at 130 mm from centre. The roof and keel are shown at centre.'}"
       style="display:block;position:absolute;inset:0;width:100%;height:calc(100% - 54px)" viewBox="${viewport.join(' ')}">
       <defs>
         <linearGradient id="lnSectionTail" x2=".15" y2="1">
@@ -87,12 +98,15 @@ export function profileCut(vp,head,wall){
       <g fill="none" stroke-linejoin="round" stroke-width="1.2" stroke="#939393">
         <path d="${paths(draw.headView)}"/>
       </g>
+      ${centre?'<path d="'+paths(draw.behind)+'" fill="#777" stroke="#969696" stroke-width=".55"/>':''}
+      <path d="${paths(draw.lands)}" fill="${centre?'#777':'#929292'}" stroke="${centre?'#969696':'#eee'}" stroke-width=".85" />
       <g stroke="#e7e7e7" stroke-linejoin="round" stroke-width=".85" fill-rule="evenodd">
         <path d="${paths(draw.keel)}" fill="#6e6e6e" stroke="#d1d1d1"/>
         <path d="${paths(draw.tail)}" fill="url(#lnSectionWall)"/>
         <path d="${paths(draw.head)}" fill="#8d8d8d"/>
       </g>
     </svg>`
+  if(centre)pane.innerHTML=pane.innerHTML.replaceAll('lnSection','lnCentre')
   vp.appendChild(pane)
   return {show(active){pane.hidden=!active}}
 }

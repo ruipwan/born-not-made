@@ -265,3 +265,50 @@ test('Profile has a low pole and two fixed, swept jambs that return to the deck'
   assert.ok(sideX(.11)<-.055 && sideX(.25)<-.001)
   assert.ok(sideX(.32)>.040 && sideX(.32)<.063)
 })
+
+import {flankSection,profileGeometry} from './profile-cut.mjs'
+import {sideCut} from './side-landing.mjs'
+test('Side returns are closed on both sides of each mouth and stay clear of the wheel channel',()=>{
+  const {v,i,volume}=head.lands,edges=new Set(),n=v.length/3
+  assert.ok(volume>0)
+  for(let a=0;a<v.length;a+=3){
+    assert.ok(Math.abs(v[a+1])>=slot.half+.002)
+    assert.ok(v[a+2]>=dock.deck-1e-8&&v[a+2]<-.011)
+  }
+  for(let k=0;k<i.length;k++){
+    const a=i[k],b=i[k%3===2?k-2:k+1]
+    assert.ok(a!==b&&!edges.has(a*n+b))
+    edges.add(a*n+b)
+  }
+  for(const e of edges)assert.ok(edges.has((e%n)*n+Math.floor(e/n)))
+  assert.equal(n-edges.size/2+i.length/3,8)
+  for(const y of [0,slot.half,-slot.half])assert.deepEqual(flankSection(head.lands,()=>y),[])
+})
+test('The actual tail, membrane and base touch in every sampled flank cut',()=>{
+  const {v,t}=driveSlot(J.hull.tail),g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(t)
+  const wall=new T.Mesh(g,new T.MeshStandardMaterial())
+  const liner=lineTail(T,wall).geometry
+  const tail={v:liner.attributes.position.array,i:[...t,...liner.index.array]}
+  for(const c of [1,-1]){
+    for(const y of [.095,.110,sideCut,.145,.150]){
+      const cut=m=>flankSection(m,()=>y*c)
+      const bands=cut(head.lands)
+      assert.equal(bands.length,2)
+      const tailFoot=cut(tail).flat().filter(([x,z])=>z<0)
+      const end=Math.max(...tailFoot.map(p=>p[0]))
+      const joint=bands.find(r=>r[0][0]<.1)
+      near(end,Math.min(...joint.map(p=>p[0])))
+      const bottom=a=>Math.min(...a.filter(([x])=>Math.abs(x-end)<1e-7).map(p=>p[1]))
+      near(bottom(tailFoot),bottom(joint))
+      const contact=joint.filter(([x,z])=>Math.abs(z-dock.deck)<1e-7)
+      const keelFace=cut(head.keel).flat().filter(([x,z])=>Math.abs(z-dock.deck)<1e-7)
+      assert.ok(Math.max(...contact.map(p=>p[0]))>=Math.min(...keelFace.map(p=>p[0]))+.007)
+      const far=bands.find(r=>r!==joint)
+      near(.48-end,Math.max(...far.map(p=>p[0])),5e-8)
+    }
+  }
+  const end=d=>Math.max(...d.tail.flat().filter(([x,z])=>z<0).map(p=>p[0]))
+  near(end(profileGeometry(head,wall)),head.lands.start)
+  near(end(profileGeometry(head,wall,true)),slot.stop)
+})

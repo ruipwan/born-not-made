@@ -1,6 +1,6 @@
-import {headBay} from './head-bay.mjs?v=port8'
-import {lineTail} from './dock-finish.mjs?v=port8'
-import {station,parallelState} from './bay-layout.mjs?v=port8'
+import {headBay} from './head-bay.mjs?v=join1'
+import {lineTail} from './dock-finish.mjs?v=join1'
+import {station,parallelState} from './bay-layout.mjs?v=join1'
 
 // Attach the single-tail head printers to the same tank, clock and coordinate
 // frame as the original two-tail linkage solver. Each tool has its own drive.

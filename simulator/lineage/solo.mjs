@@ -1,6 +1,6 @@
 // Fixed work bays. The child, the mobile tail and the assistant travel.
 // The two apertures are permanent features of each bay. SI units.
-import {parallelState} from './bay-layout.mjs?v=port8'
+import {parallelState} from './bay-layout.mjs?v=join1'
 import {solveTip} from './reach.mjs?v=fold1'
 import {clearanceCrank} from './wrist-clearance.mjs?v=pair2'
 

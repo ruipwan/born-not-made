@@ -1,6 +1,7 @@
 // Quiet milky highlights in stretched film, darker narrow fusion lines.
 // Tension and seam pitch use the same UVs as the loft, not screen space.
-import {dock,footprint} from './port-keel.mjs?v=port8'
+import {seatedOuter} from './side-landing.mjs?v=join1'
+import {dock,footprint} from './port-keel.mjs?v=join1'
 const {sin,cos,PI,min,max,exp}=Math
 const fields=new WeakMap()
 // Subsurface bond witness on the inner sheet only. This is an optical
@@ -37,7 +38,7 @@ export function finishWall(T,outer,inner,rim){
 }
 // The contact face and two closed lower membranes share one exact
 // footprint with the cut in the approach. The hollow underside stays wet.
-export function fitKeel(T,body,keel,clip){
+export function fitKeel(T,body,keel,clip,lands){
   const mesh=(name,g,m,order)=>{
     const o=new T.Mesh(g,m)
     o.name=name;o.userData.keel=true;o.renderOrder=order;body.add(o)
@@ -48,8 +49,10 @@ export function fitKeel(T,body,keel,clip){
     opacity,clippingPlanes:clip,depthWrite:false,side:T.DoubleSide})
   for(const k of [1,0]){
     const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.BufferAttribute(keel.v,3))
-    g.setIndex(new T.BufferAttribute(keel.i.subarray(k*keel.outer,(k+1)*keel.outer),1))
+    const layer=!k&&lands?seatedOuter(keel,lands):
+      {v:keel.v,i:keel.i.subarray(k*keel.outer,(k+1)*keel.outer)}
+    g.setAttribute('position',new T.BufferAttribute(layer.v,3))
+    g.setIndex(new T.BufferAttribute(layer.i,1))
     g.computeVertexNormals()
     const m=k?mat(0x666769,.062,.48):mat(0x737476,.227,.32)
     // The horizontal contact faces remain optically clear and are
@@ -59,7 +62,7 @@ export function fitKeel(T,body,keel,clip){
       shader.fragmentShader='varying vec3 vShoe;\n'+shader.fragmentShader.replace('#include <output_fragment>',`#include <output_fragment>
         float wall=1.-smoothstep(-.038,-.018,vShoe.z);
         float waterContact=exp(-pow(abs(vShoe.z+.045)*950.,2.));
-        gl_FragColor.a*=mix(.085,.90,wall);
+        gl_FragColor.a*=mix(mix(.085,.90,wall),.84,smoothstep(-.01501,-.01484,vShoe.z));
         gl_FragColor.rgb+=.12*waterContact;
       `)
     }

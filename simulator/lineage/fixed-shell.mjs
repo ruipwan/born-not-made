@@ -1,9 +1,10 @@
 // The fixed mouth joins the two membrane skins to a sealed lower
 // shell. Both ends of the drive surface sit above the exterior bath.
-import {station} from './bay-layout.mjs?v=port8'
-import {buildKeel,dock} from './port-keel.mjs?v=port8'
+import {sideLandings} from './side-landing.mjs?v=join1'
+import {station} from './bay-layout.mjs?v=join1'
+import {buildKeel,dock} from './port-keel.mjs?v=join1'
 import {membraneTies} from './membrane-ties.mjs'
-import {courses} from './gel-course.mjs?v=port8'
+import {courses} from './gel-course.mjs?v=join1'
 import {slot} from './drive-slot.mjs?v=pair2'
 const {sin,cos,PI,max,min,sqrt}=Math
 // Dimensions of the original Double Wall quilt, including its taper from
@@ -156,6 +157,8 @@ export function fixedShape(J){
   const shape={fixed:true,channels,keel:buildKeel(),sectionSize:m,v:Float32Array.from(p.concat(q)),i:indices,t:indices,
     uv:Float32Array.from(uv.concat(uv)),pattern:Float32Array.from(pattern),outer:outer.length,level,
     seal:seal.length,loop,wet:volumes(base,rows)}
+  const foot=rows.slice(0,rows.findIndex(r=>r.z===slot.keel)+1)
+  shape.lands=sideLandings(foot.map(r=>profile(base,r,0,thickness)),base,slot.keel)
   shape.webs=membraneTies(shape)
   // Same API as the earlier moving gate. Commands cannot deform this mesh.
   Object.defineProperty(shape,'animate',{value:()=>()=>{}})

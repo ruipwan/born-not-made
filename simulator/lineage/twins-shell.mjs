@@ -1,5 +1,5 @@
-import {fixedShape,portArea,portCuff,fixedWaterMask,gelStrip} from './fixed-shell.mjs?v=port8'
-import {finishWall,fitKeel} from './port-surface.mjs?v=port8'
+import {fixedShape,portArea,portCuff,fixedWaterMask,gelStrip} from './fixed-shell.mjs?v=join1'
+import {finishWall,fitKeel} from './port-surface.mjs?v=join1'
 // Shared Double Wall chamber. SI coordinates, +Z up. Each half grows from
 // the reference cuff, so the two existing tails dock without an adapter.
 // The only material on the glass is the seal joining the two membranes.
@@ -283,7 +283,7 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
     const tie=new T.MeshStandardMaterial({color:0xd4d4d4,transparent:true,opacity:.039,
       roughness:.6,clippingPlanes:clip,depthWrite:false,side:T.DoubleSide})
     add(body,'Interlayer ties',g,tie,7.12)
-    fitKeel(T,body,shape.keel,clip)
+    fitKeel(T,body,shape.keel,clip,shape.lands)
   }
   const loop=shape.loop.map(([x,y])=>new T.Vector2(x,y))
   let surface,refill
@@ -345,7 +345,7 @@ export function buildSharedShell(T,parent,J,{clayMat,shellMat,clip,texture}) {
 // so neither the free surface nor the glass needs a fictitious bottom
 // face. The inside triangles wind in the opposite direction. Volumes in m³.
 const measurements=new WeakMap()
-function measure(J,{v,i,outer,wet:nominal,channels=[],keel}) {
+function measure(J,{v,i,outer,wet:nominal,channels=[],keel,lands}) {
   let wall=0,inside=0,outside=0,area=0
   const wet=Math.fround(level)
   for(let k=0;k<i.length;k+=3){
@@ -381,7 +381,7 @@ function measure(J,{v,i,outer,wet:nominal,channels=[],keel}) {
     data.keelWet=keel.wet
     data.keelEnvelope=keel.envelope
     data.keelMass=polymer*q.mass_kg/(q.V_L*.001)
-    data.silicone+=data.keelMass
+    data.silicone+=data.keelMass+(lands?.volume||0)*q.mass_kg/(q.V_L*.001)
     data.keelAir=keel.envelope-polymer
     data.keelWall=keel.wall
   }

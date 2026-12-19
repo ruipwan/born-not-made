@@ -1,9 +1,9 @@
 // The two shells already share a polygon ring. A closed joint has just
 // one outside surface. Free fixed ends meet across the membrane thickness.
-import {cutX} from './twins-shell.mjs?v=port8'
-import {innerSection,portX,widthAt,portCuff,archGLSL} from './fixed-shell.mjs?v=port8'
+import {cutX} from './twins-shell.mjs?v=join1'
+import {innerSection,portX,widthAt,portCuff,archGLSL} from './fixed-shell.mjs?v=join1'
 import {slot} from './drive-slot.mjs?v=pair2'
-import {dock} from './port-keel.mjs?v=port8'
+import {dock} from './port-keel.mjs?v=join1'
 
 const span=.48
 function seat(p,x,yaw,dz=0){
