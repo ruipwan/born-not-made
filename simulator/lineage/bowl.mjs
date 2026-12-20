@@ -1,6 +1,7 @@
-import {makeFour} from './arm-four.mjs?v=axis1'
-import {mount} from './arm-reach.mjs?v=axis1'
-import {profile,solve,radius,chord,cx} from './bowl-physics.mjs?v=axis1'
+import {makeChild} from './child.mjs?v=cradle2'
+import {makeFour} from './arm-four.mjs?v=cradle2'
+import {mount} from './arm-reach.mjs?v=cradle2'
+import {profile,solve,radius,chord,cx} from './bowl-physics.mjs?v=cradle2'
 const PI=Math.PI, mix=(a,b,u)=>a+(b-a)*u, smooth=t=>(t=Math.max(0,Math.min(t,1)),t*t*(3-2*t))
 export const shots=[
   {kind:'Bowl',view:'form',name:'01  /  Bowl',seconds:3},
@@ -24,11 +25,11 @@ export function makeStudy(T,kind='Bowl'){
     m.name=name
     return m
   }
-  const skin=material('Skin',0xbababa,.24,.24,.50,T.FrontSide),
-    inside=material('Lining',0x424242,.41,.18,.78,T.FrontSide),
-    cover=material('Tail',0xcccccc,.24,.25,.54,T.FrontSide),
-    joint=material('Satin',0x727272,.38,.56), edge=material('Film',0x888888,.39,.32),
-    lining=material('Lining',0x444444,.47,.18,.79,T.FrontSide),
+  const skin=material('Skin',0xbababa,.29,.15,.38,T.FrontSide),
+    inside=material('Lining',0x434343,.38,.18,.71,T.FrontSide),
+    cover=material('Tail',0xd3d3d3,.31,.12,.47,T.FrontSide),
+    joint=material('Satin',0x727272,.38,.56), edge=material('Film',0x737373,.33,.32),
+    lining=material('Lining',0x595959,.39,.13,.71,T.FrontSide),
     soft=material('Rubber',0x232324,.48,.04),black=material('Black',0x303031,.38,.39),
     silver=material('Metal',0xdadada,.25,.79), board=material('Board',0x424242,.42,.18),
     milky=material('Clear',0xdadada,.22,.15,.39,T.FrontSide)
@@ -82,6 +83,12 @@ export function makeStudy(T,kind='Bowl'){
       const q=((x-.238)/.224)**2+(y/.171)**2
       if(q<1)z-=.077*(1-q)**2.55*(1+1.07*q)
     }
+    // A broad crown meets the existing front cut with zero extra slope.
+    // The upper membrane gives fixed-length elbow links their swept volume.
+    const lift=t<=.5?.036:.036*(1-Math.pow(u,3))**2
+    z+=lift*h*h
+    y+=.014*s*(t<=.5?1:(1-u**3)**2)
+    if(t>=.5 && b)z+=.005*h*u**2*(1-u*u)
     return [x,y,z]
   }
   const outer=(u,a)=>surface(u,a,false),inner=(u,a)=>surface(u,a,true)
@@ -95,13 +102,60 @@ export function makeStudy(T,kind='Bowl'){
     const zTip=.127
     const bottom=(1-c)*.5
     const bias=inner?-.013*bottom*smooth(s/.40)*(1-s):0
-    return [x,y0*r*(1-.105*s*s),zTip+(z0-zTip)*r-.036*s*s*r+bias]
+    return [x,y0*r*(1-.105*s*s),zTip+(z0-zTip)*r-.047*s*s*r+bias]
   }
   const back=(u,a)=>hood(u,a,false),backIn=(u,a)=>hood(u,a,true)
+  // Each wall terminates in its own film at the cut. The space between
+  // them stays hollow even at the deep ventral chamber.
+  const weld=material('Gel',0xbebebe,.38,.15,.132,T.DoubleSide)
+  const edgeLine=material('Film',0xe0e0e0,.26,.33)
+  const web=material('Gel',0x999999,.39,.05,.056,T.DoubleSide)
   function section(parent,A,B,N,label){
     for(const k of [0,1]){
-      const strip=(u,t)=>A(u,k*PI).map((x,i)=>mix(x,B(u,k*PI)[i],t))
-      loft(parent,label+(k?' keel':' crown'),strip,N,1,edge,0,false,1)
+      const ang=k*PI
+      for(const [first,other,id] of [[A,B,' outer'],[B,A,' inner']]){
+        const line=(u,t)=>{
+          const a=first(u,ang),b=other(u,ang),r=Math.min(.38,.00155/Math.max(1e-5,Math.hypot(...b.map((x,i)=>x-a[i]))))
+          return a.map((x,i)=>mix(x,b[i],r*t))
+        }
+        loft(parent,label+(k?' keel':' crown')+id,line,N,1,edgeLine,1,false,1)
+      }
+    }
+  }
+  // The bonded runs sit between intact skins, never on the exterior.
+  // Short breaks in the webs leave an interconnecting air manifold.
+  function welds(parent,A,B,aft,sec){
+    const run=[],faces=[],veil=[],iv=[]
+    function strip(pos,tri,U,n){
+      const offset=pos.length/3
+      for(let i=0;i<=n;i++){
+        pos.push(...U(i/n,-1),...U(i/n,1))
+        const k=offset+i*2
+        if(i<n)tri.push(k,k+1,k+2,k+2,k+1,k+3)
+      }
+    }
+    const count=56
+    for(let j=0;j<(sec?count/2:count);j++){
+      const angle=(j+.5)*PI*2/count
+      const z=Math.cos(angle)
+      if(z<-.48)continue
+      const start=aft?.016:.028
+      const end=aft?.785:.978
+      for(let i=0;i<(aft?4:7);i++){
+        const l=(aft?4:7)
+        const m=(j%2?.4:0)
+        const p=(i+m)/l,q=Math.min(.998,(i+.92+m)/l)
+        if(p>=q)continue
+        const u=t=>mix(start,end,mix(p,q,t))
+        const line=(t,a,blend)=>{const x=A(u(t),a),y=B(u(t),a);return x.map((v,k)=>mix(v,y[k],blend))}
+        strip(run,faces,(t,b)=>line(t,angle+b*.0045,.14),10)
+        strip(veil,iv,(t,b)=>line(t,angle,b>0?.14:.96),10)
+      }
+    }
+    for(const [name,p,i,m] of [['Film welds',run,faces,weld],['Interlayer ties',veil,iv,web]]){
+      const g=new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(i);g.computeVertexNormals()
+      add(parent,name,g,m,1.6)
     }
   }
   for(const sec of [false,true]){
@@ -113,6 +167,8 @@ export function makeStudy(T,kind='Bowl'){
     loft(q,kind+' cover',back,64,N,cover,3,true,an,true)
     loft(q,kind+' liner',backIn,64,N,lining,1,false,an,true)
     loft(q,kind+' landing',bridge(back,backIn,0),1,N,joint,0,false,an)
+    welds(p,outer,inner,false,sec)
+    welds(q,back,backIn,true,sec)
     if(sec){section(p,outer,inner,140,'Bowl');section(q,back,backIn,64,'Cover')}
   }
   function block(p,name,x,y,z,w,d,h,mat){
@@ -133,7 +189,21 @@ export function makeStudy(T,kind='Bowl'){
   // The ballast is fixed between the skins and remains below the inner ramp.
   const base=group(root,'Ballast')
   const weight=material('Carbon',0x171717,.58,.08)
-  pod(base,'Battery pack',.238,0,.002,.117,.074,.029,weight)
+  // Ballast subdivided into cells and held in a closed double-wall keel.
+  for(let i=-2;i<=2;i++){
+    const u=i*.034
+    round(base,'Keel cell',.238+u,0,-.006,.015,.109,'y',weight)
+    for(const j of [-1,1]){
+      round(base,'Keel terminal',.238+u,j*.055,-.006,.013,.002,'y',joint)
+      round(base,'Keel bus',.238+u,j*.0565,-.006,.0055,.001,'y',silver)
+    }
+  }
+  for(const j of [-1,1])block(base,'Battery busbar',.238,j*.0575,-.006,.143,.001,.005,joint)
+  for(const x of [.18,.295]){
+    const h=x<cx?z0+.025*smooth((cx-x)/.228):z0+dz*((x-cx)/L)**n
+    block(base,'Suspension',x,0,(h+.011)/2,.007,.014,h-.011+.00015,black)
+  }
+  block(base,'Cell mount',.238,0,.010,.17,.103,.002,black)
   // Flush magnetic pads on the annular mating surfaces. They are shown
   // only when separated to avoid drawing two identical faces at contact.
   const bonds=group(root,'Tail joint'),lands=group(tail,'Matched lands')
@@ -154,91 +224,110 @@ export function makeStudy(T,kind='Bowl'){
   axis.position.set(...mount)
   const rig=makeFour(T,axis)
   const post=group(power,'Bulkhead')
-  for(const sign of [-1,1]){
-    block(post,'Seat',-.110,sign*.065,.068,.161,.018,.004,black)
-    block(post,'Wheel seat',-.110,sign*.07925,.068,.064,.0105,.004,black)
-    for(const x of [-.175,-.045])round(post,'Dowel',x,sign*.064,.05925,.004,.0135,'z',silver)
+  // Take heights from the actual triangulated liner. Each pillar ends at the
+  // same cut as the shell and has a small embedded anchorage in the inner film.
+  const bay=[full.getObjectByName(kind+' lining'),fair.getObjectByName(kind+' liner')]
+  const ray=new T.Raycaster()
+  function floorZ(x,y){
+    ray.set(new T.Vector3(x,y,.145),new T.Vector3(0,0,-1))
+    return ray.intersectObjects(bay,false)[0].point.z
   }
-  // The ventral membrane stays still. The existing wrist crank seats in a
-  // small socket on the child's air cell, which takes the final part of travel.
+  const [mx,my,mz]=mount
+  for(const sign of [-1,1]){
+    block(post,'Seat',mx+.005,my+sign*.065,mz-.022,.161,.018,.004,black)
+    block(post,'Wheel seat',mx+.005,my+sign*.07925,mz-.022,.064,.0105,.004,black)
+    for(const x of [mx-.064,mx+.070]){
+      const y=my+sign*.064,h=floorZ(x,y)-.001
+      round(post,'Dowel',x,y,(h+mz-.024)/2,.004,mz-.024-h,'z',silver)
+      round(post,'Ferrule',x,y,mz-.0255,.0055,.003,'z',joint)
+    }
+  }
+  // A single flexible reservoir is held in the stern by two bonded saddles.
+  // The return line ends at the fixed service port on the base. The printed
+  // four-axis linkage is not modified by the supply cartridge.
+  const supply=group(power,'Air supply')
+  const satin=material('Metal',0x999999,.30,.62)
+  const nylon=material('Clear',0xd2d2d2,.37,.08,.58,T.FrontSide)
+  const bell=(t,a,dr=0)=>{
+    const u=t*2-1
+    const r=Math.sqrt(1-u**4)
+    return [-.24+.11*u,(.068+dr)*r*Math.sin(a),.132+(.045+dr)*r*Math.cos(a)]
+  }
+  loft(supply,'Flexible reservoir',(t,a)=>bell(.001+.998*t,a),64,80,nylon,1.95)
+  for(const j of [-1,1]){
+    round(supply,'End plate',-.24+.11*j,0,.132,.007,.0011,'x',satin)
+    const x=-.24+j*.055
+    const t=.5+j*.25
+    loft(supply,'Retention strap',(s,a)=>bell(t+.018*(2*s-1),a,.00054),6,64,joint)
+    for(const side of [-1,1]){
+      const y=.043*side
+      const foot=floorZ(x,y)-.0006
+      const height=.132-.04554*Math.sqrt(1-.5**4-(y/.06854)**2)
+      round(supply,'Anchor',x,y,(foot+height)/2,.004,height-foot,'z',joint)
+      round(supply,'Saddle',x,y,height-.004,.006,.006,'z',soft)
+    }
+    for(const dx of [-.021,.021])
+      loft(supply,'Bond seam',(s,a)=>bell(t+dx+.002*(2*s-1),a,.00025),2,64,satin)
+  }
+  round(supply,'Pressure port',-.123,0,.132,.006,.014,'x',black)
+  round(supply,'Check valve',-.116,0,.132,.0045,.006,'x',silver)
+  const tubing=new T.CatmullRomCurve3([[-.114,0,.132],[-.106,0,.132],[-.098,-.008,.126],
+    [-.100,-.038,.104],[-.099,-.058,.081],[-.097,-.065,.074],[-.0925,-.065,.074]].map(p=>new T.Vector3(...p)))
+  add(supply,'Service tube',new T.TubeGeometry(tubing,48,.0021,12,false),black)
+  round(supply,'Line ferrule',-.089,-.065,.074,.0019,.007,'x',satin)
+  // The pin bears on the central elastomer insert. Pressure bows the
+  // annular portion of a flush diaphragm, never a trailing stem.
   const packet=group(child,'Rear air pocket')
-  const pouchMat=material('Gel',0xbbbbbb,.31,.10,.53,T.DoubleSide)
-  const pouch=loft(packet,'Compliant cell',(u,a)=>{
-    const radius=.008+(.019-.008)*Math.pow(Math.sin(Math.PI*u),.6)+.007*u
-    return [u,radius*Math.sin(a),radius*Math.cos(a)]
-  },24,48,pouchMat,2)
-  const valve=round(packet,'Wrist seat',0,0,0,.008,.004,'x',soft)
-  const land=round(packet,'Bond',-chord-.00085,0,0,.016,.0017,'x',black)
+  const plenum=material('Clear',0xdcdcdc,.33,.11,.64,T.DoubleSide)
+  const land=round(packet,'Bond',-chord-.001,0,0,.013,.002,'x',black)
+  const pad=round(packet,'Wrist seat',-.051575,0,0,.007,.00515,'x',soft)
+  const membrane=loft(packet,'Pressure diaphragm',(u,a)=>{
+    const r=.007+.006*u
+    return [-Math.sin(Math.PI*u),r*Math.sin(a),r*Math.cos(a)]
+  },12,36,plenum,2.6)
+  membrane.position.x=-.049
   function driver(s){
-    const result=rig.pose(s.q,{crank:1,ext:0,grip:0})
+    const result=rig.pose(s.q,{crank:s.crank,ext:0,grip:0})
     const gap=Math.hypot(...result.crank.map((v,i)=>v+mount[i]-s.pin[i]))
     if(gap>1e-7)throw Error('Wrist contact error '+gap)
-    valve.position.x=-s.r+.00290
-    pouch.position.x=-s.r+.0049
-    pouch.scale.x=s.r-chord-.0066
+    membrane.scale.x=.00055+.0028*s.pa/24000
   }
-  // A compact core with an oblate side profile, a flat thrust land and a
-  // circular contact meridian. The sphere used for dynamics is conservative
-  // across the two sides. Internal electronics are fixed to the capsule.
-  const theta=Math.acos(-chord/radius)
-  function egg(u,a){
-    const r=theta*(1-u)
-    return [radius*Math.cos(r),radius*Math.sin(r)*Math.sin(a),radius*Math.sin(r)*Math.cos(a)]
-  }
-  loft(child,'Child hull',egg,48,96,milky,2.5,false,2*PI,true)
-  loft(child,'Thrust land',(u,a)=>egg(0,a).map((v,k)=>k?v*(1-u):v),1,96,joint,0,true,2*PI,true)
-  
-  for(const x of [-.040,.025]){
-    const g=new T.TorusGeometry(Math.sqrt(radius**2-x*x)-.0026,.00084,8,72)
-    g.rotateY(PI/2);add(child,'Bond line',g,silver).position.x=x
-  }
-  block(child,'Controller',.001,0,.003,.078,.098,.003,board)
-  block(child,'Battery',.001,0,-.016,.064,.076,.031,black)
-  for(const side of [-1,1]){
-    round(child,'Hub',.002,side*.048,-.013,.025,.010,'y',soft)
-    round(child,'Plate',.002,side*.054,-.013,.020,.003,'y',silver)
-    round(child,'Motor',.002,side*.056,-.013,.012,.002,'y',black)
-    round(child,'Axle',.002,side*.0575,-.013,.004,.001,'y',silver)
-    round(child,'Feed',.003,side*.023,.021,.011,.053,'x',joint)
-    for(let i=0;i<12;i++)block(child,'Connector',-.03+i*.005,side*.042,.006,.002,.008,.003,silver)
-  }
-  block(child,'Core',-.003,0,.009,.032,.027,.009,soft)
-  round(child,'Tool axis',.034,0,.019,.009,.027,'z',silver)
-  block(child,'Forearm',.010,0,.038,.058,.013,.010,black)
-  round(child,'Tool wrist',-.018,0,.038,.008,.019,'y',joint)
-  round(child,'Tool',-.024,0,.027,.004,.017,'x',silver)
+  makeChild(T,child,{loft,add,material,black,soft,joint,edge,silver,board,weight})
   const runs=new Map()
   function solution(limit=1){
     if(!runs.has(limit))runs.set(limit,solve(kind,{limit}))
     return runs.get(limit)
   }
   function frame(view,t=0,limit=1){
-    const isCut=view==='section'||view==='drive', coupling=view==='tail'
-    const show=view==='birth'||view==='close'||isCut||view==='rear'||view==='form'
-    base.visible=!isCut;full.visible=fair.visible=!isCut;half.visible=split.visible=isCut
-    power.visible=show||coupling;child.visible=show
-    const u=view==='close'?.56+.44*t:view==='form'?0:t
+    const isCut=['section','drive','close','child','follow'].includes(view), coupling=view==='tail'
+    const show=!coupling
+    base.visible=true;full.visible=fair.visible=!isCut;half.visible=split.visible=isCut
+    power.visible=show;child.visible=show
+    const u=view==='close'?.60+.40*t:view==='form'?0:t
     const state=solution(limit).get(u)
     tail.position.x=coupling?-.154*(1-smooth((t-.12)/.72)):0
-    if(coupling)power.visible=false
     bonds.visible=lands.visible=tail.position.x<-.0012
     fair.getObjectByName(kind+' landing').visible=tail.position.x<-.000001
     split.getObjectByName(kind+' landing').visible=false
     child.position.set(state.x,0,state.z);child.rotation.y=-state.pitch
     driver(state)
     root.updateMatrixWorld(true)
-    const l=[.094,0,.158]
-    const front=b?.48:.445
+    const l=[.079,0,.174]
+    const track=smooth((state.x-.265)/.285)
     switch(view){
-      case 'section':return {eye:[.092,-2.42,.163],look:l,fov:17.65}
-      case 'drive':return {eye:[.375,-1.16,.67],look:[.105,0,.183],fov:23}
-      case 'side':return {eye:[.08,-3.72,.153],look:l,fov:11.9}
+      case 'section':return {eye:[.092,-2.42,.178],look:l,fov:17.25}
+      case 'drive':return {eye:[.44+.18*track,-1.22,.545-.122*track],look:[.06+.115*track,0,.188],fov:26.3+1.8*track}
+      case 'side':return {eye:[.08,-3.72,.172],look:l,fov:11.8}
       case 'front':return {eye:[2.14,-.013,.253],look:[.39,0,.198],fov:19}
       case 'tail':return {eye:[-.71,-1.49,.78],look:[-.062,0,.18],fov:25}
       case 'rear':return {eye:[-1.15,-1.69,.755],look:[.027,0,.15],fov:21.8}
-      case 'close':return {eye:[.94,-1.04,.708],look:[.22,0,.192],fov:26}
-      case 'birth':return {eye:[1.43,-1.42,.805],look:[.181,0,.171],fov:22}
-      default:return {eye:[1.53-.27*t,-1.33-.23*t,.705-.11*t],look:[.14,0,.173],fov:22}
+      case 'close':
+      case 'child':{
+        const q=[state.x-.032,0,state.z-.017]
+        return {eye:[q[0]-.25+.14*track,-.67,q[2]+.205-.09*track],look:q,fov:18.3}
+      }
+      case 'birth':return {eye:[1.47,-1.53,.705],look:[.095,0,.175],fov:21.75}
+      default:return {eye:[1.56-.27*t,-1.33-.23*t,.706-.117*t],look:[.132,0,.173],fov:22}
     }
   }
   return {root,frame,solution}

@@ -1,21 +1,21 @@
-import {makeStudy,shots} from './bowl.mjs?v=axis1'
+import {makeStudy,shots} from './bowl.mjs?v=cradle2'
 export function studio(canvas){
   const T=window.THREE,renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:true,preserveDrawingBuffer:true})
   renderer.outputEncoding=T.sRGBEncoding
   renderer.toneMapping=T.ACESFilmicToneMapping
-  renderer.toneMappingExposure=0.86
+  renderer.toneMappingExposure=1.01
   const world=new T.Scene(),camera=new T.PerspectiveCamera(22,1,.012,24)
   world.background=new T.Color(0x080808)
   camera.up.set(0,0,1)
   const booth=new T.Scene()
   booth.background=new T.Color(0x1a1a1a)
   for(const [x,y,z,w,h,l,d] of [
-    [-.8,-.4,1.7,2.7,1.3,2.85,.35],
-    [.05,.85,.84,1.95,.4,6,.05],[-.6,1,.28,2.6,.055,13,.08],[.18,-.74,.98,2.56,.045,4.65,.02],
+    [-.8,-.4,1.7,2.7,1.3,2.35,.35],
+    [.05,.85,.84,1.95,.28,8.5,.05],[-.6,1,.28,2.6,.055,13,.08],[.18,-.74,.98,2.56,.045,4.65,.02],
     [.5,-1.0,.4,.11,.94,2.5,.26],
-    [1.2,1.3,.8,.28,.96,5,.8],
+    [1.2,1.3,.8,.28,.96,7,.8],
     [-1.5,.06,.42,.74,.53,1.2,.74],
-    [-.25,-.13,1.6,1.3,.09,5,.1],
+    [-.25,-.13,1.6,1.3,.058,11,.1],[.68,-1.5,.3,.045,.85,14,.2],[-1.5,.21,.77,.16,.97,11,-.2],
     [.01,.7,-.34,1.4,.75,1,.13]]){
     const m=new T.MeshBasicMaterial({color:new T.Color(l,l,l),side:T.DoubleSide}),mesh=new T.Mesh(new T.PlaneGeometry(w,h),m)
     mesh.position.set(x,y,z);mesh.lookAt(0,0,0);mesh.rotateZ(d);booth.add(mesh)
@@ -42,7 +42,7 @@ export function studio(canvas){
     }`
   }))
   floor.position.z=-.061;world.add(floor)
-  const map=new Map()
+  const map=new Map(),center=new T.Vector3()
   function draw(kind,view,t,limit=1,orbit=[0,0,1]){
     if(!map.has(kind)){
       const m=makeStudy(T,kind);world.add(m.root);map.set(kind,m)
@@ -51,30 +51,44 @@ export function studio(canvas){
       m.root.traverse(o=>{
         if(!o.isMesh||o.material.userData.gel)return
         const a=o.material
+        if(a.name==='Rubber')a.color.setHex(0x242424)
+        if(a.name==='Metal'&&o.renderOrder>6)a.roughness=.245
+        if(a.name==='Clear'&&o.renderOrder>6){
+          a.opacity=Math.min(.72,a.opacity*1.22)
+          a.metalness=.29;a.roughness=.195
+        }
         if(!['Skin','Tail','Lining','Clear'].includes(a.name))return
         const inner=a.name==='Lining'
         if(a.name==='Skin'||a.name==='Tail'){
-          a.roughness=.205
-          a.metalness=.35
+          a.roughness=.195
+          a.metalness=.24
         }
         a.userData.gel=true
         a.customProgramCacheKey=()=>inner?'lumen':'frost'
         a.onBeforeCompile=shader=>{
+          shader.uniforms.core={value:center}
           shader.vertexShader='varying vec3 surf;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsurf=position;')
-          shader.fragmentShader='varying vec3 surf;\n'+shader.fragmentShader.replace('#include <output_fragment>',`
+          shader.fragmentShader='uniform vec3 core; varying vec3 surf;\n'+shader.fragmentShader.replace('#include <output_fragment>',`
             float f=pow(1.-max(dot(normal,normalize(vViewPosition)),0.),2.3);
             float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
             float h=smoothstep(.015,.36,surf.z);
             float lip=smoothstep(.20,.65,surf.x);
             ${inner?`
-              outgoingLight*=(.225+.25*lip+.092*h);
+              float arc=max(0.,length(surf-core)-.076);
+              float under=1.-.84*exp(-arc*115.)-.115*exp(-arc*20.);
+              vec2 foot=max(abs(surf.xy-vec2(-.01,0.))-vec2(.081,.077),vec2(0.));
+              float base=1.-.72*exp(-length(foot)*32.)*(1.-smoothstep(.07,.21,surf.z));
+              float tank=1.-.61*exp(-8.*length((surf.xy-vec2(-.24,0.))*vec2(3.1,4.3)))*(1.-smoothstep(.07,.18,surf.z));
+              outgoingLight*=(.23+.23*lip+.05*h)*under*base*tank;
+              diffuseColor.a=mix(.97,diffuseColor.a,under*base);
               outgoingLight+=vec3(.006*f);
             `:`
-              outgoingLight*=.404+.415*h;
-              outgoingLight+=vec3(.16*f);
+              float side=smoothstep(.01,.25,abs(surf.y));
+              outgoingLight*=.40+.36*h+.045*side;
+              outgoingLight+=vec3(.21*f);
               diffuseColor.a*=.77+.53*f;
             `}
-            outgoingLight*=1.+grain*.068;
+            outgoingLight*=1.+grain*.089;
             #include <output_fragment>
           `)
         }
@@ -82,17 +96,13 @@ export function studio(canvas){
     }
     for(const [k,v] of map)v.root.visible=k===kind
     const m=map.get(kind),{eye,look,fov}=m.frame(view,t,limit)
+    center.copy(m.root.getObjectByName('Newborn').position)
+    if(!m.root.getObjectByName('Newborn').visible)center.set(3,0,0)
     const target=new T.Vector3(...look),dir=new T.Vector3(...eye).sub(target)
-    // Ease the arm close-up toward the sill only as the core approaches it.
-    // Keep the camera attached to the stroke, including a low-pressure stall.
-    let width= view==='front'?.97:view==='form'?1.41:1.61
-    if(view==='drive'){
-      const progress=Math.max(0,Math.min(1,(m.solution(limit).get(t).x-.32)/.23))
-      const pull=progress*progress*(3-2*progress)
-      target.x+=.068*pull
-      width+=.36*pull
-    }
-    const len=dir.length(),a=Math.atan2(dir.y,dir.x)+orbit[0]
+    const width=view==='front'?.97:view==='form'?1.45:1.65
+    const phase=Math.min(1,Math.max(0,(center.x-.244)/.19))
+    const closeOrbit=view==='child'?.72*(1-phase*phase*(3-2*phase)):0
+    const len=dir.length(),a=Math.atan2(dir.y,dir.x)+orbit[0]+closeOrbit
     const h=Math.max(-1.48,Math.min(1.55,Math.asin(dir.z/len)+orbit[1]))
     camera.position.set(Math.cos(a)*Math.cos(h),Math.sin(a)*Math.cos(h),Math.sin(h)).multiplyScalar(len).add(target)
     floor.visible=h>=.0
