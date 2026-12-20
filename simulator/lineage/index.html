@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
+{
+  const p=new URLSearchParams(location.search)
+  if(p.get('v')==='hybrid6'&&p.get('view')==='form'&&!p.has('legacy')){
+    const view=({form:'form',mouth:'front',side:'side',section:'section',center:'section'})[p.get('shell')||'form']
+    if(view)location.replace('./bowl.html?design=bowl&view='+encodeURIComponent(view))
+  }
+}
 if(new URLSearchParams(location.search).get('v')==='film'){
   document.documentElement.classList.add('film')
   const link=document.createElement('link')
@@ -577,7 +584,9 @@ if(HYBRID){
   document.querySelector('.top .sub').textContent='Hybrid · four generations'
   if(FIXED){
     document.documentElement.classList.add('fixed')
-    document.querySelector('.top .sp').insertAdjacentHTML('beforebegin','<button class="btn" id="geneStart" title="Scan the builder’s own tail">Gene</button><button class="btn" id="studio" aria-pressed="false" title="Inspect the shell without the internal hardware">Shell</button><button class="btn" id="showData" aria-pressed="false">Data</button>')
+    document.querySelector('.top .sp').insertAdjacentHTML('beforebegin','<button class="btn" id="geneStart" title="Scan the builder’s own tail">Gene</button><button class="btn" id="bowlStudy" title="Bowl and raised opening">Bowl</button><button class="btn" id="studio" aria-pressed="false" title="Previous shell and waterline">Shell</button><button class="btn" id="showData" aria-pressed="false">Data</button>')
+    if(!params.has('legacy')&&params.get('view')!=='form')document.getElementById('studio').style.setProperty('display','none','important')
+    document.getElementById('bowlStudy').onclick=()=>location.assign('./bowl.html')
     document.getElementById('showData').onclick=e=>{
       const show=document.documentElement.classList.toggle('details')
       e.currentTarget.setAttribute('aria-pressed',show)
