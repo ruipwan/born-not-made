@@ -1,4 +1,4 @@
-import {makeStudy,shots} from './bowl.mjs'
+import {makeStudy,shots} from './bowl.mjs?v=axis1'
 export function studio(canvas){
   const T=window.THREE,renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:true,preserveDrawingBuffer:true})
   renderer.outputEncoding=T.sRGBEncoding
@@ -83,11 +83,20 @@ export function studio(canvas){
     for(const [k,v] of map)v.root.visible=k===kind
     const m=map.get(kind),{eye,look,fov}=m.frame(view,t,limit)
     const target=new T.Vector3(...look),dir=new T.Vector3(...eye).sub(target)
+    // Ease the arm close-up toward the sill only as the core approaches it.
+    // Keep the camera attached to the stroke, including a low-pressure stall.
+    let width= view==='front'?.97:view==='form'?1.41:1.61
+    if(view==='drive'){
+      const progress=Math.max(0,Math.min(1,(m.solution(limit).get(t).x-.32)/.23))
+      const pull=progress*progress*(3-2*progress)
+      target.x+=.068*pull
+      width+=.36*pull
+    }
     const len=dir.length(),a=Math.atan2(dir.y,dir.x)+orbit[0]
     const h=Math.max(-1.48,Math.min(1.55,Math.asin(dir.z/len)+orbit[1]))
     camera.position.set(Math.cos(a)*Math.cos(h),Math.sin(a)*Math.cos(h),Math.sin(h)).multiplyScalar(len).add(target)
     floor.visible=h>=.0
-    camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,(view==='front'?.97:view==='form'?1.41:1.61)/camera.aspect)*orbit[2])*180/Math.PI
+    camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,width/camera.aspect)*orbit[2])*180/Math.PI
     camera.updateProjectionMatrix();camera.lookAt(target)
     renderer.render(world,camera)
     return m.solution(limit).get(t)

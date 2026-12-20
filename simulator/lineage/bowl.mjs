@@ -1,10 +1,11 @@
-import {makeRam} from './ram.mjs'
-import {profile,solve,radius,chord,cx} from './bowl-physics.mjs'
+import {makeFour} from './arm-four.mjs?v=axis1'
+import {mount} from './arm-reach.mjs?v=axis1'
+import {profile,solve,radius,chord,cx} from './bowl-physics.mjs?v=axis1'
 const PI=Math.PI, mix=(a,b,u)=>a+(b-a)*u, smooth=t=>(t=Math.max(0,Math.min(t,1)),t*t*(3-2*t))
 export const shots=[
   {kind:'Bowl',view:'form',name:'01  /  Bowl',seconds:3},
   {kind:'Bowl',view:'tail',name:'02  /  Tail seat',seconds:3},
-  {kind:'Bowl',view:'section',name:'03  /  Loaded stroke',seconds:10},
+  {kind:'Bowl',view:'section',name:'03  /  Four-axis stroke',seconds:10},
   {kind:'Bowl',view:'close',name:'04  /  Sill contact',seconds:4},
   {kind:'Pink',view:'form',name:'05  /  Raised aperture',seconds:3},
   {kind:'Pink',view:'section',name:'06  /  Section',seconds:10},
@@ -147,12 +148,35 @@ export function makeStudy(T,kind='Bowl'){
       contact.position.copy(v(.5,a)).addScaledVector(N,sign*.00028)
     }
   }
+  // Same eight hinge pins, open yoke, wheel chassis and folding crank as
+  // the original four-axis machine. No translation or scaling of its base.
+  const axis=group(power,'Fixed arm base')
+  axis.position.set(...mount)
+  const rig=makeFour(T,axis)
   const post=group(power,'Bulkhead')
   for(const sign of [-1,1]){
-    block(post,'Seat',-.192,sign*.053,.076,.113,.012,.020,black)
-    for(const x of [-.235,-.147])round(post,'Dowel',x,sign*.053,.064,.004,.030,'z',silver)
+    block(post,'Seat',-.110,sign*.065,.068,.161,.018,.004,black)
+    block(post,'Wheel seat',-.110,sign*.07925,.068,.064,.0105,.004,black)
+    for(const x of [-.175,-.045])round(post,'Dowel',x,sign*.064,.05925,.004,.0135,'z',silver)
   }
-  const driver=makeRam(T,power,{},kind)
+  // The ventral membrane stays still. The existing wrist crank seats in a
+  // small socket on the child's air cell, which takes the final part of travel.
+  const packet=group(child,'Rear air pocket')
+  const pouchMat=material('Gel',0xbbbbbb,.31,.10,.53,T.DoubleSide)
+  const pouch=loft(packet,'Compliant cell',(u,a)=>{
+    const radius=.008+(.019-.008)*Math.pow(Math.sin(Math.PI*u),.6)+.007*u
+    return [u,radius*Math.sin(a),radius*Math.cos(a)]
+  },24,48,pouchMat,2)
+  const valve=round(packet,'Wrist seat',0,0,0,.008,.004,'x',soft)
+  const land=round(packet,'Bond',-chord-.00085,0,0,.016,.0017,'x',black)
+  function driver(s){
+    const result=rig.pose(s.q,{crank:1,ext:0,grip:0})
+    const gap=Math.hypot(...result.crank.map((v,i)=>v+mount[i]-s.pin[i]))
+    if(gap>1e-7)throw Error('Wrist contact error '+gap)
+    valve.position.x=-s.r+.00290
+    pouch.position.x=-s.r+.0049
+    pouch.scale.x=s.r-chord-.0066
+  }
   // A compact core with an oblate side profile, a flat thrust land and a
   // circular contact meridian. The sphere used for dynamics is conservative
   // across the two sides. Internal electronics are fixed to the capsule.
@@ -190,10 +214,10 @@ export function makeStudy(T,kind='Bowl'){
   }
   function frame(view,t=0,limit=1){
     const isCut=view==='section'||view==='drive', coupling=view==='tail'
-    const show=view==='birth'||view==='close'||isCut||view==='rear'
+    const show=view==='birth'||view==='close'||isCut||view==='rear'||view==='form'
     base.visible=!isCut;full.visible=fair.visible=!isCut;half.visible=split.visible=isCut
     power.visible=show||coupling;child.visible=show
-    const u=view==='close'?.56+.44*t:t
+    const u=view==='close'?.56+.44*t:view==='form'?0:t
     const state=solution(limit).get(u)
     tail.position.x=coupling?-.154*(1-smooth((t-.12)/.72)):0
     if(coupling)power.visible=false
@@ -207,12 +231,12 @@ export function makeStudy(T,kind='Bowl'){
     const front=b?.48:.445
     switch(view){
       case 'section':return {eye:[.092,-2.42,.163],look:l,fov:17.65}
-      case 'drive':return {eye:[.38,-1.83,.54],look:[.136,0,.165],fov:22}
+      case 'drive':return {eye:[.375,-1.16,.67],look:[.105,0,.183],fov:23}
       case 'side':return {eye:[.08,-3.72,.153],look:l,fov:11.9}
       case 'front':return {eye:[2.14,-.013,.253],look:[.39,0,.198],fov:19}
       case 'tail':return {eye:[-.71,-1.49,.78],look:[-.062,0,.18],fov:25}
       case 'rear':return {eye:[-1.15,-1.69,.755],look:[.027,0,.15],fov:21.8}
-      case 'close':return {eye:[1.407,-.955,.68],look:[front,0,.215],fov:23}
+      case 'close':return {eye:[.94,-1.04,.708],look:[.22,0,.192],fov:26}
       case 'birth':return {eye:[1.43,-1.42,.805],look:[.181,0,.171],fov:22}
       default:return {eye:[1.53-.27*t,-1.33-.23*t,.705-.11*t],look:[.14,0,.173],fov:22}
     }

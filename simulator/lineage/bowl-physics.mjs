@@ -1,7 +1,8 @@
 // Lineage | rigid core on a stationary, air-filled membrane cradle.
 // SI units. This is a constrained one-degree-of-freedom model, not FEA.
 // The dry contact mode is valid only while the rim clears the water.
-export const radius=.076, chord=.047, axle=[-.111,.231], cx=.24, water=-.008
+import {contact} from './arm-reach.mjs?v=axis1'
+export const radius=.076, chord=.047, cx=.24, water=-.008
 export function profile(kind){
   const b=kind==='Bowl'
   return {b,L:b?.310:.299,dz:b?.133:.107,n:b?2.55:3.18,z0:.031}
@@ -31,19 +32,20 @@ export function track(kind){
     while(i+1<j){let mid=(i+j)>>1;if(s<p[mid].s)j=mid;else i=mid}
     const a=p[i],b=p[j],t=Math.max(0,Math.min(1,(s-a.s)/(b.s-a.s)))
     const x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t
-    const pitch=Math.atan2(z-axle[1],x-axle[0])
-    return {x,z,a:a.a+(b.a-a.a)*t,k:a.k+(b.k-a.k)*t,pitch,
+    const {pitch,q,p:pin,r}=contact(x,z)
+    return {x,z,a:a.a+(b.a-a.a)*t,k:a.k+(b.k-a.k)*t,pitch,q,pin,r,
       tipX:x-chord*Math.cos(pitch),tipZ:z-chord*Math.sin(pitch)}
   }
   return {at,end}
 }
 export const specs={mass:.79, gravity:9.81, sliding:.094, sticking:.135,
-  damping:3.4, maxGauge:24000, tau:.043, cylinders:2, bore:.0292, efficiency:.79, air:1.20}
+  damping:3.4, maxGauge:24000, tau:.043, seatRadius:.015, efficiency:.79, air:1.20}
 export function solve(kind,{drive=true,limit=1,load=1}={}){
   const {end,at}=track(kind)
-  const {mass,gravity:g,sliding:mu,sticking:muS,damping:c,maxGauge,tau,cylinders,bore,efficiency,air}=specs
-  // Two everting sleeves. The return film halves the ideal pressure force.
-  const area=.5*cylinders*Math.PI*(bore/2)**2*efficiency
+  const {mass,gravity:g,sliding:mu,sticking:muS,damping:c,maxGauge,tau,seatRadius,efficiency,air}=specs
+  // The wrist braces a soft cell on the rear land of the folded core.
+  // Effective area is the 30 mm seat, not the full unrestrained skin.
+  const area=Math.PI*seatRadius**2*efficiency
   const M=mass*load, W=(M-air*Math.PI/3*(radius+chord)**2*(2*radius-chord))*g
   const samples=[],hz=1200,dt=1/hz, seconds=10
   let v=0,s=0,pa=0,stop=false
@@ -51,7 +53,7 @@ export function solve(kind,{drive=true,limit=1,load=1}={}){
     const t=i/hz,a=at(s),sa=Math.sin(a.a),ca=Math.cos(a.a)
     const sin=Math.sin(a.pitch-a.a),cos=Math.cos(a.pitch-a.a)
     // Meter flow using measured velocity, local slope and distance to the lip.
-    // The piston position and camera time never prescribe the core position.
+    // The wrist position and camera time never prescribe the core position.
     const speed=Math.min(.043+.010*Math.sin(4.55*t),Math.max(0,(t-.32)*.080),Math.max(0,5*(end-s)))
     const bias=W*sa+mu*(W*ca+M*v*v*a.k)
     let demand=(bias+c*speed+M*(speed-v)*18)/Math.max(.10,cos+mu*sin)
@@ -69,7 +71,7 @@ export function solve(kind,{drive=true,limit=1,load=1}={}){
     if(nv*v<0&&Math.abs(free)<=muS*N)nv=0
     v=nv;s+=v*dt
     if(s<0){s=0;v=0} // rear seat
-    if(s>=end){s=end;v=0;stop=true} // metering drum travel limit
+    if(s>=end){s=end;v=0;stop=true} // end of the supported stroke
   }
   return {samples,end,seconds,get:r=>samples[Math.min(samples.length-1,Math.max(0,Math.round(r*(samples.length-1))))]}
 }

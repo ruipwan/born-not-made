@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Lineage · Bowl | Born, Not Made</title>
+<title>Lineage · Four-axis arm | Born, Not Made</title>
 <style>
 :root{color-scheme:dark;--ink:#eee;--dim:#aaa;--line:#383838;--g:clamp(18px,4vw,72px)}
 *{box-sizing:border-box}body{margin:0;background:#090909;font:15px/1.4 Arial,Helvetica,sans-serif;color:var(--ink)}
@@ -39,8 +39,11 @@ dialog::backdrop{background:#000a}dialog h2{font:26px Georgia,serif;margin:.2em 
 dialog a{color:#fff;text-decoration:underline;padding:2px 0}dialog p{margin:14px 0}details{margin:1em 0}summary{cursor:pointer;color:white}table{width:100%;text-align:right;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:6px 0;border-bottom:1px solid #333}td:first-child,th:first-child{text-align:left}
 [hidden]{display:none!important}
 @media(max-width:850px){.controls{flex-direction:column;gap:4px;position:relative}.readout{font-size:12px}.readout span{min-width:0;text-align:center}.rail{gap:12px;font-size:13px}.rail select{font-size:13px}.views{justify-content:space-between;gap:0;width:100%;font-size:14px}.alt{gap:14px}footer{gap:1.3vh}.controls{padding-top:0}}
-@media(max-width:550px){.views{font-size:13px}.rail{display:grid;grid-template-columns:auto 1fr auto;gap:3px 12px}.alt{grid-column:1/-1;justify-content:space-between}#play{min-width:3em}header{padding-top:2.7vh}footer{padding-bottom:max(env(safe-area-inset-bottom),2vh)}.controls{gap:1.7vh}.readout{position:absolute;bottom:calc(100% + 4px)}.designs{gap:14px}.views button{padding:11px 0}.views button[data-v=drive]{display:none}}
+@media(max-width:550px){.views{font-size:13px}.rail{display:grid;grid-template-columns:auto 1fr auto;gap:3px 12px}.alt{grid-column:1/-1;justify-content:space-between}#play{min-width:3em}header{padding-top:2.7vh}footer{padding-bottom:max(env(safe-area-inset-bottom),2vh)}.controls{gap:1.7vh}.readout{position:absolute;bottom:calc(100% + 4px)}.designs{gap:14px}.views button{padding:11px 0}}
 @media(max-height:510px) and (orientation:landscape){header{padding-top:7px}header a{font-size:20px}.designs button,.views button{padding:4px 0;font-size:13px}.controls{flex-direction:row;gap:14px;justify-content:space-between;padding:1px 0 4px}.views{width:auto;gap:14px}.readout{position:static}.rail{font-size:12px}.rail button{padding:4px 0}footer{gap:2px;padding-bottom:6px}.alt{gap:10px}}
+@media(max-width:370px){.views{font-size:12px}.views button[data-v=side]{display:none}.designs{gap:10px}.designs button{font-size:13px}}
+@media(max-width:850px) and (max-height:510px){.views{gap:10px}.readout{font-size:11px}.views button{font-size:12px}.readout span{white-space:nowrap}}
+@media(max-width:660px) and (max-height:510px){.readout{display:none}}
 </style></head>
 <body><main>
 <header><a href="./?v=hybrid6" title="Return to the fabrication cycle">Lineage</a>
@@ -49,27 +52,27 @@ dialog a{color:#fff;text-decoration:underline;padding:2px 0}dialog p{margin:14px
 <footer><div class="controls">
 <nav class="views" aria-label="Camera">
 <button data-v="form">Form</button><button data-v="front">Front</button><button data-v="side">Side</button>
-<button data-v="tail">Tail</button><button data-v="section">Section</button><button data-v="drive">Drive</button><button data-v="birth">Birth</button>
+<button data-v="tail">Tail</button><button data-v="section">Section</button><button data-v="drive">4-axis</button><button data-v="birth">Birth</button>
 </nav>
-<div class="readout"><span id="pa"></span><span id="force"></span><span id="rise"></span></div>
+<div class="readout"><span id="angles" title="Base / Shoulder / Elbow / Wrist" hidden></span><span id="pa"></span><span id="force"></span><span id="rise"></span></div>
 </div>
 <div class="rail"><button id="play">Play</button><input type="range" min="0" max="2400" step="1" value="0" aria-label="Time" id="clock"><output id="tValue" for="clock"></output>
 <div class="alt"><select id="pressure" aria-label="Pressure limit"><option value="1">24 kPa max</option><option value=".35">8.4 kPa max</option><option value="0">Air off</option></select>
 <button id="reset">Reset view</button><button id="model">Model</button></div></div></footer>
 </main>
 <dialog id="info"><button id="dismiss">Close</button>
-<h2>Pressure stroke</h2>
-<p>Two sleeves unroll from a single tail. The pads press against the child while the lower membrane carries its weight. The aperture stays fixed. The stroke ends with the child supported at the sill.</p>
-<p>Switch the pressure limit while paused to compare the same instant across three runs. “Air off” starts with an unpressurised actuator. The tail view shows how the two housings meet along the inclined seam.</p>
-<p>Assumptions include a 0.79 kg core, a 76 mm contact radius, sliding friction of 0.094, two 29.2 mm sleeves and a 43 ms pressure response. A velocity controller meters the air. The simulation integrates tangential motion at 1,200 Hz with gravity, air buoyancy, support reaction, friction and viscous resistance.</p>
-<p>The parent is held level. The cavity stays dry and the ramp is rigid. Tail mating is an assembly view. The model does not solve membrane deformation, floating stability or entry into water. Dimensions and loads are design values pending measurement.</p>
+<h2>Four-axis arm</h2>
+<p>The original Lineage arm sits on a fixed mount. Its linked bars pivot at the shoulder and elbow. A crank on the rotating wrist braces the air pocket on the back of the child. The pocket expands as the arm approaches full reach.</p>
+<p>Choose 4-axis to inspect the linkage or Section for a side view. Drag to orbit. Scroll or pinch to zoom. The angle readout follows base, shoulder, elbow and wrist, in that order. Switch the pressure limit to compare the same instant in three runs.</p>
+<p>The model integrates a 0.79 kg core along a fixed slope at 1,200 Hz under gravity, air buoyancy, friction and a pressure force. The effective seat diameter is 30 mm with 79% load transfer. The pressure response time is 43 ms. The arm follows the moving contact point by inverse kinematics. The stroke ends at the sill.</p>
+<p>The cavity is dry and level. The opening and lower membrane stay fixed. Pocket extension is prescribed by travel. Joint loads, membrane deformation, floating stability and entry into water still need testing.</p>
 <details><summary>Compare both profiles</summary>
 <table><thead><tr><th>24 kPa limit</th><th>Bowl</th><th>Raised</th></tr></thead>
 <tbody><tr><td>Rise</td><td>133 mm</td><td>107 mm</td></tr>
-<tr><td>Peak pressure</td><td>20.35 kPa</td><td>23.03 kPa</td></tr>
-<tr><td>Peak thrust</td><td>10.77 N</td><td>12.18 N</td></tr>
-<tr><td>Time to sill</td><td>8.88 s</td><td>8.52 s</td></tr>
-<tr><td>Work on core</td><td>1.41 J</td><td>1.19 J</td></tr></tbody></table>
+<tr><td>Peak pressure</td><td>14.96 kPa</td><td>15.90 kPa</td></tr>
+<tr><td>Peak thrust</td><td>8.36 N</td><td>8.88 N</td></tr>
+<tr><td>Time to sill</td><td>8.91 s</td><td>8.54 s</td></tr>
+<tr><td>Work on core</td><td>1.36 J</td><td>1.14 J</td></tr></tbody></table>
 <p>The gentler bowl takes less peak thrust. Its higher sill requires more work. At 8.4 kPa the core stalls on both slopes.</p>
 <p>For a separate static check, a 10 kg assembly held level in still fresh water leaves about 99 mm below the bowl opening or 76 mm below the raised opening. These estimates use the submerged outer mesh, sealed joints and a fixed attitude. Pitch and waves reduce this margin.</p>
 </details>
@@ -77,10 +80,10 @@ dialog a{color:#fff;text-decoration:underline;padding:2px 0}dialog p{margin:14px
 </dialog>
 <script src="../../assets/vendor/three-r147/three.min.js"></script>
 <script type="module">
-import {studio} from './bowl-render.mjs'
+import {studio} from './bowl-render.mjs?v=axis1'
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),cnv=document.querySelector('canvas')
 const kinds=[...document.querySelectorAll('[data-k]')],views=[...document.querySelectorAll('[data-v]')]
-let kind=params.get('design')==='pink'?'Pink':'Bowl',view=params.get('view')||'form'
+let kind=params.get('design')==='pink'?'Pink':'Bowl',view=params.get('view')||'drive'
 if(!views.some(b=>b.dataset.v===view))view='form'
 let t=Math.min(1,Math.max(0,Number(params.get('t'))||0)),running=false,last=0,orbit=[0,0,1],app
 if(params.get('air')==='off')$('pressure').value='0'
@@ -91,10 +94,13 @@ function sync(){
  for(const b of kinds)b.setAttribute('aria-pressed',String(kind===b.dataset.k))
  for(const b of views)b.setAttribute('aria-pressed',String(view===b.dataset.v))
  $('play').textContent=running?'Pause':t>=1?'Replay':'Play'
- document.title='Lineage · '+(kind==='Bowl'?'Bowl':'Raised opening')
+ document.title='Lineage · 4-axis · '+(kind==='Bowl'?'Bowl':'Raised opening')
 }
 function draw(){
  const s=app.draw(kind,view,t,Number($('pressure').value),orbit)
+ $('angles').hidden=view!=='drive'
+ $('angles').textContent=s.q.map(v=>Math.round(v*180/Math.PI)+'°').join(' / ')
+ $('force').hidden=$('rise').hidden=view==='drive'
  $('pa').textContent=moving()?(s.pa/1000).toFixed(1)+' kPa':''
  $('force').textContent=moving()?s.force.toFixed(1)+' N':''
  $('rise').textContent=moving()?Math.round((s.z-.107)*1000)+' mm rise':view==='tail'?'Inclined joint':'Fixed aperture'
