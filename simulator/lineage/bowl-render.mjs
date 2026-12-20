@@ -1,4 +1,4 @@
-import {makeStudy,shots} from './bowl.mjs?v=cradle2'
+import {makeStudy,shots} from './bowl.mjs?v=print1'
 export function studio(canvas){
   const T=window.THREE,renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:true,preserveDrawingBuffer:true})
   renderer.outputEncoding=T.sRGBEncoding
@@ -74,8 +74,8 @@ export function studio(canvas){
             float h=smoothstep(.015,.36,surf.z);
             float lip=smoothstep(.20,.65,surf.x);
             ${inner?`
-              float arc=max(0.,length(surf-core)-.076);
-              float under=1.-.84*exp(-arc*115.)-.115*exp(-arc*20.);
+              float arc=max(0.,length(surf.xy-core.xy));
+              float under=1.-.35*exp(-arc*120.)-.15*exp(-arc*30.);
               vec2 foot=max(abs(surf.xy-vec2(-.01,0.))-vec2(.081,.077),vec2(0.));
               float base=1.-.72*exp(-length(foot)*32.)*(1.-smoothstep(.07,.21,surf.z));
               float tank=1.-.61*exp(-8.*length((surf.xy-vec2(-.24,0.))*vec2(3.1,4.3)))*(1.-smoothstep(.07,.18,surf.z));
@@ -96,20 +96,18 @@ export function studio(canvas){
     }
     for(const [k,v] of map)v.root.visible=k===kind
     const m=map.get(kind),{eye,look,fov}=m.frame(view,t,limit)
-    center.copy(m.root.getObjectByName('Newborn').position)
-    if(!m.root.getObjectByName('Newborn').visible)center.set(3,0,0)
+    const state=m.solution().get(t)
+    center.fromArray(state.tip)
     const target=new T.Vector3(...look),dir=new T.Vector3(...eye).sub(target)
     const width=view==='front'?.97:view==='form'?1.45:1.65
-    const phase=Math.min(1,Math.max(0,(center.x-.244)/.19))
-    const closeOrbit=view==='child'?.72*(1-phase*phase*(3-2*phase)):0
-    const len=dir.length(),a=Math.atan2(dir.y,dir.x)+orbit[0]+closeOrbit
+    const len=dir.length(),a=Math.atan2(dir.y,dir.x)+orbit[0]
     const h=Math.max(-1.48,Math.min(1.55,Math.asin(dir.z/len)+orbit[1]))
     camera.position.set(Math.cos(a)*Math.cos(h),Math.sin(a)*Math.cos(h),Math.sin(h)).multiplyScalar(len).add(target)
     floor.visible=h>=.0
     camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,width/camera.aspect)*orbit[2])*180/Math.PI
     camera.updateProjectionMatrix();camera.lookAt(target)
     renderer.render(world,camera)
-    return m.solution(limit).get(t)
+    return state
   }
   function resize(w,h){
     renderer.setSize(w,h,false);camera.aspect=w/h

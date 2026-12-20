@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Lineage · Cradle | Born, Not Made</title>
+<title>Lineage · Membrane printing | Born, Not Made</title>
 <style>
 :root{color-scheme:dark;--ink:#eee;--dim:#aaa;--line:#383838;--g:clamp(18px,4vw,72px)}
 *{box-sizing:border-box}body{margin:0;background:#090909;font:15px/1.4 Arial,Helvetica,sans-serif;color:var(--ink)}
@@ -52,6 +52,12 @@ dialog a{color:#fff;text-decoration:underline;padding:2px 0}dialog p{margin:14px
 @media(max-width:360px){.alt,.rail select{font-size:12px}.readout{font-size:11px}}
 @media(max-height:510px) and (max-width:760px){.readout{display:none}.views{width:100%}}
 @media(max-height:510px) and (max-width:610px){.alt{gap:7px}.rail{display:grid;grid-template-columns:auto 1fr auto;gap:0 10px}.alt{grid-column:1/-1;justify-content:space-between}button,select{padding:3px 0}}
+.readout{white-space:nowrap}
+#angles{min-width:0}
+@media(min-width:851px) and (max-width:1040px){.views{gap:13px;font-size:14px}.readout{gap:12px;font-size:12px}.readout span{min-width:0}}
+@media(max-width:550px){.readout{bottom:calc(100% + 8px)}.views{gap:3px}#stage:after{background:linear-gradient(#090909,transparent 11%,transparent 83%,#090909)}}
+@media(max-width:390px){.views button[data-v=front]{display:none}}
+@media(max-width:900px) and (max-height:510px){#angles{display:none}}
 </style></head>
 <body><main>
 <header><a href="./?v=hybrid6" title="Return to the fabrication cycle">Lineage</a>
@@ -59,69 +65,60 @@ dialog a{color:#fff;text-decoration:underline;padding:2px 0}dialog p{margin:14px
 <div id="stage"><canvas aria-label="Drag to orbit. Pinch or scroll to zoom."></canvas><p role="alert" id="err">Loading geometry…</p></div>
 <footer><div class="controls">
 <nav class="views" aria-label="Camera">
-<button data-v="form">Form</button><button data-v="front">Front</button><button data-v="side">Side</button>
-<button data-v="tail">Tail</button><button data-v="section">Section</button><button data-v="drive">4-axis</button><button data-v="child">Baby</button><button data-v="birth">Birth</button>
+<button data-v="nozzle">Nozzle</button><button data-v="drive">4-axis</button><button data-v="top">Plan</button><button data-v="section">Section</button>
+<button data-v="form">Form</button><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="tail">Tail</button>
 </nav>
-<div class="readout"><span id="phase"></span><span id="angles" title="Base / Shoulder / Elbow / Wrist" hidden></span><span id="pa"></span><span id="force"></span><span id="rise"></span></div>
+<div class="readout"><span id="phase"></span><span id="angles" title="Base / Shoulder / Elbow / Wrist" hidden></span><span id="feed" title="Tip speed"></span><span id="volume" title="Total deposited volume"></span></div>
 </div>
-<div class="rail"><button id="play">Play</button><input type="range" min="0" max="2400" step="1" value="0" aria-label="Time" id="clock"><output id="tValue" for="clock"></output>
-<div class="alt"><select id="pressure" aria-label="Pressure limit"><option value="1">24 kPa max</option><option value=".35">8.4 kPa max</option><option value="0">Air off</option></select>
-<select id="rate" aria-label="Playback speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select><button id="reset">Reset view</button><button id="model">Model</button></div></div></footer>
+<div class="rail"><button id="play">Play</button><input type="range" min="0" max="12000" step="1" value="0" aria-label="Time" id="clock"><output id="tValue" for="clock"></output>
+<div class="alt"><select id="layer" aria-label="Jump to layer"><option value="1">Layer 1 / 5</option><option value="2">Layer 2 / 5</option><option value="3">Layer 3 / 5</option><option value="4">Layer 4 / 5</option><option value="5">Layer 5 / 5</option></select>
+<select id="rate" aria-label="Playback speed"><option value="1">1×</option><option value="4">4×</option><option value="12" selected>12×</option><option value="24">24×</option></select><button id="reset">Reset view</button><button id="model">Model</button></div></div></footer>
 </main>
 <dialog id="info"><button id="dismiss">Close</button>
-<h2>Cradle</h2>
-<p>The arm approaches the seat on the back of the child, pushes it up the stationary liner and releases it at the lip. The opening stays fixed throughout.</p>
-<p>Choose <b>Baby</b> to follow the contact point or <b>4-axis</b> to see the base, shoulder, elbow and wrist angles. Drag to orbit and pinch or scroll to zoom. Pause to compare pressure limits at the same instant.</p>
-<details><summary>Construction</summary>
-<p>The full-size parent keeps the original four-axis rails and wrist. The mount sits 105 mm farther forward and 6 mm higher than in the previous study. The crown gains up to 36 mm and each side gains up to 14 mm. The exposed diaphragm assembly is 7.15 mm deep.</p>
-<p>Two skins enclose the air channels. The section cuts only the shell, leaving the complete arm visible. A second folded arm inside the child illustrates the same geometry at 22% scale. Its fabrication and operation at that scale are unverified.</p></details>
-<details><summary>Motion and limits</summary>
-<p>A 1,200 Hz model integrates motion along the liner under gravity, air buoyancy, friction and damping. The contact force is limited by pressure, a 26 mm effective diaphragm diameter and 79% force transfer. Valve response time is 58 ms. The 0.79 kg child is supported by a 76 mm contact arc.</p>
-<p>Inverse kinematics place the arm along the resulting path. The joint calculations cover only the applied contact load. The parent stays level and its interior stays dry. Full membrane stresses, motor inertia, waterproofing, free floating and water entry are outside the model.</p></details>
-<details><summary>Compare both profiles</summary>
-<table><thead><tr><th>24 kPa limit</th><th>Bowl</th><th>Raised</th></tr></thead>
-<tbody><tr><td>Rise</td><td>133 mm</td><td>107 mm</td></tr>
-<tr><td>Peak pressure</td><td>20.07 kPa</td><td>20.98 kPa</td></tr>
-<tr><td>Peak thrust</td><td>8.42 N</td><td>8.80 N</td></tr>
-<tr><td>Time to sill</td><td>8.91 s</td><td>8.55 s</td></tr>
-<tr><td>Work on core</td><td>1.37 J</td><td>1.15 J</td></tr></tbody></table>
-<p>The gentler bowl takes less peak thrust. Its higher sill requires more work. At 8.4 kPa the core stalls on both slopes.</p>
-<p>For a separate static check, a 10 kg assembly held level in still fresh water leaves about 102 mm below the bowl opening or 79 mm below the raised opening. These estimates use the submerged outer mesh, sealed joints and a fixed attitude. Pitch and waves reduce this margin.</p>
+<h2>Printing the folded shell</h2>
+<p>A single four-axis arm lays silicone into a stationary support gel. The needle follows each perimeter, stops the flow, lifts and moves to the first fold. The aperture stays fixed.</p>
+<p><b>Nozzle</b> shows the last deposited line. Choose <b>4-axis</b> to see all four joints or <b>Plan</b> to inspect the turns from above. Drag to orbit, scroll or pinch to zoom. Select a layer to revisit its start.</p>
+<details><summary>Source and assumptions</summary>
+<p>The <a href="../doublewall/quilt_print.gcode" target="_blank" rel="noopener">original toolpath</a> specifies 55 envelope contours. This preview uses the first five at 1.5 mm intervals, translated into the chamber. The file omits the folds. Twelve return passes per layer are a design proposal.</p>
+<p>Deposition runs at up to 20 mm/s, travel at 30 mm/s. The model ramps at 95 mm/s² and estimates volume from the source E values and a 1.86 mm² fold bead. Display speed changes playback only.</p>
+<p>The cutaway hides the near wall and ballast for visibility. Section shows the full arm and ballast. Only the tail view separates the housings. This kinematic study does not simulate curing, gel flow, pump response or motor loads.</p>
 </details>
-<a href="./?v=hybrid6">Back to fabrication</a> &nbsp; <a href="./?v=hybrid6&amp;view=form&amp;legacy=1">Previous shell</a>
+<a href="./?v=hybrid6">Back to fabrication</a>
 </dialog>
 <script src="../../assets/vendor/three-r147/three.min.js"></script>
 <script type="module">
-import {studio} from './bowl-render.mjs?v=cradle2'
+import {studio} from './bowl-render.mjs?v=print1'
+import {planFilm} from './membrane.mjs?v=print1'
+const program=planFilm()
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),cnv=document.querySelector('canvas')
 const kinds=[...document.querySelectorAll('[data-k]')],views=[...document.querySelectorAll('[data-v]')]
-let kind=params.get('design')==='pink'?'Pink':'Bowl',view=params.get('view')||'drive'
-if(!views.some(b=>b.dataset.v===view))view='form'
-let t=Math.min(1,Math.max(0,Number(params.get('t'))||0)),running=false,last=0,orbit=[0,0,1],app
-if(['0.25','0.5','1'].includes(params.get('speed')))$('rate').value=params.get('speed')
-if(params.get('air')==='off')$('pressure').value='0'
-if(params.get('air')==='low')$('pressure').value='.35'
-function moving(){return ['section','birth','drive','child'].includes(view)}
-function duration(){return view==='tail'?3:10}
+let kind=params.get('design')==='pink'?'Pink':'Bowl',view=params.get('view')||'nozzle'
+if(view==='birth')view='form'
+if(!views.some(b=>b.dataset.v===view))view='nozzle'
+let t=params.has('t')?Math.min(1,Math.max(0,Number(params.get('t'))||0)):view==='tail'?0:.093
+let running=false,last=0,orbit=[0,0,1],app,printTime=0,resume=false
+if(['1','4','12','24'].includes(params.get('speed')))$('rate').value=params.get('speed')
+function duration(){return view==='tail'?3:program.seconds}
+function stamp(sec){return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0')}
 function sync(){
  for(const b of kinds)b.setAttribute('aria-pressed',String(kind===b.dataset.k))
  for(const b of views)b.setAttribute('aria-pressed',String(view===b.dataset.v))
  $('play').textContent=running?'Pause':t>=1?'Replay':'Play'
- document.title='Lineage · Cradle · '+(kind==='Bowl'?'Bowl':'Raised opening')
+ document.title='Lineage · Printing · '+(kind==='Bowl'?'Bowl':'Raised opening')
 }
 function draw(){
- const s=app.draw(kind,view,t,Number($('pressure').value),orbit)
- $('phase').textContent=moving()?s.phase:''
- $('phase').hidden=!moving()
+ const tailView=view==='tail',s=app.draw(kind,view,t,1,orbit)
+ $('phase').textContent=tailView?'Tail coupling':s.phase
  $('angles').hidden=view!=='drive'
  $('angles').textContent=s.q.map(v=>Math.round(v*180/Math.PI)+'°').join(' / ')
- $('force').hidden=view==='drive'
- $('rise').hidden=view==='drive'||view==='child'
- $('pa').textContent=moving()?(s.pa/1000).toFixed(1)+' kPa':''
- $('force').textContent=moving()?s.force.toFixed(1)+' N':''
- $('rise').textContent=moving()?Math.round((s.z-.107)*1000)+' mm rise':view==='tail'?'Inclined joint':'Fixed aperture'
- $('tValue').textContent=(duration()*t).toFixed(1)+' s'
- $('clock').value=Math.round(t*2400)
+ $('feed').hidden=tailView||view==='drive'
+ $('volume').hidden=tailView
+ $('feed').textContent=s.speed.toFixed(1)+' mm/s'
+ $('volume').textContent=s.volume.toFixed(2)+' mL'
+ $('layer').hidden=$('rate').hidden=tailView
+ if(!tailView)$('layer').value=String(s.layer)
+ $('tValue').textContent=tailView?(3*t).toFixed(1)+' s':stamp(duration()*t)+' / '+stamp(duration())
+ $('clock').value=Math.round(t*12000)
  $('clock').style.setProperty('--p',(100*t)+'%')
 }
 function resize(){
@@ -130,7 +127,7 @@ function resize(){
 }
 function tick(now){
  if(!running)return
- if(last)t=Math.min(1,t+Math.max(0,now-last)*Number($('rate').value)/1000/duration())
+ if(last)t=Math.min(1,t+Math.max(0,now-last)*(view==='tail'?1:Number($('rate').value))/1000/duration())
  last=now
  if(t>=1){running=false;sync()}
  draw()
@@ -138,21 +135,21 @@ function tick(now){
 }
 let loop=0
 function play(on){
- if(on&&!moving()&&view!=='tail'){view='section';orbit=[0,0,1]}
  if(on&&t>=1)t=0
  if(on===running){sync();draw();return}
  running=on;last=0;sync();draw()
  if(on)loop=requestAnimationFrame(tick);else cancelAnimationFrame(loop)
 }
 function setView(v){
- const was=running&&moving(),previous=view
- if(v==='tail'||previous==='tail')t=0
- view=v;orbit=[0,0,1]
- if(!moving()&&v!=='tail')t=0
- play((was&&moving())||v==='tail')
+ let go=running
+ if(v==='tail'){
+  if(view!=='tail'){printTime=t;resume=running}
+  t=0;go=true
+ }else if(view==='tail'){t=printTime;go=resume}
+ view=v;orbit=[0,0,1];last=0
+ play(go)
 }
 function seek(u){
- if(!moving()&&view!=='tail'){view='section';orbit=[0,0,1]}
  t=Math.min(1,Math.max(0,u))
  play(false)
 }
@@ -163,8 +160,12 @@ try{
 for(const b of kinds)b.onclick=()=>{kind=b.dataset.k;orbit=[0,0,1];sync();draw()}
 for(const b of views)b.onclick=()=>setView(b.dataset.v)
 $('play').onclick=()=>play(!running)
-$('clock').oninput=e=>seek(Number(e.target.value)/2400)
-$('pressure').onchange=()=>{if(!moving()){view='section';orbit=[0,0,1];t=0}sync();draw()}
+$('clock').oninput=e=>seek(Number(e.target.value)/12000)
+$('layer').onchange=e=>{
+ const i=Number(e.target.value)-1
+ t=program.stops[i]+1e-8
+ last=0;draw();sync()
+}
 $('model').onclick=()=>{play(false);$('info').showModal()}
 $('dismiss').onclick=()=>$('info').close()
 $('reset').onclick=()=>{orbit=[0,0,1];draw()}
@@ -187,8 +188,8 @@ document.addEventListener('visibilitychange',()=>{last=0})
 document.addEventListener('keydown',e=>{
  if($('info').open||['INPUT','SELECT','BUTTON'].includes(e.target.tagName))return
  if(e.key===' '){e.preventDefault();play(!running)}
- if(e.key==='ArrowLeft'||e.key==='ArrowRight')seek(t+(e.key==='ArrowLeft'?-1:1)/240)
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight')seek(t+(e.key==='ArrowLeft'?-1:1)*(view==='tail'?.025:.25/program.seconds))
 })
 sync()
-if(params.get('play')==='1')play(true)
+if(params.get('play')==='1'||(!params.has('play')&&!params.has('t')&&!matchMedia('(prefers-reduced-motion: reduce)').matches))play(true)
 </script></body></html>

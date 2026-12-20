@@ -1,16 +1,20 @@
-import {makeChild} from './child.mjs?v=cradle2'
-import {makeFour} from './arm-four.mjs?v=cradle2'
-import {mount} from './arm-reach.mjs?v=cradle2'
-import {profile,solve,radius,chord,cx} from './bowl-physics.mjs?v=cradle2'
+import {makeFour} from './arm-four.mjs?v=print1'
+import {mount} from './nozzle.mjs?v=print1'
+import {planFilm,drawFilm} from './membrane.mjs?v=print1'
+const cx=.24
+function profile(kind){
+  const b=kind==='Bowl'
+  return {b,L:b?.310:.299,dz:b?.133:.107,n:b?2.55:3.18,z0:.031}
+}
 const PI=Math.PI, mix=(a,b,u)=>a+(b-a)*u, smooth=t=>(t=Math.max(0,Math.min(t,1)),t*t*(3-2*t))
 export const shots=[
-  {kind:'Bowl',view:'form',name:'01  /  Bowl',seconds:3},
+  {kind:'Bowl',view:'intro',name:'01  /  Bowl',seconds:3},
   {kind:'Bowl',view:'tail',name:'02  /  Tail seat',seconds:3},
-  {kind:'Bowl',view:'section',name:'03  /  Four-axis stroke',seconds:10},
-  {kind:'Bowl',view:'close',name:'04  /  Sill contact',seconds:4},
-  {kind:'Pink',view:'form',name:'05  /  Raised aperture',seconds:3},
-  {kind:'Pink',view:'section',name:'06  /  Section',seconds:10},
-  {kind:'Pink',view:'close',name:'07  /  Sill contact',seconds:4}
+  {kind:'Bowl',view:'print',name:'03  /  Four-axis printing',seconds:40},
+  {kind:'Bowl',view:'close',name:'04  /  Membrane detail',seconds:10},
+  {kind:'Pink',view:'intro',name:'05  /  Raised aperture',seconds:3},
+  {kind:'Pink',view:'print',name:'06  /  Four-axis printing',seconds:40},
+  {kind:'Pink',view:'close',name:'07  /  Membrane detail',seconds:10}
 ]
 export function makeStudy(T,kind='Bowl'){
   const {b,L,dz,n,z0}=profile(kind)
@@ -18,7 +22,7 @@ export function makeStudy(T,kind='Bowl'){
   function group(parent,name){const g=new T.Group();g.name=name;parent.add(g);return g}
   const shell=group(root,kind),full=group(shell,'Enclosure'),half=group(shell,'Section'),
     tail=group(root,'Tail assembly'),fair=group(tail,'Fairing'),split=group(tail,'Split fairing'),
-    power=group(tail,'Drive'), child=group(root,'Newborn')
+    power=group(tail,'Drive'), print=group(root,'Membrane printing')
   function material(name,hex,rough=.41,metal=.05,opacity=1,side=T.DoubleSide){
     const m=new T.MeshStandardMaterial({color:hex,metalness:metal,roughness:rough,opacity,transparent:opacity<1,
       depthWrite:opacity===1,side})
@@ -171,6 +175,18 @@ export function makeStudy(T,kind='Bowl'){
     welds(q,back,backIn,true,sec)
     if(sec){section(p,outer,inner,140,'Bowl');section(q,back,backIn,64,'Cover')}
   }
+  // Continue both skins around the underside in the oblique work cut.
+  const lower=group(shell,'Lower return'), aft=group(tail,'Lower tail')
+  const bowlTop=group(shell,'Plan cut'), aftTop=group(tail,'Tail plan cut')
+  for(const [P,Q,angle,span,N] of [[lower,aft,PI,PI*22/72,22],[bowlTop,aftTop,PI*.5,PI,72]]){
+    const shift=f=>(u,a)=>f(u,angle+a)
+    loft(P,'Work skin',shift(outer),140,N,skin,3,false,span)
+    loft(P,'Work lining',shift(inner),140,N,inside,1,true,span)
+    loft(P,'Work sill',shift(bridge(outer,inner,1)),1,N,edge,0,false,span)
+    loft(P,'Work socket',shift(bridge(inner,outer,0)),1,N,joint,0,false,span)
+    loft(Q,'Work cover',shift(back),64,N,cover,3,true,span,true)
+    loft(Q,'Work liner',shift(backIn),64,N,lining,1,false,span,true)
+  }
   function block(p,name,x,y,z,w,d,h,mat){
     const m=add(p,name,new T.BoxGeometry(w,d,h),mat);m.position.set(x,y,z);return m
   }
@@ -245,7 +261,7 @@ export function makeStudy(T,kind='Bowl'){
   // A single flexible reservoir is held in the stern by two bonded saddles.
   // The return line ends at the fixed service port on the base. The printed
   // four-axis linkage is not modified by the supply cartridge.
-  const supply=group(power,'Air supply')
+  const supply=group(power,'Silicone supply')
   const satin=material('Metal',0x999999,.30,.62)
   const nylon=material('Clear',0xd2d2d2,.37,.08,.58,T.FrontSide)
   const bell=(t,a,dr=0)=>{
@@ -275,60 +291,90 @@ export function makeStudy(T,kind='Bowl'){
     [-.100,-.038,.104],[-.099,-.058,.081],[-.097,-.065,.074],[-.0925,-.065,.074]].map(p=>new T.Vector3(...p)))
   add(supply,'Service tube',new T.TubeGeometry(tubing,48,.0021,12,false),black)
   round(supply,'Line ferrule',-.089,-.065,.074,.0019,.007,'x',satin)
-  // The pin bears on the central elastomer insert. Pressure bows the
-  // annular portion of a flush diaphragm, never a trailing stem.
-  const packet=group(child,'Rear air pocket')
-  const plenum=material('Clear',0xdcdcdc,.33,.11,.64,T.DoubleSide)
-  const land=round(packet,'Bond',-chord-.001,0,0,.013,.002,'x',black)
-  const pad=round(packet,'Wrist seat',-.051575,0,0,.007,.00515,'x',soft)
-  const membrane=loft(packet,'Pressure diaphragm',(u,a)=>{
-    const r=.007+.006*u
-    return [-Math.sin(Math.PI*u),r*Math.sin(a),r*Math.cos(a)]
-  },12,36,plenum,2.6)
-  membrane.position.x=-.049
-  function driver(s){
-    const result=rig.pose(s.q,{crank:s.crank,ext:0,grip:0})
-    const gap=Math.hypot(...result.crank.map((v,i)=>v+mount[i]-s.pin[i]))
-    if(gap>1e-7)throw Error('Wrist contact error '+gap)
-    membrane.scale.x=.00055+.0028*s.pa/24000
+  // The support bath is a horizontal free surface clipped to the existing
+  // inside wall. Its only transverse boundary is a fixed thin dam inboard
+  // of the arm. There is no moving platform below the printed material.
+  const support=group(root,'Support gel')
+  const level=.073,backX=.166
+  function fill(){
+    const g=bay[0].geometry,v=g.getAttribute('position'),I=g.index.array
+    const top=[],wall=[]
+    function cut(f,axis,value,side){
+      const out=[]
+      for(let k=0;k<f.length;k++){
+        const a=f[k],b=f[(k+1)%f.length],u=side*(a[axis]-value),w=side*(b[axis]-value)
+        if(u>=0)out.push(a)
+        if(u*w<0)out.push(a.map((x,j)=>mix(x,b[j],u/(u-w))))
+      }
+      return out
+    }
+    const flat=p=>[p[0],p[1],level]
+    for(let i=0;i<I.length;i+=3){
+      let poly=[0,1,2].map(k=>[v.getX(I[i+k]),v.getY(I[i+k]),v.getZ(I[i+k])])
+      poly=cut(cut(poly,2,level,-1),0,backX,1)
+      if(poly.length<3)continue
+      for(let j=1;j<poly.length-1;j++)top.push(...flat(poly[0]),...flat(poly[j]),...flat(poly[j+1]))
+      for(let j=0;j<poly.length;j++){
+        const a=poly[j],b=poly[(j+1)%poly.length]
+        if(Math.abs(a[0]-backX)<1e-7&&Math.abs(b[0]-backX)<1e-7)
+          wall.push(...a,...b,...flat(a),...flat(a),...b,...flat(b))
+      }
+    }
+    for(const [v,name,opacity] of [[top,'Gel surface',.115],[wall,'Gel stop',.27]]){
+      const geom=new T.BufferGeometry()
+      geom.setAttribute('position',new T.Float32BufferAttribute(v,3));geom.computeVertexNormals()
+      add(support,name,geom,material('Gel',0xa9a9a9,.22,.1,opacity,T.DoubleSide),2.55)
+    }
   }
-  makeChild(T,child,{loft,add,material,black,soft,joint,edge,silver,board,weight})
-  const runs=new Map()
-  function solution(limit=1){
-    if(!runs.has(limit))runs.set(limit,solve(kind,{limit}))
-    return runs.get(limit)
-  }
-  function frame(view,t=0,limit=1){
-    const isCut=['section','drive','close','child','follow'].includes(view), coupling=view==='tail'
-    const show=!coupling
-    base.visible=true;full.visible=fair.visible=!isCut;half.visible=split.visible=isCut
-    power.visible=show;child.visible=show
-    const u=view==='close'?.60+.40*t:view==='form'?0:t
-    const state=solution(limit).get(u)
+  fill()
+  const gelSlice=loft(support,'Gel section',(u,v)=>{
+    const t=mix(.5*(1-(cx-backX)/.228),.5*(1+((level-z0)/dz)**(1/n)),u)
+    const [x,,z]=inner(t,PI)
+    return [x,0,mix(z,level,v)]
+  },96,1,material('Gel',0x979797,.30,.1,.21,T.DoubleSide),1.35,false,1)
+  const plan=planFilm()
+  const wallInk=material('Film',0xe8e8e8,.28,.12,1,T.DoubleSide)
+  const foldInk=material('Ceramic',0xcdcdcd,.36,.07,1,T.DoubleSide)
+  const lay=drawFilm(T,print,plan,[wallInk,foldInk])
+  function frame(view,t=0){
+    const cut=['section','drive','close','child','nozzle','print','top'].includes(view)
+    const coupling=view==='tail'
+    const top=view==='top', working=cut&&!top&&view!=='section'
+    base.visible=!working&&!top
+    full.visible=fair.visible=!cut
+    half.visible=split.visible=cut&&!top
+    lower.visible=aft.visible=working
+    bowlTop.visible=aftTop.visible=top
+    for(const p of [half,split])for(const o of p.children)if(o.name.includes(' keel'))o.visible=!working
+    gelSlice.visible=view==='section'
+    power.visible=print.visible=support.visible=!coupling
+    // The two UE cuts share one monotonic print clock.
+    const u=view==='print'?.8*t:view==='close'?.80+.20*t:coupling||view==='intro'?0:t
+    const state=plan.get(u)
     tail.position.x=coupling?-.154*(1-smooth((t-.12)/.72)):0
     bonds.visible=lands.visible=tail.position.x<-.0012
     fair.getObjectByName(kind+' landing').visible=tail.position.x<-.000001
     split.getObjectByName(kind+' landing').visible=false
-    child.position.set(state.x,0,state.z);child.rotation.y=-state.pitch
-    driver(state)
+    const actual=rig.pose(state.q,state)
+    if(Math.hypot(...actual.nozzle.map((v,i)=>v+mount[i]-state.tip[i]))>1e-7)throw Error('Nozzle displaced from the path')
+    lay(state)
     root.updateMatrixWorld(true)
     const l=[.079,0,.174]
-    const track=smooth((state.x-.265)/.285)
     switch(view){
-      case 'section':return {eye:[.092,-2.42,.178],look:l,fov:17.25}
-      case 'drive':return {eye:[.44+.18*track,-1.22,.545-.122*track],look:[.06+.115*track,0,.188],fov:26.3+1.8*track}
+      case 'section':return {eye:[.086,-2.42,.22],look:l,fov:17.25}
+      case 'drive':
+      case 'print':return {eye:[.59,-1.25,.94],look:[.13,0,.156],fov:25}
       case 'side':return {eye:[.08,-3.72,.172],look:l,fov:11.8}
       case 'front':return {eye:[2.14,-.013,.253],look:[.39,0,.198],fov:19}
       case 'tail':return {eye:[-.71,-1.49,.78],look:[-.062,0,.18],fov:25}
       case 'rear':return {eye:[-1.15,-1.69,.755],look:[.027,0,.15],fov:21.8}
       case 'close':
-      case 'child':{
-        const q=[state.x-.032,0,state.z-.017]
-        return {eye:[q[0]-.25+.14*track,-.67,q[2]+.205-.09*track],look:q,fov:18.3}
-      }
+      case 'child':
+      case 'nozzle':return {eye:[.544,-.50,.573],look:[.296,0,.09],fov:18.65}
+      case 'top':return {eye:[.299,-.001,.90],look:[.299,0,.066],fov:18.5}
       case 'birth':return {eye:[1.47,-1.53,.705],look:[.095,0,.175],fov:21.75}
-      default:return {eye:[1.56-.27*t,-1.33-.23*t,.706-.117*t],look:[.132,0,.173],fov:22}
+      default:return {eye:[1.56,-1.33,.706],look:[.132,0,.173],fov:22}
     }
   }
-  return {root,frame,solution}
+  return {root,frame,solution:()=>plan}
 }
