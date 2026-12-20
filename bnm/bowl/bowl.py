@@ -66,7 +66,8 @@ class Bowl:
     """Fore and aft symmetric bowl with two identical ports (the docking opening of the tail).
     Lp      distance between the two sill lines
     hs      sill height above the inner floor
-    run     run of the rising floor at each end (quarter ellipse, tangent to the floor, upright at the sill)
+    run     run of the rising floor at each end; ramp 'cos': a half cosine, level at the floor and on the sill;
+            ramp 'ellipse': the quarter ellipse of the page, upright at the sill
     k       slant of the port plane, tan of the angle from upright; positive: the top of the port
             stands further out than the sill (a hood), the tail face leans back as the white plane does
     B       inner half width of the belly (the ports keep RING_B)
@@ -74,14 +75,15 @@ class Bowl:
     crown   rise of the roof at the middle above the top of the ports
     feats   local features [(kind, x, side, size)] for the drawings
     """
-    def __init__(s, Lp=0.411, hs=HS0, run=WALL_RUN, k=0.25, B=RING_B, xb=0.0, crown=0.012, keel=T_KEEL, name='bowl', feats=()):
-        s.Lp, s.hs, s.run, s.k, s.B, s.xb, s.crown, s.keel, s.name, s.feats = Lp, hs, run, k, B, xb, crown, keel, name, list(feats)
+    def __init__(s, Lp=0.411, hs=HS0, run=0.100, k=0.25, B=RING_B, xb=0.0, crown=0.012, keel=T_KEEL, name='bowl', feats=(), ramp='cos'):
+        s.ramp = ramp; s.Lp, s.hs, s.run, s.k, s.B, s.xb, s.crown, s.keel, s.name, s.feats = Lp, hs, run, k, B, xb, crown, keel, name, list(feats)
         s.a = Lp / 2; s.xt = s.a + max(0.0, k) * RING_H      # the furthest point of the roof
         s._mesh = None
     # side profile
     def zf(s, x):
         x = np.abs(np.asarray(x, float)); u = np.clip((x - (s.a - s.run)) / s.run, 0, 1)
-        return s.hs * (1 - np.sqrt(np.clip(1 - u * u, 0, 1)))
+        if s.ramp == 'ellipse': return s.hs * (1 - np.sqrt(np.clip(1 - u * u, 0, 1)))      # the wall of the page: upright at the sill
+        return s.hs * (1 - np.cos(np.pi * u)) / 2                                           # a smooth hump: level at the floor and level again on the sill
     def ztop(s, x):
         x = np.asarray(x, float); u = np.clip(np.abs(x) / s.a, 0, 1)
         return s.hs + RING_H + s.crown * (1 - u * u) ** 2
@@ -169,7 +171,7 @@ class Bowl:
         """draft and trim of the bowl floating as a boat (sills above the water): solve weight and moment"""
         xs, zs, W = s.hull_slices(); dx = xs[1] - xs[0]; dz = zs[1] - zs[0]
         def VB(z0, tp):
-            zw = z0 + tp * xs; sub = (zs[None, :] <= zw[:, None]); a = (2 * W * sub).sum(1) * dz
+            zw = z0 + tp * xs; sub = np.clip((zw[:, None] - zs[None, :]) / dz + 0.5, 0, 1); a = (2 * W * sub).sum(1) * dz
             V = a.sum() * dx; xb_ = (a * xs).sum() * dx / max(V, 1e-12); return V, xb_
         z0, tp = 0.02, 0.0
         for _ in range(60):
@@ -180,7 +182,7 @@ class Bowl:
                 else: hi = mid
             z0 = (lo + hi) / 2; V, xb_ = VB(z0, tp)
             e = xb_ - xg
-            if abs(e) < 2e-5: break
+            if abs(e) < 2e-6: break
             tp -= e * 0.8                                   # more water at the low end moves the buoyancy there
         fb = min(s.hs - (z0 + tp * (-s.a)), s.hs - (z0 + tp * s.a))
         return dict(z_water=float(z0), draft=float(z0 + s.keel), trim_deg=float(math.degrees(math.atan(tp))), sill_freeboard=float(fb), V_L=float(V * 1000))

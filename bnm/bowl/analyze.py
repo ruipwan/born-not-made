@@ -65,10 +65,12 @@ OUT['tail_face'] = dict(
 q_rest = [Q['fr']['q0'][0], Q['fr']['q1'][0], Q['fr']['q2'][0]]
 elbow_r = A['SF'] + A['L1'] * math.sin(q_rest[1]); elbow_z = BASE[2] + A['SZ'] + A['L1'] * math.cos(q_rest[1])
 wr = elbow_r + A['L2'] * math.cos(q_rest[2]); wz = elbow_z - A['L2'] * math.sin(q_rest[2])
-pts = dict(elbow=(BASE[0] + elbow_r * math.cos(q_rest[0]), elbow_z), wrist=(BASE[0] + wr * math.cos(q_rest[0]), wz), head_front=(BASE[0] + (wr + A['STEM_F'] + A['HEAD']['f']) * math.cos(q_rest[0]), wz + A['HEAD_BOT'] + A['HEAD']['top']))
+pts = dict(elbow=(BASE[0] + elbow_r * math.cos(q_rest[0]), elbow_z))
 def face_x(z, kk): return XD - kk * max(0.0, z - HS0)
-OUT['tail_face']['folded_arm_behind_face_mm'] = {n: {f'k={kk}': mm(face_x(z, kk) - x) for kk in (0.0, 0.25, 0.4, 0.675)} for n, (x, z) in pts.items()}
-OUT['tail_face']['folded_arm_note'] = 'distance from the joint centers of the rest pose (frame 0) to the leaning face, positive: behind the face; the links are about 25 mm thick around these centers'
+OUT['tail_face']['folded_arm'] = dict(
+    low_end_behind_face_mm={f'k={kk}': mm(0.050 - kk * max(0.0, wz - HS0)) for kk in (0.0, 0.25, 0.4, 0.675)},
+    elbow_center_behind_face_mm={f'k={kk}': mm(face_x(pts['elbow'][1], kk) - pts['elbow'][0]) for kk in (0.0, 0.25, 0.4, 0.675)},
+    note='the page gives the folded arm ending 50 mm behind the upright docking plane, at about wrist height (%.0f mm); the elbow center of the rest pose stands at x %.0f, z %.0f mm (page frame), the link around it is about 25 mm thick. At k 0.25 both stay behind the leaning face; at k 0.675 (a seam leaning back as far as the arm tower) the elbow stands outside the tail' % (wz * 1000, pts['elbow'][0] * 1000, pts['elbow'][1] * 1000))
 
 # ================================================================ 3. fold and pack
 def pack_of(b, K=3, M=3):
@@ -105,7 +107,7 @@ Wst = pW; Lst = REC.Lp + 2 * T_WALL; Wfull = 2 * (REC.B + T_WALL); Ltop = D['len
 stages = [  # name, air fraction, L, W, H (envelope), t (height of the section that stands in the port), what it is
     ('pack', 0.0, pL, pW, pH, pH, 'the folded pack, nothing filled'),
     ('spine', cum[0], Lst, Wst, REC.hs + 0.020 + 6 * PITCH, 0.020 + 6 * PITCH, 'the keel band filled: the ends unfold, a strip of six layers on a stiff keel'),
-    ('raft', cum[1], Lst, Wst, REC.hs + REC.keel + 5 * PITCH, REC.keel + 5 * PITCH, 'the floor third filled: a stiff board with both ends turned up, the walls and the roof lying folded on it'),
+    ('raft', cum[1], Lst, Wst, REC.hs + REC.keel + 5 * PITCH, REC.keel + 5 * PITCH, 'the floor third filled too: a raft with both ends turned up, the walls and the roof lying folded on it; it still bends over a sill'),
     ('dish', cum[2], Lst, Wfull, 0.140 + REC.keel + 2 * PITCH, 0.140 + REC.keel + 2 * PITCH, 'the lower walls filled up to the widest line: an open bowl, a boat'),
     ('hoops', cum[3], Ltop, Wfull, RING_TOP + T_WALL + REC.keel, RING_TOP + T_WALL + REC.keel, 'the two port rims stand: the body can dock'),
     ('flanks', cum[4], Ltop, Wfull, RING_TOP + T_WALL + REC.keel, RING_TOP + T_WALL + REC.keel, 'the upper walls filled'),
@@ -142,8 +144,8 @@ def raft_float(air_L):
     return dict(volume_L=round(V * 1000, 2), thickness_mm=mm(T), draft_mm=mm(min(draft, T)), floats=bool(V * RHO > m_exit), reserve_N=round((V * RHO - m_exit) * G, 2), transverse_BM_mm=mm(BM))
 air_sp = Z['spine']['air_L']; air_raft = air_sp + Z['floor']['air_L']
 
-# the crossing of the sill: a stiff board on one contact point, between the gel inside and the water outside
-def crossing(Lr, W, T, M, sill, gel, water, mu, tau=25.0, n=160, P_height=None):
+# the crossing of the sill.  (1) upper bound: a rigid board on one contact point, between the gel inside and the water outside
+def crossing_rigid(Lr, W, T, M, sill, gel, water, mu, tau=25.0, n=160):
     xi = (np.arange(n) + 0.5) * Lr / n; dxi = Lr / n; res = []
     for s in np.linspace(0.004, Lr - 0.004, 110):
         xc = Lr - s
@@ -152,45 +154,101 @@ def crossing(Lr, W, T, M, sill, gel, water, mu, tau=25.0, n=160, P_height=None):
             lev = np.where(xw < 0, gel, water); h = np.clip(lev - zb, 0, T)
             dF = RHO * G * W * h * dxi; Fb = dF.sum(); Mb = (dF * xw).sum()
             N = (M * G - Fb) / (math.cos(phi) - mu * math.sin(phi))
-            drag = tau * 2 * W * dxi * np.count_nonzero((xw < 0) & (h > 0))
-            P = N * (math.sin(phi) + mu * math.cos(phi)) + drag
+            P = N * (math.sin(phi) + mu * math.cos(phi)) + tau * W * dxi * np.count_nonzero((xw < 0) & (h > 0))
             zst = sill + (0 - xc) * math.sin(phi) + T / 2
-            tau_y = Mb - M * G * (Lr / 2 - xc) * math.cos(phi) - (zst - sill) * P * (-1)      # P pushes +x below the sill: lifts the bow when zst < sill
-            return tau_y, N, P, Fb, float(zb[-1]), float(zb[0])
-        lo, hi = -0.6, 0.6; flo = state(lo)[0]; fhi = state(hi)[0]
-        if flo * fhi > 0: continue
+            return Mb - M * G * (Lr / 2 - xc) * math.cos(phi) + (zst - sill) * P, N, P
+        lo, hi = -0.6, 0.6; flo = state(lo)[0]
+        if flo * state(hi)[0] > 0: continue
         for _ in range(50):
             mid = (lo + hi) / 2; fm = state(mid)[0]
             if flo * fm <= 0: hi = mid
             else: lo, flo = mid, fm
-        phi = (lo + hi) / 2; ty, N, P, Fb, zbow, zstern = state(phi)
-        if N < 0: N, P = 0.0, 0.0
-        res.append((s, phi, N, P, zbow, zstern))
+        ty, N, P = state((lo + hi) / 2); res.append((s, (lo + hi) / 2, max(N, 0), P if N > 0 else 0.0))
     return np.array(res)
-Tr = (V_solid + air_raft) / 1000 / (Lst * Wst)
+Tr = (V_solid + air_raft) / 1000 / (Lst * Wst); draft_r = m_exit / RHO / (Lst * Wst); w_len = m_exit * G / Lst
+Rrig = crossing_rigid(Lst, Wst, Tr, m_exit, HS0, GEL1, WL, 0.3)
+# is the raft a rigid board?  wrinkling moment of the filled floor and keel against the moment of a board balanced on the sill
+Mw_floor = 6310 * 0.010 ** 2 / 2 * Wst; Mw_keel = Q['r2']['keel']['Mw']; M_need = m_exit * G * Lst / 8
+bridge = math.sqrt(2 * (Mw_floor + Mw_keel) / w_len)
+# (2) the model used: the raft as a heavy strip without bending stiffness, drawn along a path over the sill
+def path_of(b, sill, gel, water, draft, crest=0.015, ramp=None, n=1400):
+    """the line the underside of the strip follows: afloat in the gel, up the end wall, over the sill, down the rolled edge, afloat in the water"""
+    zin, zout = gel - draft, water - draft; x = np.linspace(-0.75, b.a, n); zw_ = b.zf(x) * sill / b.hs
+    if ramp == 'ellipse': u = np.clip((x - (b.a - WALL_RUN)) / WALL_RUN, 0, 1); zw_ = sill * (1 - np.sqrt(np.clip(1 - u * u, 0, 1)))
+    if isinstance(ramp, tuple):                    # a straight ramp: (angle in degrees)
+        zw_ = np.clip(sill - (b.a - x) * math.tan(math.radians(ramp[0])), 0, None)
+    P = np.column_stack([x, np.maximum(zw_, zin)])
+    P = np.vstack([P, [b.a + crest, sill], [b.a + crest + 0.004, sill - 0.004]])
+    zd = np.linspace(sill - 0.008, zout, 60); P = np.vstack([P, np.column_stack([np.full_like(zd, b.a + crest + 0.004), zd])])
+    xo = np.linspace(b.a + crest + 0.008, b.a + 0.8, 500); P = np.vstack([P, np.column_stack([xo, np.full_like(xo, zout)])])
+    return P
+def crossing_strip(b, L, W, M, T, sill, gel, water, mu, tau=25.0, ramp=None, gel_at_sill=False, mode='push'):
+    """force to move the body forward, by the advance of the bow past the sill crest.
+    mode 'push': the arm pushes the stern (the body is in compression up to the crest; a body in compression does not bear on a crest, so no rope friction there);
+    mode 'pull': a cup draws the bow (the whole body in tension; the rope friction over the crest multiplies everything behind it)."""
+    w = M * G / L; draft = M / RHO / (L * W); g_lev = sill if gel_at_sill else gel
+    P = path_of(b, sill, g_lev, water, draft, ramp=ramp); d = np.diff(P, axis=0); ds = np.hypot(d[:, 0], d[:, 1]); al = np.arctan2(d[:, 1], d[:, 0])
+    S = np.r_[0, np.cumsum(ds)]; mid = (P[:-1] + P[1:]) / 2; inside = mid[:, 0] <= b.a + 0.0151
+    lev = np.where(inside, g_lev, water); beta = np.clip((mid[:, 1] - (lev - draft)) / draft, 0, 1)
+    turn = np.r_[0, np.diff(al)]                                   # at the start of each segment; negative: convex (over a crest)
+    near = np.abs(mid[:, 0] - b.a) < 0.08
+    n_w = w * beta * np.clip(np.cos(al), 0, None) * ds             # weight on the wall
+    res = w * beta * np.sin(al) * ds + mu * n_w + np.where(inside & (beta < 1), tau * (W + 2 * draft * (1 - beta)) * ds, 0.0)
+    s_crest = S[np.argmax(P[:, 0] >= b.a + 0.015)]
+    out = []
+    for adv in np.linspace(-0.02, L + 0.01, 160):                  # advance of the bow past the sill crest
+        s1 = s_crest + adv; s0 = s1 - L; i0, i1 = max(np.searchsorted(S, s0), 0), min(np.searchsorted(S, s1), len(ds))
+        Tn = 0.0; Nsill = float(n_w[i0:i1][near[i0:i1]].sum())
+        if mode == 'pull':
+            for i in range(i0, i1):
+                if turn[i] < 0 and Tn > 0 and beta[i] > 0: Nsill += 2 * Tn * math.sin(-turn[i] / 2) if near[i] else 0.0; Tn *= math.exp(mu * -turn[i])
+                Tn += res[i]
+            F = Tn
+        else:
+            for i in range(i1 - 1, i0 - 1, -1):                    # from the free bow back to the stern
+                Tn -= res[i]
+                if turn[i] < 0 and Tn > 0 and beta[i] > 0: Nsill += 2 * Tn * math.sin(-turn[i] / 2) if near[i] else 0.0; Tn *= math.exp(-mu * -turn[i])
+            F = -Tn
+        out.append((adv, F, Nsill))
+    return np.array(out)
+def summarize(R, L):
+    i = int(np.argmax(R[:, 1])); neg = R[(R[:, 1] <= 0) & (R[:, 0] > 0.02)]
+    return dict(force_max_N=round(float(R[i, 1]), 2), at_advance_mm=mm(R[i, 0]), payload_margin=round(PAYLOAD_N / max(float(R[i, 1]), 1e-6), 2), sill_load_max_N=round(float(R[:, 2].max()), 2),
+                runs_alone_from_advance_mm=(mm(neg[0, 0]) if len(neg) else None), runs_alone_from_share_of_length=(round(float(neg[0, 0] / L), 2) if len(neg) else None))
 cases = {}
-for sill_h in (HS0, 0.115, 0.125, MOUTH['lip'][1]):
-    for mu in (0.1, 0.3):
-        R = crossing(Lst, Wst, Tr, m_exit, sill_h, GEL1, WL, mu)
-        i = int(np.argmax(R[:, 3])); neg = R[R[:, 3] <= 0.0]
-        s_free = float(neg[neg[:, 0] > Lst / 2][0, 0]) if len(neg[neg[:, 0] > Lst / 2]) else None
-        cases[f'sill {sill_h * 1000:.0f} mm, friction {mu}'] = dict(
-            sill_above_gel_mm=mm(sill_h - GEL1), sill_above_water_mm=mm(sill_h - WL), push_max_N=round(float(R[i, 3]), 2), at_advance_mm=mm(R[i, 0]),
-            sill_load_max_N=round(float(R[:, 2].max()), 2), pitch_range_deg=[round(math.degrees(R[:, 1].min()), 1), round(math.degrees(R[:, 1].max()), 1)],
-            payload_margin=round(PAYLOAD_N / max(float(R[i, 3]), 1e-6), 2), slides_alone_from_advance_mm=(mm(s_free) if s_free else None),
-            lowest_point_mm=mm(min(R[:, 4].min(), R[:, 5].min())))
-Rrec = crossing(Lst, Wst, Tr, m_exit, HS0, GEL1, WL, 0.3)
-OUT['_cross_curve'] = dict(advance=r3(Rrec[:, 0]), pitch_deg=r3(np.degrees(Rrec[:, 1])), sill_load_N=r3(Rrec[:, 2]), push_N=r3(Rrec[:, 3]), bow_z=r3(Rrec[:, 4]), stern_z=r3(Rrec[:, 5]))
+for nme, kw in (('recommended bowl: sill 105 mm, smooth hump, friction 0.3', dict(sill=HS0, mu=0.3)),
+                ('the same, friction 0.1 (gel film as a lubricant)', dict(sill=HS0, mu=0.1)),
+                ('the same, friction 0.5', dict(sill=HS0, mu=0.5)),
+                ('the same, gel yield stress 9 Pa (the 0.2 percent Carbopol of Bhattacharjee 2015) instead of 25', dict(sill=HS0, mu=0.3, tau=9.0)),
+                ('the same, the gel topped up to the sill before the birth', dict(sill=HS0, mu=0.3, gel_at_sill=True)),
+                ('sill 105 mm with the upright wall of the page (quarter ellipse), friction 0.3', dict(sill=HS0, mu=0.3, ramp='ellipse')),
+                ('sill 115 mm, smooth hump, friction 0.3', dict(sill=0.115, mu=0.3)),
+                ('sill 125 mm, smooth hump, friction 0.3', dict(sill=0.125, mu=0.3)),
+                ('sill 143 mm as the old lip, ramp of 51 degrees, friction 0.3', dict(sill=MOUTH['lip'][1], mu=0.3, ramp=(51,)))):
+    row = dict(sill_above_gel_mm=mm(0 if kw.get('gel_at_sill') else kw['sill'] - GEL1), sill_above_water_mm=mm(kw['sill'] - WL))
+    for mode in ('push', 'pull'):
+        R = crossing_strip(REC, Lst, Wst, m_exit, Tr, kw['sill'], GEL1, WL, kw['mu'], tau=kw.get('tau', 25.0), ramp=kw.get('ramp'), gel_at_sill=kw.get('gel_at_sill', False), mode=mode)
+        row[mode] = summarize(R, Lst)
+    cases[nme] = row
+KREC = 'recommended bowl: sill 105 mm, smooth hump, friction 0.3'
+Rrec = crossing_strip(REC, Lst, Wst, m_exit, Tr, HS0, GEL1, WL, 0.3)
+Rtop = crossing_strip(REC, Lst, Wst, m_exit, Tr, HS0, GEL1, WL, 0.3, mode='pull')
+Rlow = crossing_strip(REC, Lst, Wst, m_exit, Tr, HS0, GEL1, WL, 0.1)
+R9 = crossing_strip(REC, Lst, Wst, m_exit, Tr, HS0, GEL1, WL, 0.3, tau=9.0)
+OUT['_cross_curve'] = dict(advance=r3(Rrec[:, 0]), push_N=r3(Rrec[:, 1]), sill_load_N=r3(Rrec[:, 2]), pull_N=r3(Rtop[:, 1]), push_friction_01_N=r3(Rlow[:, 1]), push_gel_9Pa_N=r3(R9[:, 1]),
+                           rigid_advance=r3(Rrig[:, 0]), rigid_push_N=r3(Rrig[:, 3]), rigid_sill_load_N=r3(Rrig[:, 2]))
+pth = path_of(REC, HS0, GEL1, WL, draft_r); OUT['_path'] = dict(x=r3(pth[::6, 0]), z=r3(pth[::6, 1]))
 # the push by the arm of the docked tail
 z_push = GEL1 - 0.012; jz = int(np.argmin(np.abs(zs - z_push))); r_push = float(rs[RM[:, jz]].max())
-x_tip_max = xA + r_push                       # the furthest the pushing tip goes
-stern_start = pL / 2 if False else None
-adv_reach = Lst - (REC.a - x_tip_max)          # advance of the board past the sill when the arm is at the end of its reach
-push_dist = x_tip_max - (x0_one)               # from the rear of the pack (one arm case) to the end of the reach
-rest = Lst - adv_reach
-# the sill as a column of quilt cells, and the parent on the floor
-N_max = cases[f'sill {HS0 * 1000:.0f} mm, friction 0.3']['sill_load_max_N']
+x_tip_max = xA + r_push                        # the furthest the pushing tip goes
+r_push_min = float(rs[RM[:, jz]].min()); x_tip_min = xA + r_push_min; stern0 = REC.a + 0.015 - Lst   # the unfolded raft lies from sill to sill, its bow on the crest
+stroke1 = x_tip_max - x_tip_min; stroke2 = x_tip_max - max(stern0 + stroke1, x_tip_min)
+adv_reach = Lst - (REC.a + 0.015 - x_tip_max)  # length of the body past the sill crest when the arm is at the end of its reach
+rest = Lst - adv_reach; run_alone = cases[KREC]['push']['runs_alone_from_advance_mm']
+F_at_reach = float(np.interp(adv_reach, Rrec[:, 0], Rrec[:, 1])); pull_at_reach = float(Rtop[Rtop[:, 0] >= adv_reach][:, 1].max()); N_pull_after = float(Rtop[Rtop[:, 0] >= adv_reach][:, 2].max())
+N_max = max(cases[KREC]['push']['sill_load_max_N'], N_pull_after)
 cap63 = 6310 * RING_SILL_W * T_WALL; cap90 = 9000 * RING_SILL_W * T_WALL
+axial = 6310 * Wst * 0.010 + Q['r2']['keel']['axial_N']
 # the parent: head on the floor with the gel, one tail docked
 xs_h, zs_h, W_h = REC.hull_slices(); dxh = xs_h[1] - xs_h[0]; dzh = zs_h[1] - zs_h[0]
 V_out = float((2 * W_h * (zs_h[None, :] <= WL)).sum() * dxh * dzh)
@@ -210,15 +268,25 @@ OUT['exit'] = dict(
     stages=[dict(name=s[0], air_fraction=round(float(s[1]), 3), length_mm=mm(s[2]), width_mm=mm(s[3]), height_mm=mm(s[4]), section_height_in_port_mm=mm(s[5]), what=s[6]) for s in stages],
     port_clear_opening_mm=dict(width_at_sill=mm(RING_SILL_W), width_from_35mm_up=mm(2 * RING_B), height=mm(RING_H), height_along_the_plane=mm(RING_H * math.hypot(1, REC.k))),
     passage=passage, largest_fraction_that_passes=round(f_lim, 3), recommended_exit_fraction=round(f_exit, 3),
-    newborn_at_exit=dict(mass_kg=round(m_exit, 3), silicone_kg=round(m_new['shell'], 3), gel_in_gaps_L=round(gel_gaps, 2), solid_volume_L=round(V_solid, 2),
+    newborn_at_exit=dict(mass_kg=round(m_exit, 3), silicone_kg=round(m_new['shell'], 3), gel_in_gaps_L=round(gel_gaps, 2), solid_volume_L=round(V_solid, 2), weight_per_length_N_per_m=round(w_len, 1),
                          pack=dict(air_L=0, **raft_float(0.0)), spine=dict(air_L=round(air_sp, 2), **raft_float(air_sp)), raft=dict(air_L=round(air_raft, 2), **raft_float(air_raft))),
+    raft_stiffness=dict(wrinkling_moment_floor_Nm=round(Mw_floor, 3), wrinkling_moment_keel_Nm=round(Mw_keel, 3), moment_of_a_board_balanced_on_the_sill_Nm=round(M_need, 2),
+                        bridges_mm=mm(bridge), axial_capacity_N=round(axial, 1),
+                        verdict='the filled floor and keel carry the push along the body (23 N against about 4) but bend at a twentieth of the moment a rigid board would need: the raft lies over the sill like a heavy cloth'),
+    rigid_board_upper_bound=dict(push_max_N=round(float(Rrig[:, 3].max()), 2), sill_load_max_N=round(float(Rrig[:, 2].max()), 2), note='if the newborn were rigid the whole weight would stand on the sill and the push would be over the payload; this is why the body must leave soft, before the walls are filled'),
+    crossing_model='a strip without bending stiffness moved along its path: afloat in the gel, up the hump, over the sill, down the rolled edge, afloat in the water; it carries its weight where no liquid does, rubs on the wall, and drags 25 Pa of gel on its wetted underside. Pushed from the stern the body is in compression up to the crest; drawn by the bow it is in tension and the rope friction over the crest multiplies all that lies behind',
     crossing=cases,
-    push=dict(where='the rear end of the stiff board (the turned up end at the port of the newborn), 12 mm under the gel surface; the board is its own push rod',
-              tip_radius_at_push_height_mm=mm(r_push), tip_reaches_x_mm=mm(x_tip_max), push_distance_mm=mm(push_dist), board_past_sill_at_end_of_reach_mm=mm(adv_reach),
-              board_still_inside_mm=mm(rest), center_of_mass_past_sill=bool(adv_reach > Lst / 2),
-              rest_by='the second tail, waiting outside, takes the bow with its cup and draws the board out (stroke 250 mm, then the tail backs away); with one tail only, the parent backs away on the wheels of the tail as in the page (68 mm there)',
-              parent_backs_mm=mm(rest + 0.02)),
-    sill=dict(height_mm=mm(HS0), above_water_mm=mm(HS0 - WL), above_gel_with_print_mm=mm(HS0 - GEL1), load_max_N=N_max,
+    siphon=dict(head_mm=mm(GEL1 - WL), drive_N=round(w_len * (GEL1 - WL), 2), note='the gel stands 19 mm higher than the water, so the part that hangs outside outweighs the part that climbs inside by the weight per length times that head: a help of about 1 N, not enough by itself to draw the body out against the friction on the crest and the gel drag'),
+    push=dict(where='on the raft, 12 mm under the gel surface, first at a boss near the stern and then at the stern itself; the filled floor and keel carry the push forward',
+              tip_radius_band_at_push_height_mm=[mm(r_push_min), mm(r_push)], tip_x_band_mm=[mm(x_tip_min), mm(x_tip_max)], stern_at_start_x_mm=mm(stern0),
+              strokes=[dict(grip='the cup on the valve boss, %.0f mm ahead of the stern (the stern itself lies on the hump of port A, nearer than the tip can come)' % ((x_tip_min - stern0) * 1000), stroke_mm=mm(stroke1)),
+                       dict(grip='let go, come back, push the stern itself', stroke_mm=mm(stroke2))],
+              push_distance_total_mm=mm(stroke1 + stroke2),
+              body_past_sill_at_end_of_reach_mm=mm(adv_reach), body_still_inside_mm=mm(rest),
+              push_left_at_end_of_reach_N=round(F_at_reach, 2), pull_by_second_arm_from_there_N=round(pull_at_reach, 2), pull_payload_margin=round(PAYLOAD_N / pull_at_reach, 2), runs_alone_before_end_of_reach=bool(run_alone is not None and run_alone / 1000 <= adv_reach),
+              rest_by='with two tails: the second tail has let go of its port and waits outside; its cup takes the bow (its tip reaches 249 mm past its own sill) and draws the last part while it backs away. With one tail: the parent backs away on the wheels of the tail, as in the page (68 mm there), the newborn held by the water',
+              parent_backs_mm_one_tail=mm(rest + 0.02)),
+    sill=dict(height_mm=mm(HS0), above_water_mm=mm(HS0 - WL), above_gel_with_print_mm=mm(HS0 - GEL1), load_max_N=round(N_max, 2), load_if_drawn_by_the_bow_from_the_start_N=cases[KREC]['pull']['sill_load_max_N'],
               column_capacity_N=dict(at_6_3_kPa=round(cap63, 1), at_9_kPa=round(cap90, 1)), utilization_x2_load=dict(at_6_3_kPa=round(2 * N_max / cap63, 2), at_9_kPa=round(2 * N_max / cap90, 2)),
               note='the load runs down the end wall as a column of quilt cells (pressure times the section of the cells, as the keel is sized in the page); the wall is also a shell curved both ways, not counted'),
     parent_trim=dict(head_on_floor_N=round(head_net_N, 1), tail_on_floor_N=round(tail_net_N, 1), gel_in_head_L=round(V_in * 1000, 2), buoyancy_of_head_L=round(V_out * 1000, 2),
@@ -240,7 +308,7 @@ def overlap(Lp, zlist=(0.01, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12)):
         on_axis = both[:, len(yg) // 2]; ln = on_axis.sum() * 0.004; wd = both.any(0).sum() * 0.004
         if ln > best[0]: best = (ln, z)
         if any(abs(z - q) < 0.001 for q in zlist): out[f'z={z * 1000:.0f}'] = [mm(ln), mm(wd)]
-    return dict(Lp_mm=mm(Lp), base_distance_mm=mm(2 * (a + BASE_BACK)), overlap_L=round(vol * 1000, 2), longest_on_axis_mm=mm(best[0]), at_height_mm=mm(best[1]), length_width_by_height_mm=out)
+    return dict(Lp_mm=mm(Lp), base_distance_mm=mm(2 * (a + BASE_BACK)), overlap_L=round(vol * 1000, 2), longest_on_axis_mm=mm(best[0]), at_height_mm=mm(best[1]), length_width_by_height_mm=out, note='widths are cut at +-150 mm, the inner walls')
 sweep = [overlap(L) for L in (0.33, 0.35, 0.37, 0.39, 0.411, 0.43, 0.45, 0.47, 0.49, 0.51)]
 ov = overlap(REC.Lp)
 r_all = float(rs[RM.any(1)].max()); head_f = A['HEAD']['f']
@@ -254,7 +322,7 @@ tasks = [
     dict(task='Birth', arms='1, or 2 with a hand over', why='One arm pushes the stiff board to the end of its reach; then either the parent backs away, or the second tail, waiting outside, draws the board out and keeps company with the newborn.')]
 OUT['two_arms'] = dict(
     base_positions_x_mm=[mm(xA), mm(xB)], base_distance_mm=mm(xB - xA), tip_radius_max_mm=mm(r_all), tip_reaches_past_own_sill_mm=mm(r_all - BASE_BACK),
-    tip_height_at_the_middle_mm=[mm(zs[RM[int(round((0 - xA) / 0.002))]].min()), mm(zs[RM[int(round((0 - xA) / 0.002))]].max())],
+    tip_height_at_the_middle_mm=[0.0, mm(zs[RM[int(round((0 - xA) / 0.002))]].max())],
     overlap=ov, sweep=sweep,
     arms_at_rest=dict(gap_between_folded_arms_mm=mm(REC.Lp + 2 * 0.050), note='each folded arm ends 50 mm behind its docking plane (page, Checks, Arm)'),
     collision=dict(both_tips_can_meet=True, zone_half_length_mm=mm(r_all - (0 - xA) + head_f), rule='only one tool head inside the middle zone at a time, or the two on opposite sides of the centerline (the heads are 40 mm wide); a hand over is one head holding still while the other comes to it',
@@ -312,11 +380,10 @@ def form_rule(sensors):
     """sensors: list of (kind, end) with end +1 fore, -1 aft, 0 amidships. Returns the bowl and its tiles."""
     n = {k_: sum(1 for s_ in sensors if s_[0] == k_) for k_ in SENS}
     n_tiles = 4 + len(sensors)                                    # pump, driver, battery, controller, and one tile per sensor
-    Lp = min(0.431, max(0.371, 0.371 + 0.010 * (n_tiles - 0)))    # 10 mm of floor per tile
     Lp = min(0.431, 0.351 + 0.010 * n_tiles)
     crown = max(0.0, 0.012 + 0.018 * n['camera'] - (0.012 if n['light'] else 0.0))
     B = min(0.178, RING_B + 0.006 * n['microphone'] + 0.004 * n['flow'])
-    bal = sum(s_[1] for s_ in sensors); xb = float(np.clip(0.025 * bal, -0.05, 0.05))
+    bal = sum(s_[1] for s_ in sensors); xb = float(np.clip(0.025 * bal, -0.05, 0.05)) if B > RING_B + 1e-9 else 0.0
     feats = []; tiles = [(KIT_KG, 0.0, 0.0, 0.003)]; side = 1
     for kind, end in sensors:
         a_ = Lp / 2
@@ -344,7 +411,7 @@ for nme, sens in EX:
 OUT['variation'] = dict(
     fixed='the two ports: the ring outline (308 wide, sill 223 wide, 225 high), the sill 105 mm over the floor, the slant, the cuff with its nine steel disks and the valve block; the floor datum and the keel 14.5 mm under it (the tank floor lies 15 mm under the floor datum)',
     free=dict(Lp_mm=[351, 431], belly_inner_halfwidth_mm=[154, 178], crown_mm=[0, 60], plan_shift_mm=[-50, 50], quilt='cell pattern and direction free, cells smallest at the ports', local='windows, membranes and bumps where tiles sit'),
-    limits=dict(Lp='431 mm keeps an overlap of 80 mm for two arms when the newborn becomes a parent; under about 350 mm the pack no longer lies on the flat floor',
+    limits=dict(Lp='at 431 mm the overlap of two arms is still 76 mm when the newborn becomes a parent; under about 350 mm the pack no longer lies on the flat floor',
                 belly='178 mm inner half width: 386 mm outside, the tank is 800 mm wide inside', crown='free upward; the lamp hangs at 2.6 m',
                 keel='not free: the tank floor is 15 mm under the floor datum of a docked body'),
     sensors=SENS,
@@ -359,21 +426,21 @@ OUT['variation'] = dict(
 # ================================================================ 8. the alternatives
 mouth_perim = float(np.sum(np.linalg.norm(np.diff(np.vstack([np.array(Q['hull']['rim']).reshape(-1, 3), np.array(Q['hull']['rim']).reshape(-1, 3)[:1]]), axis=0), axis=1)))
 rim = np.array(Q['hull']['rim']).reshape(-1, 3); lipw = 2 * np.abs(rim[rim[:, 2] < rim[:, 2].min() + 0.004][:, 1]).max()
-c_old = cases[f'sill {MOUTH["lip"][1] * 1000:.0f} mm, friction 0.3']; c_new = cases[f'sill {HS0 * 1000:.0f} mm, friction 0.3']
+c_old = cases['sill 143 mm as the old lip, ramp of 51 degrees, friction 0.3']; c_new = cases[KREC]
 Zb = Z; dish_area = Z['spine']['area'] * 0 + Z['floor']['area'] + Z['bilge']['area']
 OUT['alternatives'] = [
     dict(key='A', name='Bowl with two identical ports (recommended)', openings=2, opening_kinds=1, rim_length_mm=mm(2 * ring_perim), steel_disks=18,
-         exit='stiff board over the sill of the free port', side_clear_mm=passage[2]['side_clear_mm'], lift_over_gel_mm=mm(HS0 - GEL1), push_max_N=c_new['push_max_N'], payload_margin=c_new['payload_margin'],
+         exit='soft raft over the sill of the free port', side_clear_mm=passage[2]['side_clear_mm'], lift_over_gel_mm=mm(HS0 - GEL1), push_max_N=c_new['push']['force_max_N'], payload_margin=c_new['push']['payload_margin'],
          water='two sills 24.5 mm over the water; a port is either sealed by a tail or stands open above its sill', actions_for_birth=3, two_arms=f'yes, overlap {ov["longest_on_axis_mm"]:.0f} mm long in the middle',
          look='one body, the same from both ends', verdict='passes every test; one feature does the docking and the birth'),
     dict(key='a', name='Open top bowl, the newborn leaves over the rim', openings=1, opening_kinds=1, rim_length_mm=mm(2 * (REC.Lp + 2 * RING_B)), steel_disks='2 x 3 along the sills only',
          exit='over the rim: lifted, or floated over a lowered sector, or on a raised gel level', side_clear_mm='not limited', lift_over_gel_mm=mm(HS0 - GEL1),
-         lift_N=round(m_exit * G, 1), lift_vs_payload=round(m_exit * G / PAYLOAD_N, 1), lock_gel_L=round(0.03 * 2 * RING_B * REC.Lp * 0.8 * 1000, 1),
+         lift_N=round(m_exit * G, 1), lift_vs_payload=round(m_exit * G / PAYLOAD_N, 1), lock_gel_L=round((HS0 - GEL1 + draft_r) * RING_SILL_W * (REC.Lp - REC.run) * 1000, 1), gel_reservoir_L=1.02,
          water='a lowered sector lets the gel, which stands 19 mm over the water, run out, and a part that was set comes down again: against the standing rule. A raised gel level runs over the whole rim.',
          actions_for_birth='3, or 4 with the sector', two_arms='yes, the same overlap, and open from above', look='a dish; the arms and the gel lie bare under the lamp',
          face_area_m2=round(dish_area, 3), verdict='the simplest object, and the cheapest to print (about 44 percent of the face), but the tail seals on the sill only, the gel dries and gathers dust, and the walls stand as cantilevers instead of arches. It is the recommended bowl at 40 percent of its growth.'),
     dict(key='b', name='Present head with its front mouth, plus a second docking face', openings=3, opening_kinds=2, rim_length_mm=mm(2 * ring_perim + mouth_perim), steel_disks=18,
-         exit='through the old mouth, the strip cupped on the lip', side_clear_mm=mm((lipw - pW) / 2), cupped_clear_mm=3.5, lift_over_gel_mm=mm(MOUTH['lip'][1] - GEL1), push_max_N=c_old['push_max_N'], payload_margin=c_old['payload_margin'],
+         exit='through the old mouth, the strip cupped on the lip', side_clear_mm=mm((lipw - pW) / 2), cupped_clear_mm=3.5, lift_over_gel_mm=mm(MOUTH['lip'][1] - GEL1), push_max_N=c_old['push']['force_max_N'], payload_margin=c_old['push']['payload_margin'],
          water='three sills to keep over the water; the second face has to sit on a flank, where it cuts the arch of the quilt and the wall of the gel lobe', actions_for_birth=4,
          two_arms='only with the second tail on a flank, at a right angle', look='a T, not symmetric', verdict='more openings, more rim in the pack, and the old lip stands 43 mm over the gel: the push of the page (5.25 N against 4.9 N) stays failed'),
 ]
@@ -381,7 +448,7 @@ OUT['alternatives_port_slant'] = []
 for kk, nm in ((-0.53, 'leaning in 28 degrees, as the old mouth'), (0.0, 'upright'), (0.25, 'leaning out 14 degrees, parallel to the white plane (recommended)'), (0.4, 'leaning out 22 degrees'), (0.675, 'leaning out 34 degrees, to the arm tower')):
     bb = Bowl(k=kk); dd = describe(bb); pk = pack_of(bb)
     OUT['alternatives_port_slant'].append(dict(k=kk, name=nm, face_area_m2=round(dd['face_area_m2'], 3), newborn_kg=round(dd['newborn_kg'], 2), roof_length_inner_mm=mm(2 * (bb.a + kk * RING_H)),
-        pack_mm=pk['pack_mm'], tail_top_moves_mm=mm(-kk * RING_H), elbow_behind_face_mm=mm(face_x(pts['elbow'][1], kk) - pts['elbow'][0]), print_time_one_arm_h=round(12.6 * dd['face_area_m2'] / SIL['area_face_m2'], 1)))
+        pack_mm=pk['pack_mm'], tail_top_moves_mm=mm(-kk * RING_H), elbow_center_behind_face_mm=mm(face_x(pts['elbow'][1], kk) - pts['elbow'][0]), print_time_one_arm_h=round(12.6 * dd['face_area_m2'] / SIL['area_face_m2'], 1)))
 
 # ================================================================ the recommendation and what a simulator needs
 OUT['recommendation'] = dict(
@@ -393,8 +460,8 @@ OUT['simulator'] = dict(
     tail_A=dict(docking_plane_x=r3(-REC.a), arm_base=[r3(xA), 0.0, r3(BASE[2])], heading='+x'), tail_B=dict(docking_plane_x=r3(REC.a), arm_base=[r3(xB), 0.0, r3(BASE[2])], heading='-x (turned half a turn about z)'),
     port=dict(sill_z=r3(REC.hs), slant_k=REC.k, top_z=r3(RING_TOP), top_x=r3(REC.a + REC.k * RING_H), normal=[r3(1 / math.hypot(1, REC.k)), 0.0, r3(-REC.k / math.hypot(1, REC.k))]),
     pack_one_arm_x=[r3(x0_one), r3(x0_one + pL)], pack_two_arms_x=[r3(-pL / 2), r3(pL / 2)], pack_size=[r3(pL), r3(pW), r3(pH)],
-    birth=dict(order=['fill the spine', 'fill the floor third', 'push the stern', 'hand over or back away', 'grow outside'], exit_fraction=round(f_exit, 3), push_tip_x_max=r3(x_tip_max), push_tip_z=r3(z_push),
-               board=dict(length=r3(Lst), width=r3(Wst), thickness=r3(Tr), mass=r3(m_exit)), crossing_curve='_cross_curve (advance past the sill, pitch, sill load, push; friction 0.3)'),
+    birth=dict(order=['fill the spine', 'fill the floor third', 'push the stern', 'hold back with the cup while the body runs out', 'grow outside'], exit_fraction=round(f_exit, 3), push_tip_x=[r3(x_tip_min), r3(x_tip_max)], push_tip_z=r3(z_push), strokes=[r3(stroke1), r3(stroke2)],
+               raft=dict(length=r3(Lst), width=r3(Wst), thickness=r3(Tr), draft=r3(draft_r), mass=r3(m_exit)), path='_path (the line the underside follows, x and z)', crossing_curve='_cross_curve (advance of the bow past the sill crest, push at the stern, pull at the bow, sill load; friction 0.3)'),
     float_free=dict(draft=r3(fl['draft']), inner_floor_above_water=r3(-fl['z_water']), sill_freeboard=r3(fl['sill_freeboard'])),
     growth_stages=[dict(name=s[0], air_fraction=round(float(s[1]), 3), L=r3(s[2]), W=r3(s[3]), H=r3(s[4])) for s in stages],
     reach=dict(r_max=r3(r_all), map='reach_rz in this file: rows r, columns z, 1 where the tool tip can stand (stem 55 to 90 mm)'))
@@ -404,15 +471,15 @@ OUT['assumed_computed_bench'] = dict(
     assumed=['the cell depths by zone (10 to 14.8 mm) and the keel band of two 20 mm tubes; the total air follows quilt.json (10.5 L per m2 of face)',
              'the zones fill one after another and a zone that is not filled lies limp and folded on the filled part',
              'between two stages the size is interpolated; only the stages themselves are designed states',
-             'friction 0.3 and the gel as a liquid of density 1000 with 25 Pa of drag on each wetted face (the page uses the same)',
-             'the raft as a flat stiff board of even thickness; its turned up ends are not in the crossing model',
+             'friction 0.3 and the gel as a liquid of density 1000 with 25 Pa of drag on the wetted underside (the page uses the same numbers)',
+             'the raft as a strip of even weight and no bending stiffness on a fixed path; its turned up ends, its wrinkles and the gel it drags along are not in the crossing model',
              'the DexArm joint ranges as in pentest.py (yaw 110, J1 0 to 110, J2 0 to 85 degrees, taken as independent), stem 55 to 90 mm',
              'sensor masses and feature sizes; pump flow 0.3 to 1 L/min; 1000 episodes to a full memory; the rates of new episodes',
              'silicone mass per face area, the gel film and the gel in the gaps scale with the face area from quilt.json'],
-    computed=['the bowl geometry, face area, mass, center of mass, pack size', 'port clearances at every stage and fraction', 'the push and the sill load over the crossing (statics of a board on one point between two liquids)',
+    computed=['the bowl geometry, face area, mass, center of mass, pack size', 'port clearances at every stage and fraction', 'the force and the sill load over the crossing (a heavy strip over a sill between two liquids, with a rigid board as the upper bound)',
               'the reach map of the arm and the overlap of two arms for ten bowl lengths', 'draft, trim and sill freeboard of the free bowl', 'the parent on the floor under the sill load', 'growth volumes and times', 'the five varied newborns'],
-    bench=['a quilted floor panel 441 x 194 mm at 6.3 kPa: is it a board stiff enough to be pushed from its end (the model takes it as rigid)',
-           'the same panel pushed over a 105 mm quilted sill out of Carbopol into water: the push in newtons, and whether the gel film makes the friction lower than 0.3',
+    bench=['a quilted floor panel 441 x 194 mm at 6.3 kPa with its keel: can it be pushed from its end through the gel and up the hump without folding sideways',
+           'the same panel over a 105 mm quilted sill out of Carbopol into water: the force in newtons, the true friction, and whether the body runs out by itself once the bow is in the water (the model says from about half its length)',
            'the limp walls and roof lying on the raft: do they stay on it through the port (14 mm a side)',
            'unfolding outside in water, zone by zone, without a zone trapping a fold of the next',
            'the port cuff leaning 14 degrees on the magnets of a leaning tail face: seat, seal and tilt release',
