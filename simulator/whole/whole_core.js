@@ -260,9 +260,8 @@ function build() {
     }
     foldArm(arm, 12);
   }
-  // cartridges: 19 per tail for the head (feed numbers), swapped by the magazine in the tail; one shown as a part per swap
-  W.CART = { per: P3.cartridges_per_tail, min: F.cartridge_min };
-  lane("c3", T.hp0, T.hp1, "head print, two arms, " + P3.cartridges + " cartridges"); ev(T.hp0, 3, "Tails E and B print the next head folded flat, each one half, in the gel", "c3");
+  // the feed (round of 21 Dec): two pouches in the stern of each tail, filled once for both jobs; one twin gear pump; no swaps
+  lane("c3", T.hp0, T.hp1, "head print, two arms, " + (P3.silicone_mL / 1000).toFixed(2) + " L"); ev(T.hp0, 3, "Tails E and B print the next head folded flat, each one half, in the gel", "c3");
   T.cure0 = T.hp1; T.cure1 = T.cure0 + 16 * H; lane("c3", T.cure0, T.cure1, "cure, 16 h (Dragon Skin 30)", "cure");
   // the birth: fill the spine and the floor third (0.98 L), B undocks and waits outside, E pushes in two strokes, B's cup draws the rest
   T.bi0 = T.cure1; T.fill1 = T.bi0 + 0.98 / 0.5 * 60;        // a diaphragm pump at 0.5 L/min (bowl_design, ASSUMED class)
@@ -291,7 +290,7 @@ function build() {
       const step = Math.max(1, Math.floor(half.length / 20)); for (let i = step; i < half.length; i += step) { tk += Lt * 0.9 * step / half.length; key(arm, tk, conv([half[i][0], half[i][1], z + 0.002]), 1, { draw: "tbead", layer: l, side }); } }
     foldArm(arm, 12); }
   W.TSPACK = { L: 0.12 * 2, W: 0.22, Hh: 16 * 0.0044 };
-  lane("c3", T.bBack, T.ts0, "B returns"); lane("c3", T.ts0, T.ts1, "tail shell print, " + PT.cartridges + " cartridges"); lane("c3", T.ts1, T.tc1, "cure, 16 h", "cure"); lane("c3", T.tsOut0, T.tsOut1, "the tail shell leaves over the sill");
+  lane("c3", T.bBack, T.ts0, "B returns"); lane("c3", T.ts0, T.ts1, "tail shell print, " + (PT.silicone_mL / 1000).toFixed(2) + " L"); lane("c3", T.ts1, T.tc1, "cure, 16 h", "cure"); lane("c3", T.tsOut0, T.tsOut1, "the tail shell leaves over the sill");
   ev(T.ts0, 3, "The same two arms print the tail shell for the arm of bowl 2", "c3");
 
   /* ================================================= CELL 2: the arm (gel bowl, tails C and D) */
@@ -457,7 +456,7 @@ function buildNewborns() {
   return NBS;
 }
 // P: a bowl with one tail; it keeps its gel and stands on the tank floor (bowl_design: parent_trim), it drives on the wheels of its tail
-const STAD = { cx: 0.45, cy: -1.37, L: 0.45, r: 0.3 };      // the stadium P drives in the open water: straights at y -0.95 and -1.55
+const STAD = { cx: 0.45, cy: -1.40, L: 0.45, r: 0.3 };      // the stadium P drives in the open water: straights at y -0.95 and -1.55
 function stadium(s) {      // s: arc length (m) along the stadium, counterclockwise from the start of the lower straight; returns [x, y, heading]
   const { cx, cy, L, r } = STAD, P = 2 * (2 * L) + 2 * Math.PI * r; s = ((s % P) + P) % P;
   if (s < 2 * L) return [cx - L + s, cy - r, 0]; s -= 2 * L;
@@ -533,7 +532,7 @@ function lessonPlan() {
   const park = { x: 1.25, y: -2.0, z: 0, yaw: 0 }; P.push({ t0: tPark, t1: tPark + 420, k: "go", a: "stad@" + tPark, b: "stad@" + tPark }, { t0: tPark + 420, t1: tPark + 1200, k: "go", a: "stad@" + tPark, b: park }); P.push({ t0: tPark + 1200, t1: 1e9, k: "hold", a: park });
   T.park = tPark;
   // N3: floats out, joins P in echelon; watches the demonstrations from beside the waypoint; repeats each one
-  const wN = { x: -0.15, y: -2.1, z: 0, yaw: 0 };
+  const wN = { x: -0.15, y: -2.15, z: 0, yaw: 0 };
   const ex = (() => { const w = toWorld(bowlPose(3), [0.49, 0, 0]); return { x: w[0], y: w[1], z: 0, yaw: -Math.PI / 2 }; })();
   const A1 = { x: 1.4, y: -0.2, z: 0, yaw: -Math.PI / 2 }, A2 = { x: 1.45, y: -1.05, z: 0, yaw: -Math.PI / 2 }, A3 = { x: 1.0, y: -2.1, z: 0, yaw: 0 };
   N.push({ t0: T.free, t1: T.free + 300, k: "go", a: ex, b: A1 }); N.push({ t0: T.free + 300, t1: T.free + 600, k: "go", a: A1, b: A2 }); N.push({ t0: T.free + 600, t1: T.free + 900, k: "go", a: A2, b: A3 });
@@ -543,7 +542,7 @@ function lessonPlan() {
   N.push({ t0: m(130), t1: m(140), k: "go", a: wN, b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }); N.push({ t0: m(140), t1: m(146), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: fApp(aN, 0.03) }); N.push({ t0: m(146), t1: m(150), k: "hold", a: fApp(aN, 0.03), lesson: "approach" });
   N.push({ t0: m(150), t1: m(154), k: "go", a: fApp(aN, 0.03), b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }, { t0: m(154), t1: m(160), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: wN }); N.push({ t0: m(160), t1: m(190), k: "hold", a: wN });
   N.push({ t0: m(190), t1: m(200), k: "go", a: wN, b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }); N.push({ t0: m(200), t1: m(206), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: fApp(aN, 0.0) }); N.push({ t0: m(206), t1: m(212), k: "hold", a: fApp(aN, 0.0), docked: 1, lesson: "dock" });
-  N.push({ t0: m(212), t1: m(215), k: "go", a: fApp(aN, 0.0), b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }, { t0: m(215), t1: m(220), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: wN }); N.push({ t0: m(220), t1: m(232), k: "hold", a: wN }, { t0: m(232), t1: m(234), k: "go", a: wN, b: "ech@" + m(234) }); N.push({ t0: m(234), t1: T.park, k: "ech" }); const wE = { x: -0.15, y: -2.1, z: 0, yaw: 0 };
+  N.push({ t0: m(212), t1: m(215), k: "go", a: fApp(aN, 0.0), b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }, { t0: m(215), t1: m(220), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: wN }); N.push({ t0: m(220), t1: m(232), k: "hold", a: wN }, { t0: m(232), t1: m(234), k: "go", a: wN, b: "ech@" + m(234) }); N.push({ t0: m(234), t1: T.park, k: "ech" }); const wE = { x: -0.15, y: -2.15, z: 0, yaw: 0 };
   N.push({ t0: T.park, t1: T.park + 400, k: "go", a: "ech@" + T.park, b: wE }); N.push({ t0: T.park + 400, t1: 1e9, k: "hold", a: wE });
   // the end: N3 leaves P and docks to the new tail (built in bowl 2) where that tail stands in the open water
   T.lessons = { echelon: [T.free, m(100)], approachP: [m(100), m(130)], approachN: [m(130), m(160)], dockP: [m(160), m(190)], dockN: [m(190), m(220)] };
