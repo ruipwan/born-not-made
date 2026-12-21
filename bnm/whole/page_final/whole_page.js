@@ -485,7 +485,7 @@ function fitCam(dir, pts, o = {}) {
 }
 const boxPts = (x0, x1, y0, y1, z0, z1) => { const P = []; for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) P.push([x, y, z]); return P; };
 const bodyPts = (p, hl, hw, zt = 0.36) => { const P = []; for (const a of [-hl, hl]) for (const b of [-hw, hw]) for (const z of [0, zt]) P.push(W.toWorld(p, [a, b, z])); return P; };
-const cellPts = (id) => { const c = W.CELLS[id - 1].c; return boxPts(c[0] - 0.2, c[0] + 0.2, c[1] - 0.72, c[1] + 0.72, 0, 0.5); };
+const cellPts = (id) => { const c = W.CELLS[id - 1].c; return boxPts(c[0] - 0.2, c[0] + 0.2, c[1] - 0.66, c[1] + 0.66, 0, 0.44); };
 const tall = () => R3.camera.aspect < 1.1;
 const FOLLOW = { x: 0.2, y: -0.98 };
 const CAMS = {

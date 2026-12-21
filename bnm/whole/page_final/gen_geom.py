@@ -36,11 +36,14 @@ ZM_F = 0.40                                        # the widest point stands at 
 # Round 9 (22 Dec), the eye. Side view: the upper lid is one parabola, HC over the middle, passing the corner (XK, ZK) and running on over the tails to their ends.
 # The lower lid of a head is one parabola from the keel at the middle up to the corner. Head = the spindle above the lower lid; tail = the spindle under it and beyond the corner.
 STUDY = os.environ.get('BNM_STUDY', '')
-HC0 = 0.335; XK = 0.575; ZK = 0.276                 # outer top over the middle = HC0 + crown (555 mm for the parent); the outer corner of the eye: 575 mm from the middle, 270 mm up
-ZLI = 0.285; PLID = 2.0; LH = 0.0598; LM = 0.33957; X0 = 0.260      # round 10: the inner lower lid is one hyperbola, z = sqrt(LH^2 + (LM x / XK)^2) - LH: a round bottom, then flanks that run almost straight up to the corner (285 mm at XK). It passes 105 mm at X0 = 260 mm, where the opening begins: the lip lies on the lid itself and the inner skin is parallel to the outer one everywhere
+PTOP = 3.0      # round 12: the upper lid is a slightly fuller arc than a parabola, so the working arm has room near the ends under a low crown
+HC0 = 0.327; XK = 0.400; ZK = 0.312                 # outer top over the middle = HC0 + crown (555 mm for the parent); the outer corner of the eye: 575 mm from the middle, 270 mm up
+ZLI = 0.285; PLID = 2.0; LH = 0.0598; LM = 0.33957; LR = 0.400; X0 = 0.283      # round 12: the inner lower lid is a circle of radius LR through the bottom; the lip is the point of that circle at X0, just inboard of the front of the arm base      # round 10: the inner lower lid is one hyperbola, z = sqrt(LH^2 + (LM x / XK)^2) - LH: a round bottom, then flanks that run almost straight up to the corner (285 mm at XK). It passes 105 mm at X0 = 260 mm, where the opening begins: the lip lies on the lid itself and the inner skin is parallel to the outer one everywhere
+HS = LR - math.sqrt(LR * LR - X0 * X0)        # round 12: the lip is the point of the circle at X0 (115.5 mm)
+BD['simulator']['gel_z'] = [BD['simulator']['water_z'], round(HS - 0.008, 4)]      # deeper gel: with the print the bath stands 8 mm under the lip
 NPL = 2.3                                          # the plan of a head: half width B sqrt(1 - (x / xp)^NPL), xp the plan tip
-XCT = 0.40                                         # the tail's own plan line leaves the head's at 400 mm, tangent, and runs to the end
-LT = 0.48; ZC = 0.075; W_END = 0.035               # the tail: 480 mm behind the lip line; its end closes round the point (0, ZC)
+XCT = 0.20                                         # the tail's own plan line leaves the head's at 400 mm, tangent, and runs to the end
+LT = 0.45; ZC = 0.075; W_END = 0.050               # the tail: 480 mm behind the lip line; its end closes round the point (0, ZC)
 GP_H, GP_B, GP_W = 1.1, 2.3, 6.0                # (round 6) the slope g'(1) of the bottom line of a tail end is GP_B
 MAP_CROWN = lambda c_mm: 0.093 + c_mm / 1000 * (32 / 48)             # the variation rule of the study, mapped into the new range
 MAP_B = lambda b_mm: b_mm / 1000 + 0.024
@@ -60,12 +63,16 @@ class Form:
         s.tipx = lo; s.ox1 = s.tipx; s.xp = s.tipx + 0.012; s.xend = s.a + LT
     def Ho(s, x):
         """the outer top line: one parabola over head and tails"""
-        u = abs(x) / XK; return HC0 + PARENT['crown'] + s.dC * s.bump(abs(x)) - (HC0 + PARENT['crown'] - ZK) * u * u
+        u = abs(x) / XK; C_ = HC0 + PARENT['crown']
+        if u <= 1: return C_ + s.dC * s.bump(abs(x)) - (C_ - ZK) * u ** PTOP
+        # over a tail the top line runs on from the corner with the same slope and eases to 165 mm at the end (one cubic)
+        L_ = s.a + LT - XK; t = min((abs(x) - XK) / L_, 1.0); m0 = -PTOP * (C_ - ZK) / XK
+        return (2 * t ** 3 - 3 * t * t + 1) * ZK + (t ** 3 - 2 * t * t + t) * L_ * m0 + (-2 * t ** 3 + 3 * t * t) * 0.165
     def zl(s, x):
         """the inner lower lid of a head: one parabola from the keel to the corner"""
-        return math.sqrt(LH * LH + (LM * abs(x) / XK) ** 2) - LH
+        x = min(abs(x), 0.985 * LR); return LR - math.sqrt(LR * LR - x * x)
     def dzl(s, x):
-        u = abs(x) / XK; return LM * LM * u / XK / math.sqrt(LH * LH + (LM * u) ** 2)
+        x = min(abs(x), 0.985 * LR); return x / math.sqrt(LR * LR - x * x)
     def sh(s, x):
         """the work floor inside (as round 8): it rises to the lip, 105 mm at x = a, and stays level beside the opening until the lower lid stands higher"""
         return 0.0      # round 10: no separate work floor: the floor of the bowl is the lower lid
@@ -148,7 +155,7 @@ class Form:
         c = s.sec(float(x))[1 if outer else 0]; k_ = int(np.argmax(c[:, 0])); lo = c[:k_ + 1]; z = lo[:, 1] + np.arange(len(lo)) * 1e-9
         return np.where(zs < z[0], 0.0, np.interp(zs, z, lo[:, 0]))
     def float_state(s, Mkg):
-        xs = np.linspace(-s.a, s.a, 161); zs = np.linspace(-KEEL - 0.012, HS, 140); dx = xs[1] - xs[0]; dz = zs[1] - zs[0]; Wd = np.array([s.width_below(x, zs) for x in xs])
+        xs = np.linspace(-X0, X0, 161); zs = np.linspace(-KEEL - 0.012, HS, 140); dx = xs[1] - xs[0]; dz = zs[1] - zs[0]; Wd = np.array([s.width_below(x, zs) for x in xs])
         def VB(z0, tp):
             zw = z0 + tp * xs; sub = np.clip((zw[:, None] - zs[None, :]) / dz + 0.5, 0, 1); a_ = (2 * Wd * sub).sum(1) * dz; V = a_.sum() * dx; return V, (a_ * xs).sum() * dx / max(V, 1e-12)
         ar = s.area_cen; xg = float((ar[0] * ar[1][..., 0]).sum() / ar[0].sum()); z0, tp = 0.02, 0.0
@@ -164,7 +171,7 @@ class Form:
         zmin = float(min(s.sec(0.0)[1][:, 1])); fb = min(HS - (z0 + tp * (-s.a)), HS - (z0 + tp * s.a))
         return dict(z_water=float(z0), draft=float(z0 - zmin), trim_deg=float(math.degrees(math.atan(tp))), sill_freeboard=float(fb), V_L=float(V * 1000), hull_L_to_sill=float(VB(HS, 0)[0] * 1000))
     def inner_volume(s, level):
-        xs = np.linspace(-s.a, s.a, 241); v = 0.0
+        xs = np.linspace(-X0, X0, 241); v = 0.0
         for x in xs:
             zr = s.zr(x)
             if zr >= level: continue
@@ -196,7 +203,7 @@ for name, ex in FORMS:
     plan = dict(width_amidships_mm=round(2 * float(PO[NX // 2, :, 1].max()) * 1000), width_at_lip_mm=round(2 * float(b.sec(b.a)[1][:, 0].max()) * 1000), width_at_mid_opening_mm=round(2 * float(b.sec((b.a + b.ox1) / 2)[1][:, 0].max()) * 1000), length_mm=round(2 * float(PO[-1, 0, 0]) * 1000 + 30))
     flat = [x for x in np.linspace(0, b.a, 500) if b.zr(x) < 0.001]; edge_rise = float(np.interp(0.095, b.sec(0.0)[0][:ML, 0], b.sec(0.0)[0][:ML, 1]))
     forms[name] = dict(Lp=b.Lp, a=b.a, xt=round(float(b.tipx), 5), jh=JH, hole=[bool(v) for v in hole], plan=plan, p_arc=P_ARC, B=b.B, xb=b.xb, crown=b.crown, hs=HS, k=K, ml=ML, nx=NX, m=M, P=r4(P.reshape(-1)), PO=r4(PO.reshape(-1)), Z=Z.reshape(-1).tolist(),
-                       outer_length=round(2 * float(b.tipx) + 0.03, 4), corner_x=round(float(b.tipx) + 0.015, 4), corner_z=round(float((PO[-1, 0, 2] + PO[-1, -1, 2]) / 2), 4), lid=dict(zli=ZLI, p=PLID, h=LH, m=LM, x0=X0, xk=XK, zk=ZK, n_plan=NPL), outer_half_width=round(float(PO[..., 1].max()), 4), outer_top=round(float(PO[..., 2].max()), 4), inner_top=round(float(P[..., 2].max()), 4),
+                       outer_length=round(2 * float(b.tipx) + 0.03, 4), corner_x=round(float(b.tipx) + 0.015, 4), corner_z=round(float((PO[-1, 0, 2] + PO[-1, -1, 2]) / 2), 4), lid=dict(zli=ZLI, p=PLID, h=LH, m=LM, r=LR, x0=X0, xk=XK, zk=ZK, n_plan=NPL), outer_half_width=round(float(PO[..., 1].max()), 4), outer_top=round(float(PO[..., 2].max()), 4), inner_top=round(float(P[..., 2].max()), 4),
                        flat_floor_mm=round(2 * max(flat) * 1000), floor_rise_at_95_mm=round(edge_rise * 1000, 1), port=port,
                        area_m2=round(A_, 4), shell_kg=round(shell, 3), mass_kg=round(mass, 3), air_L=round(BW.AIR_PER_M2 * A_, 2), fill_fractions=[round(float(c), 3) for c in cum],
                        gel_L=[round(float(b.inner_volume(g_)), 2) for g_ in BD['simulator']['gel_z']], hull_L_to_sill=round(fs['hull_L_to_sill'], 2),
@@ -212,9 +219,9 @@ _bp, _P, _PO, _hole, _xst = GR['parent']
 # MP rings across it take up the length. A flat pleat of overlap w stores 2 w of skin, so w1 = girth (1 - s) / (2 NP) and w2 = length (1 - s) / (2 MP) (COMPUTED from the form).
 # What one sees of a flat pleat is a soft step, three layers of wall thick: drawn 9 mm (along) and 7 mm (rings) while the overlap is over 20 mm, fading with the overlap; the page uses the same numbers.
 # (A first try with open, wave like pleats needs waves 90 mm deep on a body 224 mm wide for the same area: not a body. Flat pleats are the only form that stores it.)
-S0 = 0.72; F0 = 0.183; NP = 10; MP = 6; ST1 = 0.009; ST2 = 0.007; H_EXIT = 0.45; S_DOCK = 0.97
+S0 = 0.64; F0 = 0.183; NP = 10; MP = 6; ST1 = 0.009; ST2 = 0.007; H_EXIT = 0.45; S_DOCK = 0.97
 def hull_table(b):
-    zs = np.linspace(-KEEL, HS, 34); xs = np.linspace(-b.a, b.a, 121); acc = np.zeros(len(zs))
+    zs = np.linspace(-KEEL, HS, 34); xs = np.linspace(-X0, X0, 121); acc = np.zeros(len(zs))
     for x in xs:
         w = b.width_below(x, zs); acc += np.concatenate([[0], np.cumsum((w[1:] + w[:-1]) * np.diff(zs))]) * (xs[1] - xs[0])
     return zs, acc * 1000
@@ -241,7 +248,7 @@ GROWTH2 = dict(rule='scale s = S0 + (1 - S0)(f - F0)/(1 - F0), f the air fractio
                          standing_estimate_N=round(0.5 * 1000 * (_F['outer_length'] * S0 * _ex_w * 0.8) * 0.035 * 9.81 * (math.sin(math.radians(55)) + 0.3 * math.cos(math.radians(55))), 1)))
 print('growth2', json.dumps(GROWTH2)[:1500])
 # the parent body standing on the floor with gel to the water level: what the head presses on the floor
-_ws = np.linspace(-_bp.a, _bp.a, 161); _zz = np.linspace(-KEEL, BD['simulator']['water_z'], 80); _disp = sum(2 * np.trapezoid(_bp.width_below(x, _zz), _zz) for x in _ws) * (_ws[1] - _ws[0]) * 1000
+_ws = np.linspace(-X0, X0, 161); _zz = np.linspace(-KEEL, BD['simulator']['water_z'], 80); _disp = sum(2 * np.trapezoid(_bp.width_below(x, _zz), _zz) for x in _ws) * (_ws[1] - _ws[0]) * 1000
 HEAD_FLOOR_N = round(float(forms['parent']['shell_kg'] + BW.GEL_FILM_KG * forms['parent']['area_m2'] / BW.SIL['area_face_m2'] + forms['parent']['gel_L'][0] - _disp) * 9.81, 1)
 print('parent on the floor: gel L', forms['parent']['gel_L'], 'displaced L', _disp, 'floor load N', HEAD_FLOOR_N)
 
@@ -405,7 +412,7 @@ FEED['plunger_alternative'] = dict(why_not='two barrels, one plate, one lead scr
                                    assumed='screw efficiency 0.3 and motor 0.4 N m ASSUMED')
 FEED['pause'] = 'the mixed silicone sits ' + str(FEED['residence_s']) + ' s in the mixer while printing; a layer takes 29 min, under the pot life of 45 min. A pause longer than the pot life costs one mixer (0.59 mL): the mixer is the one consumable, one per job, changed by hand between jobs (open)'
 # the pouch as drawn: a pillow in the stern, one on each side of the middle plane; its section is an ellipse inside the skin of the tail, its height set so that it holds pouch_mL
-PD0, PD1 = 0.17, 0.43; PZ0 = 0.045                                  # the pouches lie on a shelf 62 mm over the keel: the pump and its motor stand under their front end
+PD0, PD1 = 0.19, 0.435; PZ0 = 0.035                                  # the pouches lie on a shelf 62 mm over the keel: the pump and its motor stand under their front end
 def pouch_rings(hk, n=20, nr=16):
     R = []; vol = 0.0; prev = None
     for i in range(n + 1):
@@ -437,18 +444,18 @@ _fa = forms['Feeler']['float_ages'][0]; KEEL_OUT = BD['simulator']['water_z'] - 
 _sm = lambda u: u * u * (3 - 2 * u)
 PATH_Z = [round(float(HS if x < -X0 else max(_gelz, _bp.zr(x)) if x <= X0 else HS + (KEEL_OUT - HS) * _sm(min(1.0, (x - X0) / 0.20))), 4) for x in PATH_X]
 # the passage (round 9, computed from the forms; the body itself is prescribed): lying low, under the upper lid from the lip to the corner, its shoulders under the rims of the lower lid where the opening is narrower than the body
-WID_IN = 0.125; _pz = lambda x: float(np.interp(x, PATH_X, PATH_Z)); _wb = WID_IN; _ul = 9.0; _xs = np.linspace(X0 + 0.002, _bp.tipx - 0.002, 320)
+WID_IN = 0.10; _pz = lambda x: float(np.interp(x, PATH_X, PATH_Z)); _wb = WID_IN; _ul = 9.0; _xs = np.linspace(X0 + 0.002, _bp.tipx - 0.002, 320)
 for x in _xs: _ul = min(_ul, float(_bp.sec(float(x))[0][-1, 1]) - _pz(x) - _ex_h)
 _wide = float(np.sum([_bp.won(float(x)) >= _wb for x in _xs]) * (_xs[1] - _xs[0])); _open95 = float(np.sum([_bp.won(float(x)) >= 0.095 for x in _xs]) * (_xs[1] - _xs[0]))
-GROWTH2['exit'].update(length_in_mm=round(2 * 0.25 * 1000), under_lid_mm=round(_ul * 1000), width_in_mm=round(2 * WID_IN * 1000), clear_a_side_in_mm=round((_pt['width_mm'] - 2 * WID_IN * 1000) / 2), wide_length_mm=round(_wide * 1000), opening_over_190_mm=round(_open95 * 1000), slope_lid_deg=round(math.degrees(math.atan(_bp.dzl(_bp.tipx))), 1))
-LEN_IN = 0.25             # round 9: inside the bowl the small body is 500 mm long (it lies between the two arms); it comes to the full length of the start scale as it leaves
+GROWTH2['exit'].update(length_in_mm=420, under_lid_mm=round(_ul * 1000), width_in_mm=round(2 * WID_IN * 1000), clear_a_side_in_mm=round((_pt['width_mm'] - 2 * WID_IN * 1000) / 2), wide_length_mm=round(_wide * 1000), opening_over_190_mm=round(_open95 * 1000), slope_lid_deg=round(math.degrees(math.atan(_bp.dzl(_bp.tipx))), 1))
+LEN_IN = 0.21             # round 9: inside the bowl the small body is 500 mm long (it lies between the two arms); it comes to the full length of the start scale as it leaves
 _ps = np.concatenate([[0], np.cumsum(np.hypot(np.diff(PATH_X), np.diff(PATH_Z)))]); _sof = lambda x: float(np.interp(x, PATH_X, _ps)); STERN_OUT = _bp.tipx + 0.015 + 0.03
 ADV_TOTAL = round(_sof(STERN_OUT) - _sof(-LEN_IN), 3); EXIT_X = round(STERN_OUT + S0 * forms['Feeler']['outer_length'] / 2, 3)      # the stern ends 30 mm beyond the corner of the head
 out = dict(
     about='Born, Not Made, Whole process page data (20 Dec 2026). Generated by gen_geom.py from the bowl study, quilt.json and arm.json; frame of a bowl: x fore and aft, z up, meters, z = 0 on the inner floor.',
     water_z=S['water_z'], tank_floor_z=S['tank_floor_z'], gel_z=S['gel_z'], ring=r4(BW.RING), ring_top=BW.RING_TOP, ring_sill_w=BW.RING_SILL_W,
     forms=forms, tail=tail, arm=arm, feed=FEED, epoxy_total_mL=round(epoxy_total),
-    birth=dict(path_x=PATH_X, path_z=PATH_Z, len_in=LEN_IN, wid_in=WID_IN, exit_x=EXIT_X, stern_out=round(STERN_OUT, 4), adv_total=ADV_TOTAL, adv_push=0.202, keel_out=round(KEEL_OUT, 4), x0=round(-0.2305, 4), draw_extra=round(_bp.a - 0.2055, 4), cross=BD['_cross_curve'], strokes=S['birth']['strokes'], push_tip_x=S['birth']['push_tip_x'], push_tip_z=S['birth']['push_tip_z'],
+    birth=dict(path_x=PATH_X, path_z=PATH_Z, len_in=LEN_IN, wid_in=WID_IN, exit_x=EXIT_X, stern_out=round(STERN_OUT, 4), adv_total=ADV_TOTAL, adv_push=0.14, keel_out=round(KEEL_OUT, 4), x0=round(-0.2305, 4), draw_extra=round(_bp.a - 0.2055, 4), cross=BD['_cross_curve'], strokes=S['birth']['strokes'], push_tip_x=S['birth']['push_tip_x'], push_tip_z=S['birth']['push_tip_z'],
                raft=S['birth']['raft'], exit_fraction=S['birth']['exit_fraction'], push_max_N=3.75, pull_max_N=3.29, payload_N=4.91, push_distance_mm=264, inside_after_mm=177),
     stages=S['growth_stages'], growth=dict(rule=BD['growth']['rule'], time=BD['growth']['time_to_stage_min'], course=BD['_course'], milestones=BD['growth']['rule']['milestones'], growth_stages=BD['growth']['stages']),
     fold=BD['fold'], two_arms=dict(base_x=S['tail_A']['arm_base'][0], overlap=BD['two_arms']['overlap'], collision=BD['two_arms']['collision']),
@@ -492,9 +499,12 @@ _Ff = forms['Feeler']; _tdw = (head_mL / 1e6) / _Ff['area_m2']; _Lf = _Ff['grow'
 for M_ in (3, 4, 5):
     for K_ in (2, 3, 4):
         pl_, pw_, H_ = _Lf / M_, _Wf / K_, M_ * K_ * 2 * _tdw; z0_ = _bp.zl(pl_ / 2) + 0.002
-        _opts.append(dict(along=M_, across=K_, layers=2 * M_ * K_, pack_mm=[round(pl_ * 1000), round(pw_ * 1000), round(H_ * 1000)], bottom_mm=round(z0_ * 1000), top_mm=round((z0_ + H_) * 1000), length_ok=bool(pl_ <= 0.353), width_ok=bool(pw_ <= 0.318), height_ok=bool(z0_ + H_ <= 0.090)))
+        _opts.append(dict(along=M_, across=K_, layers=2 * M_ * K_, pack_mm=[round(pl_ * 1000), round(pw_ * 1000), round(H_ * 1000)], bottom_mm=round(z0_ * 1000), top_mm=round((z0_ + H_) * 1000), length_ok=bool(pl_ <= 0.230), width_ok=bool(pw_ <= 0.318), height_ok=bool(z0_ + H_ <= HS - 0.013)))
 _best = min([o for o in _opts if o['length_ok'] and o['width_ok']], key=lambda o: o['top_mm'])
-out['fold2'] = dict(double_wall_flat_mm=round(_tdw * 1000, 2), flat_body_mm=[round(_Lf * 1000), round(_Wf * 1000)], reach_band_mm=[186, 396], longest_pack_mm=353, widest_pack_mm=318, top_limit_mm=90, options=_opts, best=_best, lip_needed_mm=_best['top_mm'] + 15, closes=bool(_best['height_ok']))
+GELP = round(HS - 0.008, 4); out['gel_z'] = [S['water_z'], GELP]; out['forms']['parent']['gel_L'] = [round(float(_bp.inner_volume(g_)), 2) for g_ in out['gel_z']]
+if _best['height_ok']:
+    _fd = dict(BD['fold']); _fd['pack_mm'] = [float(v) for v in _best['pack_mm']]; _fd['layers'] = _best['layers']; _fd['pack_z0_mm'] = _best['bottom_mm']; _ta = dict(_fd['two_arms']); _ta['pack_x_mm'] = [-_best['pack_mm'][0] / 2, _best['pack_mm'][0] / 2]; _fd['two_arms'] = _ta; out['fold'] = _fd
+out['fold2'] = dict(double_wall_flat_mm=round(_tdw * 1000, 2), flat_body_mm=[round(_Lf * 1000), round(_Wf * 1000)], reach_band_mm=[186, 396], longest_pack_mm=230, widest_pack_mm=318, top_limit_mm=round((HS - 0.015) * 1000), options=_opts, best=_best, lip_needed_mm=_best['top_mm'] + 15, closes=bool(_best['height_ok']))
 print('fold2 best', _best, 'lip needed', _best['top_mm'] + 15)
 os.makedirs(OUT, exist_ok=True)
 json.dump(out, open(os.path.join(OUT, 'whole_geom.json'), 'w'), separators=(',', ':'))

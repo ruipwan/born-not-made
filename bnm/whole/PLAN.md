@@ -172,3 +172,15 @@ b. base on a tongue over the lip: crown near 680 mm, and the folded arm (419 mm)
 c. longer arm: closes only with a longer head too (about corners 655 mm out, reach 566 mm, payload moment 1.43 times): a new arm and layout.
 d. shorter head: worse.
 Round 10 state kept on the page; plan shots reframed (no tank floor edge).
+
+## Round 12 (22 December 2026): short head, circular lower lid, arm base in the tail nose
+
+Old files in `old_pass10/`. Arm bases and every arm target keep their places (bases 725 mm apart: moving them in by 40 or 70 mm breaks reach in cells 2 and 3, tested).
+1. Lower lid: circle, radius 400 mm inside, through the bottom; corner 403 mm out, 305 mm up. Lip = the point of the circle at 283 mm (2 mm inboard of the front of the arm base): 117.3 mm, 36.8 mm over the water. Opening 240 mm across, 146 mm long in plan, 216 mm on the slope. The base (285 to 430 mm out) is in the tail nose, mostly beyond the corner.
+2. Upper lid: crown 432 mm, z = 432 - 120 (x / 400)^3 outside: rise 127 mm, lower depth 320 mm (40 percent). Set by the working arm (highest point 324 mm; least room 7.0 mm). Seated rest pose now leaning in (J1 30, J2 75: top 299 mm); travel pose J1 63, J2 0 (top 251, tool 123 mm).
+3. Head 806 x 410 x 447 mm (round 9: 1145 x 410 x 570). Area 0.854 m2, shell 3.28 kg, mass 3.72 kg. Gel 109 mm deep with the print: 8.53 / 13.57 L.
+4. Pack: 4 along, 3 across: 219 x 239 x 85 mm, 24 layers, 17 to 103 mm, under gel 109 and lip 117; corners at the seam round; print approach 6 mm over the layer. Head print 3027 mL, 13.99 h.
+5. Tail: 450 mm behind the dock line (547 overall), top 315 mm at the corner, cubic top line to 165 mm; 20.5 L, 9.2 kg displaced, 8.52 kg steel, 13.86 kg empty, 16.6 kg full; pouches 2 x 1270 mL. Whole with two tails about 1.39 m (round 9: 1.445).
+6. Newborn: start scale 0.64 (516 x 262 mm, lips 15.7 mm over the water, boat from 0.58); gathered inside 420 x 200 mm (20 mm a side in the 240 mm opening). Push 140 mm from 50 mm further in. Force (chain model): weight 36.5 N, 4.8 N grounded, slope 45 degrees at the lip: 3.8 / 4.2 / 4.9 N for friction 0.2 / 0.3 / 0.5 (payload 4.91).
+7. Tank 4.11 x 4.0 m; run 59.92 h; newborn free at 34.59 h.
+Gaps: length under 0.8 m and a lower crown need the bases moved in and the arm programs written again; corners sit at 68 percent of the height, not at mid height; the tail top peaks at the corner.
