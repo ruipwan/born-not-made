@@ -184,3 +184,15 @@ Old files in `old_pass10/`. Arm bases and every arm target keep their places (ba
 6. Newborn: start scale 0.64 (516 x 262 mm, lips 15.7 mm over the water, boat from 0.58); gathered inside 420 x 200 mm (20 mm a side in the 240 mm opening). Push 140 mm from 50 mm further in. Force (chain model): weight 36.5 N, 4.8 N grounded, slope 45 degrees at the lip: 3.8 / 4.2 / 4.9 N for friction 0.2 / 0.3 / 0.5 (payload 4.91).
 7. Tank 4.11 x 4.0 m; run 59.92 h; newborn free at 34.59 h.
 Gaps: length under 0.8 m and a lower crown need the bases moved in and the arm programs written again; corners sit at 68 percent of the height, not at mid height; the tail top peaks at the corner.
+
+## Round 13 (22 December 2026): the eye again, as small as this arm allows
+
+Old files in `old_pass12/`. Arm bases not moved (see 4); arm programs as round 12.
+1. Lower lid: one shallow parabolic arc inside, z = 1.311 x^2 (m), through the bottom and the lip (105 mm at 283 mm), 262 mm at the corner; depth 287 mm outside over a half length of 470 mm (0.61). Upper lid: crown 400 mm, rise 128 mm over the corners (45 percent of the lower depth). Corners 470 mm out, 272 mm up: 66 percent of the height (415 mm).
+2. Head 939 x 410 x 415 mm; area 0.874 m2, 3.81 kg; gel 97 mm with the print: 8.75 / 11.71 L. Head print 3099 mL, 14.33 h. Tail 470 mm behind the dock line, top 281 mm, 19.1 L, 8.98 kg steel, 14.32 kg empty; whole with two tails 1425 mm. Run 59.87 h.
+3. What binds: the lip must stand over the water and the gel where the front of the arm base is. On a circular arc of depth 0.48 of the half length that point is 66 to 90 mm high for any base place the arm can still reach the middle from: under the water (80.5 mm) or within 10 mm of it. So the arc is a parabola through the lip, and the corner height (262 mm inside) is set by the folded arm passing under (top 237 mm). Corners at mid height would need a crown near 545 mm.
+4. Moving the bases in lowers the lip on any shallow arc (the lip is 79 mm inboard of the base middle), so the bases stay 725 mm apart; moving them in by 40 and 70 mm with the present programs also fails reach (tested in round 12).
+5. Working arm: highest point still 324 mm (steps of the arm assembly not rewritten); least room under the lid 7.5 mm. Travel pose J1 68.5, J2 0: top 237 mm, tool 110 mm.
+6. Fold pack does not fit: 5 along, 3 across: 199 x 230 x 107 mm, 30 layers, 15 to 122 mm against a lip of 105 mm. Two prints with half of the layers each would top out near 69 mm: not planned.
+7. Newborn: start scale 0.64, 601 x 262 mm, lips 8.2 mm over the water (boat from 0.61); birth push (chain model) 4.2 / 4.7 / 5.7 N for friction 0.2 / 0.3 / 0.5: over the payload (4.91 N) at 0.5.
+8. Arm scaled 0.7 / 0.6 (numbers only): head 657 / 563 mm, crown 280 / 240 mm, whole 997 / 855 mm, head print 1519 / 1116 mL with the same wall (1063 / 669 mL if the wall scales too); payload 7.0 / 8.2 N with the same motors on shorter links; push at friction 0.3: 2.3 / 1.7 N.

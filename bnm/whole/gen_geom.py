@@ -36,14 +36,15 @@ ZM_F = 0.40                                        # the widest point stands at 
 # Round 9 (22 Dec), the eye. Side view: the upper lid is one parabola, HC over the middle, passing the corner (XK, ZK) and running on over the tails to their ends.
 # The lower lid of a head is one parabola from the keel at the middle up to the corner. Head = the spindle above the lower lid; tail = the spindle under it and beyond the corner.
 STUDY = os.environ.get('BNM_STUDY', '')
-PTOP = 3.0      # round 12: the upper lid is a slightly fuller arc than a parabola, so the working arm has room near the ends under a low crown
-HC0 = 0.327; XK = 0.400; ZK = 0.312                 # outer top over the middle = HC0 + crown (555 mm for the parent); the outer corner of the eye: 575 mm from the middle, 270 mm up
-ZLI = 0.285; PLID = 2.0; LH = 0.0598; LM = 0.33957; LR = 0.400; X0 = 0.283      # round 12: the inner lower lid is a circle of radius LR through the bottom; the lip is the point of that circle at X0, just inboard of the front of the arm base      # round 10: the inner lower lid is one hyperbola, z = sqrt(LH^2 + (LM x / XK)^2) - LH: a round bottom, then flanks that run almost straight up to the corner (285 mm at XK). It passes 105 mm at X0 = 260 mm, where the opening begins: the lip lies on the lid itself and the inner skin is parallel to the outer one everywhere
-HS = LR - math.sqrt(LR * LR - X0 * X0)        # round 12: the lip is the point of the circle at X0 (115.5 mm)
+PTOP = 2.6      # round 12: the upper lid is a slightly fuller arc than a parabola, so the working arm has room near the ends under a low crown
+HC0 = 0.295; XK = 0.462; ZK = 0.285                 # outer top over the middle = HC0 + crown (555 mm for the parent); the outer corner of the eye: 575 mm from the middle, 270 mm up
+ZLI = 0.285; PLID = 2.0; LH = 0.0598; LM = 0.33957; LR = 0.400; LK = 0.105 / 0.283 ** 2; X0 = 0.283      # round 13: the inner lower lid is one shallow parabolic arc z = LK x^2 through the bottom and the lip (105 mm at 283 mm), 262 mm at the corner
+# (round 12, a circle:)      # round 12: the inner lower lid is a circle of radius LR through the bottom; the lip is the point of that circle at X0, just inboard of the front of the arm base      # round 10: the inner lower lid is one hyperbola, z = sqrt(LH^2 + (LM x / XK)^2) - LH: a round bottom, then flanks that run almost straight up to the corner (285 mm at XK). It passes 105 mm at X0 = 260 mm, where the opening begins: the lip lies on the lid itself and the inner skin is parallel to the outer one everywhere
+HS = LK * X0 * X0        # round 12: the lip is the point of the circle at X0 (115.5 mm)
 BD['simulator']['gel_z'] = [BD['simulator']['water_z'], round(HS - 0.008, 4)]      # deeper gel: with the print the bath stands 8 mm under the lip
 NPL = 2.3                                          # the plan of a head: half width B sqrt(1 - (x / xp)^NPL), xp the plan tip
-XCT = 0.20                                         # the tail's own plan line leaves the head's at 400 mm, tangent, and runs to the end
-LT = 0.45; ZC = 0.075; W_END = 0.050               # the tail: 480 mm behind the lip line; its end closes round the point (0, ZC)
+XCT = 0.30                                         # the tail's own plan line leaves the head's at 400 mm, tangent, and runs to the end
+LT = 0.47; ZC = 0.075; W_END = 0.050               # the tail: 480 mm behind the lip line; its end closes round the point (0, ZC)
 GP_H, GP_B, GP_W = 1.1, 2.3, 6.0                # (round 6) the slope g'(1) of the bottom line of a tail end is GP_B
 MAP_CROWN = lambda c_mm: 0.093 + c_mm / 1000 * (32 / 48)             # the variation rule of the study, mapped into the new range
 MAP_B = lambda b_mm: b_mm / 1000 + 0.024
@@ -70,9 +71,9 @@ class Form:
         return (2 * t ** 3 - 3 * t * t + 1) * ZK + (t ** 3 - 2 * t * t + t) * L_ * m0 + (-2 * t ** 3 + 3 * t * t) * 0.165
     def zl(s, x):
         """the inner lower lid of a head: one parabola from the keel to the corner"""
-        x = min(abs(x), 0.985 * LR); return LR - math.sqrt(LR * LR - x * x)
+        return LK * x * x
     def dzl(s, x):
-        x = min(abs(x), 0.985 * LR); return x / math.sqrt(LR * LR - x * x)
+        return 2 * LK * abs(x)
     def sh(s, x):
         """the work floor inside (as round 8): it rises to the lip, 105 mm at x = a, and stays level beside the opening until the lower lid stands higher"""
         return 0.0      # round 10: no separate work floor: the floor of the bowl is the lower lid
@@ -203,7 +204,7 @@ for name, ex in FORMS:
     plan = dict(width_amidships_mm=round(2 * float(PO[NX // 2, :, 1].max()) * 1000), width_at_lip_mm=round(2 * float(b.sec(b.a)[1][:, 0].max()) * 1000), width_at_mid_opening_mm=round(2 * float(b.sec((b.a + b.ox1) / 2)[1][:, 0].max()) * 1000), length_mm=round(2 * float(PO[-1, 0, 0]) * 1000 + 30))
     flat = [x for x in np.linspace(0, b.a, 500) if b.zr(x) < 0.001]; edge_rise = float(np.interp(0.095, b.sec(0.0)[0][:ML, 0], b.sec(0.0)[0][:ML, 1]))
     forms[name] = dict(Lp=b.Lp, a=b.a, xt=round(float(b.tipx), 5), jh=JH, hole=[bool(v) for v in hole], plan=plan, p_arc=P_ARC, B=b.B, xb=b.xb, crown=b.crown, hs=HS, k=K, ml=ML, nx=NX, m=M, P=r4(P.reshape(-1)), PO=r4(PO.reshape(-1)), Z=Z.reshape(-1).tolist(),
-                       outer_length=round(2 * float(b.tipx) + 0.03, 4), corner_x=round(float(b.tipx) + 0.015, 4), corner_z=round(float((PO[-1, 0, 2] + PO[-1, -1, 2]) / 2), 4), lid=dict(zli=ZLI, p=PLID, h=LH, m=LM, r=LR, x0=X0, xk=XK, zk=ZK, n_plan=NPL), outer_half_width=round(float(PO[..., 1].max()), 4), outer_top=round(float(PO[..., 2].max()), 4), inner_top=round(float(P[..., 2].max()), 4),
+                       outer_length=round(2 * float(b.tipx) + 0.03, 4), corner_x=round(float(b.tipx) + 0.015, 4), corner_z=round(float((PO[-1, 0, 2] + PO[-1, -1, 2]) / 2), 4), lid=dict(zli=ZLI, p=PLID, h=LH, m=LM, r=LR, k=LK, x0=X0, xk=XK, zk=ZK, n_plan=NPL), outer_half_width=round(float(PO[..., 1].max()), 4), outer_top=round(float(PO[..., 2].max()), 4), inner_top=round(float(P[..., 2].max()), 4),
                        flat_floor_mm=round(2 * max(flat) * 1000), floor_rise_at_95_mm=round(edge_rise * 1000, 1), port=port,
                        area_m2=round(A_, 4), shell_kg=round(shell, 3), mass_kg=round(mass, 3), air_L=round(BW.AIR_PER_M2 * A_, 2), fill_fractions=[round(float(c), 3) for c in cum],
                        gel_L=[round(float(b.inner_volume(g_)), 2) for g_ in BD['simulator']['gel_z']], hull_L_to_sill=round(fs['hull_L_to_sill'], 2),

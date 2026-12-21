@@ -11,7 +11,7 @@ const H = 3600, D2R = Math.PI / 180;
 W.clamp = clamp; W.lerp = lerp; W.ease = ease;
 
 /* ------------------------------------------------------------------ layout */
-const TANK = { x0: -2.05, x1: 2.06, y0: -3.0, y1: 1.0, zf: -0.015, zt: 0.57, th: 0.015 };
+const TANK = { x0: -2.07, x1: 2.06, y0: -3.0, y1: 1.05, zf: -0.015, zt: 0.57, th: 0.015 };
 const CELLS = [
   { id: 1, key: "c1", name: "Circuit", c: [-0.9, 0.3], gel: false },
   { id: 2, key: "c2", name: "Arm", c: [0.0, 0.3], gel: true },
@@ -86,7 +86,7 @@ function foldArm(a, dt = 8) { key(a, a.t + dt, null, 0, { q: FOLD.slice() }); }
 function tipOfQ(q, ext) { return fkArm(q, ext).tip; }
 W.FOLD = FOLD;
 // round 9: the travel pose. The corners of the eye stand at mid height, so a tail comes and goes with the arm laid low and forward: top 238 mm, the tool tip 110 mm up
-const LOW = [0, 63 * D2R, 0]; W.LOW = LOW;
+const LOW = [0, 68.5 * D2R, 0]; W.LOW = LOW;
 function awayW(k, t) { const A = TAILS[k] && TAILS[k].away; if (!A) return 0; let w = 0; for (const [t0, t1] of A) { if (t >= t0 - 5 && t <= t1 + 5) return 1; if (t > t0 - 30 && t < t0) w = Math.max(w, ease((t - (t0 - 30)) / 25)); if (t > t1 && t < t1 + 30) w = Math.max(w, ease((t1 + 30 - t) / 25)); } return w; }
 W.awayW = awayW; W.tailAway = (k) => (TAILS[k] && TAILS[k].away) || [];
 
