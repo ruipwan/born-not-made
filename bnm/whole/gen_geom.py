@@ -22,7 +22,7 @@ r4 = lambda a: np.round(np.asarray(a, float), 4).tolist()
 
 # ------------------------------------------------------------------ bowls: the parent form and the newborn variants (bowl_design.json, variation.examples)
 def bowl_of(ex=None):
-    if ex is None: return BW.Bowl(name='parent')
+    if ex is None: return BW.Bowl(Lp=0.431, B=0.158, crown=0.0, name='parent')      # the artist's request (20 Dec): longer and calmer; the study allows 351 to 431 mm
     return BW.Bowl(Lp=ex['Lp_mm'] / 1000, B=ex['belly_inner_halfwidth_mm'] / 1000, xb=ex['plan_shift_mm'] / 1000, crown=ex['crown_mm'] / 1000, name=ex['name'])
 
 EX = {e['name']: e for e in BD['variation']['examples']}
