@@ -30,89 +30,102 @@ K = 0.70; K_DEG = math.degrees(math.atan(K))
 T_W = BW.T_WALL; KEEL = BW.T_KEEL; HS = BW.HS0
 GAP = 0.0015                                       # clear between the end wall of the head and the lower face of the tail (the lap of the seam)
 DELTA = (KEEL + GAP) * math.hypot(1, K)            # the inner end wall runs this far inboard of the seam plane (measured level)
-PARENT = dict(Lp=0.485, B=0.172, crown=0.105)      # 54 mm longer than before (the artist, 21 Dec): the clear middle stays the main body between the two slanting seams
+PARENT = dict(Lp=0.485, B=0.190, crown=0.105)      # round 9: the body 36 mm wider (410 mm outside), so the opening and the plan can both run on toward the corners
 LP_ADD = 0.054
-WM_REF = 0.169; HP_REF = 0.394; ZM_F = 0.40        # outer half width at the widest point of the port; outer top at the top of the port; the widest point stands at 0.40 of the inner height
-A_REF = PARENT['Lp'] / 2
-XT_REF = A_REF + K * (HP_REF - T_W - HS); XW_REF = A_REF + K * (ZM_F * (HP_REF - T_W) - HS)
-CH0 = (0.33 + PARENT['crown'] + T_W - HP_REF) / XT_REF ** 2; CW0 = (PARENT['B'] + T_W - WM_REF) / XW_REF ** 2
-LT = 0.442; ZC = 0.11                              # the tail: 442 mm behind the sill line; its end closes round the point (0, ZC)
-GP_H, GP_B, GP_W = 1.1, 2.3, 6.0                # the slopes g'(1) of the top line, the bottom line and the plan line of a tail end
-MAP_CROWN = lambda c_mm: 0.093 + c_mm / 1000 * (32 / 48)             # the variation rule of the study, mapped into the new range (28 to 60 mm)
-MAP_B = lambda b_mm: b_mm / 1000 + 0.006
+ZM_F = 0.40                                        # the widest point stands at 0.40 of the inner height
+# Round 9 (22 Dec), the eye. Side view: the upper lid is one parabola, HC over the middle, passing the corner (XK, ZK) and running on over the tails to their ends.
+# The lower lid of a head is one parabola from the keel at the middle up to the corner. Head = the spindle above the lower lid; tail = the spindle under it and beyond the corner.
+HC0 = 0.45; XK = 0.575; ZK = 0.270                 # outer top over the middle = HC0 + crown (555 mm for the parent); the outer corner of the eye: 575 mm from the middle, 270 mm up
+ZLI = 0.285; PLID = 2.0                            # the inner lower lid: z = ZLI (x / XK)^2
+NPL = 2.3                                          # the plan of a head: half width B sqrt(1 - (x / xp)^NPL), xp the plan tip
+XCT = 0.40                                         # the tail's own plan line leaves the head's at 400 mm, tangent, and runs to the end
+LT = 0.48; ZC = 0.075; W_END = 0.035               # the tail: 480 mm behind the lip line; its end closes round the point (0, ZC)
+GP_H, GP_B, GP_W = 1.1, 2.3, 6.0                # (round 6) the slope g'(1) of the bottom line of a tail end is GP_B
+MAP_CROWN = lambda c_mm: 0.093 + c_mm / 1000 * (32 / 48)             # the variation rule of the study, mapped into the new range
+MAP_B = lambda b_mm: b_mm / 1000 + 0.024
 ML, MU, NX = 18, 32, 65; M = ML + MU; DN = 3; JH = 5
-P_ARC = 2.2; OPEN_W = 0.140; OPEN_C = 0.030      # the floor arc z = 105 mm (x / a)^2.2; the opening: 280 mm across, its low edge 30 mm deep
+P_ARC = 2.2; OPEN_W = 0.160; OPEN_C = 0.030; RIM = 0.012      # the work floor inside: z = 105 mm (x / a)^2.2 up to the lip; the opening: 320 mm across, its low edge 30 mm deep, 12 mm of rim
 def smax(a_, b_, e): return 0.5 * (a_ + b_ + np.sqrt((a_ - b_) ** 2 + e * e))
 def smin(a_, b_, e): return 0.5 * (a_ + b_ - np.sqrt((a_ - b_) ** 2 + e * e))
 class Form:
     def __init__(s, Lp, B, crown, xb=0.0, name='body'):
         s.Lp, s.B, s.crown, s.xb, s.name = Lp, B, crown, xb, name; s.a = Lp / 2; s.hs = HS; s.k = K
-        s.dC = crown - PARENT['crown']; s.dB = B - PARENT['B']; s.xw = s.a + (XW_REF - A_REF); s.xtl = s.a + (XT_REF - A_REF); s._c = {}
-        lo, hi = s.a, s.a + 0.4
-        for _ in range(40):
+        s.dC = crown - PARENT['crown']; s.dB = B - PARENT['B']; s._c = {}; s._w = {}
+        lo, hi = s.a, XK + 0.1
+        for _ in range(50):
             mid = (lo + hi) / 2
-            if s.zr(mid) < s.laws(mid)[1] - 0.004: lo = mid
+            if s.zl(mid) < s.Ho(mid) - T_W - 0.004: lo = mid
             else: hi = mid
-        s.tipx = lo; s.ox1 = s.tipx; s._w = {}
+        s.tipx = lo; s.ox1 = s.tipx; s.xp = s.tipx + 0.012; s.xend = s.a + LT
+    def Ho(s, x):
+        """the outer top line: one parabola over head and tails"""
+        u = abs(x) / XK; return HC0 + PARENT['crown'] + s.dC * s.bump(abs(x)) - (HC0 + PARENT['crown'] - ZK) * u * u
+    def zl(s, x):
+        """the inner lower lid of a head: one parabola from the keel to the corner"""
+        return ZLI * (abs(x) / XK) ** PLID
+    def sh(s, x):
+        """the work floor inside (as round 8): it rises to the lip, 105 mm at x = a, and stays level beside the opening until the lower lid stands higher"""
+        return HS * min(abs(x) / s.a, 1.0) ** P_ARC
     def zr(s, x):
-        """round 8, the eye: the floor of the head is one arc from tip to tip, level at the middle, passing the lip (the lowest point of each opening) at x = a, z = 105 mm"""
-        return HS * (abs(x) / s.a) ** P_ARC
+        """the inner floor of a head on the middle line: the higher of the work floor and the lower lid"""
+        return max(s.zl(x), s.sh(x))
     def wo(s, x):
-        """half width of the opening in the rising floor: an eye lying across the body, its low edge a shallow arc 30 mm deep behind the lip, its corners at the sides, its far edge running out to the tip"""
+        """half width of the opening in the lower lid: its low edge a shallow arc 30 mm deep behind the lip, then 320 mm across, then following the side of the head (12 mm of rim) out to the corner, where the upper lid closes the ring"""
         x = abs(x)
         if x <= s.a: return 0.0
-        return OPEN_W * math.sqrt((x - s.a) / OPEN_C) if x < s.a + OPEN_C else OPEN_W          # past the corners the opening follows the side of the hull (12 mm of rim) up to the tip: there the roof closes the ring
-    def wp(s, x):
-        """the plan of the head alone: a small spindle. From the lip to the tip the half width closes as sqrt(1 - g(u)), g = 4.6 u^4 - 3.6 u^5 (tip radius about 35 mm); the tail takes the shoulders beside it"""
-        u = (abs(x) - s.a) / (s.tipx - s.a)
-        if u <= 0: return 9.0
-        u = min(u, 1.0); return (s.laws(s.a)[0] + 0.004) * math.sqrt(max(1 - (4.6 * u ** 4 - 3.6 * u ** 5), 0.0))
+        return OPEN_W * math.sqrt((x - s.a) / OPEN_C) if x < s.a + OPEN_C else OPEN_W
+    def wp(s, x): return 9.0
     def won(s, x):
         s.sec(float(x)); return s._w.get(round(float(x), 6), 0.0)
     def bump(s, x, xb=0.0):
         u = (x - xb) / (s.a - xb) if x >= xb else (xb - x) / (s.a + xb); u = min(max(u, 0.0), 1.0); return (1 - u * u) ** 2
     def close(s, x):
-        # round 6: the taper runs on to the end and closes in a small soft fillet (about 40 to 50 mm in side view and in plan), tangent everywhere.
-        # Each line closes as sqrt(1 - g(t)), g = a t^n + (1 - a) t^(n+1): level at the seam, and g'(1) sets the radius of the end (radius = g'(1) h^2 / (2 LT), h the open half size there)
         t = min(max((abs(x) - s.a) / LT, 0.0), 1.0); g = lambda n, d1: min(max((n + 1 - d1) * t ** n + (d1 - n) * t ** (n + 1), 0.0), 1.0)
-        return math.sqrt(1 - g(4, GP_H)), math.sqrt(1 - g(5, GP_B)), math.sqrt(1 - g(5, GP_W))
-    def laws(s, x):
-        """inner half width, inner top, inner floor, height of the widest point, wall scale: the spindle without the end walls"""
-        e = s.xw - abs(x); Wo = WM_REF + CW0 * (2 * XW_REF * e - e * e) + s.dB * s.bump(x, s.xb)
-        e = s.xtl - abs(x); Ho = HP_REF + CH0 * (2 * XT_REF * e - e * e) + s.dC * s.bump(abs(x))
-        f, fb, fw = s.close(x); H0 = Ho - T_W
-        return max((Wo - T_W) * fw, 1e-5), ZC + (H0 - ZC) * f, ZC * (1 - fb), ZC + (ZM_F * H0 - ZC) * f, f
+        return math.sqrt(max(1 - t ** 12, 0.0)), math.sqrt(1 - g(5, GP_B)), 1.0
+    def wh(s, x):
+        """inner half width of a head: a spindle in plan"""
+        return (PARENT['B'] + s.dB * s.bump(x, s.xb)) * math.sqrt(max(1 - (abs(x) / s.xp) ** NPL, 1e-8))
+    def laws(s, x, tail=False):
+        """inner half width, inner top, inner floor, height of the widest point, wall scale. tail: the spindle under and beyond a head (its own plan line beyond XCT, closed round its end)"""
+        u = abs(x); H0 = s.Ho(x) - T_W
+        if not tail: return max(s.wh(x), 1e-5), H0, 0.0, ZM_F * H0, 1.0
+        f, fb, _ = s.close(x)
+        if u <= XCT: W = s.wh(x)
+        else:
+            h_ = 1e-5; Wc = s.wh(XCT); dWc = (s.wh(XCT + h_) - s.wh(XCT - h_)) / (2 * h_); L = s.xend - XCT; k_ = (Wc + dWc * L - W_END) / L ** 2; d = min(u, s.xend) - XCT
+            W = (Wc + dWc * d - k_ * d * d) * math.sqrt(max(1 - (d / L) ** 8, 0.0))
+        return max(W, 1e-5), ZC + (H0 - ZC) * f, ZC * (1 - fb), ZC + (ZM_F * H0 - ZC) * f, max(f, 0.05)
     def sec(s, x, wall=True):
-        """inner and outer half section at station x: M points each (y, z), floor center to roof center. wall: with the end wall under the sill (a head); without: the bare spindle (a tail)"""
+        """inner and outer half section at station x: M points each (y, z), floor center to roof center. wall: a head (the spindle above the lower lid; inside, the work floor and the level shelf beside the opening); without: the bare spindle (a tail)"""
         key = (round(x, 6), wall)
         if key in s._c: return s._c[key]
-        h = 1e-4; Wi, Hi, zf, zm, f = s.laws(x); W2, H2, zf2, zm2, f2 = s.laws(x + h); dW = abs(W2 - Wi) / h; dH = abs(H2 - Hi) / h
-        pw = 2 + 2 * f ** 3      # the bilge: full under the head (a level floor), rounder and rounder toward the end of a tail, an ellipse at the tip (no line along the lower side)
+        h = 1e-4; Wi, Hi, zf, zm, f = s.laws(x, not wall); W2, H2, zf2, zm2, f2 = s.laws(x + h, not wall); dW = abs(W2 - Wi) / h; dH = abs(H2 - Hi) / h
+        pw = 2 + 2 * f ** 3
         v = np.linspace(0, 1, ML * DN, endpoint=False); u = v ** pw; low = np.column_stack([Wi * (1 - (1 - u) ** pw) ** (1 / pw), zf + u * (zm - zf)])
-        pu = 0.8 + 0.2 * (1 - f ** 3); th = np.linspace(0, math.pi / 2, (MU - 1) * DN + 1); up = np.column_stack([Wi * np.cos(th) ** pu, zm + (Hi - zm) * np.sin(th) ** pu]); c = np.vstack([low, up])
+        pu = 0.8 + 0.2 * (1 - f ** 3); th = np.linspace(0, math.pi / 2, (MU - 1) * DN + 1); up = np.column_stack([Wi * np.cos(th) ** pu, zm + (Hi - zm) * np.sin(th) ** pu]); c = np.vstack([low, up]); c0 = c
         on = np.zeros(len(c)); dzr = 0.0
         if wall:
-            zr = s.zr(x); dzr = abs(s.zr(x + h) - zr) / h; nl = ML * DN; K0 = JH * DN
+            nl = ML * DN; K0 = JH * DN; k_ = np.arange(nl)
             def wl(z):
                 if z <= zf: return 0.0
                 if z < zm: u_ = (z - zf) / (zm - zf); return Wi * (1 - (1 - u_) ** pw) ** (1 / pw)
                 sn = min(1.0, ((z - zm) / max(Hi - zm, 1e-9)) ** (1 / pu)); return Wi * max(1 - sn * sn, 0.0) ** (pu / 2)
-            wpx = s.wp(x); edge = min(wl(zr), wpx); ymax = Wi if zr < zm else edge; won = min(s.wo(x), max(0.0, edge - 0.012)); s._w[round(x, 6)] = won; k_ = np.arange(nl)
-            y = np.where(k_ <= K0, won * k_ / K0, won + (ymax - won) * (k_ - K0) / (nl - K0))
-            uu = 1 - (1 - np.clip(y / Wi, 0, 1) ** pw) ** (1 / pw); zh = zf + uu * (zm - zf); z = smax(zh, zr, 0.003) if zr > 3e-4 else zh; on[:nl] = (zh < zr).astype(float)
-            low = np.column_stack([y, z])
-            if zr > zm: th0 = math.asin(min(1.0, ((zr - zm) / max(Hi - zm, 1e-9)) ** (1 / pu))); th = np.linspace(th0, math.pi / 2, (MU - 1) * DN + 1); up = np.column_stack([Wi * np.cos(th) ** pu, zm + (Hi - zm) * np.sin(th) ** pu])
-            c = np.vstack([low, up])
-            if wpx < Wi:                                     # the side of the head beside the tip: upright at the plan line, from the floor to the roof
-                zrf = zm + (Hi - zm) * math.sin(math.acos(min(1.0, (wpx / Wi) ** (1 / pu)))) ** pu; out_ = c[:, 0] > wpx
-                c[out_, 1] = np.maximum(np.minimum(c[out_, 1], zrf), zr); c[out_, 0] = wpx
-        d = np.gradient(c, axis=0); d[0] = [1, 0]; d[-1] = [-1, 0]; nrm_ = np.linalg.norm(d, axis=1)
+            zin = s.zr(x); won = min(s.wo(x), max(0.0, wl(zin) - RIM)); s._w[round(x, 6)] = won
+            def cut(zc_):
+                edge = wl(zc_); ymax = Wi if zc_ < zm else edge
+                y = np.where(k_ <= K0, won * k_ / K0, won + (max(ymax, won + 1e-4) - won) * (k_ - K0) / (nl - K0))
+                uu = 1 - (1 - np.clip(y / Wi, 0, 1) ** pw) ** (1 / pw); zh = zf + uu * (zm - zf); z = smax(zh, zc_, 0.003) if zc_ > 3e-4 else zh
+                lw = np.column_stack([y, z]); upp = up
+                if zc_ > zm: th0 = math.asin(min(1.0, ((zc_ - zm) / max(Hi - zm, 1e-9)) ** (1 / pu))); th_ = np.linspace(th0, math.pi / 2, (MU - 1) * DN + 1); upp = np.column_stack([Wi * np.cos(th_) ** pu, zm + (Hi - zm) * np.sin(th_) ** pu])
+                o_ = np.zeros(len(lw) + len(upp)); o_[:nl] = (zh < zc_).astype(float); return np.vstack([lw, upp]), o_
+            c, _ = cut(zin); zl_ = s.zl(x); c0, on = (cut(zl_) if zin > zl_ + 1e-6 else (c, _)); dzr = abs(s.zl(x + h) - zl_) / h
+        d = np.gradient(c0, axis=0); d[0] = [1, 0]; d[-1] = [-1, 0]; nrm_ = np.linalg.norm(d, axis=1)
         for q in range(1, len(d)):
             if nrm_[q] < 1e-9: d[q] = d[q - 1]
         n = np.column_stack([d[:, 1], -d[:, 0]]); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
         dn = np.clip(-n[:, 1], 0, 1); t = (T_W - (T_W - KEEL) * dn) * f
         sl = np.abs(n[:, 0]) * dW + np.clip(n[:, 1], 0, 1) * dH + dn * on * dzr; fac = np.minimum(np.sqrt(1 + sl * sl), 1.9)
-        o = c + n * (t * fac)[:, None]; o[:, 0] = np.maximum(o[:, 0], 0)
+        o = c0 + n * (t * fac)[:, None]; o[:, 0] = np.maximum(o[:, 0], 0)
         s._c[key] = (c[::DN], o[::DN]); return s._c[key]
     def grid(s):
         u = np.linspace(-1, 1, NX); S = 0.5 * u + 0.5 * (3 * u - u ** 3) / 2            # closer stations toward the tips
@@ -130,7 +143,7 @@ class Form:
         c = s.sec(float(x))[1 if outer else 0]; k_ = int(np.argmax(c[:, 0])); lo = c[:k_ + 1]; z = lo[:, 1] + np.arange(len(lo)) * 1e-9
         return np.where(zs < z[0], 0.0, np.interp(zs, z, lo[:, 0]))
     def float_state(s, Mkg):
-        xs = s.stations(); zs = np.linspace(-KEEL - 0.012, HS, 140); dx = xs[1] - xs[0]; dz = zs[1] - zs[0]; Wd = np.array([s.width_below(x, zs) for x in xs])
+        xs = np.linspace(-s.a, s.a, 161); zs = np.linspace(-KEEL - 0.012, HS, 140); dx = xs[1] - xs[0]; dz = zs[1] - zs[0]; Wd = np.array([s.width_below(x, zs) for x in xs])
         def VB(z0, tp):
             zw = z0 + tp * xs; sub = np.clip((zw[:, None] - zs[None, :]) / dz + 0.5, 0, 1); a_ = (2 * Wd * sub).sum(1) * dz; V = a_.sum() * dx; return V, (a_ * xs).sum() * dx / max(V, 1e-12)
         ar = s.area_cen; xg = float((ar[0] * ar[1][..., 0]).sum() / ar[0].sum()); z0, tp = 0.02, 0.0
@@ -170,15 +183,15 @@ for name, ex in FORMS:
     else: mo = bowl_old(ex).mass(); mass = ex['mass_kg'] - (mo['shell'] + mo['film']) + shell + film      # the tiles of the study, the shell of the new form
     fs = b.float_state(mass); zq = Z[:-1, :-1]; air = np.array([float(ar[zq == q].sum()) * DEPTH[q] for q in range(6)]); cum = np.cumsum(air) / air.sum()
     oxs = np.linspace(b.a, b.ox1, 200); ow = np.array([b.won(x) for x in oxs]); oz = np.array([b.zr(x) for x in oxs]); olen = float(np.sum(np.hypot(np.diff(oxs), np.diff(oz))))
-    port = dict(kind='an eye shaped opening in the rising floor arc', lip_z_mm=round(HS * 1000, 1), lip_over_water_mm=round((HS - BD['simulator']['water_z']) * 1000, 1), lip_over_gel_mm=[round((HS - g_) * 1000, 1) for g_ in BD['simulator']['gel_z']],
+    port = dict(kind='an eye shaped opening in the lower lid, from the lip to the corner', lip_z_mm=round(HS * 1000, 1), lip_over_water_mm=round((HS - BD['simulator']['water_z']) * 1000, 1), lip_over_gel_mm=[round((HS - g_) * 1000, 1) for g_ in BD['simulator']['gel_z']],
                 width_mm=round(2 * float(ow.max()) * 1000), length_plan_mm=round((b.ox1 - b.a) * 1000), length_on_the_slope_mm=round(olen * 1000), top_z_mm=round(float(oz[-1]) * 1000), low_edge_depth_mm=OPEN_C * 1000,
-                slope_at_lip_deg=round(math.degrees(math.atan(P_ARC * HS / b.a)), 1), slope_at_top_deg=round(math.degrees(math.atan(P_ARC * b.zr(b.ox1) / b.ox1)), 1), mean_lean_from_upright_deg=round(math.degrees(math.atan((b.ox1 - b.a) / (float(oz[-1]) - HS))), 1),
-                roof_overhang_mm=round((b.tipx - b.a) * 1000), tip_x_mm=round(b.tipx * 1000), wo_x=[round(float(v), 4) for v in oxs[::5]], wo_w=[round(float(v), 4) for v in ow[::5]], wp_w=[round(float(min(b.wp(v), 1.0)), 4) for v in oxs[::5]])
+                slope_at_lip_deg=round(math.degrees(math.atan(P_ARC * HS / b.a)), 1), slope_at_top_deg=round(math.degrees(math.atan(PLID * b.zl(b.ox1) / b.ox1)), 1), mean_lean_from_upright_deg=round(math.degrees(math.atan((b.ox1 - b.a) / (float(oz[-1]) - HS))), 1),
+                roof_overhang_mm=round((b.tipx - b.a) * 1000), tip_x_mm=round(b.tipx * 1000), wo_x=[round(float(v), 4) for v in oxs[::5]], wo_w=[round(float(v), 4) for v in ow[::5]], wp_w=[round(float(b.sec(float(v))[1][:, 0].max()), 4) for v in oxs[::5]], slab_hi=[round(float(b.zr(v)), 4) for v in oxs[::5]], slab_lo=[round(float(b.sec(float(v))[1][JH + 1, 1]), 4) for v in oxs[::5]], roof_in=[round(float(b.sec(float(v))[0][-1, 1]), 4) for v in oxs[::5]])
     oe = PO[-1]; jmx = lambda zc: 2 * max(float(np.max(np.where(PO[i, :, 2] >= b.zr(PO[i, 0, 0]) - 0.02, PO[i, :, 1], 0))) for i in range(NX))
     plan = dict(width_amidships_mm=round(2 * float(PO[NX // 2, :, 1].max()) * 1000), width_at_lip_mm=round(2 * float(b.sec(b.a)[1][:, 0].max()) * 1000), width_at_mid_opening_mm=round(2 * float(b.sec((b.a + b.ox1) / 2)[1][:, 0].max()) * 1000), length_mm=round(2 * float(PO[-1, 0, 0]) * 1000 + 30))
     flat = [x for x in np.linspace(0, b.a, 500) if b.zr(x) < 0.001]; edge_rise = float(np.interp(0.095, b.sec(0.0)[0][:ML, 0], b.sec(0.0)[0][:ML, 1]))
     forms[name] = dict(Lp=b.Lp, a=b.a, xt=round(float(b.tipx), 5), jh=JH, hole=[bool(v) for v in hole], plan=plan, p_arc=P_ARC, B=b.B, xb=b.xb, crown=b.crown, hs=HS, k=K, ml=ML, nx=NX, m=M, P=r4(P.reshape(-1)), PO=r4(PO.reshape(-1)), Z=Z.reshape(-1).tolist(),
-                       outer_length=round(2 * float(b.tipx) + 0.03, 4), outer_half_width=round(float(PO[..., 1].max()), 4), outer_top=round(float(PO[..., 2].max()), 4), inner_top=round(float(P[..., 2].max()), 4),
+                       outer_length=round(2 * float(b.tipx) + 0.03, 4), corner_x=round(float(b.tipx) + 0.015, 4), corner_z=round(float((PO[-1, 0, 2] + PO[-1, -1, 2]) / 2), 4), lid=dict(zli=ZLI, p=PLID, xk=XK, zk=ZK, n_plan=NPL), outer_half_width=round(float(PO[..., 1].max()), 4), outer_top=round(float(PO[..., 2].max()), 4), inner_top=round(float(P[..., 2].max()), 4),
                        flat_floor_mm=round(2 * max(flat) * 1000), floor_rise_at_95_mm=round(edge_rise * 1000, 1), port=port,
                        area_m2=round(A_, 4), shell_kg=round(shell, 3), mass_kg=round(mass, 3), air_L=round(BW.AIR_PER_M2 * A_, 2), fill_fractions=[round(float(c), 3) for c in cum],
                        gel_L=[round(float(b.inner_volume(g_)), 2) for g_ in BD['simulator']['gel_z']], hull_L_to_sill=round(fs['hull_L_to_sill'], 2),
@@ -194,9 +207,9 @@ _bp, _P, _PO, _hole, _xst = GR['parent']
 # MP rings across it take up the length. A flat pleat of overlap w stores 2 w of skin, so w1 = girth (1 - s) / (2 NP) and w2 = length (1 - s) / (2 MP) (COMPUTED from the form).
 # What one sees of a flat pleat is a soft step, three layers of wall thick: drawn 9 mm (along) and 7 mm (rings) while the overlap is over 20 mm, fading with the overlap; the page uses the same numbers.
 # (A first try with open, wave like pleats needs waves 90 mm deep on a body 224 mm wide for the same area: not a body. Flat pleats are the only form that stores it.)
-S0 = 0.70; F0 = 0.183; NP = 10; MP = 6; ST1 = 0.009; ST2 = 0.007; H_EXIT = 0.5; S_DOCK = 0.97
+S0 = 0.72; F0 = 0.183; NP = 10; MP = 6; ST1 = 0.009; ST2 = 0.007; H_EXIT = 0.45; S_DOCK = 0.97
 def hull_table(b):
-    zs = np.linspace(-KEEL, HS, 34); xs = b.stations(121); acc = np.zeros(len(zs))
+    zs = np.linspace(-KEEL, HS, 34); xs = np.linspace(-b.a, b.a, 121); acc = np.zeros(len(zs))
     for x in xs:
         w = b.width_below(x, zs); acc += np.concatenate([[0], np.cumsum((w[1:] + w[:-1]) * np.diff(zs))]) * (xs[1] - xs[0])
     return zs, acc * 1000
@@ -223,7 +236,7 @@ GROWTH2 = dict(rule='scale s = S0 + (1 - S0)(f - F0)/(1 - F0), f the air fractio
                          standing_estimate_N=round(0.5 * 1000 * (_F['outer_length'] * S0 * _ex_w * 0.8) * 0.035 * 9.81 * (math.sin(math.radians(55)) + 0.3 * math.cos(math.radians(55))), 1)))
 print('growth2', json.dumps(GROWTH2)[:1500])
 # the parent body standing on the floor with gel to the water level: what the head presses on the floor
-_ws = _bp.stations(); _zz = np.linspace(-KEEL, BD['simulator']['water_z'], 80); _disp = sum(2 * np.trapezoid(_bp.width_below(x, _zz), _zz) for x in _ws) * (_ws[1] - _ws[0]) * 1000
+_ws = np.linspace(-_bp.a, _bp.a, 161); _zz = np.linspace(-KEEL, BD['simulator']['water_z'], 80); _disp = sum(2 * np.trapezoid(_bp.width_below(x, _zz), _zz) for x in _ws) * (_ws[1] - _ws[0]) * 1000
 HEAD_FLOOR_N = round(float(forms['parent']['shell_kg'] + BW.GEL_FILM_KG * forms['parent']['area_m2'] / BW.SIL['area_face_m2'] + forms['parent']['gel_L'][0] - _disp) * 9.81, 1)
 print('parent on the floor: gel L', forms['parent']['gel_L'], 'displaced L', _disp, 'floor load N', HEAD_FLOOR_N)
 
@@ -235,7 +248,7 @@ NK = 50; MT1 = 30; MT2 = 10; MT = MT1 + MT2; XTIP = _bp.a + LT
 def tail_sec(x): return _bp.sec(float(x), False)[1]
 def tail_point(j, x): return tail_sec(x)[j]
 def deck_z(x):
-    h_ = 1e-4; dz = (_bp.zr(x + h_) - _bp.zr(x)) / h_; return _bp.zr(x) - KEEL * min(math.sqrt(1 + dz * dz), 1.9) - GAP
+    h_ = 1e-4; dz = (_bp.zl(x + h_) - _bp.zl(x)) / h_; return _bp.zl(x) - KEEL * min(math.sqrt(1 + dz * dz), 1.9) - GAP
 lo, hi = 0.0, _bp.a
 for _ in range(40):
     mid = (lo + hi) / 2
@@ -244,14 +257,19 @@ for _ in range(40):
 XFOOT = hi                                           # the nose of the wedge: where it is 25 mm thick
 def resamp(pl, n):
     L = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pl, axis=0).T))]); t = np.linspace(0, L[-1], n); return np.column_stack([np.interp(t, L, pl[:, 0]), np.interp(t, L, pl[:, 1])])
-def tail_wo(x): return (_bp.won(x) + 0.004) if _bp.a + 0.015 < x < _bp.tipx else 0.0
+COLLAR = HS - 0.001      # round 9: where the deck lies under the water line the rim of the opening in the deck stands up as a collar inside the opening of the head, to 104 mm
+_xc = next(x for x in np.linspace(_bp.a, _bp.tipx, 800) if deck_z(float(x)) >= COLLAR); W_COL = _bp.won(float(_xc))      # the collar is as wide as the opening where the collar ends, so that it passes out under the lower lid
+def tail_wo(x): return max((min(_bp.won(x), W_COL) if deck_z(x) < COLLAR else _bp.won(x)) - 0.006, 0.0) if _bp.a + 0.015 < x < _bp.tipx else 0.0
 def tail_ring(x):
     sec = tail_sec(x); zd = deck_z(x); top = float(sec[-1, 1])
-    if x >= _bp.tipx + 0.015 or zd >= top - 0.004: return resamp(sec, MT), None
+    if x >= _bp.tipx + 0.006 or zd >= top - 0.004: return resamp(sec, MT), None
     k_ = int(np.argmax(sec[:, 1] > zd)); t_ = (zd - sec[k_ - 1, 1]) / max(sec[k_, 1] - sec[k_ - 1, 1], 1e-9); pc = sec[k_ - 1] + t_ * (sec[k_] - sec[k_ - 1])
     wpt = _bp.wp(x) + T_W + 0.003                      # the outer side of the head beside its tip, and 3 mm
     if wpt >= pc[0] - 0.004:
-        hull = resamp(np.vstack([sec[:k_], pc]), MT1); w = min(tail_wo(x), max(0.0, pc[0] - 0.01)); deck = np.column_stack([np.linspace(pc[0], w, MT2 + 1)[1:], np.full(MT2, zd)])
+        hull = resamp(np.vstack([sec[:k_], pc]), MT1); w = min(tail_wo(x), max(0.0, pc[0] - 0.01))
+        if w > 0.004 and zd < COLLAR:
+            deck = np.column_stack([np.append(np.linspace(pc[0], w + 0.004, MT2)[1:], w + 0.004), np.append(np.full(MT2 - 1, zd), COLLAR)]); return np.vstack([hull, deck]), (w + 0.004, COLLAR)
+        deck = np.column_stack([np.linspace(pc[0], w, MT2 + 1)[1:], np.full(MT2, zd)])
         return np.vstack([hull, deck]), (w, zd)
     # the shoulder: the hull runs on over the side until the plan line of the head, then an upright wall down to the deck, then the deck
     k2 = k_ + int(np.argmax(sec[k_:, 0] < wpt)); t2 = (sec[k2 - 1, 0] - wpt) / max(sec[k2 - 1, 0] - sec[k2, 0], 1e-9); pr = sec[k2 - 1] + t2 * (sec[k2] - sec[k2 - 1])
@@ -271,7 +289,7 @@ for k_ in range(len(rings) - 1):
 T = np.array(T, int); tri = V[T]; area_tail = float(np.sum(np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)) / 2)
 lipL = [[round(float(v), 4) for v in p] for p in lipP] + [[round(float(p[0]), 4), round(float(-p[1]), 4), round(float(p[2]), 4)] for p in lipP[::-1]]
 WLv = BD['simulator']['water_z']
-def tail_top(x): return float(tail_sec(x)[-1, 1]) if x >= _bp.tipx + 0.015 else min(deck_z(x), float(tail_sec(x)[-1, 1]))
+def tail_top(x): return float(tail_sec(x)[-1, 1]) if x >= _bp.tipx + 0.006 else min(deck_z(x), float(tail_sec(x)[-1, 1]))
 def tail_volume(zcut=None):
     v = 0.0; xs = np.linspace(XFOOT, XTIP, 600)
     for xa, xb_ in zip(xs[:-1], xs[1:]):
@@ -304,6 +322,14 @@ def _endr():
     d = LT - 0.006; sec = tail_sec(_bp.a + d); zc = float(sec[int(np.argmax(sec[:, 0])), 1]); e = LT - d
     return dict(side_top=round((float(sec[-1, 1]) - zc) ** 2 / (2 * e) * 1000), side_bottom=round((zc - float(sec[0, 1])) ** 2 / (2 * e) * 1000), plan=round(float(sec[:, 0].max()) ** 2 / (2 * e) * 1000))
 tail['end_radius_mm'] = _endr()
+# the move out along the axis: the deck under the lower lid, and the collar in the opening (round 9)
+_co = 9.0; _cc = 9.0
+for x in np.linspace(XFOOT, _bp.tipx - 0.002, 120):
+    for d in np.linspace(0.002, 0.6, 150):
+        if x + d >= _bp.tipx: break
+        _co = min(_co, deck_z(x + d) + GAP - min(deck_z(x), float(tail_sec(x)[-1, 1])))
+        if tail_wo(x) > 0.004 and deck_z(x) < COLLAR: _cc = min(_cc, max(_bp.won(x + d) - (tail_wo(x) + 0.004), deck_z(x + d) + GAP - COLLAR))
+tail['clear_out_mm'] = round(_co * 1000, 1); tail['collar_clear_mm'] = round(_cc * 1000, 1); tail['collar_top_mm'] = round(COLLAR * 1000)
 print('tail', {k_: v for k_, v in tail.items() if k_ not in ('v', 't', 'prof')})
 
 # ------------------------------------------------------------------ the arm (Quilted page convention, quilt.json arm; joint ranges as pentest.py)
@@ -369,16 +395,16 @@ def plunger(bore_mm, mL):
     A_ = math.pi / 4 * bore_mm ** 2; stroke = mL * 1000 / A_; F = 2 * A_ * 1e-6 * dp; screw_N = 2 * math.pi * 0.4 * 0.3 / 0.002
     return dict(bore_mm=bore_mm, piston_area_mm2=round(A_), each_mL=mL, stroke_mm=round(stroke), overall_length_mm=round(2 * stroke + 60), force_on_plate_N=round(F), lead_mm=2,
                 screw_force_direct_N=round(screw_N), reduction=round(F / screw_N, 1), plate_travel_mm_h=round(qc * 1000 / A_ * 60, 1))
-FEED['plunger_alternative'] = dict(why_not='two barrels, one plate, one lead screw: the plate and its rods need the stroke once more behind the barrels; the tail is 442 mm long and tapers, and the arm stands on its middle line',
+FEED['plunger_alternative'] = dict(why_not='two barrels, one plate, one lead screw: the plate and its rods need the stroke once more behind the barrels; the tail is 480 mm long and tapers, and the arm stands on its middle line',
                                    for_both_jobs=plunger(66, pouch_mL), for_the_head_only=plunger(66, round(head_mL / 4 * MARGIN)), thin=plunger(40, round(head_mL / 4 * MARGIN)),
                                    assumed='screw efficiency 0.3 and motor 0.4 N m ASSUMED')
 FEED['pause'] = 'the mixed silicone sits ' + str(FEED['residence_s']) + ' s in the mixer while printing; a layer takes 29 min, under the pot life of 45 min. A pause longer than the pot life costs one mixer (0.59 mL): the mixer is the one consumable, one per job, changed by hand between jobs (open)'
 # the pouch as drawn: a pillow in the stern, one on each side of the middle plane; its section is an ellipse inside the skin of the tail, its height set so that it holds pouch_mL
-PD0, PD1 = 0.20, 0.392; PZ0 = 0.062                                  # the pouches lie on a shelf 62 mm over the keel: the pump and its motor stand under their front end
+PD0, PD1 = 0.17, 0.43; PZ0 = 0.045                                  # the pouches lie on a shelf 62 mm over the keel: the pump and its motor stand under their front end
 def pouch_rings(hk, n=20, nr=16):
     R = []; vol = 0.0; prev = None
     for i in range(n + 1):
-        u = i / n; d = PD0 + (PD1 - PD0) * u; sec = tail_sec(_bp.a + d); zb = float(sec[:, 1].min()); zt = float(sec[:, 1].max())
+        u = i / n; d = PD0 + (PD1 - PD0) * u; sec = tail_sec(_bp.a + d); zb = float(sec[:, 1].min()); zt = min(float(sec[:, 1].max()), tail_top(_bp.a + d))
         wz = lambda z: float(np.interp(z, sec[:, 1] + np.arange(M) * 1e-9, sec[:, 0])) - 0.014           # inside the skin at height z
         e = math.sin(math.pi * u) ** 0.5 if 0 < u < 1 else 0.0
         z0 = zb + PZ0; rzmax = max(0.004, (zt - 0.02 - z0) / 2); rz = min(rzmax, hk) * e; zc = z0 + min(rzmax, hk); y0 = 0.006; w = float(sec[:, 0].max()) - 0.014; ry = max(0.002, (w - y0) / 2) * e; yc = (y0 + max(w, y0 + 0.004)) / 2
@@ -401,16 +427,23 @@ print('feed', json.dumps({k: (v if k != 'pouch' else {a_: b_ for a_, b_ in v.ite
 S = BD['simulator']
 # the line the underside of the raft follows: on the gel inside the bowl (69.6 mm, the study), up the end wall where that stands higher, over the sill, down to the float level outside (the study's descent, moved to the new sill)
 _sx = np.array(BD['_path']['x']); _sz = np.array(BD['_path']['z']); _gelz = float(np.median(_sz[(np.abs(_sx) < 0.1)]))
-PATH_X = [round(float(x), 4) for x in np.linspace(-0.8, 1.05, 420)]
+PATH_X = [round(float(x), 4) for x in np.linspace(-0.8, 1.7, 560)]
 _fa = forms['Feeler']['float_ages'][0]; KEEL_OUT = BD['simulator']['water_z'] - _fa['draft_mm'] / 1000          # where the keel of the small body floats outside
 _sm = lambda u: u * u * (3 - 2 * u)
 PATH_Z = [round(float(HS if x < -_bp.a else max(_gelz, _bp.zr(x)) if x <= _bp.a else HS + (KEEL_OUT - HS) * _sm(min(1.0, (x - _bp.a) / 0.20))), 4) for x in PATH_X]
-ADV_TOTAL = 0.80          # the middle of the body ends 660 mm from the middle of the bowl: its outline is clear of the roof of the port in plan
+# the passage (round 9, computed from the forms; the body itself is prescribed): lying low, under the upper lid from the lip to the corner, its shoulders under the rims of the lower lid where the opening is narrower than the body
+WID_IN = 0.125; _pz = lambda x: float(np.interp(x, PATH_X, PATH_Z)); _wb = WID_IN; _ul = 9.0; _xs = np.linspace(_bp.a + 0.002, _bp.tipx - 0.002, 320)
+for x in _xs: _ul = min(_ul, float(_bp.sec(float(x))[0][-1, 1]) - _pz(x) - _ex_h)
+_wide = float(np.sum([_bp.won(float(x)) >= _wb for x in _xs]) * (_xs[1] - _xs[0])); _open95 = float(np.sum([_bp.won(float(x)) >= 0.095 for x in _xs]) * (_xs[1] - _xs[0]))
+GROWTH2['exit'].update(length_in_mm=round(2 * 0.25 * 1000), under_lid_mm=round(_ul * 1000), width_in_mm=round(2 * WID_IN * 1000), clear_a_side_in_mm=round((_pt['width_mm'] - 2 * WID_IN * 1000) / 2), wide_length_mm=round(_wide * 1000), opening_over_190_mm=round(_open95 * 1000), slope_lid_deg=round(math.degrees(math.atan(PLID * ZLI / XK)), 1))
+LEN_IN = 0.25             # round 9: inside the bowl the small body is 500 mm long (it lies between the two arms); it comes to the full length of the start scale as it leaves
+_ps = np.concatenate([[0], np.cumsum(np.hypot(np.diff(PATH_X), np.diff(PATH_Z)))]); _sof = lambda x: float(np.interp(x, PATH_X, _ps)); STERN_OUT = _bp.tipx + 0.015 + 0.03
+ADV_TOTAL = round(_sof(STERN_OUT) - _sof(-LEN_IN), 3); EXIT_X = round(STERN_OUT + S0 * forms['Feeler']['outer_length'] / 2, 3)      # the stern ends 30 mm beyond the corner of the head
 out = dict(
     about='Born, Not Made, Whole process page data (20 Dec 2026). Generated by gen_geom.py from the bowl study, quilt.json and arm.json; frame of a bowl: x fore and aft, z up, meters, z = 0 on the inner floor.',
     water_z=S['water_z'], tank_floor_z=S['tank_floor_z'], gel_z=S['gel_z'], ring=r4(BW.RING), ring_top=BW.RING_TOP, ring_sill_w=BW.RING_SILL_W,
     forms=forms, tail=tail, arm=arm, feed=FEED, epoxy_total_mL=round(epoxy_total),
-    birth=dict(path_x=PATH_X, path_z=PATH_Z, adv_total=ADV_TOTAL, adv_push=0.202, keel_out=round(KEEL_OUT, 4), x0=round(-0.2305, 4), draw_extra=round(_bp.a - 0.2055, 4), cross=BD['_cross_curve'], strokes=S['birth']['strokes'], push_tip_x=S['birth']['push_tip_x'], push_tip_z=S['birth']['push_tip_z'],
+    birth=dict(path_x=PATH_X, path_z=PATH_Z, len_in=LEN_IN, wid_in=WID_IN, exit_x=EXIT_X, stern_out=round(STERN_OUT, 4), adv_total=ADV_TOTAL, adv_push=0.202, keel_out=round(KEEL_OUT, 4), x0=round(-0.2305, 4), draw_extra=round(_bp.a - 0.2055, 4), cross=BD['_cross_curve'], strokes=S['birth']['strokes'], push_tip_x=S['birth']['push_tip_x'], push_tip_z=S['birth']['push_tip_z'],
                raft=S['birth']['raft'], exit_fraction=S['birth']['exit_fraction'], push_max_N=3.75, pull_max_N=3.29, payload_N=4.91, push_distance_mm=264, inside_after_mm=177),
     stages=S['growth_stages'], growth=dict(rule=BD['growth']['rule'], time=BD['growth']['time_to_stage_min'], course=BD['_course'], milestones=BD['growth']['rule']['milestones'], growth_stages=BD['growth']['stages']),
     fold=BD['fold'], two_arms=dict(base_x=S['tail_A']['arm_base'][0], overlap=BD['two_arms']['overlap'], collision=BD['two_arms']['collision']),

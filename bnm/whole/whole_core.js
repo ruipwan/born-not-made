@@ -11,7 +11,7 @@ const H = 3600, D2R = Math.PI / 180;
 W.clamp = clamp; W.lerp = lerp; W.ease = ease;
 
 /* ------------------------------------------------------------------ layout */
-const TANK = { x0: -2.0, x1: 2.0, y0: -3.0, y1: 1.0, zf: -0.015, zt: 0.57, th: 0.015 };
+const TANK = { x0: -2.2, x1: 2.2, y0: -3.0, y1: 1.1, zf: -0.015, zt: 0.57, th: 0.015 };
 const CELLS = [
   { id: 1, key: "c1", name: "Circuit", c: [-0.9, 0.3], gel: false },
   { id: 2, key: "c2", name: "Arm", c: [0.0, 0.3], gel: true },
@@ -85,6 +85,10 @@ function wait(a, dt) { const last = a.prog[a.prog.length - 1]; key(a, a.t + dt, 
 function foldArm(a, dt = 8) { key(a, a.t + dt, null, 0, { q: FOLD.slice() }); }
 function tipOfQ(q, ext) { return fkArm(q, ext).tip; }
 W.FOLD = FOLD;
+// round 9: the travel pose. The corners of the eye stand at mid height, so a tail comes and goes with the arm laid low and forward: top 238 mm, the tool tip 110 mm up
+const LOW = [0, 68.5 * D2R, 0]; W.LOW = LOW;
+function awayW(k, t) { const A = TAILS[k] && TAILS[k].away; if (!A) return 0; let w = 0; for (const [t0, t1] of A) { if (t >= t0 - 3 && t <= t1 + 3) return 1; if (t > t0 - 12 && t < t0) w = Math.max(w, ease((t - (t0 - 12)) / 9)); if (t > t1 && t < t1 + 12) w = Math.max(w, ease((t1 + 12 - t) / 9)); } return w; }
+W.awayW = awayW; W.tailAway = (k) => (TAILS[k] && TAILS[k].away) || [];
 
 /* ------------------------------------------------------------------ frames: where a part's pose is expressed */
 // "w" world; "b1".."b3" bowl frames; "tA".."tF", "tP", "tN" tail frames; "tip:A" the tool tip of arm A; "nb:N3" the newborn's frame
@@ -101,6 +105,10 @@ W.frame = function (S, f) {
 W.init = function (geom, bake) {
   G = geom; AR = G.arm; BOWL = G.forms.parent; W.G = G; W.BAKE = bake || {}; DRX = AR.base_tail[0] + 0.252; W.DRX = DRX;
   build();
+  // when is each tail away from a port? (for the travel pose of its arm)
+  { const docks = []; for (let c = 1; c <= 3; c++) for (const pt of ["back", "front"]) docks.push(dockPose(c, pt)); const seated = (p) => docks.some((d) => Math.hypot(p.x - d.x, p.y - d.y) < 0.0015 && Math.abs(Math.atan2(Math.sin(p.yaw - d.yaw), Math.cos(p.yaw - d.yaw))) < 0.01);
+    for (const k of ["A", "B", "C", "D", "E"]) { const P = TAILS[k].path, A = []; for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1]; if (seated(a.pose) && seated(b.pose) && Math.hypot(a.pose.x - b.pose.x, a.pose.y - b.pose.y) < 0.0015) continue; if (A.length && a.t <= A[A.length - 1][1] + 1e-6) A[A.length - 1][1] = b.t; else A.push([a.t, b.t]); } TAILS[k].away = A; }
+    TAILS.F.away = [[-1e9, 1e9]]; }
 };
 
 function build() {
@@ -111,7 +119,7 @@ function build() {
   for (const k of tailKeys) TAILS[k] = { path: [] };
   const tp = (k, t, pose) => TAILS[k].path.push({ t, pose: Object.assign({ z: 0 }, pose) });
   tp("A", 0, dockPose(1, "back")); tp("B", 0, dockPose(1, "front")); tp("C", 0, dockPose(2, "back")); tp("D", 0, dockPose(2, "front")); tp("E", 0, dockPose(3, "back"));
-  tp("F", 0, { x: -1.55, y: -0.95, yaw: 0 });          // the free tail, parked in the open water, its face toward +x
+  tp("F", 0, { x: FPOSE.x, y: FPOSE.y, yaw: 0 });          // the free tail, parked in the open water, its face toward +x
   for (const k of ["A", "B", "C", "D", "E", "F", "P"]) armOf(k, k);
   for (const k in ARMS) key(ARMS[k], 0, null, 0, { q: FOLD.slice() });
   const A = ARMS.A, B = ARMS.B, Cc = ARMS.C, Dd = ARMS.D, E = ARMS.E;
@@ -265,13 +273,17 @@ function build() {
   lane("c3", T.hp0, T.hp1, "head print, two arms, " + (P3.silicone_mL / 1000).toFixed(2) + " L"); ev(T.hp0, 3, "Tails E and B print the next head folded flat, each one half, in the gel", "c3");
   T.cure0 = T.hp1; T.cure1 = T.cure0 + 16 * H; lane("c3", T.cure0, T.cure1, "cure, 16 h (Dragon Skin 30)", "cure");
   // the birth: fill the spine and the floor third (0.98 L), B undocks and waits outside, E pushes in two strokes, B's cup draws the rest
-  T.bi0 = T.cure1; T.fill1 = T.bi0 + 0.98 / 0.5 * 60;        // a diaphragm pump at 0.5 L/min (bowl_design, ASSUMED class)
-  T.bU = T.fill1 + 20; T.bOut = T.bU + 60;
-  const BW_X = 0.622, bwait = toWorld(bowlPose(3), [BW_X, 0, 0]);         // B backs off until its face stands 115 mm beyond the bow of the raft once pushed (bow at bowl x 0.4845)
+  T.bi0 = T.cure1; T.bU = T.bi0 + 20; T.bOut = T.bU + 60; T.air0 = T.bOut + 10; T.fill1 = T.air0 + 0.98 / 0.5 * 60;      // round 9: tail B lets go first (its arm lies low and forward on the way out), then the first air        // a diaphragm pump at 0.5 L/min (bowl_design, ASSUMED class)
+  // round 9: inside the bowl the small body is 2 LEN_IN long (it lies between the two arms) and comes to the full length of the start scale as it leaves. The bow leads along the path;
+  // tail B backs off only until its cup can take the bow where the push of E ends, under the corner of the head, and then keeps pace with the bow.
+  const ADV1 = G.birth.adv_push, ADVT = G.birth.adv_total, GR = G.growth2, LIN = G.birth.len_in, LOUT = GR.s0 * G.forms.Feeler.outer_length / 2; W.ADV = { push: ADV1, total: ADVT };
+  const PX = G.birth.path_x, PZ = G.birth.path_z, PS = [0]; for (let i = 1; i < PX.length; i++) PS.push(PS[i - 1] + Math.hypot(PX[i] - PX[i - 1], PZ[i] - PZ[i - 1]));
+  const tabI = (X, Y, x) => { let i = 1; while (i < X.length - 1 && X[i] < x) i++; return lerp(Y[i - 1], Y[i], clamp((x - X[i - 1]) / ((X[i] - X[i - 1]) || 1), 0, 1)); };
+  const halfLen = W.exitHalfLen = (adv) => lerp(LIN, LOUT, ease(adv / ADVT)), bowX = W.bowX = (adv) => tabI(PS, PX, tabI(PX, PS, -LIN) + adv + 2 * halfLen(adv));
+  const BW_X = bowX(ADV1) + 0.20, bwait = toWorld(bowlPose(3), [BW_X, 0, 0]);
   tp("B", T.bU, d3); tp("B", T.bOut, { x: bwait[0], y: bwait[1], yaw: d3.yaw });
   // one continuous emergence (round 7): arm E pushes the first 202 mm (the reach band of the study), then the cup of tail B holds the bow and the tail backs away; the advance is one eased curve, 1.8 mm/s on average
-  const ADV1 = G.birth.adv_push, ADVT = G.birth.adv_total, GR = G.growth2, bow0 = GR.s0 * G.forms.Feeler.outer_length / 2; W.ADV = { push: ADV1, total: ADVT };
-  T.s1a = T.bOut + 10; T.draw1 = T.s1a + ADVT / 0.0018; T.free = T.draw1 + 40;
+  T.s1a = T.fill1 + 10; T.draw1 = T.s1a + ADVT / 0.0018; T.free = T.draw1 + 40;
   const advAt = W.advAt = (t) => { const u = clamp((t - T.s1a) / (T.draw1 - T.s1a), 0, 1); return ADVT * u * u * u * (10 - 15 * u + 6 * u * u); };
   let th = T.s1a, th1 = T.draw1; for (let k = 0; k < 40; k++) { const m = (th + th1) / 2; if (advAt(m) < ADV1) th = m; else th1 = m; } T.s1b = T.s2a = T.s2b = T.draw0 = th;
   const zP = G.birth.push_tip_z, xP0 = G.birth.push_tip_x[0] - 0.01;
@@ -279,11 +291,11 @@ function build() {
   for (let k = 1; k <= 8; k++) { const t = lerp(T.s1a, th, k / 8); key(E, t, fromBack([xP0 + advAt(t), 0, zP]), 0, { push: "s1" }); } moveTo(E, fromBack([0.0, 0, zP + 0.05])); foldArm(E, 10);
   // the cup of B takes the bow where the push ends and holds it while the tail backs away
   B.t = T.bOut; key(B, B.t, null, 0, { q: FOLD.slice() });
-  { const bx = BW_X - (bow0 + ADV1) + 0.006; moveTo(B, [bx, 0, 0.12]); key(B, th, [bx, 0, 0.092], 0); key(B, T.draw1, [bx, 0, 0.092], 0, { push: "draw" }); moveTo(B, [bx, 0, 0.14]); foldArm(B, 8); }
-  tp("B", th, { x: bwait[0], y: bwait[1], yaw: d3.yaw }); for (let k = 1; k <= 12; k++) { const t = lerp(th, T.draw1, k / 12), w = toWorld(bowlPose(3), [BW_X + advAt(t) - ADV1, 0, 0]); tp("B", t, { x: w[0], y: w[1], yaw: d3.yaw }); }
-  const bend = toWorld(bowlPose(3), [BW_X + ADVT - ADV1, 0, 0]);
-  lane("c3", T.bi0, T.free, "birth"); ev(T.bi0, 3, "The first air: the folded pack rises into a small pleated body, complete, lying low in the gel", "birth");
-  ev(T.bU, 3, "Tail B lets go: that port becomes the mouth", "birth"); ev(T.s1a, 3, "Arm E pushes from inside, 202 mm; each section stands as it comes out of the mouth", "birth"); ev(T.draw0, 3, "The cup of tail B holds the bow and the tail backs away in one calm move; the small body rests in the water", "birth");
+  { const bx = 0.206; moveTo(B, [bx, 0, 0.12]); key(B, th, [bx, 0, 0.092], 0); key(B, T.draw1, [bx, 0, 0.092], 0, { push: "draw" }); moveTo(B, [bx, 0, 0.14]); foldArm(B, 8); }
+  tp("B", th, { x: bwait[0], y: bwait[1], yaw: d3.yaw }); for (let k = 1; k <= 12; k++) { const t = lerp(th, T.draw1, k / 12), w = toWorld(bowlPose(3), [BW_X + bowX(advAt(t)) - bowX(ADV1), 0, 0]); tp("B", t, { x: w[0], y: w[1], yaw: d3.yaw }); }
+  const bend = toWorld(bowlPose(3), [BW_X + bowX(ADVT) - bowX(ADV1), 0, 0]);
+  lane("c3", T.bi0, T.free, "birth"); ev(T.air0, 3, "The first air: the folded pack rises into a small pleated body, complete, lying low in the gel", "birth");
+  ev(T.bU, 3, "Tail B lets go and backs off with the arm laid low: that opening becomes the way out", "birth"); ev(T.s1a, 3, "Arm E pushes from inside, 202 mm; the body comes to full length on the way out, and each section stands once out from under the corner", "birth"); ev(T.draw0, 3, "The cup of tail B holds the bow and the tail backs away in one calm move; the small body rests in the water", "birth");
   // after the birth: B returns, the tail shell is printed the same way (two arms), cures, and leaves over the sill
   T.bBack = T.free + 15 * 60; /* B is back at its port before the parent body starts its laps (18 min after the birth) */ tp("B", T.bBack - 120, { x: bend[0], y: bend[1], yaw: d3.yaw }); tp("B", T.bBack, d3);
   const PT = G.feed.tail_shell; T.ts0 = T.bBack + 20 * 60; T.ts1 = T.ts0 + PT.total_h * H; T.tc1 = T.ts1 + 16 * H; T.tsOut0 = T.tc1 + 10 * 60; T.tsOut1 = T.tsOut0 + 8 * 60;
@@ -395,7 +407,7 @@ function build() {
   // D undocks before the new tail leaves
   const d2f = dockPose(2, "front"); tp("D", T.nextShell1, d2f); tp("D", T.nextShell1 + 180, { x: d2f.x, y: LANE_Y + 0.1, yaw: d2f.yaw }); tp("D", T.nextShell1 + 480, { x: d2f.x - 1.05, y: LANE_Y + 0.1, yaw: d2f.yaw });      // straight back along the axis of the port first, then aside
   ev(T.nextShell0, 2, "The tail shell is drawn over the standing arm and inflated (open: no tested way yet)", "c2"); ev(T.ntDock - 200, 0, "The grown newborn docks to the new tail: a body that can print", "next");
-  { const b2 = bowlPose(2), inB = toWorld(b2, [NA_X(), 0, 0]); const outW = { x: 0.35, y: -1.05, z: 0, yaw: Math.PI };
+  { const b2 = bowlPose(2), inB = toWorld(b2, [NA_X(), 0, 0]); const outW = { x: 0.75, y: -1.45, z: 0, yaw: Math.PI };
     TAILS.N.path.push({ t: 0, pose: { x: inB[0], y: inB[1], z: 0, yaw: b2.yaw + Math.PI, hidden: 1 } }, { t: T.nextShell1 + 420, pose: { x: inB[0], y: inB[1], z: 0, yaw: b2.yaw + Math.PI } }, { t: T.ntOut - 400, pose: { x: inB[0], y: -0.75, z: 0, yaw: b2.yaw + Math.PI } }, { t: T.ntOut, pose: outW }); }
   lane("ow", T.free, T.end, "parent body P with the newborn N3", "comp");
   lane("ow", 0, T.bi0, "N1 and N2 swim; P waits by bowl 3", "swim");
@@ -459,7 +471,7 @@ function buildNewborns() {
   return NBS;
 }
 // P: a bowl with one tail; the head keeps the gel and stands on the tank floor, the body drives on the wheels of the tail
-const STAD = { cx: 0.45, cy: -1.55, L: 0.45, r: 0.3 };      // the stadium P drives in the open water: straights at y -0.95 and -1.55
+const STAD = { cx: 0.60, cy: -1.68, L: 0.30, r: 0.3 };      // the stadium P drives in the open water: straights at y -0.95 and -1.55
 function stadium(s) {      // s: arc length (m) along the stadium, counterclockwise from the start of the lower straight; returns [x, y, heading]
   const { cx, cy, L, r } = STAD, P = 2 * (2 * L) + 2 * Math.PI * r; s = ((s % P) + P) % P;
   if (s < 2 * L) return [cx - L + s, cy - r, 0]; s -= 2 * L;
@@ -492,7 +504,9 @@ W.state = function (t) {
   for (const k in TAILS) { const p = interpPath(TAILS[k].path, t); if (p) S.tails[k] = p; }
   // P and the newborns
   parentAndNewborns(S, t);
-  for (const k in ARMS) { const a = ARMS[k], tl = S.tails[a.tail]; if (!tl) continue; const st = armAt(a, t), f = fkArm(st.q, st.ext);
+  for (const k in ARMS) { const a = ARMS[k], tl = S.tails[a.tail]; if (!tl) continue; const st = armAt(a, t);
+    { const w = awayW(a.tail, t); if (w > 0) { const g = w * clamp(1 - Math.hypot(st.q[0] - FOLD[0], st.q[1] - FOLD[1], st.q[2] - FOLD[2]) / 0.35, 0, 1); if (g > 0) { st.q = st.q.map((v, i) => v + (LOW[i] - FOLD[i]) * g); st.tip = fkArm(st.q, st.ext).tip; st.low = g; } } }
+    const f = fkArm(st.q, st.ext);
     S.arms[k] = Object.assign(st, { fk: f, tipW: toWorld(tl, f.tip), yawW: tl.yaw + st.q[0] }); }
   // parts
   for (const p of PARTS) { let sg = null; for (const s of p.segs) if (t >= s.t0 && t < s.t1) { sg = s; break; } if (!sg) continue;
@@ -515,17 +529,18 @@ W.state = function (t) {
    dock: P shows it 160 to 190, N3 repeats 190 to 220 (it can dock from 47 percent). Excursions alone after that, longer each time. */
 const FPOSE = { x: -1.55, y: -0.95, z: 0, yaw: 0 };
 function lessonPlan() {
-  const m = (x) => T.free + x * 60, a = BOWL.a, aN = G.forms.Feeler.a;
+  const a = BOWL.a, aN = G.forms.Feeler.a; let dL = 0; const m = (x) => T.free + x * 60 + dL;
   const fApp = (aa, gap, yawBody) => ({ x: FPOSE.x + aa + gap, y: FPOSE.y, z: 0, yaw: Math.PI });      // a bowl whose +x port faces tail F (yaw pi: its +x points to -x)
   const PH = { x: 1.25, y: -1.95, z: 0, yaw: 0 }, Q1 = { x: 0.60, y: -1.55, z: 0, yaw: Math.PI }, Q2 = { x: 0.60, y: -1.55, z: 0, yaw: 0 }; /* P backs out to the middle, turns in place there, drives to its corner */
  
   const st0 = (s) => { const q = stadium(s); return { x: q[0], y: q[1], z: 0, yaw: q[2] }; };
-  const v = W.SWIM.v, J0 = T.free + 1100, sAt = (t) => 0.3 + (t - J0) * v;
+  const v = W.SWIM.v, J0 = T.free + 1300, sAt = (t) => 0.3 + (t - J0) * v;
+  { const Ls = W.stadLen(), sT = 2 * STAD.L + Math.PI * STAD.r + STAD.L * 0.6, d = (((sT - sAt(T.free + 6000)) % Ls) + Ls) % Ls; dL = d / v; }      // the lessons start when P is on the upper straight, heading for tail F
   const P = [], N = [], PRE = 0.42;      // a body comes to a tail face, and leaves it, along the axis of the port: the roof of the head reaches 171 mm over the tail and the belly of the tail 84 mm under the head, so nothing may move sideways or turn within 255 mm of the docked place
   const seg2 = (t0, t1, A, mid, B, u) => { const tm = t0 + (t1 - t0) * u; return [{ t0, t1: tm, k: "go", a: A, b: mid }, { t0: tm, t1, k: "go", a: mid, b: B }]; };
   // P: stadium until 100 min, show the approach, back to the stadium, show the dock, stadium again
-  P.push({ t0: T.free, t1: J0, k: "hold", a: st0(0.3) }); P.push({ t0: J0, t1: m(100), k: "stad", s0: 0.3 });
-  const p1 = st0(sAt(m(100))), wpt = { x: -0.85, y: -1.25, z: 0, yaw: Math.PI };
+  P.push({ t0: T.free, t1: T.free + 960, k: "hold", a: W.RESTP }, { t0: T.free + 960, t1: T.free + 1100, k: "go", a: W.RESTP, b: st0(0.3) }, { t0: T.free + 1100, t1: J0, k: "hold", a: st0(0.3) }); P.push({ t0: J0, t1: m(100), k: "stad", s0: 0.3 });
+  const p1 = st0(sAt(m(100))), wpt = { x: -0.85, y: STAD.cy + STAD.r, z: 0, yaw: Math.PI };
   P.push({ t0: m(100), t1: m(112), k: "go", a: p1, b: wpt }); P.push(...seg2(m(112), m(118), wpt, fApp(a, PRE), fApp(a, 0.03), 0.65)); P.push({ t0: m(118), t1: m(122), k: "hold", a: fApp(a, 0.03) });
   P.push(...seg2(m(122), m(130), fApp(a, 0.03), fApp(a, PRE), wpt, 0.35));
   P.push({ t0: m(130), t1: m(138), k: "go", a: wpt, b: Q1 }, { t0: m(138), t1: m(143), k: "go", a: Q1, b: Q2 }, { t0: m(143), t1: m(150), k: "go", a: Q2, b: PH }, { t0: m(150), t1: m(160), k: "hold", a: PH });
@@ -537,10 +552,10 @@ function lessonPlan() {
   T.park = tPark;
   // N3: floats out, joins P in echelon; watches the demonstrations from beside the waypoint; repeats each one
   const wN = { x: -0.15, y: -2.65, z: 0, yaw: 0 };
-  const ex = (() => { const w = toWorld(bowlPose(3), [G.birth.adv_total, 0, 0]); return { x: w[0], y: w[1], z: 0, yaw: -Math.PI / 2 }; })();
-  const A1 = { x: 1.45, y: -0.42, z: 0, yaw: -Math.PI / 2 }, A2 = { x: 1.45, y: -1.6, z: 0, yaw: -Math.PI / 2 }, A3 = { x: 1.0, y: -2.3, z: 0, yaw: 0 };
-  N.push({ t0: T.free, t1: T.free + 300, k: "go", a: ex, b: A1 }); N.push({ t0: T.free + 300, t1: T.free + 600, k: "go", a: A1, b: A2 }); N.push({ t0: T.free + 600, t1: T.free + 900, k: "go", a: A2, b: A3 });
-  N.push({ t0: T.free + 900, t1: J0, k: "go", a: A3, b: "ech@" + J0 }); N.push({ t0: J0, t1: m(100), k: "ech" });
+  const ex = (() => { const w = toWorld(bowlPose(3), [G.birth.exit_x, 0, 0]); return { x: w[0], y: w[1], z: 0, yaw: -Math.PI / 2 }; })();
+  const A1 = { x: 0.42, y: -0.72, z: 0, yaw: -Math.PI / 2 }, A1b = { x: 0.42, y: -0.95, z: 0, yaw: -Math.PI / 2 }, A2 = { x: -0.35, y: -1.6, z: 0, yaw: -Math.PI / 2 }, A3 = { x: -0.45, y: -2.45, z: 0, yaw: 0 };
+  N.push({ t0: T.free, t1: T.free + 200, k: "go", a: ex, b: A1 }, { t0: T.free + 200, t1: T.free + 350, k: "go", a: A1, b: A1b }); N.push({ t0: T.free + 350, t1: T.free + 600, k: "go", a: A1b, b: A2 }); N.push({ t0: T.free + 600, t1: T.free + 900, k: "go", a: A2, b: A3 });
+  N.push({ t0: T.free + 900, t1: T.free + 1100, k: "hold", a: A3 }, { t0: T.free + 1100, t1: J0, k: "go", a: A3, b: "ech@" + J0 }); N.push({ t0: J0, t1: m(100), k: "ech" });
   const Wm = { x: 0.6, y: -1.3, z: 0, yaw: -Math.PI / 2 };
   N.push({ t0: m(100), t1: m(112), k: "go", a: "ech@" + m(100), b: "ech@" + m(100) }); N.push({ t0: m(112), t1: m(116), k: "go", a: "ech@" + m(100), b: Wm }); N.push({ t0: m(116), t1: m(122), k: "go", a: Wm, b: wN }); N.push({ t0: m(122), t1: m(130), k: "hold", a: wN });
   N.push({ t0: m(130), t1: m(135), k: "hold", a: wN }, { t0: m(135), t1: m(140), k: "go", a: wN, b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } });      /* waits until the parent body has passed */ N.push(...seg2(m(140), m(146), { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, fApp(aN, PRE), fApp(aN, 0.03), 0.65)); N.push({ t0: m(146), t1: m(150), k: "hold", a: fApp(aN, 0.03), lesson: "approach" });
@@ -550,11 +565,13 @@ function lessonPlan() {
   N.push({ t0: T.park, t1: T.park + 400, k: "go", a: "ech@" + T.park, b: wE }); N.push({ t0: T.park + 400, t1: 1e9, k: "hold", a: wE });
   // the end: N3 leaves P and docks to the new tail (built in bowl 2) where that tail stands in the open water
   T.lessons = { echelon: [T.free, m(100)], approachP: [m(100), m(130)], approachN: [m(130), m(160)], dockP: [m(160), m(190)], dockN: [m(190), m(220)] };
-  const sP = P.filter((x) => x.k === "stad").pop(), lapE = W.stadLen() / v, EXC = []; let tc = sP.t0 + 60 + lapE;
+  const sP = P.filter((x) => x.k === "stad").pop(), lapE = W.stadLen() / v, EXC = []; let tc = sP.t0 + 20 + lapE;
   for (const n of [1, 1, 2, 3, 5, 8]) { const e = { t0: tc, t1: tc + n * lapE }; if (e.t1 < T.park - 60) EXC.push(e); tc = e.t1 + lapE; }
   return { P, N, EXC };
 }
 W.FPOSE = FPOSE;
+W.AWAY = { x: -0.31, y: -2.73, z: 0, yaw: 0 };      // round 9: where the newborn stays alone while P drives whole laps: clear of the swing of P's tail
+W.RESTP = { x: 1.05, y: -2.35, z: 0, yaw: 0 };      // round 9: P waits low on the right until tail B is back at its port, then drives up to the stadium
 function segPose(L, t, f) { for (const s of L) if (t >= s.t0 && t < s.t1) return s; return L[L.length - 1]; }
 function resolve(p, t, ctx) { return typeof p === "string" ? ctx.ech(+p.slice(4)) : p; }
 function interp2(a, b, u) { let dy = b.yaw - a.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: 0, yaw: a.yaw + dy * u }; }
@@ -563,28 +580,29 @@ function parentAndNewborns(S, t) {
   if (!LP) LP = lessonPlan();
   const G3 = G.growth.course["with the parent, away alone a third of each hour"], Fp = G.forms.parent, v = W.SWIM.v;
   const nb = (k, form, pose, f, extra = {}) => { S.nb[k] = Object.assign({ form, pose, f, key: k, s: W.nbScale(f) }, extra); };
-  const restP = (() => { const q = stadium(0.3); return { x: q[0], y: q[1], z: 0, yaw: q[2] }; })();
+  const restP = W.RESTP;
   const Pat = (tt) => { if (tt < T.free) return restP; const sg = segPose(LP.P, tt); const u = ease((tt - sg.t0) / (sg.t1 - sg.t0));
     if (sg.k === "stad") { const s0 = sg.s0 !== undefined ? sg.s0 : 0.3 + (sg.t0 - T.free) * v; const q = stadium(s0 + (tt - sg.t0) * v); return { x: q[0], y: q[1], z: 0, yaw: q[2] }; }
     if (sg.k === "go") { const rs = (p) => typeof p === "string" ? (() => { const sgS = LP.P.filter((x) => x.k === "stad").pop(), q = stadium(sgS.s0 + (+p.slice(5) - sgS.t0) * v); return { x: q[0], y: q[1], z: 0, yaw: q[2] }; })() : p; return interp2(rs(sg.a), rs(sg.b), u); } if (sg.from) return interp2(sg.from, sg.a, ease((tt - sg.t0) / 300)); return sg.a; };
   const Pp = Pat(t); S.P = Pp; { const w = toWorld(Pp, [-Fp.a, 0, 0]); S.tails.P = { x: w[0], y: w[1], z: 0, yaw: Pp.yaw }; }
   // N1 Watcher (full grown, born before the run) and N2 Listener (growing alone): to the left of the open water; each docks once to tail F
   const fApp = (aa) => ({ x: FPOSE.x + aa, y: FPOSE.y, z: 0, yaw: Math.PI });
-  const dockVisit = (home, aa, tDock, wp) => { const d = (t - tDock) / 60; if (d < -12 || d > 18) return null; const ap = fApp(aa), ap3 = Object.assign({}, ap, { x: ap.x + 0.42 });
+  const dockVisit = (home, aa, tDock, wp, wp0) => { const d = (t - tDock) / 60; if (d < -17 || d > 23) return null; const ap = fApp(aa), ap3 = Object.assign({}, ap, { x: ap.x + 0.46 });
+    if (d < -12) return interp2(home, wp0, ease((d + 17) / 5)); if (d > 18) return interp2(wp0, home, ease((d - 18) / 5)); home = wp0;
     if (d < -8) return interp2(home, wp, ease((d + 12) / 4)); if (d < -4) return interp2(wp, ap3, ease((d + 8) / 4)); if (d < 0) return interp2(ap3, ap, ease((d + 4) / 4)); if (d < 6) return ap; if (d < 10) return interp2(ap, ap3, ease((d - 6) / 4)); if (d < 14) return interp2(ap3, wp, ease((d - 10) / 4)); return interp2(wp, home, ease((d - 14) / 4)); };
-  const h1 = { x: -1.53 + 0.02 * Math.cos(t / 4000), y: -0.36 + 0.02 * Math.sin(t / 5400), z: 0, yaw: Math.PI + 0.04 * Math.sin(t / 3000) };
-  const p1 = dockVisit(h1, G.forms.Watcher.a, 10 * H, { x: -0.85, y: -0.5, z: 0, yaw: Math.PI }) || h1; p1.z = W.floatZ("Watcher", 1); nb("N1", "Watcher", p1, 1.0, { docked: Math.abs(t - 10 * H - 180) < 180 ? "F" : null });
+  const h1 = { x: -1.55 + 0.02 * Math.cos(t / 4000), y: -1.85 + 0.02 * Math.sin(t / 5400), z: 0, yaw: Math.PI + 0.03 * Math.sin(t / 3000) };
+  const p1 = dockVisit(h1, G.forms.Watcher.a, 10 * H, { x: -0.85, y: -0.72, z: 0, yaw: Math.PI }, { x: -0.72, y: -1.85, z: 0, yaw: Math.PI }) || h1; p1.z = W.floatZ("Watcher", 1); nb("N1", "Watcher", p1, 1.0, { docked: Math.abs(t - 10 * H - 180) < 180 ? "F" : null });
   const f2 = Math.min(1, 0.55 + 0.45 * Math.min(1, t / (16 * H)));
-  const h2 = { x: -1.5 + 0.02 * Math.sin(t / 3300), y: -1.92 + 0.03 * Math.cos(t / 2600), z: 0, yaw: Math.PI / 2 + 0.06 * Math.sin(t / 2700) };
-  const p2 = dockVisit(h2, G.forms.Listener.a, 20 * H, { x: -0.85, y: -1.2, z: 0, yaw: Math.PI }) || h2; p2.z = W.floatZ("Listener", f2); nb("N2", "Listener", p2, f2, { docked: Math.abs(t - 20 * H - 180) < 180 ? "F" : null });
+  const h2 = { x: -1.55 + 0.02 * Math.sin(t / 3300), y: -2.47 + 0.02 * Math.cos(t / 2600), z: 0, yaw: Math.PI + 0.03 * Math.sin(t / 2700) };
+  const p2 = dockVisit(h2, G.forms.Listener.a, 20 * H, { x: -0.30, y: -0.95, z: 0, yaw: Math.PI }, { x: -0.30, y: -2.47, z: 0, yaw: Math.PI }) || h2; p2.z = W.floatZ("Listener", f2); nb("N2", "Listener", p2, f2, { docked: Math.abs(t - 20 * H - 180) < 180 ? "F" : null });
   if (t < T.hp0) return;
   const b3 = bowlPose(3);
   if (t < T.bi0) { nb("N3", "Feeler", Object.assign({}, b3), 0, { mode: "pack", print: clamp((t - T.hp0) / (T.hp1 - T.hp0), 0, 1) }); return; }
-  if (t < T.free) { const f = t < T.fill1 ? 0.183 * ease((t - T.bi0) / (T.fill1 - T.bi0)) : 0.183;
+  if (t < T.free) { const f = t < T.fill1 ? 0.183 * ease(clamp((t - T.air0) / (T.fill1 - T.air0), 0, 1)) : 0.183;
     const adv = t > T.s1a ? W.advAt(Math.min(t, T.draw1)) : 0;
     nb("N3", "Feeler", Object.assign({}, b3), f, { mode: "exit", adv }); return; }
   const dtm = (t - T.free) / 60, f = growthAt(G3, dtm), g = clamp((f - 0.183) / (1 - 0.183), 0, 1);
-  const exitPose = (() => { const w = toWorld(b3, [G.birth.adv_total, 0, 0]); return { x: w[0], y: w[1], z: 0, yaw: b3.yaw }; })();
+  const exitPose = (() => { const w = toWorld(b3, [G.birth.exit_x, 0, 0]); return { x: w[0], y: w[1], z: 0, yaw: b3.yaw }; })();
   const ech = (tt) => { const fP = Pat(tt), ff = growthAt(G3, (tt - T.free) / 60), gg = clamp((ff - 0.183) / 0.817, 0, 1), gap = lerp(0.03, 0.08, gg), off = Fp.B + 0.015 + gap + W.halfWidth("Feeler", ff);
     const back = toWorld(fP, [-0.12, -off, 0]); /* on the outside of the stadium */ return { x: back[0], y: back[1], z: 0, yaw: fP.yaw, gap }; };
   let pose, gap = null, lesson = null, docked = null, away = 0;
@@ -594,11 +612,11 @@ function parentAndNewborns(S, t) {
     // excursions alone after the lessons, longer each time: out to the left and back
     // excursions alone: the newborn stops where it is on the lower straight and stays on its own while P drives whole laps; P comes by again
     // at the same place and the newborn falls in beside it (1, 1, 2, 3, 5, 8 laps: longer each time)
-    for (const e of LP.EXC) if (t >= e.t0 && t < e.t1) { const ep = ech(e.t0); away = Math.min(1, (t - e.t0) / 300, (e.t1 - t) / 300); pose = { x: ep.x + 0.04 * Math.sin((t - e.t0) / 400), y: ep.y - 0.45 * away, z: 0, yaw: ep.yaw + 0.12 * Math.sin((t - e.t0) / 700) * away }; gap = null; }
+    for (const e of LP.EXC) if (t >= e.t0 && t < e.t1 + 260) { const back = t >= e.t1, ep = ech(back ? t : e.t0); away = back ? clamp(1 - (t - e.t1 - 60) / 200, 0, 1) : Math.min(1, (t - e.t0) / 300); const q = interp2(ep, W.AWAY, ease(away)); pose = { x: q.x + 0.03 * Math.sin((t - e.t0) / 400) * away, y: q.y, z: 0, yaw: q.yaw + 0.08 * Math.sin((t - e.t0) / 700) * away }; gap = null; }
   } else if (sg.k === "go") { const a = typeof sg.a === "string" ? ech(+sg.a.slice(4)) : sg.a, b = typeof sg.b === "string" ? ech(+sg.b.slice(4)) : sg.b; pose = interp2(a, b, u); }
   else { pose = sg.a; lesson = sg.lesson || null; docked = sg.docked ? "F" : null; }
   // the end: dock to the new tail
-  if (t > T.ntOut) { const NT = S.tails.N; if (NT) { const dp = toWorld(NT, [G.forms.Feeler.a, 0, 0]), dpose = { x: dp[0], y: dp[1], z: 0, yaw: NT.yaw }; const pre = toWorld(NT, [G.forms.Feeler.a + 0.42, 0, 0]), ppose = { x: pre[0], y: pre[1], z: 0, yaw: NT.yaw }, up = Object.assign({}, pose, { y: -1.7 }), turned = Object.assign({}, up, { yaw: NT.yaw }), dt2 = t - T.ntOut;
+  if (t > T.ntOut) { const NT = S.tails.N; if (NT) { const dp = toWorld(NT, [G.forms.Feeler.a, 0, 0]), dpose = { x: dp[0], y: dp[1], z: 0, yaw: NT.yaw }; const pre = toWorld(NT, [G.forms.Feeler.a + 0.42, 0, 0]), ppose = { x: pre[0], y: pre[1], z: 0, yaw: NT.yaw }, up = Object.assign({}, pose, { y: -1.45 }), turned = Object.assign({}, up, { yaw: NT.yaw }), dt2 = t - T.ntOut;
       if (dt2 < 150) pose = interp2(pose, up, ease(dt2 / 150)); else if (dt2 < 300) pose = interp2(up, turned, ease((dt2 - 150) / 150)); else if (dt2 < 700) pose = interp2(turned, ppose, ease((dt2 - 300) / 400)); else { const u2 = ease((dt2 - 700) / (T.ntDock - T.ntOut - 700)); pose = interp2(ppose, dpose, u2); if (u2 >= 1) docked = "N"; } } }
   pose.z = W.floatZ("Feeler", f);
   nb("N3", "Feeler", pose, f, { mode: "free", g, help: lerp(0.9, 0.2, g), gap, away, lesson, docked });
