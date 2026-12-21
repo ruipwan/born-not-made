@@ -163,6 +163,41 @@ for name, ex in FORMS:
                        sensors=(ex['sensors'] if ex else []), features=(ex['features'] if ex else []), pack_mm=(ex['pack_mm'] if ex else BD['fold']['pack_mm']))
     print(name, {k_: v for k_, v in forms[name].items() if k_ not in ('P', 'PO', 'Z', 'features', 'sensors')})
 _bp, _P, _PO, _xi, _xo = GR['parent']
+
+# ------------------------------------------------------------------ growth (round 7, 21 Dec): a newborn is a complete small body of the same form, the printed skin stored in flat pleats
+# Scale: plan and height s(f) = S0 + (1 - S0) (f - F0) / (1 - F0), f the air fraction, F0 = 0.183 at the mouth (PRESCRIBED: linear in the air).
+# The skin area is the printed one at every scale (ratio 1 / s^2). The surplus lies in pleats folded flat on the body, as the pack itself is folded: NP pleats along the body take up the girth,
+# MP rings across it take up the length. A flat pleat of overlap w stores 2 w of skin, so w1 = girth (1 - s) / (2 NP) and w2 = length (1 - s) / (2 MP) (COMPUTED from the form).
+# What one sees of a flat pleat is a soft step, three layers of wall thick: drawn 9 mm (along) and 7 mm (rings) while the overlap is over 20 mm, fading with the overlap; the page uses the same numbers.
+# (A first try with open, wave like pleats needs waves 90 mm deep on a body 224 mm wide for the same area: not a body. Flat pleats are the only form that stores it.)
+S0 = 0.6; F0 = 0.183; NP = 10; MP = 6; ST1 = 0.009; ST2 = 0.007; H_EXIT = 0.5; S_DOCK = 0.97
+def hull_table(b):
+    zs = np.linspace(-KEEL, HS, 34); xs = b.stations(121); acc = np.zeros(len(zs))
+    for x in xs:
+        w = b.width_below(x, zs); acc += np.concatenate([[0], np.cumsum((w[1:] + w[:-1]) * np.diff(zs))]) * (xs[1] - xs[0])
+    return zs, acc * 1000
+for name, ex in FORMS:
+    b, P_, PO_, xi_, xo_ = GR[name]; mid = PO_[NX // 2]; girth = 2 * float(np.sum(np.linalg.norm(np.diff(mid, axis=0), axis=1))); top = PO_[:, -1]; length = float(np.sum(np.linalg.norm(np.diff(top, axis=0), axis=1)))
+    tab_s = [round(float(v), 3) for v in np.linspace(S0, 1.0, 11)]; ov1 = [round(girth * (1 - sc) / (2 * NP) * 1000, 1) for sc in tab_s]; ov2 = [round(length * (1 - sc) / (2 * MP) * 1000, 1) for sc in tab_s]
+    tab_A = [round(min(1.0, o / 20.0), 3) for o in ov1]; dep = [round(a_ * (ST1 + ST2) * 1000, 1) for a_ in tab_A]
+    zs, VL = hull_table(b); M_ = forms[name]['mass_kg']; fl = []
+    for f_ in (F0, 0.3, 0.5, 0.75, 1.0):
+        sc = S0 + (1 - S0) * (f_ - F0) / (1 - F0); need = M_ / sc ** 3
+        if need > VL[-1]: fl.append(dict(f=f_, s=round(sc, 3), state='awash', sill_over_water_mm=0.0, draft_mm=round(sc * (HS + KEEL) * 1000, 1)))
+        else:
+            z = float(np.interp(need, VL, zs)); fl.append(dict(f=f_, s=round(sc, 3), state='boat', sill_over_water_mm=round(sc * (HS - z) * 1000, 1), draft_mm=round(sc * (z + KEEL) * 1000, 1)))
+    s_boat = (M_ / VL[-1]) ** (1 / 3); f_boat = F0 + (s_boat - S0) / (1 - S0) * (1 - F0)
+    forms[name]['grow'] = dict(s=tab_s, A=tab_A, depth_mm=dep, overlap_along_mm=ov1, overlap_rings_mm=ov2, girth_mm=round(girth * 1000), length_mm=round(length * 1000)); forms[name]['hull'] = dict(z=[round(float(v), 4) for v in zs], L=[round(float(v), 3) for v in VL]); forms[name]['float_ages'] = fl
+    forms[name]['boat_from'] = dict(s=round(float(s_boat), 3), f=round(float(f_boat), 3))
+    print(name, 'girth', girth, 'length', length, 'overlap along', ov1[0], 'rings', ov2[0], 'boat from s', round(float(s_boat), 3)); print('   float', fl)
+_F = forms['Feeler']; _pt = forms['parent']['port']; _ex_w = 2 * _F['outer_half_width'] * S0; _ex_h_stand = (_F['outer_top'] + KEEL) * S0; _ex_h = _ex_h_stand * H_EXIT
+GROWTH2 = dict(rule='scale s = S0 + (1 - S0)(f - F0)/(1 - F0), f the air fraction (PRESCRIBED, linear). The overlap of the flat pleats from the constant skin area (COMPUTED); the step drawn is three layers of wall (ASSUMED 9 and 7 mm). Height: inside the bowl the body lies at half of the proportional height; each section stands as it comes out, as far as the roof of the port above allows (PRESCRIBED).',
+               s0=S0, f0=F0, np=NP, mp=MP, st1=ST1, st2=ST2, h_exit=H_EXIT, s_dock=S_DOCK, f_dock=round(F0 + (S_DOCK - S0) / (1 - S0) * (1 - F0), 3),
+               area_ratio_at_start=round(1 / S0 ** 2, 2), pleat_spacing_at_start_mm=[round(_F['grow']['girth_mm'] * S0 / NP), round(_F['grow']['length_mm'] * S0 / MP)], pleat_overlap_at_start_mm=[_F['grow']['overlap_along_mm'][0], _F['grow']['overlap_rings_mm'][0]], open_wave_depth_mm=90,
+               exit=dict(length_mm=round(_F['outer_length'] * S0 * 1000), width_mm=round(_ex_w * 1000), height_mm=round(_ex_h * 1000), height_standing_mm=round(_ex_h_stand * 1000),
+                         port_width_mm=_pt['width_mm'], port_height_mm=_pt['height_mm'], clear_a_side_mm=round((_pt['width_mm'] - _ex_w * 1000) / 2), clear_above_mm=round(_pt['height_mm'] - _ex_h * 1000), clear_above_if_standing_mm=round(_pt['height_mm'] - _ex_h_stand * 1000),
+                         standing_estimate_N=round(0.5 * 1000 * (_F['outer_length'] * S0 * _ex_w * 0.8) * 0.035 * 9.81 * (math.sin(math.radians(55)) + 0.3 * math.cos(math.radians(55))), 1)))
+print('growth2', json.dumps(GROWTH2)[:1500])
 # the parent body standing on the floor with gel to the water level: what the head presses on the floor
 _ws = _bp.stations(); _zz = np.linspace(-KEEL, BD['simulator']['water_z'], 80); _disp = sum(2 * np.trapezoid(_bp.width_below(x, _zz), _zz) for x in _ws) * (_ws[1] - _ws[0]) * 1000
 HEAD_FLOOR_N = round(float(forms['parent']['shell_kg'] + BW.GEL_FILM_KG * forms['parent']['area_m2'] / BW.SIL['area_face_m2'] + forms['parent']['gel_L'][0] - _disp) * 9.81, 1)
@@ -325,15 +360,19 @@ S = BD['simulator']
 # the line the underside of the raft follows: on the gel inside the bowl (69.6 mm, the study), up the end wall where that stands higher, over the sill, down to the float level outside (the study's descent, moved to the new sill)
 _sx = np.array(BD['_path']['x']); _sz = np.array(BD['_path']['z']); _gelz = float(np.median(_sz[(np.abs(_sx) < 0.1)]))
 PATH_X = [round(float(x), 4) for x in np.linspace(-0.8, 1.05, 420)]
-PATH_Z = [round(float(HS if x < -_bp.a else max(_gelz, _bp.zr(x)) if x <= _bp.a else np.interp(x - (_bp.a - 0.2055), _sx, _sz)), 4) for x in PATH_X]
+_fa = forms['Feeler']['float_ages'][0]; KEEL_OUT = BD['simulator']['water_z'] - _fa['draft_mm'] / 1000          # where the keel of the small body floats outside
+_sm = lambda u: u * u * (3 - 2 * u)
+PATH_Z = [round(float(HS if x < -_bp.a else max(_gelz, _bp.zr(x)) if x <= _bp.a else HS + (KEEL_OUT - HS) * _sm(min(1.0, (x - _bp.a) / 0.20))), 4) for x in PATH_X]
+ADV_TOTAL = 0.66          # the middle of the body ends 660 mm from the middle of the bowl: its outline is clear of the roof of the port in plan
 out = dict(
     about='Born, Not Made, Whole process page data (20 Dec 2026). Generated by gen_geom.py from the bowl study, quilt.json and arm.json; frame of a bowl: x fore and aft, z up, meters, z = 0 on the inner floor.',
     water_z=S['water_z'], tank_floor_z=S['tank_floor_z'], gel_z=S['gel_z'], ring=r4(BW.RING), ring_top=BW.RING_TOP, ring_sill_w=BW.RING_SILL_W,
     forms=forms, tail=tail, arm=arm, feed=FEED, epoxy_total_mL=round(epoxy_total),
-    birth=dict(path_x=PATH_X, path_z=PATH_Z, x0=round(-0.2305, 4), draw_extra=round(_bp.a - 0.2055, 4), cross=BD['_cross_curve'], strokes=S['birth']['strokes'], push_tip_x=S['birth']['push_tip_x'], push_tip_z=S['birth']['push_tip_z'],
+    birth=dict(path_x=PATH_X, path_z=PATH_Z, adv_total=ADV_TOTAL, adv_push=0.202, keel_out=round(KEEL_OUT, 4), x0=round(-0.2305, 4), draw_extra=round(_bp.a - 0.2055, 4), cross=BD['_cross_curve'], strokes=S['birth']['strokes'], push_tip_x=S['birth']['push_tip_x'], push_tip_z=S['birth']['push_tip_z'],
                raft=S['birth']['raft'], exit_fraction=S['birth']['exit_fraction'], push_max_N=3.75, pull_max_N=3.29, payload_N=4.91, push_distance_mm=264, inside_after_mm=177),
     stages=S['growth_stages'], growth=dict(rule=BD['growth']['rule'], time=BD['growth']['time_to_stage_min'], course=BD['_course'], milestones=BD['growth']['rule']['milestones'], growth_stages=BD['growth']['stages']),
     fold=BD['fold'], two_arms=dict(base_x=S['tail_A']['arm_base'][0], overlap=BD['two_arms']['overlap'], collision=BD['two_arms']['collision']),
+    growth2=GROWTH2,
     reach=BD['reach_rz'], parent_trim=BD['exit']['parent_trim'], sill=BD['exit']['sill'], zones=BD['exit']['zones_in_fill_order'], air_total_L=BD['exit']['air_total_L'],
 )
 os.makedirs(OUT, exist_ok=True)
