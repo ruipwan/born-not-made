@@ -21,7 +21,7 @@ function buildTime() {
   TL.total = d;
   const st = [["circuit", "Circuit", 0, T.b_dock3 + 60, "Two tails write a circuit on a flexible sheet, seat sockets on a lattice and tiles in the sockets, and seal the board as a pod"],
     ["shells", "Shells", T.b_dock3 + 60, T.bi0, "Tail B brings the pod to cell 3; two tails print the next head folded flat in the gel, the pod inside the wall; in cell 2 the links of a new arm print and cure"],
-    ["birth", "Birth", T.bi0, T.free + 60, "The newborn leaves soft at 18 percent of full air, pushed up the floor arc through the eye shaped opening and drawn the rest of the way"],
+    ["birth", "Birth", T.bi0, T.free + 60, "The newborn leaves soft at 18 percent of full air, pushed up the floor arc, over the lip and out under the corner of the eye, then drawn the rest of the way"],
     ["arm", "Arm", Math.max(T.dr1 - 30, T.free + 60), T.as1 + 60, "Two tails build the arm from the base up; each motor and each joint closes between two cups. The newborn already floats beside the parent body"],
 ["parenting", "Parenting", Math.max(T.as1 + 60, T.free + 60), T.nextShell0 - 600, "Beside the parent body the newborn grows while learning: echelon, finding a tail face, docking; then come trips alone, longer each time. Meanwhile cell 3 prints the tail shell and cures it"],
     ["next", "Next", T.nextShell0 - 600, T.end, "The cured tail shell leaves cell 3 and goes over the new arm; the grown newborn docks to the new tail and becomes a body that can print"]];
@@ -175,9 +175,10 @@ function updateNewborn(b, f, ex) {
 }
 /* the form of the body in the bowl and through the mouth: from the folded pack (the first air) to the small body lying low, then out along the path; a section stands as far as the roof of the port above it allows */
 function exitForm(b, n) { const F = b.base.F, GR = G.growth2, Fp = G.forms.parent, s0 = GR.s0, pk = G.fold.pack_mm, u = W.ease(n.f / GR.f0), Lh = F.outer_length / 2, Hfull = F.outer_top + 0.0145;
-  const Sx = lerp(pk[0] / 2000 / Lh, s0, u), Sy = lerp(pk[1] / 2000 / F.outer_half_width, s0, u), hIn = lerp(pk[2] / 1000 / (s0 * Hfull), GR.h_exit, u);
-  const hOf = (x) => { if (x <= Fp.a) return hIn; const room = (x < Fp.xt + 0.03 ? Fp.inner_top - 0.03 : 9) - pathZ(x); return clamp(lerp(hIn, room / (s0 * Hfull), clamp((x - Fp.a) / 0.12, 0, 1)), hIn, 1); };      // past the lip the section rises through the opening, as far as the roof over it allows; clear of the tip it stands
-  return { Sx, Sy, hOf, amp: 0.55 + 0.45 * u, s0: sOfX(-Sx * Lh) + n.adv, key: "x" + n.adv.toFixed(4) + u.toFixed(3) }; }
+  const SxIn = lerp(pk[0] / 2000 / Lh, Math.min(s0, G.birth.len_in / Lh), u), Sx = lerp(SxIn, s0, W.ease(n.adv / G.birth.adv_total)), SyIn = lerp(pk[1] / 2000 / F.outer_half_width, Math.min(s0, G.birth.wid_in / F.outer_half_width), u), Sy = lerp(SyIn, s0, W.ease(n.adv / G.birth.adv_total)), hIn = lerp(pk[2] / 1000 / (s0 * Hfull), GR.h_exit, u);
+  const RX = Fp.port.wo_x, RZ = Fp.port.roof_in, roofIn = (x) => { let k = 1; while (k < RX.length - 1 && RX[k] < x) k++; return lerp(RZ[k - 1], RZ[k], clamp((x - RX[k - 1]) / (RX[k] - RX[k - 1]), 0, 1)); }, full = s0 * Hfull;
+  const hOf = (x) => { if (x <= Fp.a) return hIn; const under = roofIn(Math.min(x, Fp.xt)) - 0.035 - pathZ(Math.min(x, Fp.xt)), room = x < Fp.xt ? under : lerp(under, full, clamp((x - Fp.xt) / 0.10, 0, 1)); return clamp(lerp(hIn, room / full, clamp((x - Fp.a) / 0.12, 0, 1)), Math.min(hIn, room / full), 1); };      // past the lip the section lies under the upper lid (35 mm clear); beyond the corner it stands
+  return { Sx, Sy, hOf, amp: 0.55 + 0.45 * u, s0: sOfX(-SxIn * Lh) + n.adv, key: "x" + n.adv.toFixed(4) + u.toFixed(3) }; }
 /* the exit: the raft lies on the path of its underside (bowl_design _path), the bow first; its body length maps to arc length on the path */
 let PATH = null;
 function buildPath() { const x = G.birth.path_x, z = G.birth.path_z, n = x.length, s = [0]; for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]));
@@ -484,19 +485,19 @@ function fitCam(dir, pts, o = {}) {
 }
 const boxPts = (x0, x1, y0, y1, z0, z1) => { const P = []; for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) P.push([x, y, z]); return P; };
 const bodyPts = (p, hl, hw, zt = 0.36) => { const P = []; for (const a of [-hl, hl]) for (const b of [-hw, hw]) for (const z of [0, zt]) P.push(W.toWorld(p, [a, b, z])); return P; };
-const cellPts = (id) => { const c = W.CELLS[id - 1].c; return boxPts(c[0] - 0.175, c[0] + 0.175, c[1] - 0.655, c[1] + 0.655, 0, 0.33); };
+const cellPts = (id) => { const c = W.CELLS[id - 1].c; return boxPts(c[0] - 0.2, c[0] + 0.2, c[1] - 0.72, c[1] + 0.72, 0, 0.5); };
 const tall = () => R3.camera.aspect < 1.1;
 const FOLLOW = { x: 0.2, y: -0.98 };
 const CAMS = {
   overview: () => { const S = STATE; let x0 = -1.1, x1 = 1.1, y0 = -1.2;      // the three cells and every body in the water at this moment, with margin
-    if (S) { const P = [S.P, ...Object.values(S.tails), ...Object.values(S.nb).map((n) => n && n.mode !== "pack" && n.mode !== "exit" ? n.pose : null)]; for (const p of P) if (p) { x0 = Math.min(x0, p.x - 0.3); x1 = Math.max(x1, p.x + 0.3); y0 = Math.min(y0, p.y - 0.3); } } else { x0 = -1.8; x1 = 1.5; y0 = -2.2; }
-    return fitCam(tall() ? [0.1, -0.55, 0.83] : [0.08, -0.88, 0.47], [...boxPts(-1.1, 1.1, -0.4, 1.0, 0, 0.36), ...boxPts(x0, x1, y0, -0.4, 0, 0.2)], { fill: 0.96, fillV: 0.93, fov: tall() ? 30 : 15 }); },
+    if (S) { const P = [S.P, ...Object.values(S.tails), ...Object.values(S.nb).map((n) => n && n.mode !== "pack" && n.mode !== "exit" ? n.pose : null)]; for (const p of P) if (p) { x0 = Math.min(x0, p.x - 0.45); x1 = Math.max(x1, p.x + 0.45); y0 = Math.min(y0, p.y - 0.45); } } else { x0 = -1.8; x1 = 1.5; y0 = -2.2; }
+    return fitCam(tall() ? [0.1, -0.55, 0.83] : [0.08, -0.88, 0.47], [...boxPts(-1.1, 1.1, -0.42, 1.03, 0, 0.5), ...boxPts(x0, x1, y0, -0.4, 0, 0.2)], { fill: 0.96, fillV: 0.93, fov: tall() ? 30 : 15 }); },
   c1: () => fitCam(tall() ? [0.5, -0.62, 0.6] : [0.78, -0.18, 0.6], cellPts(1), { fill: 0.98, fillV: 1.2 }),
   c2: () => fitCam(tall() ? [0.5, -0.62, 0.6] : [0.78, -0.18, 0.6], cellPts(2), { fill: 0.98, fillV: 1.2 }),
   c3: () => fitCam(tall() ? [0.5, -0.62, 0.6] : [0.78, -0.18, 0.6], cellPts(3), { fill: 0.98, fillV: 1.2 }),
   feed: () => { const tl = STATE && STATE.tails[FEEDTAIL] || W.dockPose(3, "back"), c = W.toWorld(tl, [-0.215, 0, 0]), pts = bodyPts({ x: c[0], y: c[1], z: 0, yaw: tl.yaw }, 0.235, 0.17, 0.36);
     pts.push(W.toWorld(tl, [0.22, 0.1, 0]), W.toWorld(tl, [0.22, -0.1, 0.3])); const side = W.rot(tl.yaw, [0.3, -1, 0]); return fitCam([side[0], side[1], tall() ? 0.9 : 0.55], pts, tall() ? { fill: 0.9, fillV: 0.6, shift: [0, 0.3] } : { fill: 0.86, fillV: 0.78, shift: [-0.1, 0.22] }); },
-  birth: () => { const c = W.CELLS[2].c; return fitCam(tall() ? [0.8, -0.5, 0.5] : [1, -0.3, 0.42], boxPts(c[0] - 0.18, c[0] + 0.18, c[1] - 0.95, c[1] + 0.2, 0, 0.36), { fill: 0.92, fillV: 0.86 }); },
+  birth: () => { const c = W.CELLS[2].c; return fitCam(tall() ? [0.8, -0.5, 0.5] : [1, -0.3, 0.42], boxPts(c[0] - 0.2, c[0] + 0.2, c[1] - 1.5, c[1] + 0.25, 0, 0.45), { fill: 0.92, fillV: 0.86 }); },
   follow: () => { const S = STATE, n = S && S.nb.N3 && S.nb.N3.mode === "free" ? S.nb.N3 : null, pts = [];
     if (!S) return fitCam([-0.3, 0.74, 0.6], boxPts(-0.6, 0.9, -2.0, -1.3, 0, 0.36));
     pts.push(...bodyPts(S.P, 0.42, 0.19, 0.39)); if (S.tails.P) pts.push(...bodyPts(S.tails.P, 0.02, 0.16, 0.33), W.toWorld(S.tails.P, [-0.45, 0.15, 0]), W.toWorld(S.tails.P, [-0.45, -0.15, 0.3]));
@@ -601,7 +602,7 @@ function renderProps() {
     h += '<div class="ckh">Growth: a small pleated body unfolds</div>' + growthStrip(F) + [["Form", "at every age a complete body of the same form; the wall is one double wall throughout"],
       ["Scale", "s = " + R.s0 + " + " + f2(1 - R.s0) + " (air - " + R.f0 + ") / " + f2(1 - R.f0) + ": " + f0(R.s0 * 100) + " percent of full size at the mouth, full size at 100 percent air (prescribed)"],
       ["Pleats", "the printed skin keeps its area (" + f2(F.area_m2) + " m2), so a body at " + f0(R.s0 * 100) + " percent stores " + R.area_ratio_at_start + " times the smooth area: " + R.np + " folds along the body and " + R.mp + " rings across, " + R.pleat_spacing_at_start_mm.join(" and ") + " mm apart, folded flat on the body with an overlap of " + R.pleat_overlap_at_start_mm.join(" and ") + " mm (computed from the girth and the length; a flat pleat stores twice its overlap). One sees a soft step of three layers of wall (drawn 9 and 7 mm, assumed). Open, wave like pleats would have to be " + R.open_wave_depth_mm + " mm deep for the same area: not a body. The pleats open as the body grows; at full size the skin is taut"],
-      ["Through the mouth", "the body lies low inside: " + X.length_mm + " x " + X.width_mm + " x " + X.height_mm + " mm; the opening is " + X.port_width_mm + " mm across and runs from the lip at 105 mm up the floor arc: " + X.clear_a_side_mm + " mm clear on each side at the lip, " + X.clear_above_mm + " mm under the roof. Standing (" + X.height_standing_mm + " mm) the body would not pass, and to lift a standing body over the lip takes about " + X.standing_estimate_N + " N (estimate), over the payload of 4.9 N. So the body slides up the arc lying low, and each section stands only outside, past the tip of the head"],
+      ["Through the opening", "inside, between the two arms, the small body is still gathered: " + X.length_in_mm + " mm long, " + X.width_in_mm + " mm wide, lying " + X.height_mm + " mm high. The opening in the lower lid is " + X.port_width_mm + " mm across (" + X.clear_a_side_in_mm + " mm clear on each side) and stays wider than the body over " + X.wide_length_mm + " mm of its length; lying low the body passes " + X.under_lid_mm + " mm under the upper lid on the whole way to the corner (computed from the forms; the body itself is prescribed). Standing (" + X.height_standing_mm + " mm) the body would not pass, and to lift a standing body over the lip takes about " + X.standing_estimate_N + " N (estimate), over the payload of 4.9 N. So the body slides up the floor arc, over the lip and out under the corner, comes to the full size of the start scale (" + X.length_mm + " x " + X.width_mm + " mm) on the way out, and each section stands only outside"],
       ["Forces", "push 3.75 N and draw 3.29 N are those of the bowl study for a low soft raft of the same mass (441 x 190 mm); not computed again for this body (prescribed)"],
       ["Afloat", fa.map((a) => f0(a.f * 100) + " percent air: lips " + f1(a.sill_over_water_mm) + " mm over the water, draft " + f1(a.draft_mm) + " mm").join("; ") + " (computed from the hull at each scale; the body floats as a boat from scale " + F.boat_from.s + ")"],
       ["Ports true", "from scale " + R.s_dock + ", " + f0(R.f_dock * 100) + " percent air: only then can the body dock (the earlier figure was 47 percent)"],
