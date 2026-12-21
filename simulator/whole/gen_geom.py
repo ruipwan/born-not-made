@@ -36,15 +36,16 @@ ZM_F = 0.40                                        # the widest point stands at 
 # Round 9 (22 Dec), the eye. Side view: the upper lid is one parabola, HC over the middle, passing the corner (XK, ZK) and running on over the tails to their ends.
 # The lower lid of a head is one parabola from the keel at the middle up to the corner. Head = the spindle above the lower lid; tail = the spindle under it and beyond the corner.
 STUDY = os.environ.get('BNM_STUDY', '')
-PTOP = 2.6      # round 12: the upper lid is a slightly fuller arc than a parabola, so the working arm has room near the ends under a low crown
-HC0 = 0.295; XK = 0.462; ZK = 0.285                 # outer top over the middle = HC0 + crown (555 mm for the parent); the outer corner of the eye: 575 mm from the middle, 270 mm up
+CAND = os.environ.get('BNM_CAND', 'B')
+PTOP = dict(A=2.6, B=3.4, C=4.5)[CAND]      # round 12: the upper lid is a slightly fuller arc than a parabola, so the working arm has room near the ends under a low crown
+HC0 = dict(A=0.295, B=0.282, C=0.267)[CAND]; XK = 0.462; ZK = 0.285                 # outer top over the middle = HC0 + crown (555 mm for the parent); the outer corner of the eye: 575 mm from the middle, 270 mm up
 ZLI = 0.285; PLID = 2.0; LH = 0.0598; LM = 0.33957; LR = 0.400; LK = 0.105 / 0.283 ** 2; X0 = 0.283      # round 13: the inner lower lid is one shallow parabolic arc z = LK x^2 through the bottom and the lip (105 mm at 283 mm), 262 mm at the corner
 # (round 12, a circle:)      # round 12: the inner lower lid is a circle of radius LR through the bottom; the lip is the point of that circle at X0, just inboard of the front of the arm base      # round 10: the inner lower lid is one hyperbola, z = sqrt(LH^2 + (LM x / XK)^2) - LH: a round bottom, then flanks that run almost straight up to the corner (285 mm at XK). It passes 105 mm at X0 = 260 mm, where the opening begins: the lip lies on the lid itself and the inner skin is parallel to the outer one everywhere
 HS = LK * X0 * X0        # round 12: the lip is the point of the circle at X0 (115.5 mm)
-BD['simulator']['gel_z'] = [BD['simulator']['water_z'], round(HS - 0.008, 4)]      # deeper gel: with the print the bath stands 8 mm under the lip
+BD['simulator']['gel_z'] = [BD['simulator']['water_z'], round(HS - 0.002, 4)]      # round 14: the bath is topped up to 2 mm under the lip (a still bath), which carries more of the small body at the birth
 NPL = 2.3                                          # the plan of a head: half width B sqrt(1 - (x / xp)^NPL), xp the plan tip
 XCT = 0.30                                         # the tail's own plan line leaves the head's at 400 mm, tangent, and runs to the end
-LT = 0.47; ZC = 0.075; W_END = 0.050               # the tail: 480 mm behind the lip line; its end closes round the point (0, ZC)
+LT = float(os.environ.get('BNM_LT', 0.42)); ZC = 0.075; W_END = 0.050               # the tail: 480 mm behind the lip line; its end closes round the point (0, ZC)
 GP_H, GP_B, GP_W = 1.1, 2.3, 6.0                # (round 6) the slope g'(1) of the bottom line of a tail end is GP_B
 MAP_CROWN = lambda c_mm: 0.093 + c_mm / 1000 * (32 / 48)             # the variation rule of the study, mapped into the new range
 MAP_B = lambda b_mm: b_mm / 1000 + 0.024
@@ -413,7 +414,7 @@ FEED['plunger_alternative'] = dict(why_not='two barrels, one plate, one lead scr
                                    assumed='screw efficiency 0.3 and motor 0.4 N m ASSUMED')
 FEED['pause'] = 'the mixed silicone sits ' + str(FEED['residence_s']) + ' s in the mixer while printing; a layer takes 29 min, under the pot life of 45 min. A pause longer than the pot life costs one mixer (0.59 mL): the mixer is the one consumable, one per job, changed by hand between jobs (open)'
 # the pouch as drawn: a pillow in the stern, one on each side of the middle plane; its section is an ellipse inside the skin of the tail, its height set so that it holds pouch_mL
-PD0, PD1 = 0.19, 0.435; PZ0 = 0.035                                  # the pouches lie on a shelf 62 mm over the keel: the pump and its motor stand under their front end
+PD0, PD1 = 0.19, LT - 0.035; PZ0 = 0.035                                  # the pouches lie on a shelf 62 mm over the keel: the pump and its motor stand under their front end
 def pouch_rings(hk, n=20, nr=16):
     R = []; vol = 0.0; prev = None
     for i in range(n + 1):
@@ -470,7 +471,7 @@ out = dict(
 def birth_force(mu, kshape=0.75, gel=None):
     gel = S['gel_z'][1] if gel is None else gel; Mb = forms['Feeler']['mass_kg']; g_ = 9.81; LOUT_ = S0 * forms['Feeler']['outer_length'] / 2; WOUT_ = S0 * forms['Feeler']['outer_half_width']
     xs = np.linspace(-0.6, 1.7, 2301); zf_ = np.array([_bp.zr(x) if x <= X0 else PATH_Z[int(np.argmin(np.abs(np.array(PATH_X) - x)))] for x in xs]); ss = np.concatenate([[0], np.cumsum(np.hypot(np.diff(xs), np.diff(zf_)))])
-    sl = np.gradient(zf_, xs); best = dict(F=-9.0)
+    sl = np.gradient(zf_, xs); best = dict(F=-9.0); alone = 0.0; shared = 0.0
     for adv in np.linspace(0.0, ADV_TOTAL, 181):
         e = adv / ADV_TOTAL; e = e * e * (3 - 2 * e); hl = LEN_IN + (LOUT_ - LEN_IN) * e; hw = WID_IN + (WOUT_ - WID_IN) * e; lam = Mb * g_ / (2 * hl); Tf = lam / (1000 * g_ * kshape * 2 * hw)
         s0_ = float(np.interp(-LEN_IN, xs, ss)) + adv; m_ = (ss >= s0_) & (ss <= s0_ + 2 * hl); ds = np.gradient(ss); F = 0.0; Fin = 0.0; Fout = 0.0; Ngr = 0.0
@@ -481,12 +482,20 @@ def birth_force(mu, kshape=0.75, gel=None):
             else:
                 d = max(WLv - zf_[i], 0.0); wu = max(lam - 1000 * g_ * kshape * 2 * hw * min(d, Tf), 0.0); Fout += wu * math.sin(-th) * ds[i] if th < 0 else 0.0
         F = Fin - Fout
+        bowx = float(np.interp(s0_ + 2 * hl, ss, xs))
+        if bowx < 0.298: alone = max(alone, F)
+        else: shared = max(shared, F)
         if F > best['F']: best = dict(F=F, Fin=Fin, Fout=Fout, adv=float(adv), grounded_N=Ngr, lam=lam, Tf=Tf)
+    best['alone'] = alone; best['shared_total'] = shared; best['shared_each'] = shared / 2
     return {k_: round(float(v), 3) for k_, v in best.items()}
 _bf = {str(mu): birth_force(mu) for mu in (0.2, 0.3, 0.5)}; _bf_lip = birth_force(0.3, gel=HS - 0.002)
 out['birth']['force'] = dict(model='limp chain of even weight on the path; shape factor 0.75 for the buoyancy of a section (ASSUMED); friction coefficient of wet silicone on wet silicone ASSUMED', by_mu=_bf, gel_to_the_lip_mu_0_3=_bf_lip, payload_N=4.905,
                              weight_N=round(forms['Feeler']['mass_kg'] * 9.81, 1), slope_at_lip_deg=round(math.degrees(math.atan(_bp.dzl(X0))), 1))
 print('birth force', json.dumps(out['birth']['force']))
+if os.environ.get('BNM_FT'):
+    for gl in (S['gel_z'][1], HS - 0.002):
+        for mu in (0.3, 0.5):
+            r = birth_force(mu, gel=gl); print('FT gel', round(gl * 1000), 'mu', mu, 'alone', r['alone'], 'shared each', r['shared_each'], 'peak', r['F'])
 # ------------------------------------------------------------------ round 10: the step between the skins (study only): what a solid keel would add
 _vf = 0.0; _xs2 = np.linspace(-_bp.tipx, _bp.tipx, 400); _gmax = 0.0
 for x in _xs2:
@@ -502,10 +511,19 @@ for M_ in (3, 4, 5):
         pl_, pw_, H_ = _Lf / M_, _Wf / K_, M_ * K_ * 2 * _tdw; z0_ = _bp.zl(pl_ / 2) + 0.002
         _opts.append(dict(along=M_, across=K_, layers=2 * M_ * K_, pack_mm=[round(pl_ * 1000), round(pw_ * 1000), round(H_ * 1000)], bottom_mm=round(z0_ * 1000), top_mm=round((z0_ + H_) * 1000), length_ok=bool(pl_ <= 0.230), width_ok=bool(pw_ <= 0.318), height_ok=bool(z0_ + H_ <= HS - 0.013)))
 _best = min([o for o in _opts if o['length_ok'] and o['width_ok']], key=lambda o: o['top_mm'])
-GELP = round(HS - 0.008, 4); out['gel_z'] = [S['water_z'], GELP]; out['forms']['parent']['gel_L'] = [round(float(_bp.inner_volume(g_)), 2) for g_ in out['gel_z']]
+GELP = round(HS - 0.002, 4); out['gel_z'] = [S['water_z'], GELP]; out['forms']['parent']['gel_L'] = [round(float(_bp.inner_volume(g_)), 2) for g_ in out['gel_z']]
 if _best['height_ok']:
     _fd = dict(BD['fold']); _fd['pack_mm'] = [float(v) for v in _best['pack_mm']]; _fd['layers'] = _best['layers']; _fd['pack_z0_mm'] = _best['bottom_mm']; _ta = dict(_fd['two_arms']); _ta['pack_x_mm'] = [-_best['pack_mm'][0] / 2, _best['pack_mm'][0] / 2]; _fd['two_arms'] = _ta; out['fold'] = _fd
-out['fold2'] = dict(double_wall_flat_mm=round(_tdw * 1000, 2), flat_body_mm=[round(_Lf * 1000), round(_Wf * 1000)], reach_band_mm=[186, 396], longest_pack_mm=230, widest_pack_mm=318, top_limit_mm=round((HS - 0.015) * 1000), options=_opts, best=_best, lip_needed_mm=_best['top_mm'] + 15, closes=bool(_best['height_ok']))
+# round 14: the pack as it really lies in the bowl: a lens. Each layer is one double wall laid flat; a layer is as long as the round floor and the reach allow at that height
+# (150 mm to each side of the middle at most: 212 mm from an arm base) and 240 mm wide; the layers are stacked until the whole skin of the head is stored.
+_PL = []; _acc = 0.0; _zb = 0.006
+while _acc < _Ff['area_m2'] and len(_PL) < 60:
+    xh_ = min(0.150, math.sqrt(max(_zb - 0.004, 1e-6) / LK)); yh_ = 0.120; _PL.append([round(xh_, 4), yh_, round(_zb, 4)]); _acc += 4 * xh_ * yh_; _zb += _tdw
+_ptop = _zb; _lens_ok = bool(_ptop <= HS - 0.013)
+if _lens_ok:
+    _fd = dict(BD['fold']); _fd['pack_layers'] = _PL; _fd['layer_mm'] = round(_tdw * 1000, 2); _fd['layers'] = len(_PL); _fd['pack_mm'] = [round(2000 * max(p[0] for p in _PL)), 240.0, round((_ptop - 0.006) * 1000, 1)]; _fd['pack_z0_mm'] = 6.0
+    _ta = dict(_fd['two_arms']); _ta['pack_x_mm'] = [-_fd['pack_mm'][0] / 2, _fd['pack_mm'][0] / 2]; _fd['two_arms'] = _ta; out['fold'] = _fd
+out['fold2'] = dict(double_wall_flat_mm=round(_tdw * 1000, 2), flat_body_mm=[round(_Lf * 1000), round(_Wf * 1000)], reach_band_mm=[186, 396], longest_pack_mm=230, widest_pack_mm=318, top_limit_mm=round((HS - 0.015) * 1000), options=_opts, best=_best, lip_needed_mm=_best['top_mm'] + 15, closes=bool(_best['height_ok']) or _lens_ok, lens=dict(layers=len(_PL), top_mm=round(_ptop * 1000, 1), bottom_mm=6.0, longest_mm=round(2000 * max(p[0] for p in _PL)), shortest_mm=round(2000 * _PL[0][0]), width_mm=240, ok=_lens_ok))
 print('fold2 best', _best, 'lip needed', _best['top_mm'] + 15)
 os.makedirs(OUT, exist_ok=True)
 json.dump(out, open(os.path.join(OUT, 'whole_geom.json'), 'w'), separators=(',', ':'))

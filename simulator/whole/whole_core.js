@@ -45,7 +45,7 @@ function ikArm(p, ext) {     // tool tip p in the tail frame -> q, or null with 
   const A = AR, B = A.base_tail, dx = p[0] - B[0], dy = p[1] - B[1], r = Math.hypot(dx, dy), yaw = Math.atan2(dy, dx);
   const Ls = A.tools.cup + (A.tools.needle - A.tools.cup) * (ext || 0);
   const rw = r - A.STEM_F, zw = p[2] - B[2] + Ls - A.HEAD_BOT, u = rw - A.SF, v = zw - A.SZ, dd = Math.hypot(u, v);
-  const R = A.ranges_deg, ok = (q1, q2) => q1 >= R.J1[0] * D2R - 1e-6 && q1 <= R.J1[1] * D2R + 1e-6 && q2 >= R.J2[0] * D2R - 1e-6 && q2 <= R.J2[1] * D2R + 1e-6;
+  const R = A.ranges_deg, ok = (q1, q2) => q1 >= Math.max(R.J1[0], W.J1MIN || 0) * D2R - 1e-6 && q1 <= R.J1[1] * D2R + 1e-6 && q2 >= R.J2[0] * D2R - 1e-6 && q2 <= R.J2[1] * D2R + 1e-6;
   if (Math.abs(yaw) > R.yaw[1] * D2R) return { q: null, why: "yaw" };
   if (dd > A.L1 + A.L2 || dd < Math.abs(A.L1 - A.L2)) return { q: null, why: "distance" };
   const phi = Math.atan2(u, v), beta = Math.acos(clamp((A.L1 * A.L1 + dd * dd - A.L2 * A.L2) / (2 * A.L1 * dd), -1, 1));
@@ -103,7 +103,7 @@ W.frame = function (S, f) {
 
 /* ------------------------------------------------------------------ the build of the whole run */
 W.init = function (geom, bake) {
-  G = geom; AR = G.arm; BOWL = G.forms.parent; W.G = G; W.BAKE = bake || {}; DRX = AR.base_tail[0] + 0.252; W.DRX = DRX;
+  G = geom; AR = G.arm; if (typeof process !== 'undefined' && process.env && process.env.BNM_J1MIN) W.J1MIN = +process.env.BNM_J1MIN; if (typeof process !== 'undefined' && process.env && process.env.BNM_BSHIFT) AR.base_tail = [AR.base_tail[0] + +process.env.BNM_BSHIFT, AR.base_tail[1], AR.base_tail[2]]; BOWL = G.forms.parent; W.G = G; W.BAKE = bake || {}; DRX = AR.base_tail[0] + 0.252 + ((typeof process !== 'undefined' && process.env && +process.env.BNM_DRX) || 0); W.DRX = DRX;
   build();
   // when is each tail away from a port? (for the travel pose of its arm)
   { const docks = []; for (let c = 1; c <= 3; c++) for (const pt of ["back", "front"]) docks.push(dockPose(c, pt)); const seated = (p) => docks.some((d) => Math.hypot(p.x - d.x, p.y - d.y) < 0.0015 && Math.abs(Math.atan2(Math.sin(p.yaw - d.yaw), Math.cos(p.yaw - d.yaw))) < 0.01);
@@ -246,21 +246,21 @@ function build() {
   BX = 0;
   /* ================================================= CELL 3: the head print, the pod in the wall, the cure, the birth */
   const P3 = G.feed.head;
-  T.hp0 = T.b_dock3 + 300; T.hp1 = T.hp0 + P3.total_h * H; T.layer = (T.hp1 - T.hp0) / 18;
+  T.hp0 = T.b_dock3 + 300; T.hp1 = T.hp0 + P3.total_h * H; const PLY = G.fold.pack_layers || null, NLY = PLY ? PLY.length : 18; T.layer = (T.hp1 - T.hp0) / NLY;
   T.pod_in = T.hp0 + 1.5 * T.layer;          // the pod goes into layer 2 (the floor third lies at the bottom of the pack)
   // the two arms print their halves layer by layer: one pass per layer drawn from a toolpath; the bead speed is real, the passes shown are sampled
-  W.PACK = { L: G.fold.two_arms.pack_x_mm[1] * 2 / 1000, W: G.fold.pack_mm[1] / 1000, Hh: G.fold.pack_mm[2] / 1000, layers: 18 };
+  W.PACK = { L: G.fold.two_arms.pack_x_mm[1] * 2 / 1000, W: G.fold.pack_mm[1] / 1000, Hh: G.fold.pack_mm[2] / 1000, layers: NLY, list: PLY, t: (G.fold.layer_mm || 4.4) / 1000 };
   for (const [arm, side] of [[E, -1], [B, 1]]) {
     arm.t = T.hp0 - 60; key(arm, arm.t, null, 0, { q: FOLD.slice() });
     const conv = side < 0 ? fromBack : fromFront;
-    for (let l = 0; l < 18; l++) {
-      const tl0 = T.hp0 + (l + (side > 0 ? 0.5 : 0)) * T.layer * 0.97, z = (G.fold.pack_z0_mm || 0) / 1000 + (l + 0.6) * (G.fold.pack_mm[2] / 1000 / 18), half = layerPath(side, z);      // B half a layer behind E: the two heads never meet at the seam; the seam still bonds within the pot life (45 min, a layer takes 29 min)
+    for (let l = 0; l < NLY; l++) {
+      const tl0 = T.hp0 + (l + (side > 0 ? 0.5 : 0)) * T.layer * 0.97, z = PLY ? PLY[l][2] + 0.6 * W.PACK.t : (G.fold.pack_z0_mm || 0) / 1000 + (l + 0.6) * (G.fold.pack_mm[2] / 1000 / 18), half = PLY ? layerPath(side, z, PLY[l][0], 2 * PLY[l][1]) : layerPath(side, z);      // B half a layer behind E: the two heads never meet at the seam; the seam still bonds within the pot life (45 min, a layer takes 29 min)
       const tp0 = Math.max(arm.t + 2, tl0); arm.t = tp0 - 1; moveTo(arm, conv([half[0][0], half[0][1], z + 0.006]), 1);
       // the pod: B lifts it from its drawer and presses it into the fresh bed in layer 2, within the pot life (45 min, Dragon Skin 30)
       if (side > 0 && l === 1) { const tq = T.pod_in; arm.t = Math.max(arm.t, tq - 120); moveTo(arm, [DRX, 0, 0.16]); moveTo(arm, [DRX, 0, 0.1485]); const r0 = wait(arm, 2);
         pod.segs[pod.segs.length - 1].t1 = tq - 200;      // the pod lay in the drawer until now (its open ended segment hid the ones below: the first match wins)
         seg(pod, tq - 200, tq - 120, "tB", [-0.01, 0, 0.136], 0, { lin: [DRX, 0, 0.136] }); seg(pod, tq - 120, r0, "tB", [DRX, 0, 0.136], 0);
-        const bed = [0.05, 0, (G.fold.pack_z0_mm || 0) / 1000 + G.fold.pack_mm[2] / 1000 / 18 * 1.6]; moveTo(arm, fromFront([bed[0], bed[1], 0.06])); moveTo(arm, fromFront([bed[0], bed[1], bed[2] + 0.012])); const r1 = wait(arm, 4, { press: 1.2 });
+        const bed = [PLY ? Math.min(0.05, PLY[1][0] - 0.012) : 0.05, 0, PLY ? PLY[1][2] + 0.6 * W.PACK.t : (G.fold.pack_z0_mm || 0) / 1000 + G.fold.pack_mm[2] / 1000 / 18 * 1.6]; moveTo(arm, fromFront([bed[0], bed[1], 0.06])); moveTo(arm, fromFront([bed[0], bed[1], bed[2] + 0.012])); const r1 = wait(arm, 4, { press: 1.2 });
         seg(pod, r0, r1, "tip:B", [0, 0, -0.006], 0, { carried: "B" }); seg(pod, r1, r1 + 6, "b3", [bed[0], bed[1], bed[2] + 0.006], 0, { bake: "pod_bed" }); seg(pod, r1 + 6, 1e9, "nb:N3", [bed[0], bed[1], bed[2] + 0.006 - 0.004], 0, { inwall: 1 });
         moveTo(arm, fromFront([bed[0], bed[1], 0.06])); T.pod_pressed = r1; ev(r0 - 30, 3, "Tail B presses the pod into a fresh silicone bed in the wall; the next layers print over it within the pot life", "c3feed");
         moveTo(arm, conv([half[0][0], half[0][1], z + 0.006]), 1); }
@@ -283,7 +283,9 @@ function build() {
   const PX = G.birth.path_x, PZ = G.birth.path_z, PS = [0]; for (let i = 1; i < PX.length; i++) PS.push(PS[i - 1] + Math.hypot(PX[i] - PX[i - 1], PZ[i] - PZ[i - 1]));
   const tabI = (X, Y, x) => { let i = 1; while (i < X.length - 1 && X[i] < x) i++; return lerp(Y[i - 1], Y[i], clamp((x - X[i - 1]) / ((X[i] - X[i - 1]) || 1), 0, 1)); };
   const halfLen = W.exitHalfLen = (adv) => lerp(LIN, LOUT, ease(adv / ADVT)), bowX = W.bowX = (adv) => tabI(PS, PX, tabI(PX, PS, -LIN) + adv + 2 * halfLen(adv));
-  const BW_X = bowX(ADV1) + 0.20, bwait = toWorld(bowlPose(3), [BW_X, 0, 0]);
+  // round 14: the cup of B waits in the opening just outside the lip and takes the bow as it comes over (advance ADVC); from there two arms share the load
+  let ADVC = 0; { let lo = 0, hi = ADVT; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (bowX(m) < 0.298) lo = m; else hi = m; } ADVC = hi; } W.ADV.cup = ADVC; const BXC = 0.266;
+  const BW_X = bowX(ADVC) - 0.006 + BXC, bwait = toWorld(bowlPose(3), [BW_X, 0, 0]);
   tp("B", T.bU, d3); tp("B", T.bOut, { x: bwait[0], y: bwait[1], yaw: d3.yaw });
   // one continuous emergence (round 7): arm E pushes the first 202 mm (the reach band of the study), then the cup of tail B holds the bow and the tail backs away; the advance is one eased curve, 1.8 mm/s on average
   T.s1a = T.fill1 + 10; T.draw1 = T.s1a + ADVT / 0.0018; T.free = T.draw1 + 40;
@@ -293,10 +295,10 @@ function build() {
   E.t = T.s1a - 40; key(E, E.t, null, 0, { q: FOLD.slice() }); moveTo(E, fromBack([xP0 + 0.02, 0, zP + 0.03])); moveTo(E, fromBack([xP0, 0, zP])); key(E, T.s1a, fromBack([xP0, 0, zP]), 0);
   for (let k = 1; k <= 8; k++) { const t = lerp(T.s1a, th, k / 8); key(E, t, fromBack([xP0 + advAt(t), 0, zP]), 0, { push: "s1" }); } moveTo(E, fromBack([0.0, 0, zP + 0.05])); foldArm(E, 10);
   // the cup of B takes the bow where the push ends and holds it while the tail backs away
-  B.t = T.bOut; key(B, B.t, null, 0, { q: FOLD.slice() });
-  { const bx = 0.206; moveTo(B, [bx, 0, 0.12]); key(B, th, [bx, 0, 0.092], 0); key(B, T.draw1, [bx, 0, 0.092], 0, { push: "draw" }); moveTo(B, [bx, 0, 0.14]); foldArm(B, 8); }
-  tp("B", th, { x: bwait[0], y: bwait[1], yaw: d3.yaw }); for (let k = 1; k <= 12; k++) { const t = lerp(th, T.draw1, k / 12), w = toWorld(bowlPose(3), [BW_X + bowX(advAt(t)) - bowX(ADV1), 0, 0]); tp("B", t, { x: w[0], y: w[1], yaw: d3.yaw }); }
-  const bend = toWorld(bowlPose(3), [BW_X + bowX(ADVT) - bowX(ADV1), 0, 0]);
+  B.t = T.bOut; key(B, B.t, null, 0, { q: LOW.slice() });
+  { const bx = BXC, zc = 0.086; moveTo(B, [bx, 0, zc + 0.01]); key(B, T.s1a, [bx, 0, zc], 0); key(B, T.draw1, [bx, 0, zc], 0, { push: "draw" }); moveTo(B, [bx, 0, 0.12]); foldArm(B, 8); }
+  tp("B", T.s1a, { x: bwait[0], y: bwait[1], yaw: d3.yaw }); for (let k = 1; k <= 16; k++) { const t = lerp(T.s1a, T.draw1, k / 16), w = toWorld(bowlPose(3), [BW_X + Math.max(0, bowX(advAt(t)) - bowX(ADVC)), 0, 0]); tp("B", t, { x: w[0], y: w[1], yaw: d3.yaw }); }
+  const bend = toWorld(bowlPose(3), [BW_X + bowX(ADVT) - bowX(ADVC), 0, 0]);
   lane("c3", T.bi0, T.free, "birth"); ev(T.air0, 3, "The first air: the folded pack rises into a small pleated body, complete, lying low in the gel", "birth");
   ev(T.bU, 3, "Tail B lets go and backs off with the arm laid low: that opening becomes the way out", "birth"); ev(T.s1a, 3, "Arm E pushes from inside, " + Math.round(ADV1 * 1000) + " mm; the body comes to full length on the way out, and each section stands once out from under the corner", "birth"); ev(T.draw0, 3, "The cup of tail B holds the bow and the tail backs away in one calm move; the small body rests in the water", "birth");
   // after the birth: B returns, the tail shell is printed the same way (two arms), cures, and leaves over the sill
