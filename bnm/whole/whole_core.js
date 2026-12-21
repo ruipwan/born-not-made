@@ -139,7 +139,7 @@ function build() {
   // traces: the one nozzle writes silver lines (0.75 mm, LaserFactory class), ASSUMED 5 mm/s
   T.c1_tr0 = tr + 20; const traces = traceLines(); let t = T.c1_tr0; moveTo(A, fromBack([traces[0][0][0], traces[0][0][1], 0.03]), 1);
   for (const L of traces) { moveTo(A, fromBack([L[0][0], L[0][1], tray[2] + 0.0025]), 1); for (let i = 1; i < L.length; i++) { const p = L[i - 1], q = L[i], d = Math.hypot(q[0] - p[0], q[1] - p[1]); key(A, A.t + d / 0.005, fromBack([q[0], q[1], tray[2] + 0.0025]), 1, { draw: "silver" }); } moveTo(A, fromBack([L[L.length - 1][0], L[L.length - 1][1], tray[2] + 0.012]), 1); }
-  T.c1_tr1 = A.t; lane("c1", T.c1_tr0, T.c1_tr1, "silver traces"); ev(T.c1_tr0, 1, "Arm A writes the silver traces with its one nozzle", "c1");
+  T.c1_tr1 = A.t; lane("c1", T.c1_tr0, T.c1_tr1, "silver traces"); ev(T.c1_tr0, 1, "Arm A writes the silver traces with the one nozzle", "c1");
   W.TRACES = traces;
   // sockets on the 1.27 mm lattice: B brings each strip from its drawer to the overlap, A presses them (the floor takes the press: one arm)
   const sockets = socketSites(); T.c1_so0 = T.c1_tr1 + 10;
@@ -181,7 +181,7 @@ function build() {
   T.c1_ti1 = A.t; lane("c1", T.c1_ti0, T.c1_ti1, "tiles into the sockets"); ev(T.c1_ti0, 1, "Arm A seats the tiles: sensors first, so the form of the newborn starts here", "c1");
   // the core: the flexible core laminated (A); the bought module: B carries it, A presses, B holds the sheet flat beside the connector
   const core = sockets.find((s) => s.kind === "core" && s.w > 0.02);
-  const flex = part("flexrv", "flexible core, Flex-RV class (fiction with a footing: Ozer et al. 2024)", [0.009, 0.006, 0.0005], 0.0001, { elec: true, src: "drawer of tail A", dst: "its pads on the board" });
+  const flex = part("flexrv", "flexible core, Flex-RV class (fiction with a footing: Ozer et al. 2024)", [0.009, 0.006, 0.0005], 0.0001, { elec: true, src: "drawer of tail A", dst: "the pads on the board" });
   seg(flex, 0, A.t, "tA", drawer(5), 0); moveTo(A, [drawer(5)[0], drawer(5)[1], 0.15]); moveTo(A, drawer(5).map((v, k) => k === 2 ? v + 0.001 : v)); const f0 = wait(A, 1.5);
   seg(flex, A.t - 5, f0, "tA", drawer(5), 0);
   const fs = [-0.036, 0.028, tray[2] + 0.0013 + 0.00025]; moveTo(A, fromBack([fs[0], fs[1], 0.04])); moveTo(A, fromBack([fs[0], fs[1], fs[2] + 0.0005])); const f1 = wait(A, 6, { press: 2.0 });
@@ -225,7 +225,7 @@ function build() {
   let tt = T.b_undock + Math.abs(d1.y - LANE_Y) / 0.02; tp("B", tt, out1);
   tt += 30; tp("B", tt, Object.assign({}, out1, { yaw: 0 })); tt += Math.abs(out3.x - out1.x) / 0.02; tp("B", tt, Object.assign({}, out3, { yaw: 0 }));
   tt += 30; tp("B", tt, out3); tt += Math.abs(d3.y - LANE_Y) / 0.02; tp("B", tt, d3); T.b_dock3 = tt;
-  lane("ow", T.b_undock, T.b_dock3, "tail B carries the pod", "transit"); ev(T.b_undock, 0, "Tail B leaves bowl 1 with the pod in its drawer and drives the lane to bowl 3", "lane");
+  lane("ow", T.b_undock, T.b_dock3, "tail B carries the pod", "transit"); ev(T.b_undock, 0, "Tail B leaves bowl 1 with the pod in the drawer and drives the lane to bowl 3", "lane");
   ev(T.b_dock3, 3, "Tail B docks at the free port of bowl 3: two arms for the head print", "c3");
   key(B, T.b_dock3 + 1, null, 0, { q: FOLD.slice() });
   // A builds the next board alone (a different newborn: light and microphone tiles), shown as a lane, not in detail
@@ -260,9 +260,8 @@ function build() {
     }
     foldArm(arm, 12);
   }
-  // cartridges: 19 per tail for the head (feed numbers), swapped by the magazine in the tail; one shown as a part per swap
-  W.CART = { per: P3.cartridges_per_tail, min: F.cartridge_min };
-  lane("c3", T.hp0, T.hp1, "head print, two arms, " + P3.cartridges + " cartridges"); ev(T.hp0, 3, "Tails E and B print the next head folded flat, each its half, in the gel", "c3");
+  // the feed (round of 21 Dec): two pouches in the stern of each tail, filled once for both jobs; one twin gear pump; no swaps
+  lane("c3", T.hp0, T.hp1, "head print, two arms, " + (P3.silicone_mL / 1000).toFixed(2) + " L"); ev(T.hp0, 3, "Tails E and B print the next head folded flat, each one half, in the gel", "c3");
   T.cure0 = T.hp1; T.cure1 = T.cure0 + 16 * H; lane("c3", T.cure0, T.cure1, "cure, 16 h (Dragon Skin 30)", "cure");
   // the birth: fill the spine and the floor third (0.98 L), B undocks and waits outside, E pushes in two strokes, B's cup draws the rest
   T.bi0 = T.cure1; T.fill1 = T.bi0 + 0.98 / 0.5 * 60;        // a diaphragm pump at 0.5 L/min (bowl_design, ASSUMED class)
@@ -280,8 +279,8 @@ function build() {
   B.t = T.bOut; key(B, B.t, null, 0, { q: FOLD.slice() });
   { const bx = BW_X - 0.4845 + 0.006; moveTo(B, [bx, 0, 0.12]); key(B, T.draw0, [bx, 0, 0.092], 0); key(B, T.draw1, [bx, 0, 0.092], 0, { push: "draw" }); moveTo(B, [bx - 0.02, 0, 0.13]); foldArm(B, 8); }
   const bend = toWorld(bowlPose(3), [BW_X + 0.177, 0, 0]); tp("B", T.draw0, { x: bwait[0], y: bwait[1], yaw: d3.yaw }); tp("B", T.draw1, { x: bend[0], y: bend[1], yaw: d3.yaw });
-  lane("c3", T.bi0, T.free, "birth"); ev(T.bi0, 3, "The spine and the floor third fill: the newborn leaves soft, at 18 percent of its air", "birth");
-  ev(T.bU, 3, "Tail B lets go: its port becomes the mouth", "birth"); ev(T.s1a, 3, "Arm E pushes: cup on the valve boss, 202 mm", "birth"); ev(T.draw0, 3, "The cup of tail B takes the bow and draws the rest while the tail backs away", "birth");
+  lane("c3", T.bi0, T.free, "birth"); ev(T.bi0, 3, "The spine and the floor third fill: the newborn leaves soft, at 18 percent of full air", "birth");
+  ev(T.bU, 3, "Tail B lets go: that port becomes the mouth", "birth"); ev(T.s1a, 3, "Arm E pushes: cup on the valve boss, 202 mm", "birth"); ev(T.draw0, 3, "The cup of tail B takes the bow and draws the rest while the tail backs away", "birth");
   // after the birth: B returns, the tail shell is printed the same way (two arms), cures, and leaves over the sill
   T.bBack = T.free + 30 * 60; tp("B", T.bBack - 120, { x: bend[0], y: bend[1], yaw: d3.yaw }); tp("B", T.bBack, d3);
   const PT = G.feed.tail_shell; T.ts0 = T.bBack + 20 * 60; T.ts1 = T.ts0 + PT.total_h * H; T.tc1 = T.ts1 + 16 * H; T.tsOut0 = T.tc1 + 10 * 60; T.tsOut1 = T.tsOut0 + 8 * 60;
@@ -291,7 +290,7 @@ function build() {
       const step = Math.max(1, Math.floor(half.length / 20)); for (let i = step; i < half.length; i += step) { tk += Lt * 0.9 * step / half.length; key(arm, tk, conv([half[i][0], half[i][1], z + 0.002]), 1, { draw: "tbead", layer: l, side }); } }
     foldArm(arm, 12); }
   W.TSPACK = { L: 0.12 * 2, W: 0.22, Hh: 16 * 0.0044 };
-  lane("c3", T.bBack, T.ts0, "B returns"); lane("c3", T.ts0, T.ts1, "tail shell print, " + PT.cartridges + " cartridges"); lane("c3", T.ts1, T.tc1, "cure, 16 h", "cure"); lane("c3", T.tsOut0, T.tsOut1, "the tail shell leaves over the sill");
+  lane("c3", T.bBack, T.ts0, "B returns"); lane("c3", T.ts0, T.ts1, "tail shell print, " + (PT.silicone_mL / 1000).toFixed(2) + " L"); lane("c3", T.ts1, T.tc1, "cure, 16 h", "cure"); lane("c3", T.tsOut0, T.tsOut1, "the tail shell leaves over the sill");
   ev(T.ts0, 3, "The same two arms print the tail shell for the arm of bowl 2", "c3");
 
   /* ================================================= CELL 2: the arm (gel bowl, tails C and D) */
@@ -321,7 +320,7 @@ function build() {
     ["B_Rot", "turntable onto the base", 0.29, null, "B_Fix"],
     ["motor1", "shoulder motor 1 (bought) into the turntable", 0.28, [S0[0], -0.062, S0[2]], "B_Rot"],
     ["motor2", "shoulder motor 2 (bought) into the turntable", 0.28, [S0[0], 0.062, S0[2]], "B_Rot"],
-    ["In_1", "upper arm onto its shaft", 0.106, null, "B_Rot"],
+    ["In_1", "upper arm onto the shaft", 0.106, null, "B_Rot"],
     ["Out_1", "parallel link 1", 0.041, null, "B_Rot"],
     ["Join", "elbow joint", 0.011, null, "In_1"],
     ["In_2", "forearm onto the elbow", 0.046, null, "Join"],
@@ -384,7 +383,7 @@ function build() {
   NA.poses.push({ t: T.as1, q: NA.qUp, dur: 300 });
   NA.qAt = (t) => { const P = NA.poses; let i = 0; while (i < P.length - 1 && P[i + 1].t <= t) i++; if (i === 0) return P[0].q; const u = (t - P[i].t) / (P[i].dur || 40); return P[i - 1].q.map((v, k) => lerp(v, P[i].q[k], ease(u))); };
   lane("c2", T.as0, T.as1, "assemble from the base up, two arms"); ev(T.as0, 2, "Two arms build the arm from the base up: each motor and each joint closes between two cups", "c2");
-  lane("c2", T.as1, T.tsOut1 + 600, "the arm stands; it waits for its shell", "wait");
+  lane("c2", T.as1, T.tsOut1 + 600, "the arm stands and waits for the shell", "wait");
 
   /* ================================================= the open water: parent P, the older newborns, the free tail F, N3 */
   W.SWIM = { v: 0.002 };
@@ -395,7 +394,7 @@ function build() {
   ev(T.nextShell0, 2, "The tail shell is drawn over the standing arm and inflated (open: no tested way yet)", "c2"); ev(T.ntDock - 200, 0, "The grown newborn docks to the new tail: a body that can print", "next");
   { const b2 = bowlPose(2), inB = toWorld(b2, [NA_X(), 0, 0]); const outW = { x: 0.35, y: -1.05, z: 0, yaw: Math.PI };
     TAILS.N.path.push({ t: 0, pose: { x: inB[0], y: inB[1], z: 0, yaw: b2.yaw + Math.PI, hidden: 1 } }, { t: T.nextShell1 + 420, pose: { x: inB[0], y: inB[1], z: 0, yaw: b2.yaw + Math.PI } }, { t: T.ntOut - 400, pose: { x: inB[0], y: -0.75, z: 0, yaw: b2.yaw + Math.PI } }, { t: T.ntOut, pose: outW }); }
-  lane("ow", T.free, T.end, "parent body P with the newborn N3", "care");
+  lane("ow", T.free, T.end, "parent body P with the newborn N3", "comp");
   lane("ow", 0, T.bi0, "N1 and N2 swim; P waits by bowl 3", "swim");
   W.NB = buildNewborns();
   LP = null;
@@ -457,7 +456,7 @@ function buildNewborns() {
   return NBS;
 }
 // P: a bowl with one tail; it keeps its gel and stands on the tank floor (bowl_design: parent_trim), it drives on the wheels of its tail
-const STAD = { cx: 0.45, cy: -1.37, L: 0.45, r: 0.3 };      // the stadium P drives in the open water: straights at y -0.95 and -1.55
+const STAD = { cx: 0.45, cy: -1.40, L: 0.45, r: 0.3 };      // the stadium P drives in the open water: straights at y -0.95 and -1.55
 function stadium(s) {      // s: arc length (m) along the stadium, counterclockwise from the start of the lower straight; returns [x, y, heading]
   const { cx, cy, L, r } = STAD, P = 2 * (2 * L) + 2 * Math.PI * r; s = ((s % P) + P) % P;
   if (s < 2 * L) return [cx - L + s, cy - r, 0]; s -= 2 * L;
@@ -533,7 +532,7 @@ function lessonPlan() {
   const park = { x: 1.25, y: -2.0, z: 0, yaw: 0 }; P.push({ t0: tPark, t1: tPark + 420, k: "go", a: "stad@" + tPark, b: "stad@" + tPark }, { t0: tPark + 420, t1: tPark + 1200, k: "go", a: "stad@" + tPark, b: park }); P.push({ t0: tPark + 1200, t1: 1e9, k: "hold", a: park });
   T.park = tPark;
   // N3: floats out, joins P in echelon; watches the demonstrations from beside the waypoint; repeats each one
-  const wN = { x: -0.15, y: -2.1, z: 0, yaw: 0 };
+  const wN = { x: -0.15, y: -2.15, z: 0, yaw: 0 };
   const ex = (() => { const w = toWorld(bowlPose(3), [0.49, 0, 0]); return { x: w[0], y: w[1], z: 0, yaw: -Math.PI / 2 }; })();
   const A1 = { x: 1.4, y: -0.2, z: 0, yaw: -Math.PI / 2 }, A2 = { x: 1.45, y: -1.05, z: 0, yaw: -Math.PI / 2 }, A3 = { x: 1.0, y: -2.1, z: 0, yaw: 0 };
   N.push({ t0: T.free, t1: T.free + 300, k: "go", a: ex, b: A1 }); N.push({ t0: T.free + 300, t1: T.free + 600, k: "go", a: A1, b: A2 }); N.push({ t0: T.free + 600, t1: T.free + 900, k: "go", a: A2, b: A3 });
@@ -543,7 +542,7 @@ function lessonPlan() {
   N.push({ t0: m(130), t1: m(140), k: "go", a: wN, b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }); N.push({ t0: m(140), t1: m(146), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: fApp(aN, 0.03) }); N.push({ t0: m(146), t1: m(150), k: "hold", a: fApp(aN, 0.03), lesson: "approach" });
   N.push({ t0: m(150), t1: m(154), k: "go", a: fApp(aN, 0.03), b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }, { t0: m(154), t1: m(160), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: wN }); N.push({ t0: m(160), t1: m(190), k: "hold", a: wN });
   N.push({ t0: m(190), t1: m(200), k: "go", a: wN, b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }); N.push({ t0: m(200), t1: m(206), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: fApp(aN, 0.0) }); N.push({ t0: m(206), t1: m(212), k: "hold", a: fApp(aN, 0.0), docked: 1, lesson: "dock" });
-  N.push({ t0: m(212), t1: m(215), k: "go", a: fApp(aN, 0.0), b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }, { t0: m(215), t1: m(220), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: wN }); N.push({ t0: m(220), t1: m(232), k: "hold", a: wN }, { t0: m(232), t1: m(234), k: "go", a: wN, b: "ech@" + m(234) }); N.push({ t0: m(234), t1: T.park, k: "ech" }); const wE = { x: -0.15, y: -2.1, z: 0, yaw: 0 };
+  N.push({ t0: m(212), t1: m(215), k: "go", a: fApp(aN, 0.0), b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }, { t0: m(215), t1: m(220), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: wN }); N.push({ t0: m(220), t1: m(232), k: "hold", a: wN }, { t0: m(232), t1: m(234), k: "go", a: wN, b: "ech@" + m(234) }); N.push({ t0: m(234), t1: T.park, k: "ech" }); const wE = { x: -0.15, y: -2.15, z: 0, yaw: 0 };
   N.push({ t0: T.park, t1: T.park + 400, k: "go", a: "ech@" + T.park, b: wE }); N.push({ t0: T.park + 400, t1: 1e9, k: "hold", a: wE });
   // the end: N3 leaves P and docks to the new tail (built in bowl 2) where that tail stands in the open water
   T.lessons = { echelon: [T.free, m(100)], approachP: [m(100), m(130)], approachN: [m(130), m(160)], dockP: [m(160), m(190)], dockN: [m(190), m(220)] };

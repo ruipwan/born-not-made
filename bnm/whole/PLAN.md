@@ -85,3 +85,14 @@ What changed, all in `whole_page.js`, `cine_lib.js` and `index.html` (old files 
 One change in `whole_core.js` (a bug the picture brought out): the pod had an open ended segment in the drawer of tail B that hid the later ones, so the pod never left the drawer in the drawn state. One line ends that segment when the arm takes the pod. `node check.mjs .` rerun: all values identical, 8 ok, 3 prescribed, 7 open.
 
 Shots: `shots/pass3_*.png`. Tools: `tools/run.sh`, `tools/shoot2.py`, `tools/smoke.py`.
+
+## Round 4 (21 December 2026): one hull, a spindle, white tails, a simple feed
+
+After the artist's two annotated screenshots. Old files in `old_pass3/`.
+
+1. Outer skin (gen_geom.py): the inner face stays the bowl of the study (ports are the ring, exactly; Lp 431, belly 172, crown 40 for the parent). The outer skin is a law of its own: one convex master section, scaled by a plan line and a top line that are parabolas over the head (187 mm half width and 385 mm top at the middle; 169 and 355 at the port) and run on into the tail with the same value and slope. The tail is generated from the same law (44 rings, pointed tip at 85 mm). The wall is 15 mm at the middle and 25 to 38 mm at the brow over a port. Under each sill the outer skin goes down to the keel as one skin (a fairing, flooded: it displaces nothing); the sill stays inside.
+2. Seam: no hoop. One fine lip (2.6 mm) round each port and one (2.2 mm) round the face of a tail; nine small steel disks in the wall of the face.
+3. Tails: white, glossy, opacity 0.86 and up, depth written; the Feed camera still takes the near half away.
+4. Feed: the plunger asked for does not fit (two barrels and one plate need twice the stroke in length: 592 mm for both jobs, 376 mm for the head alone; the tail is 442 mm and the arm stands on its middle line). Drawn and sized instead: two soft pouches of 910 mL in the stern (filled once for both jobs, margin 10 percent), one motor with two equal gear pump heads on one shaft (1 to 1 by geometry; 3 rpm, 0.051 N m at 266.3 kPa), two hoses, one mixer at the tool. No magazine, no cartridges, no swaps: the print times are the deposition times.
+5. Core: lane labels; the stadium 30 mm further from the cells and the waiting point of N3 50 mm further out (the bodies are wider); the variants mapped into the new ranges (crown 28 + 2/3 of the study's, belly + 6 mm).
+6. Checks: all ok (8 ok, 3 prescribed, 7 open). bake.json has no input from the forms and is unchanged.
