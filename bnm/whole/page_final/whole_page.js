@@ -14,7 +14,7 @@ function buildTime() {
   const T = W.T, H = 3600, base = 3400;
   const win = [[0, T.c1_cm1 + 60, 9], [T.c1_cm1 + 60, T.c1_se0, 40], [T.c1_se0, T.c1_se1 + 30, 10], [T.c1_se1 + 30, T.c1_cure1, 1800], [T.c1_cure1, T.b_dock3 + 60, 22],
     [T.b_dock3 + 60, T.hp0 - 60, 200], [T.hp0 - 60, T.pod_pressed + 400, 90], [T.pod_pressed + 400, T.hp1, 2200], [T.dr1, T.as1 + 60, 10], [T.bi0, T.free + 60, 7],
-    [T.free + 60, T.free + 240 * 60, 380], [T.nextShell0 - 600, T.end, 45], [T.tsOut0, T.tsOut1, 60]];
+    [T.free + 60, T.free + 240 * 60, 220], [T.nextShell0 - 600, T.end, 45], [T.tsOut0, T.tsOut1, 60]];
   const edges = [...new Set([0, W.total, ...win.flatMap((w) => [w[0], w[1]])])].filter((x) => x >= 0 && x <= W.total).sort((a, b) => a - b);
   TL.knots = [[0, 0]]; let d = 0;
   for (let i = 1; i < edges.length; i++) { const a = edges[i - 1], b = edges[i], mid = (a + b) / 2; let r = base; for (const w of win) if (mid >= w[0] && mid < w[1]) r = Math.min(r, w[2]); d += (b - a) / r; TL.knots.push([d, b]); }
@@ -22,9 +22,9 @@ function buildTime() {
   const st = [["circuit", "Circuit", 0, T.b_dock3 + 60, "Two tails write a circuit on a flexible sheet, seat sockets on a lattice and tiles in the sockets, and seal the board as a pod"],
     ["shells", "Shells", T.b_dock3 + 60, T.bi0, "Tail B brings the pod to cell 3; two tails print the next head folded flat in the gel, the pod inside the wall; in cell 2 the links of a new arm print and cure"],
     ["birth", "Birth", T.bi0, T.free + 60, "The newborn leaves soft at 18 percent of full air, pushed in two strokes over the sill and drawn the rest of the way"],
-    ["arm", "Arm", Math.max(T.dr1 - 30, T.free + 60), T.as1 + 60, "Two tails build the arm from the base up; each motor and each joint closes between two cups; two joints no cup reaches are drawn as open moves"],
-["parenting", "Parenting", Math.max(T.as1 + 60, T.free + 60), T.nextShell0 - 600, "Beside the parent body the newborn grows while learning: echelon, finding a tail face, docking; then come trips alone, longer each time"],
-    ["next", "Next", T.nextShell0 - 600, T.end, "The tail shell is printed and goes over the new arm; the grown newborn docks to the new tail and becomes a body that can print"]];
+    ["arm", "Arm", Math.max(T.dr1 - 30, T.free + 60), T.as1 + 60, "Two tails build the arm from the base up; each motor and each joint closes between two cups. The newborn already floats beside the parent body"],
+["parenting", "Parenting", Math.max(T.as1 + 60, T.free + 60), T.nextShell0 - 600, "Beside the parent body the newborn grows while learning: echelon, finding a tail face, docking; then come trips alone, longer each time. Meanwhile cell 3 prints the tail shell and cures it"],
+    ["next", "Next", T.nextShell0 - 600, T.end, "The cured tail shell leaves cell 3 and goes over the new arm; the grown newborn docks to the new tail and becomes a body that can print"]];
   TL.stages = st.map(([k, name, r0, r1, text], i) => ({ k, name, r0, r1, d0: r2d(r0), d1: r2d(r1), text, i }));
 }
 function d2r(d) { const K = TL.knots; if (d <= 0) return 0; for (let i = 1; i < K.length; i++) if (d <= K[i][0]) return lerp(K[i - 1][1], K[i][1], (d - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][1]; }
@@ -252,7 +252,7 @@ function dynTube(n, rad, mat, nr = 6) { const P = new Float32Array((n + 1) * nr 
     g.attributes.position.needsUpdate = true; g.computeVertexNormals(); m.visible = true; };
   return m; }
 /* the feed of a tail (whole_geom.json feed): two soft pouches in the stern, component A and component B; one motor on one shaft with two equal gear pump heads, on the floor beside the arm base; two hoses to the one mixer at the tool. Nothing else */
-const TONE_A = 0xf6f3e8, TONE_B = 0x5d7389, PUMP = [-0.245, 0, 0.006];      // the pump: the middle of its motor, on the floor behind the arm base, under the front of the pouches (frame of the tail)
+const TONE_A = 0xf6f3e8, TONE_B = 0x5d7389, PUMP = [-0.225, 0, 0.012];      // the pump: the middle of its motor, on the floor behind the arm base, under the front of the pouches (frame of the tail)
 function makeFeed(parent) {
   const g = new THREE.Group(); parent.add(g); const Pc = G.feed.pouch, n = Pc.n, nr = Pc.nr, R = Pc.rings, pouch = [];
   for (const sg of [1, -1]) { const P = new Float32Array(n * nr * 3), ix = []; for (let i = 0; i < n * nr; i++) { P[3 * i] = R[3 * i]; P[3 * i + 1] = sg * R[3 * i + 1]; P[3 * i + 2] = R[3 * i + 2]; }
@@ -506,7 +506,7 @@ function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#aut
 function autoCam(S) { const T = W.T, t = S.t; let want = "overview";
   if (t < 200) want = "overview"; else if (t < T.c1_cure1 - 60) want = "c1"; else if (t < T.b_dock3 + 60) want = "overview";
   else if (t < T.pod_pressed - 220) want = "feed"; else if (t < T.pod_pressed + 200) want = "c3"; else if (t < T.hp1) want = "c3"; else if (t < T.bi0 - 1800) want = "overview";
-  else if (t < T.free + 120) want = "birth"; else if (t < T.dr1 - 30) want = "follow"; else if (t < T.as1 + 300) want = "c2"; else if (t < T.nextShell0 - 600) want = "follow"; else if (t < T.ntOut) want = "c2"; else want = "follow";
+  else if (t < T.free + 120) want = "birth"; else if (t < T.dr1 - 30 && T.dr1 - T.free > 900) want = "follow"; else if (t < T.as1 + 300 && t > T.dr1 - 600) want = "c2"; else if (t < T.nextShell0 - 600) want = "follow"; else if (t < T.ntOut) want = "c2"; else want = "follow";
   if (want !== CAM) setCam(want); }
 const CAMV = { p: new THREE.Vector3(), t: new THREE.Vector3(), gp: new THREE.Vector3(), gt: new THREE.Vector3() };
 function damp(cur, goal, vel, tau, dt) { for (const a of ["x", "y", "z"]) { const om = 2 / tau, x = om * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = cur[a] - goal[a], tmp = (vel[a] + om * ch) * dt; vel[a] = (vel[a] - om * tmp) * ex; cur[a] = goal[a] + (ch + tmp) * ex; } }
