@@ -163,3 +163,12 @@ Old files in `old_pass9/`. The upper lid opening (hood) was dropped before any f
 6. Birth force (chain model, assumed shape factor 0.75): weight 42.1 N, up to 5.7 N grounded before the lip (28.8 degrees); push 3.0 / 3.5 / 4.5 N for friction 0.2 / 0.3 / 0.5; payload 4.91 N.
 7. Fold pack: does not close (open item, figure pass10_05): best fold 4 x 3, 300 x 241 x 85 mm, 24 layers, top at 134 mm against a lip of 105 mm.
 8. Numbers: area 0.985 m2, shell 3.78 kg, mass 4.29 kg, draft 58.5 mm, lips 61 mm; head print 3494 mL, 16.15 h; pouches 2 x 1410 mL; tail 22.2 L, 11.47 kg displaced, 9.42 kg steel (round 9: 8.06), 14.76 kg empty; presses 32.2 N; dry head lifts 56.1 N; newborn free at 36.79 h; run 62.34 h. Free tail F at x -1.59; axial approach 0.47 m.
+
+## Round 11 (22 December 2026): the circular lower lid with a lip at 150 to 180 mm does not close; no change to the page
+
+Figure: shots/pass11_03_profile_overlay_and_arm_gap.png. A circle through the corners (565, 272; radius 723 mm) is 105 mm high at 375 mm, 150 at 441, 166 at 461, 180 at 477. The arm base with the two motors (188 mm long, 180 mm wide) stands on the tail in the opening beyond the lip; the head is under 200 mm wide beyond about 490 mm.
+a. base moved out: fits only for a lip 300 mm out or less (65 mm high, under the water line); for a lip at 150 to 180 the base ends 84 to 120 mm beyond the corner.
+b. base on a tongue over the lip: crown near 680 mm, and the folded arm (419 mm) cannot leave under the corner (272 mm).
+c. longer arm: closes only with a longer head too (about corners 655 mm out, reach 566 mm, payload moment 1.43 times): a new arm and layout.
+d. shorter head: worse.
+Round 10 state kept on the page; plan shots reframed (no tank floor edge).
