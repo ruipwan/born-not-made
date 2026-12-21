@@ -36,7 +36,8 @@ WM_REF = 0.169; HP_REF = 0.355; ZM_F = 0.40        # outer half width at the wid
 A_REF = PARENT['Lp'] / 2
 XT_REF = A_REF + K * (HP_REF - T_W - HS); XW_REF = A_REF + K * (ZM_F * (HP_REF - T_W) - HS)
 CH0 = (0.33 + PARENT['crown'] + T_W - HP_REF) / XT_REF ** 2; CW0 = (PARENT['B'] + T_W - WM_REF) / XW_REF ** 2
-LT = 0.442; ZC = 0.15                              # the tail: 442 mm behind the sill line; its end closes round the point (0, ZC)
+LT = 0.442; ZC = 0.11                              # the tail: 442 mm behind the sill line; its end closes round the point (0, ZC)
+GP_H, GP_B, GP_W = 1.1, 2.3, 6.0                # the slopes g'(1) of the top line, the bottom line and the plan line of a tail end
 MAP_CROWN = lambda c_mm: 0.028 + c_mm / 1000 * (32 / 48)             # the variation rule of the study, mapped into the new range (28 to 60 mm)
 MAP_B = lambda b_mm: b_mm / 1000 + 0.006
 ML, MU, NX = 16, 34, 61; M = ML + MU; DN = 3
@@ -53,20 +54,24 @@ class Form:
     def bump(s, x, xb=0.0):
         u = (x - xb) / (s.a - xb) if x >= xb else (xb - x) / (s.a + xb); u = min(max(u, 0.0), 1.0); return (1 - u * u) ** 2
     def close(s, x):
-        t = min(max((abs(x) - s.a) / LT, 0.0), 1.0); return math.sqrt(max(1 - t ** 3, 0.0)), math.sqrt(max(1 - t ** 6, 0.0))
+        # round 6: the taper runs on to the end and closes in a small soft fillet (about 40 to 50 mm in side view and in plan), tangent everywhere.
+        # Each line closes as sqrt(1 - g(t)), g = a t^n + (1 - a) t^(n+1): level at the seam, and g'(1) sets the radius of the end (radius = g'(1) h^2 / (2 LT), h the open half size there)
+        t = min(max((abs(x) - s.a) / LT, 0.0), 1.0); g = lambda n, d1: min(max((n + 1 - d1) * t ** n + (d1 - n) * t ** (n + 1), 0.0), 1.0)
+        return math.sqrt(1 - g(4, GP_H)), math.sqrt(1 - g(5, GP_B)), math.sqrt(1 - g(5, GP_W))
     def laws(s, x):
         """inner half width, inner top, inner floor, height of the widest point, wall scale: the spindle without the end walls"""
         e = s.xw - abs(x); Wo = WM_REF + CW0 * (2 * XW_REF * e - e * e) + s.dB * s.bump(x, s.xb)
         e = s.xtl - abs(x); Ho = HP_REF + CH0 * (2 * XT_REF * e - e * e) + s.dC * s.bump(abs(x))
-        f, fb = s.close(x); H0 = Ho - T_W
-        return max((Wo - T_W) * f, 1e-5), ZC + (H0 - ZC) * f, ZC * (1 - fb), ZC + (ZM_F * H0 - ZC) * f, f
+        f, fb, fw = s.close(x); H0 = Ho - T_W
+        return max((Wo - T_W) * fw, 1e-5), ZC + (H0 - ZC) * f, ZC * (1 - fb), ZC + (ZM_F * H0 - ZC) * f, f
     def sec(s, x, wall=True):
         """inner and outer half section at station x: M points each (y, z), floor center to roof center. wall: with the end wall under the sill (a head); without: the bare spindle (a tail)"""
         key = (round(x, 6), wall)
         if key in s._c: return s._c[key]
         h = 1e-4; Wi, Hi, zf, zm, f = s.laws(x); W2, H2, zf2, zm2, f2 = s.laws(x + h); dW = abs(W2 - Wi) / h; dH = abs(H2 - Hi) / h
-        v = np.linspace(0, 1, ML * DN, endpoint=False); u = v ** 4; low = np.column_stack([Wi * (1 - (1 - u) ** 4) ** 0.25, zf + u * (zm - zf)])
-        th = np.linspace(0, math.pi / 2, (MU - 1) * DN + 1); up = np.column_stack([Wi * np.cos(th) ** 0.8, zm + (Hi - zm) * np.sin(th) ** 0.8]); c = np.vstack([low, up])
+        pw = 2 + 2 * f ** 3      # the bilge: full under the head (a level floor), rounder and rounder toward the end of a tail, an ellipse at the tip (no line along the lower side)
+        v = np.linspace(0, 1, ML * DN, endpoint=False); u = v ** pw; low = np.column_stack([Wi * (1 - (1 - u) ** pw) ** (1 / pw), zf + u * (zm - zf)])
+        pu = 0.8 + 0.2 * (1 - f ** 3); th = np.linspace(0, math.pi / 2, (MU - 1) * DN + 1); up = np.column_stack([Wi * np.cos(th) ** pu, zm + (Hi - zm) * np.sin(th) ** pu]); c = np.vstack([low, up])
         on = np.zeros(len(c)); dzr = 0.0
         if wall:
             zr = s.zr(x)
@@ -216,7 +221,10 @@ tail.update(mass_kg=round(empty_kg, 2), mass_empty_kg=round(empty_kg, 2), steel_
 tail['face_top_setback_mm'] = round(float(-FO[M - 1, 0]) * 1000, 1)
 _mi = [ML + int(round(u * (MU - 1))) for u in (0.12, 0.32, 0.52, 0.72, 0.9)]; _mp = [(FI3[j] + TV[0][j]) / 2 for j in _mi]      # nine steel disks in the wall of the face (the count of the Quilted page)
 tail['magnets'] = [[round(float(p[0]), 4), round(float(sg * p[1]), 4), round(float(p[2]), 4)] for sg in (1, -1) for p in _mp][:9]
-tail['end_radius_mm'] = dict(side=round(3 * ((float(tail_sec(_bp.a + 0.3)[-1, 1]) - ZC) / math.sqrt(1 - (0.3 / LT) ** 3)) ** 2 / (2 * LT) * 1000), plan=round(3 * (float(tail_sec(_bp.a + 0.3)[:, 0].max()) / math.sqrt(1 - (0.3 / LT) ** 3)) ** 2 / (2 * LT) * 1000))
+def _endr():
+    d = LT - 0.006; sec = tail_sec(_bp.a + d); zc = float(sec[int(np.argmax(sec[:, 0])), 1]); e = LT - d
+    return dict(side_top=round((float(sec[-1, 1]) - zc) ** 2 / (2 * e) * 1000), side_bottom=round((zc - float(sec[0, 1])) ** 2 / (2 * e) * 1000), plan=round(float(sec[:, 0].max()) ** 2 / (2 * e) * 1000))
+tail['end_radius_mm'] = _endr()
 print('tail', {k_: v for k_, v in tail.items() if k_ not in ('v', 't', 'prof')})
 for d in (-0.08, -0.04, 0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.43):
     sec = tail_sec(_bp.a + d); print('  d', d, 'bottom', round(sec[:, 1].min(), 4), 'top', round(sec[:, 1].max(), 4), 'half width', round(sec[:, 0].max(), 4), 'face plane z', round(HS + d / K, 3))
