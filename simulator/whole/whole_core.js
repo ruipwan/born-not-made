@@ -269,19 +269,21 @@ function build() {
   T.bU = T.fill1 + 20; T.bOut = T.bU + 60;
   const BW_X = 0.60, bwait = toWorld(bowlPose(3), [BW_X, 0, 0]);         // B backs off until its face stands 115 mm beyond the bow of the raft once pushed (bow at bowl x 0.4845)
   tp("B", T.bU, d3); tp("B", T.bOut, { x: bwait[0], y: bwait[1], yaw: d3.yaw });
-  T.s1a = T.bOut + 10; T.s1b = T.s1a + 202 / 2.5; T.s2a = T.s1b + 25; T.s2b = T.s2a + 62 / 2.5; T.draw0 = T.s2b + 15; T.draw1 = T.draw0 + 177 / 2.5; T.free = T.draw1 + 30;
-  // E's strokes: cup on the valve boss 62 mm ahead of the stern, then the stern itself (bowl_design: strokes and tip band)
-  const zP = G.birth.push_tip_z, x0 = -0.2305;      // the stern; the bowl is 20 mm longer than in the study, so the strokes run 10 mm further back (tip band at push height)
-  E.t = T.s1a - 40; key(E, E.t, null, 0, { q: FOLD.slice() }); moveTo(E, fromBack([-0.10, 0, zP + 0.03])); moveTo(E, fromBack([x0 + 0.062, 0, zP])); key(E, T.s1a, fromBack([x0 + 0.062, 0, zP]), 0);
-  key(E, T.s1b, fromBack([x0 + 0.062 + 0.202, 0, zP]), 0, { push: "s1" }); moveTo(E, fromBack([x0 + 0.062 + 0.17, 0, zP + 0.04])); moveTo(E, fromBack([x0 + 0.202, 0, zP + 0.03]));
-  key(E, T.s2a, fromBack([x0 + 0.202, 0, zP]), 0); key(E, T.s2b, fromBack([x0 + 0.262, 0, zP]), 0, { push: "s2" }); moveTo(E, fromBack([0.0, 0, zP + 0.05])); foldArm(E, 10);
-  // B's cup takes the bow and draws while the tail backs away 177 mm
-  const bowW = (adv) => toWorld(bowlPose(3), [a + adv, 0, 0]);
+  // one continuous emergence (round 7): arm E pushes the first 202 mm (the reach band of the study), then the cup of tail B holds the bow and the tail backs away; the advance is one eased curve, 1.8 mm/s on average
+  const ADV1 = G.birth.adv_push, ADVT = G.birth.adv_total, GR = G.growth2, bow0 = GR.s0 * G.forms.Feeler.outer_length / 2; W.ADV = { push: ADV1, total: ADVT };
+  T.s1a = T.bOut + 10; T.draw1 = T.s1a + ADVT / 0.0018; T.free = T.draw1 + 40;
+  const advAt = W.advAt = (t) => { const u = clamp((t - T.s1a) / (T.draw1 - T.s1a), 0, 1); return ADVT * u * u * u * (10 - 15 * u + 6 * u * u); };
+  let th = T.s1a, th1 = T.draw1; for (let k = 0; k < 40; k++) { const m = (th + th1) / 2; if (advAt(m) < ADV1) th = m; else th1 = m; } T.s1b = T.s2a = T.s2b = T.draw0 = th;
+  const zP = G.birth.push_tip_z, xP0 = G.birth.push_tip_x[0] - 0.01;
+  E.t = T.s1a - 40; key(E, E.t, null, 0, { q: FOLD.slice() }); moveTo(E, fromBack([-0.10, 0, zP + 0.03])); moveTo(E, fromBack([xP0, 0, zP])); key(E, T.s1a, fromBack([xP0, 0, zP]), 0);
+  for (let k = 1; k <= 8; k++) { const t = lerp(T.s1a, th, k / 8); key(E, t, fromBack([xP0 + advAt(t), 0, zP]), 0, { push: "s1" }); } moveTo(E, fromBack([0.0, 0, zP + 0.05])); foldArm(E, 10);
+  // the cup of B takes the bow where the push ends and holds it while the tail backs away
   B.t = T.bOut; key(B, B.t, null, 0, { q: FOLD.slice() });
-  { const bx = BW_X - 0.4845 + 0.006; moveTo(B, [bx, 0, 0.12]); key(B, T.draw0, [bx, 0, 0.092], 0); key(B, T.draw1, [bx, 0, 0.092], 0, { push: "draw" }); moveTo(B, [bx - 0.02, 0, 0.13]); foldArm(B, 8); }
-  const bend = toWorld(bowlPose(3), [BW_X + 0.177 + G.birth.draw_extra, 0, 0]); tp("B", T.draw0, { x: bwait[0], y: bwait[1], yaw: d3.yaw }); tp("B", T.draw1, { x: bend[0], y: bend[1], yaw: d3.yaw });
-  lane("c3", T.bi0, T.free, "birth"); ev(T.bi0, 3, "The spine and the floor third fill: the newborn leaves soft, at 18 percent of full air", "birth");
-  ev(T.bU, 3, "Tail B lets go: that port becomes the mouth", "birth"); ev(T.s1a, 3, "Arm E pushes: cup on the valve boss, 202 mm", "birth"); ev(T.draw0, 3, "The cup of tail B takes the bow and draws the rest while the tail backs away", "birth");
+  { const bx = BW_X - (bow0 + ADV1) + 0.006; moveTo(B, [bx, 0, 0.12]); key(B, th, [bx, 0, 0.092], 0); key(B, T.draw1, [bx, 0, 0.092], 0, { push: "draw" }); moveTo(B, [bx - 0.02, 0, 0.13]); foldArm(B, 8); }
+  tp("B", th, { x: bwait[0], y: bwait[1], yaw: d3.yaw }); for (let k = 1; k <= 12; k++) { const t = lerp(th, T.draw1, k / 12), w = toWorld(bowlPose(3), [BW_X + advAt(t) - ADV1, 0, 0]); tp("B", t, { x: w[0], y: w[1], yaw: d3.yaw }); }
+  const bend = toWorld(bowlPose(3), [BW_X + ADVT - ADV1, 0, 0]);
+  lane("c3", T.bi0, T.free, "birth"); ev(T.bi0, 3, "The first air: the folded pack rises into a small pleated body, complete, lying low in the gel", "birth");
+  ev(T.bU, 3, "Tail B lets go: that port becomes the mouth", "birth"); ev(T.s1a, 3, "Arm E pushes from inside, 202 mm; each section stands as it comes out of the mouth", "birth"); ev(T.draw0, 3, "The cup of tail B holds the bow and the tail backs away in one calm move; the small body rests in the water", "birth");
   // after the birth: B returns, the tail shell is printed the same way (two arms), cures, and leaves over the sill
   T.bBack = T.free + 15 * 60; /* B is back at its port before the parent body starts its laps (18 min after the birth) */ tp("B", T.bBack - 120, { x: bend[0], y: bend[1], yaw: d3.yaw }); tp("B", T.bBack, d3);
   const PT = G.feed.tail_shell; T.ts0 = T.bBack + 20 * 60; T.ts1 = T.ts0 + PT.total_h * H; T.tc1 = T.ts1 + 16 * H; T.tsOut0 = T.tc1 + 10 * 60; T.tsOut1 = T.tsOut0 + 8 * 60;
@@ -535,16 +537,16 @@ function lessonPlan() {
   T.park = tPark;
   // N3: floats out, joins P in echelon; watches the demonstrations from beside the waypoint; repeats each one
   const wN = { x: -0.15, y: -2.65, z: 0, yaw: 0 };
-  const ex = (() => { const w = toWorld(bowlPose(3), [0.49, 0, 0]); return { x: w[0], y: w[1], z: 0, yaw: -Math.PI / 2 }; })();
-  const A1 = { x: 1.4, y: -0.2, z: 0, yaw: -Math.PI / 2 }, A2 = { x: 1.45, y: -1.05, z: 0, yaw: -Math.PI / 2 }, A3 = { x: 1.0, y: -2.3, z: 0, yaw: 0 };
+  const ex = (() => { const w = toWorld(bowlPose(3), [G.birth.adv_total, 0, 0]); return { x: w[0], y: w[1], z: 0, yaw: -Math.PI / 2 }; })();
+  const A1 = { x: 1.4, y: -0.36, z: 0, yaw: -Math.PI / 2 }, A2 = { x: 1.45, y: -1.05, z: 0, yaw: -Math.PI / 2 }, A3 = { x: 1.0, y: -2.3, z: 0, yaw: 0 };
   N.push({ t0: T.free, t1: T.free + 300, k: "go", a: ex, b: A1 }); N.push({ t0: T.free + 300, t1: T.free + 600, k: "go", a: A1, b: A2 }); N.push({ t0: T.free + 600, t1: T.free + 900, k: "go", a: A2, b: A3 });
   N.push({ t0: T.free + 900, t1: J0, k: "go", a: A3, b: "ech@" + J0 }); N.push({ t0: J0, t1: m(100), k: "ech" });
   const Wm = { x: 0.6, y: -1.3, z: 0, yaw: -Math.PI / 2 };
   N.push({ t0: m(100), t1: m(110), k: "go", a: "ech@" + m(100), b: "ech@" + m(100) }); N.push({ t0: m(110), t1: m(115), k: "go", a: "ech@" + m(100), b: Wm }); N.push({ t0: m(115), t1: m(122), k: "go", a: Wm, b: wN }); N.push({ t0: m(122), t1: m(130), k: "hold", a: wN });
   N.push({ t0: m(130), t1: m(135), k: "hold", a: wN }, { t0: m(135), t1: m(140), k: "go", a: wN, b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } });      /* waits until the parent body has passed */ N.push(...seg2(m(140), m(146), { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, fApp(aN, PRE), fApp(aN, 0.03), 0.65)); N.push({ t0: m(146), t1: m(150), k: "hold", a: fApp(aN, 0.03), lesson: "approach" });
   N.push(...seg2(m(150), m(154), fApp(aN, 0.03), fApp(aN, PRE), { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, 0.35), { t0: m(154), t1: m(160), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: wN }); N.push({ t0: m(160), t1: m(190), k: "hold", a: wN });
-  N.push({ t0: m(190), t1: m(195), k: "hold", a: wN }, { t0: m(195), t1: m(200), k: "go", a: wN, b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }); N.push(...seg2(m(200), m(206), { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, fApp(aN, PRE), fApp(aN, 0.0), 0.65)); N.push({ t0: m(206), t1: m(212), k: "hold", a: fApp(aN, 0.0), docked: 1, lesson: "dock" });
-  N.push(...seg2(m(212), m(215), fApp(aN, 0.0), fApp(aN, PRE), { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, 0.35), { t0: m(215), t1: m(220), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: wN }); N.push({ t0: m(220), t1: m(232), k: "hold", a: wN }, { t0: m(232), t1: m(234), k: "go", a: wN, b: "ech@" + m(234) }); N.push({ t0: m(234), t1: T.park, k: "ech" }); const wE = { x: -0.15, y: -2.65, z: 0, yaw: 0 };
+  N.push({ t0: m(190), t1: m(195), k: "hold", a: wN }, { t0: m(195), t1: m(200), k: "go", a: wN, b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }); N.push(...seg2(m(200), m(206), { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, fApp(aN, PRE), fApp(aN, 0.03), 0.65)); N.push({ t0: m(206), t1: m(212), k: "hold", a: fApp(aN, 0.03), lesson: "line up" });
+  N.push(...seg2(m(212), m(215), fApp(aN, 0.03), fApp(aN, PRE), { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, 0.35), { t0: m(215), t1: m(220), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: wN }); N.push({ t0: m(220), t1: m(232), k: "hold", a: wN }, { t0: m(232), t1: m(234), k: "go", a: wN, b: "ech@" + m(234) }); N.push({ t0: m(234), t1: T.park, k: "ech" }); const wE = { x: -0.15, y: -2.65, z: 0, yaw: 0 };
   N.push({ t0: T.park, t1: T.park + 400, k: "go", a: "ech@" + T.park, b: wE }); N.push({ t0: T.park + 400, t1: 1e9, k: "hold", a: wE });
   // the end: N3 leaves P and docks to the new tail (built in bowl 2) where that tail stands in the open water
   T.lessons = { echelon: [T.free, m(100)], approachP: [m(100), m(130)], approachN: [m(130), m(160)], dockP: [m(160), m(190)], dockN: [m(190), m(220)] };
@@ -560,7 +562,7 @@ let LP = null;
 function parentAndNewborns(S, t) {
   if (!LP) LP = lessonPlan();
   const G3 = G.growth.course["with the parent, away alone a third of each hour"], Fp = G.forms.parent, v = W.SWIM.v;
-  const nb = (k, form, pose, f, extra = {}) => { S.nb[k] = Object.assign({ form, pose, f, key: k }, extra); };
+  const nb = (k, form, pose, f, extra = {}) => { S.nb[k] = Object.assign({ form, pose, f, key: k, s: W.nbScale(f) }, extra); };
   const restP = (() => { const q = stadium(0.3); return { x: q[0], y: q[1], z: 0, yaw: q[2] }; })();
   const Pat = (tt) => { if (tt < T.free) return restP; const sg = segPose(LP.P, tt); const u = ease((tt - sg.t0) / (sg.t1 - sg.t0));
     if (sg.k === "stad") { const s0 = sg.s0 !== undefined ? sg.s0 : 0.3 + (sg.t0 - T.free) * v; const q = stadium(s0 + (tt - sg.t0) * v); return { x: q[0], y: q[1], z: 0, yaw: q[2] }; }
@@ -579,10 +581,10 @@ function parentAndNewborns(S, t) {
   const b3 = bowlPose(3);
   if (t < T.bi0) { nb("N3", "Feeler", Object.assign({}, b3), 0, { mode: "pack", print: clamp((t - T.hp0) / (T.hp1 - T.hp0), 0, 1) }); return; }
   if (t < T.free) { const f = t < T.fill1 ? 0.183 * ease((t - T.bi0) / (T.fill1 - T.bi0)) : 0.183;
-    let adv = 0; if (t > T.s1a) adv += 0.202 * ease((t - T.s1a) / (T.s1b - T.s1a)); if (t > T.s2a) adv += 0.062 * ease((t - T.s2a) / (T.s2b - T.s2a)); if (t > T.draw0) adv += (0.177 + G.birth.draw_extra) * ease((t - T.draw0) / (T.draw1 - T.draw0));
+    const adv = t > T.s1a ? W.advAt(Math.min(t, T.draw1)) : 0;
     nb("N3", "Feeler", Object.assign({}, b3), f, { mode: "exit", adv }); return; }
   const dtm = (t - T.free) / 60, f = growthAt(G3, dtm), g = clamp((f - 0.183) / (1 - 0.183), 0, 1);
-  const exitPose = (() => { const w = toWorld(b3, [0.49, 0, 0]); return { x: w[0], y: w[1], z: 0, yaw: b3.yaw }; })();
+  const exitPose = (() => { const w = toWorld(b3, [G.birth.adv_total, 0, 0]); return { x: w[0], y: w[1], z: 0, yaw: b3.yaw }; })();
   const ech = (tt) => { const fP = Pat(tt), ff = growthAt(G3, (tt - T.free) / 60), gg = clamp((ff - 0.183) / 0.817, 0, 1), gap = lerp(0.03, 0.08, gg), off = Fp.B + 0.015 + gap + W.halfWidth("Feeler", ff);
     const back = toWorld(fP, [-0.12, -off, 0]); /* on the outside of the stadium */ return { x: back[0], y: back[1], z: 0, yaw: fP.yaw, gap }; };
   let pose, gap = null, lesson = null, docked = null, away = 0;
@@ -601,11 +603,14 @@ function parentAndNewborns(S, t) {
   pose.z = W.floatZ("Feeler", f);
   nb("N3", "Feeler", pose, f, { mode: "free", g, help: lerp(0.9, 0.2, g), gap, away, lesson, docked });
 }
-W.halfWidth = function (form, f) { const F = G.forms[form]; if (f < 0.389) return 0.0948; return F.B + 0.015; };
-W.floatZ = function (form, f) {      // z of the inner floor datum when afloat: raft 30.1 mm draft (bowl_design growth), boat the draft of the form (bowl.py float_state)
-  const F = G.forms[form], wz = G.water_z, raft = wz - 0.0301, boat = wz - F.draft_mm / 1000 + 0.0145;
-  return f < 0.183 ? raft : f < 0.389 ? lerp(raft, boat, (f - 0.183) / (0.389 - 0.183)) : boat;
-};
+/* growth (whole_geom.json growth2): a newborn is a complete small body; scale from the air fraction; the skin stored in pleats */
+W.nbScale = function (f) { const g = G.growth2; return g.s0 + (1 - g.s0) * clamp((f - g.f0) / (1 - g.f0), 0, 1); };
+W.halfWidth = function (form, f) { return W.nbScale(f) * (G.forms[form].B + 0.015); };
+W.floatLine = function (form, f) {      // the water line in the frame of the unscaled body (z over the inner floor): the hull of the form, scaled, carries the mass; under the least scale the sills lie at the water line
+  const F = G.forms[form], s = W.nbScale(f), need = F.mass_kg / (s * s * s), H = F.hull; if (need >= H.L[H.L.length - 1]) return H.z[H.z.length - 1];
+  let i = 1; while (i < H.L.length - 1 && H.L[i] < need) i++; return lerp(H.z[i - 1], H.z[i], clamp((need - H.L[i - 1]) / ((H.L[i] - H.L[i - 1]) || 1), 0, 1)); };
+W.floatZ = function (form, f) { return G.water_z - W.nbScale(f) * W.floatLine(form, f); };      // z of the inner floor datum when afloat
+
 
 if (typeof module !== "undefined" && module.exports) module.exports = W; else root.WC = W;
 })(typeof window !== "undefined" ? window : globalThis);
