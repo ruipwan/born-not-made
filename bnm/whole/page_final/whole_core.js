@@ -87,7 +87,7 @@ function tipOfQ(q, ext) { return fkArm(q, ext).tip; }
 W.FOLD = FOLD;
 // round 9: the travel pose. The corners of the eye stand at mid height, so a tail comes and goes with the arm laid low and forward: top 238 mm, the tool tip 110 mm up
 const LOW = [0, 68.5 * D2R, 0]; W.LOW = LOW;
-function awayW(k, t) { const A = TAILS[k] && TAILS[k].away; if (!A) return 0; let w = 0; for (const [t0, t1] of A) { if (t >= t0 - 3 && t <= t1 + 3) return 1; if (t > t0 - 12 && t < t0) w = Math.max(w, ease((t - (t0 - 12)) / 9)); if (t > t1 && t < t1 + 12) w = Math.max(w, ease((t1 + 12 - t) / 9)); } return w; }
+function awayW(k, t) { const A = TAILS[k] && TAILS[k].away; if (!A) return 0; let w = 0; for (const [t0, t1] of A) { if (t >= t0 - 5 && t <= t1 + 5) return 1; if (t > t0 - 30 && t < t0) w = Math.max(w, ease((t - (t0 - 30)) / 25)); if (t > t1 && t < t1 + 30) w = Math.max(w, ease((t1 + 30 - t) / 25)); } return w; }
 W.awayW = awayW; W.tailAway = (k) => (TAILS[k] && TAILS[k].away) || [];
 
 /* ------------------------------------------------------------------ frames: where a part's pose is expressed */
@@ -108,7 +108,10 @@ W.init = function (geom, bake) {
   // when is each tail away from a port? (for the travel pose of its arm)
   { const docks = []; for (let c = 1; c <= 3; c++) for (const pt of ["back", "front"]) docks.push(dockPose(c, pt)); const seated = (p) => docks.some((d) => Math.hypot(p.x - d.x, p.y - d.y) < 0.0015 && Math.abs(Math.atan2(Math.sin(p.yaw - d.yaw), Math.cos(p.yaw - d.yaw))) < 0.01);
     for (const k of ["A", "B", "C", "D", "E"]) { const P = TAILS[k].path, A = []; for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1]; if (seated(a.pose) && seated(b.pose) && Math.hypot(a.pose.x - b.pose.x, a.pose.y - b.pose.y) < 0.0015) continue; if (A.length && a.t <= A[A.length - 1][1] + 1e-6) A[A.length - 1][1] = b.t; else A.push([a.t, b.t]); } TAILS[k].away = A; }
-    TAILS.F.away = [[-1e9, 1e9]]; }
+    TAILS.F.away = [[-1e9, 1e9]];
+    // round 10: the rule of the arm. A tail that is not seated carries the arm folded low; the arm unfolds after the tail has seated and folds before the tail lets go (25 s each)
+    for (const k of ["A", "B", "C", "D", "E"]) for (const [t0, t1] of TAILS[k].away) { const cOf = (p) => { let b = 1, d = 9; for (let c = 1; c <= 3; c++) { const q = Math.hypot(p.x - CELLS[c - 1].c[0], p.y - CELLS[c - 1].c[1]); if (q < d) { d = q; b = c; } } return b; }, p0 = interpPath(TAILS[k].path, t0), p1 = interpPath(TAILS[k].path, t1 + 1);
+      if (t0 > 40) ev(t0 - 30, cOf(p0), "The arm of tail " + k + " folds low before the tail lets go", "fold"); if (t1 < T.end - 60) ev(t1 + 5, cOf(p1), "Tail " + k + " is seated: the arm unfolds into the head", "fold"); } }
 };
 
 function build() {
@@ -527,7 +530,7 @@ W.state = function (t) {
    Segments: "stad" P drives the stadium; "go" a straight move with ease between two poses; "hold" stays. N3: "ech" in echelon beside P, "go", "hold".
    Lessons (minutes after the birth): echelon 0 to 100; approach a tail face: P shows it 100 to 130, N3 repeats 130 to 160 (a boat from 39 percent);
    dock: P shows it 160 to 190, N3 repeats 190 to 220 (it can dock from 47 percent). Excursions alone after that, longer each time. */
-const FPOSE = { x: -1.55, y: -0.95, z: 0, yaw: 0 };
+const FPOSE = { x: -1.59, y: -0.95, z: 0, yaw: 0 };
 function lessonPlan() {
   const a = BOWL.a, aN = G.forms.Feeler.a; let dL = 0; const m = (x) => T.free + x * 60 + dL;
   const fApp = (aa, gap, yawBody) => ({ x: FPOSE.x + aa + gap, y: FPOSE.y, z: 0, yaw: Math.PI });      // a bowl whose +x port faces tail F (yaw pi: its +x points to -x)
@@ -536,7 +539,7 @@ function lessonPlan() {
   const st0 = (s) => { const q = stadium(s); return { x: q[0], y: q[1], z: 0, yaw: q[2] }; };
   const v = W.SWIM.v, J0 = T.free + 1300, sAt = (t) => 0.3 + (t - J0) * v;
   { const Ls = W.stadLen(), sT = 2 * STAD.L + Math.PI * STAD.r + STAD.L * 0.6, d = (((sT - sAt(T.free + 6000)) % Ls) + Ls) % Ls; dL = d / v; }      // the lessons start when P is on the upper straight, heading for tail F
-  const P = [], N = [], PRE = 0.42;      // a body comes to a tail face, and leaves it, along the axis of the port: the roof of the head reaches 171 mm over the tail and the belly of the tail 84 mm under the head, so nothing may move sideways or turn within 255 mm of the docked place
+  const P = [], N = [], PRE = 0.47;      // a body comes to a tail face, and leaves it, along the axis of the port: the roof of the head reaches 171 mm over the tail and the belly of the tail 84 mm under the head, so nothing may move sideways or turn within 255 mm of the docked place
   const seg2 = (t0, t1, A, mid, B, u) => { const tm = t0 + (t1 - t0) * u; return [{ t0, t1: tm, k: "go", a: A, b: mid }, { t0: tm, t1, k: "go", a: mid, b: B }]; };
   // P: stadium until 100 min, show the approach, back to the stadium, show the dock, stadium again
   P.push({ t0: T.free, t1: T.free + 960, k: "hold", a: W.RESTP }, { t0: T.free + 960, t1: T.free + 1100, k: "go", a: W.RESTP, b: st0(0.3) }, { t0: T.free + 1100, t1: J0, k: "hold", a: st0(0.3) }); P.push({ t0: J0, t1: m(100), k: "stad", s0: 0.3 });
@@ -587,7 +590,7 @@ function parentAndNewborns(S, t) {
   const Pp = Pat(t); S.P = Pp; { const w = toWorld(Pp, [-Fp.a, 0, 0]); S.tails.P = { x: w[0], y: w[1], z: 0, yaw: Pp.yaw }; }
   // N1 Watcher (full grown, born before the run) and N2 Listener (growing alone): to the left of the open water; each docks once to tail F
   const fApp = (aa) => ({ x: FPOSE.x + aa, y: FPOSE.y, z: 0, yaw: Math.PI });
-  const dockVisit = (home, aa, tDock, wp, wp0) => { const d = (t - tDock) / 60; if (d < -17 || d > 23) return null; const ap = fApp(aa), ap3 = Object.assign({}, ap, { x: ap.x + 0.46 });
+  const dockVisit = (home, aa, tDock, wp, wp0) => { const d = (t - tDock) / 60; if (d < -17 || d > 23) return null; const ap = fApp(aa), ap3 = Object.assign({}, ap, { x: ap.x + 0.48 });
     if (d < -12) return interp2(home, wp0, ease((d + 17) / 5)); if (d > 18) return interp2(wp0, home, ease((d - 18) / 5)); home = wp0;
     if (d < -8) return interp2(home, wp, ease((d + 12) / 4)); if (d < -4) return interp2(wp, ap3, ease((d + 8) / 4)); if (d < 0) return interp2(ap3, ap, ease((d + 4) / 4)); if (d < 6) return ap; if (d < 10) return interp2(ap, ap3, ease((d - 6) / 4)); if (d < 14) return interp2(ap3, wp, ease((d - 10) / 4)); return interp2(wp, home, ease((d - 14) / 4)); };
   const h1 = { x: -1.55 + 0.02 * Math.cos(t / 4000), y: -1.85 + 0.02 * Math.sin(t / 5400), z: 0, yaw: Math.PI + 0.03 * Math.sin(t / 3000) };
@@ -616,7 +619,7 @@ function parentAndNewborns(S, t) {
   } else if (sg.k === "go") { const a = typeof sg.a === "string" ? ech(+sg.a.slice(4)) : sg.a, b = typeof sg.b === "string" ? ech(+sg.b.slice(4)) : sg.b; pose = interp2(a, b, u); }
   else { pose = sg.a; lesson = sg.lesson || null; docked = sg.docked ? "F" : null; }
   // the end: dock to the new tail
-  if (t > T.ntOut) { const NT = S.tails.N; if (NT) { const dp = toWorld(NT, [G.forms.Feeler.a, 0, 0]), dpose = { x: dp[0], y: dp[1], z: 0, yaw: NT.yaw }; const pre = toWorld(NT, [G.forms.Feeler.a + 0.42, 0, 0]), ppose = { x: pre[0], y: pre[1], z: 0, yaw: NT.yaw }, up = Object.assign({}, pose, { y: -1.45 }), turned = Object.assign({}, up, { yaw: NT.yaw }), dt2 = t - T.ntOut;
+  if (t > T.ntOut) { const NT = S.tails.N; if (NT) { const dp = toWorld(NT, [G.forms.Feeler.a, 0, 0]), dpose = { x: dp[0], y: dp[1], z: 0, yaw: NT.yaw }; const pre = toWorld(NT, [G.forms.Feeler.a + 0.47, 0, 0]), ppose = { x: pre[0], y: pre[1], z: 0, yaw: NT.yaw }, up = Object.assign({}, pose, { y: -1.45 }), turned = Object.assign({}, up, { yaw: NT.yaw }), dt2 = t - T.ntOut;
       if (dt2 < 150) pose = interp2(pose, up, ease(dt2 / 150)); else if (dt2 < 300) pose = interp2(up, turned, ease((dt2 - 150) / 150)); else if (dt2 < 700) pose = interp2(turned, ppose, ease((dt2 - 300) / 400)); else { const u2 = ease((dt2 - 700) / (T.ntDock - T.ntOut - 700)); pose = interp2(ppose, dpose, u2); if (u2 >= 1) docked = "N"; } } }
   pose.z = W.floatZ("Feeler", f);
   nb("N3", "Feeler", pose, f, { mode: "free", g, help: lerp(0.9, 0.2, g), gap, away, lesson, docked });

@@ -150,3 +150,16 @@ Old files in `old_pass8/`. gen_geom.py: class Form (Ho, zl, sh, zr, wh, laws(tai
 8. Numbers: head area 1.204 m2, shell 4.62 kg, mass 5.24 kg, draft 51.7 mm, lips 67.8 mm; gel 7.6 / 10.62 L; head print 4267 mL, 19.73 h (was 2977 mL, 13.76 h); tail shell 1326 mL, 6.13 h; pouches 2 x 1540 mL; newborn free at 40.37 h; run 64.55 h (was 60.78).
 9. Tank 4.4 x 4.1 m (was 4.0 x 4.0). Stadium centre (0.60, -1.68), straights 0.6 m; P waits at (1.05, -2.35) until B is back; N1 and N2 rest low on the left and reach tail F by a first waypoint; N3 stays at (-0.31, -2.73) for the time alone; the new tail stands at (0.75, -1.45).
 10. Not redone: the fold pack and the print paths of the head are those of the study (the larger head is not laid out again); bake.json; forces of the birth.
+
+## Round 10 (22 December 2026): flatter upper lid, one smooth lower lid, parallel skins, the arm folded on a free tail
+
+Old files in `old_pass9/`. The upper lid opening (hood) was dropped before any file changed; notes in `old_round10_upper_lid_notes/`.
+
+1. Upper lid: crown 440 mm (was 555), rise over the corners 168 mm; lower lid 287 mm deep (rise 59 percent of the depth). Corners 565 mm out, 272 mm up.
+2. Lower lid: one hyperbola inside, z = sqrt(59.8^2 + (339.6 x / 575)^2) - 59.8 mm: round bottom (radius about 170 mm), flanks almost straight, 285 mm at 575 mm; no inflection. The lip is a point of the lid: 105 mm at 260 mm from the middle. No separate work floor, no shelf: inner skin parallel everywhere. 97 stations (was 65); largest tangent step of the mesh 4.4 degrees at the keel.
+3. Why the lip is not at 150 to 190 mm: the arms stand in the openings 363 mm from the middle; a convex bowl through that place and the corner (270 mm) is at most about 105 to 130 mm there. Gel 6.99 / 10.11 L (round 9: 7.6 / 10.62).
+4. Corner closed to a point (last ring of both skins); the tail starts 2 mm beyond the outer point; the lip loop ends in that point.
+5. Arm rule: a tail that is not seated carries the arm folded low (yaw 0, J1 68.5, J2 0: top 237 mm, 472 mm long, tool 110 mm up); unfold 25 s after seating, fold 25 s before letting go; events in the log. Working arms: highest point 324 mm, 43.9 mm under the lid at the least.
+6. Birth force (chain model, assumed shape factor 0.75): weight 42.1 N, up to 5.7 N grounded before the lip (28.8 degrees); push 3.0 / 3.5 / 4.5 N for friction 0.2 / 0.3 / 0.5; payload 4.91 N.
+7. Fold pack: does not close (open item, figure pass10_05): best fold 4 x 3, 300 x 241 x 85 mm, 24 layers, top at 134 mm against a lip of 105 mm.
+8. Numbers: area 0.985 m2, shell 3.78 kg, mass 4.29 kg, draft 58.5 mm, lips 61 mm; head print 3494 mL, 16.15 h; pouches 2 x 1410 mL; tail 22.2 L, 11.47 kg displaced, 9.42 kg steel (round 9: 8.06), 14.76 kg empty; presses 32.2 N; dry head lifts 56.1 N; newborn free at 36.79 h; run 62.34 h. Free tail F at x -1.59; axial approach 0.47 m.
