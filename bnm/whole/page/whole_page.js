@@ -21,17 +21,17 @@ function buildTime() {
   TL.total = d;
   const st = [["circuit", "Circuit", 0, T.b_dock3 + 60, "Two tails write a circuit on a flexible sheet, seat sockets on a lattice and tiles in the sockets, and seal the board as a pod"],
     ["shells", "Shells", T.b_dock3 + 60, T.bi0, "Tail B brings the pod to cell 3; two tails print the next head folded flat in the gel, the pod inside the wall; in cell 2 the links of a new arm print and cure"],
-    ["birth", "Birth", T.bi0, T.free + 60, "The newborn leaves soft at 18 percent of full air, pushed in two strokes over the low sill and drawn the rest of the way"],
-    ["parenting", "Parenting", T.free + 60, T.dr1 - 30, "Beside the parent body the newborn grows as it learns: echelon, finding a tail face, docking; then it goes off alone, longer each time"],
-    ["arm", "Arm", T.dr1 - 30, T.as1 + 60, "Two tails build the arm from the base up; each motor and each joint closes between two cups; two joints no cup reaches are drawn as open moves"],
-    ["next", "Next", T.as1 + 60, T.end, "The tail shell is printed and goes over the new arm; the grown newborn docks to the new tail and becomes a body that can print"]];
+    ["birth", "Birth", T.bi0, T.free + 60, "The newborn leaves soft at 18 percent of full air, pushed in two strokes over the sill and drawn the rest of the way"],
+    ["arm", "Arm", Math.max(T.dr1 - 30, T.free + 60), T.as1 + 60, "Two tails build the arm from the base up; each motor and each joint closes between two cups; two joints no cup reaches are drawn as open moves"],
+["parenting", "Parenting", Math.max(T.as1 + 60, T.free + 60), T.nextShell0 - 600, "Beside the parent body the newborn grows while learning: echelon, finding a tail face, docking; then come trips alone, longer each time"],
+    ["next", "Next", T.nextShell0 - 600, T.end, "The tail shell is printed and goes over the new arm; the grown newborn docks to the new tail and becomes a body that can print"]];
   TL.stages = st.map(([k, name, r0, r1, text], i) => ({ k, name, r0, r1, d0: r2d(r0), d1: r2d(r1), text, i }));
 }
 function d2r(d) { const K = TL.knots; if (d <= 0) return 0; for (let i = 1; i < K.length; i++) if (d <= K[i][0]) return lerp(K[i - 1][1], K[i][1], (d - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][1]; }
 function r2d(r) { const K = TL.knots; if (r <= 0) return 0; for (let i = 1; i < K.length; i++) if (r <= K[i][1]) return lerp(K[i - 1][0], K[i][0], (r - K[i - 1][1]) / (K[i][1] - K[i - 1][1])); return TL.total; }
 
 /* ------------------------------------------------------------------ the skins of this page: one clear material for every head, one milky material for every tail */
-const SKIN_GLSL = `uniform float uA0; uniform float uA1; uniform float uQ; uniform float uWr; uniform float uMilk; varying vec2 vQuv; varying float vLimp;
+const SKIN_GLSL = `uniform float uA0; uniform float uA1; uniform float uQ; uniform float uWr; uniform float uMilk; uniform float uBack; varying vec2 vQuv; varying float vLimp;
 /* the quilt: rows of channels 24 mm wide along the body, their cross seams staggered; the height of the puff, 0 on a seam */
 float quiltH(vec2 u) { float row = u.y / 0.024; float r = floor(row); float cx = u.x / 0.085 + 0.5 * mod(r, 2.0); float fx = fract(cx); return sin(3.14159 * fract(row)) * smoothstep(0.0, 0.05, fx) * smoothstep(1.0, 0.95, fx); }
 float quiltFade() { return 1.0 - smoothstep(0.18, 0.55, fwidth(vQuv.y) / 0.024); }
@@ -40,7 +40,7 @@ function skinMat(a0, a1, o = {}) {
   const m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(o.hex ?? 0xe6ecee).convertSRGBToLinear(), roughness: o.rough ?? 0.13, metalness: 0, transparent: true, depthWrite: false, side: o.side ?? THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   if (o.clip) m.clippingPlanes = o.clip;
-  const U = { uA0: { value: a0 }, uA1: { value: a1 }, uQ: { value: o.quilt ?? 0 }, uWr: { value: 0 }, uMilk: { value: o.milk ?? 0 } }; m.userData.U = U;
+  const U = { uA0: { value: a0 }, uA1: { value: a1 }, uQ: { value: o.quilt ?? 0 }, uWr: { value: 0 }, uMilk: { value: o.milk ?? 0 }, uBack: { value: o.back ?? 1 } }; m.userData.U = U;
   m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
     addWater(sh, { line: o.line ?? 1.0, sub: 0.5, sss: o.sss ?? 0.3, sssi: 0.0, grain: 0, pre: `{ vec3 Vn = normalize(vViewPosition); float fr = pow(1.0 - abs(dot(normal, Vn)), 2.6);
       vec3 nW = inverseTransformDirection(normal, viewMatrix); vec3 vW = inverseTransformDirection(Vn, viewMatrix); vec3 Rw = reflect(-vW, nW);
@@ -50,7 +50,8 @@ function skinMat(a0, a1, o = {}) {
       float lm = 0.9 * vLimp; float aL = clamp(0.5 + 0.42 * fr, 0.0, 1.0);                      /* a wall without air: two skins lie on each other and scatter, milky; filled, it is clear */
       vec3 bodyS = totalDiffuse * mix(mix(0.04 + 0.4 * aS, aS, uMilk), aL, lm); aS = mix(aS, aL, lm);
       vec3 rimS = vec3(0.92, 0.96, 1.0) * litS * (0.021 * fr + 0.027 * box * (0.12 + 0.88 * fr) * (1.0 - 0.45 * uMilk) + 0.005 * seam);
-      gl_FragColor = vec4(bodyS + totalSpecular + rimS, aS); }\n` });
+      float kb = gl_FrontFacing ? 1.0 : uBack;                                     /* the far side of the same shell, seen through the near side: fainter, so one body reads as one shell */
+      gl_FragColor = vec4(bodyS + totalSpecular + rimS, aS) * kb; }\n` });
     sh.vertexShader = "attribute float aLimp; varying vec2 vQuv; varying float vLimp;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvQuv = uv; vLimp = aLimp;");
     sh.fragmentShader = SKIN_GLSL + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
     { float hq = 0.0; float kq = 0.0;
@@ -77,15 +78,14 @@ function bowlBase(form) {
   const resample = (P) => { const get = (i, j, c) => { const jj = j < 0 ? -j : j > m0 - 1 ? 2 * (m0 - 1) - j : j, v = P[(i * m0 + jj) * 3 + c]; return c === 1 && jj !== j ? -v : v; }, H = new Float32Array(nx * m * 3);
     for (let i = 0; i < nx; i++) for (let jj = 0; jj < m; jj++) { const j0 = Math.min(m0 - 2, Math.floor(jj / SJ)), t = jj / SJ - j0, k = (i * m + jj) * 3; for (let c = 0; c < 3; c++) H[k + c] = cr(get(i, j0 - 1, c), get(i, j0, c), get(i, j0 + 1, c), get(i, j0 + 2, c), t); if (jj === 0 || jj === m - 1) H[k + 1] = 0; if (H[k + 1] < 0) H[k + 1] = 0; }
     return H; };
-  // the inner face; the outer skin of the body (whole_geom.json PO: one hull with the tails, with the fairing under each sill); and the outer skin that lies on the inner face, 15 mm off (a body not yet filled has no fairing)
-  const H = resample(F.P), HO = resample(F.PO), HG = new Float32Array(nx * m * 3), arc = new Float32Array(nx * m);
-  for (let i = 0; i < nx; i++) for (let jj = 0; jj < m; jj++) { const k = (i * m + jj) * 3, ka = (i * m + Math.max(0, jj - 1)) * 3, kb = (i * m + Math.min(m - 1, jj + 1)) * 3; let ty = H[kb + 1] - H[ka + 1], tz = H[kb + 2] - H[ka + 2]; if (jj === 0 || jj === m - 1) tz = 0; if (jj === 0) ty = Math.abs(ty) || 1; if (jj === m - 1) ty = -Math.abs(ty) || -1; const L = Math.hypot(ty, tz) || 1, th = H[k + 2] < 0.01 ? 0.0145 : 0.015;
-    HG[k] = H[k]; HG[k + 1] = H[k + 1] + tz / L * th; HG[k + 2] = H[k + 2] - ty / L * th; if (jj) arc[i * m + jj] = arc[i * m + jj - 1] + Math.hypot(H[k + 1] - H[k - 2], H[k + 2] - H[k - 1]); }
-  const inner = new Float32Array(N * 3), outer = new Float32Array(N * 3), hug = new Float32Array(N * 3), zone = new Uint8Array(N), gs = new Float32Array(N), xs = new Float32Array(N), uv = new Float32Array(N * 2), mid = Math.floor(nx / 2);
+  // the inner skin and the outer skin of the one double wall (whole_geom.json P and PO: parallel everywhere, 15 mm apart)
+  const H = resample(F.P), HO = resample(F.PO), arc = new Float32Array(nx * m);
+  for (let i = 0; i < nx; i++) for (let jj = 1; jj < m; jj++) { const k = (i * m + jj) * 3; arc[i * m + jj] = arc[i * m + jj - 1] + Math.hypot(H[k + 1] - H[k - 2], H[k + 2] - H[k - 1]); }
+  const inner = new Float32Array(N * 3), outer = new Float32Array(N * 3), zone = new Uint8Array(N), gs = new Float32Array(N), xs = new Float32Array(N), uv = new Float32Array(N * 2), mid = Math.floor(nx / 2);
   for (let i = 0; i < nx; i++) for (let j = 0; j < nv; j++) { const jj = j < m ? j : nv - j, k = (i * m + jj) * 3, d = i * nv + j, sg = j < m ? 1 : -1;
-    inner[3 * d] = H[k]; inner[3 * d + 1] = sg * H[k + 1]; inner[3 * d + 2] = H[k + 2]; outer[3 * d] = HO[k]; outer[3 * d + 1] = sg * HO[k + 1]; outer[3 * d + 2] = HO[k + 2]; hug[3 * d] = HG[k]; hug[3 * d + 1] = sg * HG[k + 1]; hug[3 * d + 2] = HG[k + 2];
-    zone[d] = F.Z[i * m0 + Math.min(m0 - 1, Math.round(jj / SJ))]; gs[d] = jj / (m - 1); xs[d] = i / (nx - 1); uv[2 * d] = F.P[(i * m0) * 3]; uv[2 * d + 1] = sg * arc[mid * m + jj]; }
-  return { form, F, nx, nv, m, N, inner, outer, hug, zone, gs, xs, uv, jl: F.ml * SJ };
+    inner[3 * d] = H[k]; inner[3 * d + 1] = sg * H[k + 1]; inner[3 * d + 2] = H[k + 2]; outer[3 * d] = HO[k]; outer[3 * d + 1] = sg * HO[k + 1]; outer[3 * d + 2] = HO[k + 2];
+    zone[d] = F.Z[i * m0 + Math.min(m0 - 1, Math.round(jj / SJ))]; gs[d] = jj / (m - 1); xs[d] = i / (nx - 1); uv[2 * d] = F.PO[(i * m0 + m0 - 1) * 3]; uv[2 * d + 1] = sg * arc[mid * m + jj]; }
+  return { form, F, nx, nv, m, N, inner, outer, zone, gs, xs, uv, jl: F.ml * SJ };
 }
 /* a skin over the grid: every quad, or the quads a cut keeps */
 function gridGeo(base, pos, keep) {
@@ -115,7 +115,7 @@ function skinSet(base, O, I, keep, mats, cutLine) {
 /* the edge of a port: one fine lip, 2.6 mm, on the outer skin all the way round (the seam line when a tail sits there) */
 function lipTube(base, i, mat, j0 = 0, j1 = null) { const nv = base.nv, pts = []; j1 = j1 ?? nv; for (let j = j0; j < j1; j++) { const s = (i * nv + (j % nv)) * 3; pts.push(new THREE.Vector3(base.outer[s], base.outer[s + 1], base.outer[s + 2])); }
   const closed = j1 - j0 >= nv, m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed, "centripetal"), pts.length * 2, 0.0013, 6, closed), mat); m.renderOrder = 7.35; return m; }
-function bowlMats() { return { outerM: skinMat(0.11, 0.7, { quilt: 1 }), innerM: skinMat(0.04, 0.4, { quilt: 0.6, line: 0 }), bandM: skinMat(0.1, 0.5, { line: 0 }), cutM: clayMat(0xeef1f2, { opacity: 0.82, side: THREE.DoubleSide, sub: 0.3, rough: 0.35, line: 0 }) }; }      // the wall on its edge at a port: clear like the skin; on a cut: white, the solid of a section drawing
+function bowlMats() { return { outerM: skinMat(0.11, 0.7, { quilt: 1, back: 0.4 }), innerM: skinMat(0.0, 0.16, { quilt: 0, line: 0, back: 0.5 }), bandM: skinMat(0.1, 0.5, { line: 0 }), cutM: clayMat(0xeef1f2, { opacity: 0.82, side: THREE.DoubleSide, sub: 0.3, rough: 0.35, line: 0 }) }; }      // the wall on its edge at a port: clear like the skin; on a cut: white, the solid of a section drawing
 /* a bowl of a cell or of the parent body. cutSide: +1 or -1 takes away that side (local y) and the roof over it for a camera that looks into the cell; the floor stays */
 function makeBowl(form, cutSide = 0) {
   const base = bowlBase(form), grp = new THREE.Group(); grp.matrixAutoUpdate = false; const mats = bowlMats();
@@ -123,7 +123,7 @@ function makeBowl(form, cutSide = 0) {
   const rimM = clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0 }); full.g.add(lipTube(base, 0, rimM), lipTube(base, base.nx - 1, rimM));
   let cut = null;
   if (cutSide) { const { nv, m, jl } = base;      // the near side goes, up from the top of the trough; the trough (the floor, the humps, the fairing under them) stays whole
-    const keep = (i, j) => { const near = cutSide > 0 ? j < m - 1 : j >= m - 1; if (!near) return true; const jj = j < m ? j : nv - j, j2 = (j + 1) < m ? j + 1 : nv - (j + 1); return Math.max(jj, j2) <= jl - 3; };
+    const keep = (i, j) => { const near = cutSide > 0 ? j < m - 1 : j >= m - 1; if (!near) return true; const jj = j < m ? j : nv - j, j2 = (j + 1) < m ? j + 1 : nv - (j + 1); return Math.max(jj, j2) <= jl - 8; };
     cut = skinSet(base, base.outer, base.inner, keep, mats, true); cut.g.visible = false; grp.add(cut.g);
     const far0 = cutSide > 0 ? m - 1 : 0, far1 = cutSide > 0 ? nv + 1 : m; cut.g.add(lipTube(base, 0, rimM, far0, far1), lipTube(base, base.nx - 1, rimM, far0, far1)); }
   R3.scene.add(grp); const b = { grp, base, full, cut, mats, isCut: false };
@@ -136,12 +136,10 @@ function prepMorph(base) { const { nx, nv, N, zone } = base; let c0 = new Float3
   for (let pass = 0; pass < 6; pass++) for (const c of [c0, c1]) { const t = c.slice(); for (let i = 0; i < nx; i++) for (let j = 0; j < nv; j++) { const d = i * nv + j, a = i > 0 ? d - nv : d, b = i < nx - 1 ? d + nv : d, l = i * nv + (j + nv - 1) % nv, r = i * nv + (j + 1) % nv; c[d] = (2 * t[d] + t[a] + t[b] + t[l] + t[r]) / 6; } }
   base.c0 = c0; base.c1 = c1; }
 function morph(base, f, out) {
-  const F = base.F, xt = F.xt, N = base.N, I = base.inner, D = W.ease((f - 0.39) / 0.077), pk = G.fold.pack_mm, pL = pk[0] / 2000, pW = pk[1] / 2000, pH = pk[2] / 1000, S1 = 0.22;
+  const F = base.F, xt = F.xt, N = base.N, I = base.inner, O = base.outer, pk = G.fold.pack_mm, pL = pk[0] / 2000, pW = pk[1] / 2000, pH = pk[2] / 1000, S1 = 0.22;
   const Lx = f < 0.06 ? lerp(pL, 0.2205, W.ease(f / 0.06)) : f < 0.467 ? 0.2205 : lerp(0.2205, xt, W.ease((f - 0.389) / 0.078));
   const wR = lerp(0.0948, F.B + 0.015, W.ease((f - 0.34) / 0.08)) - 0.005, nx = base.nx, nv = base.nv, uF = W.ease((f - 0.06) / 0.123);
   const floorZ = (x) => { const g = clamp((x + xt) / (2 * xt), 0, 1) * (nx - 1), i0 = Math.min(nx - 2, Math.floor(g)), t = g - i0; return lerp(I[i0 * nv * 3 + 2], I[(i0 + 1) * nv * 3 + 2], t) * uF; };      // the filled floor under the limp skin, with its raised ends
-  // the outer skin: it lies on the inner face until the hoops fill; then the fairing under each sill and the brow over each port stand (one skin, held by the filled cells round the port)
-  let O = base.outer; if (D < 1) { O = base.oD = base.oD || new Float32Array(N * 3); for (let k = 0; k < 3 * N; k++) O[k] = lerp(base.hug[k], base.outer[k], D); }
   for (let d = 0; d < N; d++) { const u = W.ease((f - base.c0[d]) / (base.c1[d] - base.c0[d])), s = base.gs[d], sw = clamp((s - S1) / (1 - S1), 0, 1), wr = Math.sin(Math.PI * sw), fl = Math.min(1, s / S1);
     out.l[d] = f < 0.02 ? 1 : 1 - u;
     for (let q = 0; q < 2; q++) { const src = q ? O : I, dst = q ? out.o : out.i, k = 3 * d, x = src[k], y = src[k + 1], z = src[k + 2];
@@ -170,7 +168,7 @@ function updateNewborn(b, f, mapFn) {
   if (key === b.lastKey) return; b.lastKey = key; morph(b.base, f, b.out);
   if (mapFn) for (const arr of [b.out.i, b.out.o]) for (let k = 0; k < arr.length; k += 3) { const p = mapFn(arr[k], arr[k + 1], arr[k + 2]); arr[k] = p[0]; arr[k + 1] = p[1]; arr[k + 2] = p[2]; }
   setGrid(b.full.og, b.out.o, b.base.nx, b.base.nv, b.out.l); setGrid(b.full.ig, b.out.i, b.base.nx, b.base.nv, b.out.l); setBand(b.full.bg, b.full.E, b.out.o, b.out.i);
-  const q = 0.35 + 0.65 * W.ease((f - 0.2) / 0.6); for (const m of [b.mats.outerM, b.mats.innerM]) m.userData.U.uWr.value = 1; b.mats.outerM.userData.U.uQ.value = q; b.mats.innerM.userData.U.uQ.value = 0.6 * q;
+  const q = 0.35 + 0.65 * W.ease((f - 0.2) / 0.6); for (const m of [b.mats.outerM, b.mats.innerM]) m.userData.U.uWr.value = 1; b.mats.outerM.userData.U.uQ.value = q;
   for (const m of b.feats) { const d = m.userData.d, o = m.userData.off; m.visible = b.out.l[d] < 0.08 && !mapFn; m.position.set(b.out.o[3 * d] + o[0], b.out.o[3 * d + 1] + o[1], b.out.o[3 * d + 2] + o[2]); }
 }
 /* the exit: the raft lies on the path of its underside (bowl_design _path), the bow first; its body length maps to arc length on the path */
@@ -273,7 +271,7 @@ function makeFeed(parent) {
 }
 /* the drawer: one thin tray that slides out of the face over the sill, so the arm can take what lies on it (the arm cannot reach inside its own tail) */
 function makeDrawer(parent) { const g = new THREE.Group(); parent.add(g); const m = clayMat(0xeef0ee, { opacity: 0.5, side: THREE.DoubleSide, sub: 0.4, line: 0 });
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.003), m); tray.position.set(0.06, 0, 0.1195); g.add(tray); edgeLines(tray, 30, 0.4);
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.003), m); tray.position.set(W.DRX - 0.045, 0, 0.1195); g.add(tray); edgeLines(tray, 30, 0.4);
   return { g }; }
 
 /* ------------------------------------------------------------------ parts */
@@ -392,7 +390,7 @@ function applyState(S, now) {
     const a = S.arms[k], printing = !!(a && a.draw && a.key && a.key.layer !== undefined); if (a) { const f = poseArmObj(o.arm, W.tailArmBase(), a.q, a.ext); setHead(o.arm, f, a.q, a.ext, printing); o.arm.grp.visible = true; } else { const f = poseArmObj(o.arm, W.tailArmBase(), W.FOLD, 0); setHead(o.arm, f, W.FOLD, 0, false); }
     // the drawer slides out over the sill when its arm takes from it (design addition of this page)
     const use = S.parts.some((q) => q.seg.frame === "t" + k && q.pos[0] > 0.05) || (a && a.tip[0] > 0.08 && a.tip[2] > 0.11 && a.tip[0] < 0.13);
-    o.drawer.g.position.x = lerp(o.drawer.g.position.x, use ? 0 : -0.12, 0.25);
+    o.drawer.g.position.x = lerp(o.drawer.g.position.x, use ? 0 : -0.14, 0.25);
     feedState(o, k, S, now);
     // the near half of the skin taken away while the Feed camera looks into this tail: the plane through the middle, the far half stays
     const cut = CUT.tails.includes(k); o.sec.visible = cut; if (cut) { const n = W.rot(p.yaw, [0, 1, 0]); o.clip[0].normal.set(n[0], n[1], 0); o.clip[0].constant = -(n[0] * p.x + n[1] * p.y); } else o.clip[0].constant = 100;
@@ -484,7 +482,7 @@ const FOLLOW = { x: 0.2, y: -0.98 };
 const CAMS = {
   overview: () => { const S = STATE; let x0 = -1.1, x1 = 1.1, y0 = -1.2;      // the three cells and every body in the water at this moment, with margin
     if (S) { const P = [S.P, ...Object.values(S.tails), ...Object.values(S.nb).map((n) => n && n.mode !== "pack" && n.mode !== "exit" ? n.pose : null)]; for (const p of P) if (p) { x0 = Math.min(x0, p.x - 0.3); x1 = Math.max(x1, p.x + 0.3); y0 = Math.min(y0, p.y - 0.3); } } else { x0 = -1.8; x1 = 1.5; y0 = -2.2; }
-    return fitCam(tall() ? [0.1, -0.55, 0.83] : [0.08, -0.88, 0.47], [...boxPts(-1.1, 1.1, -0.4, 0.97, 0, 0.3), ...boxPts(x0, x1, y0, -0.4, 0, 0.2)], { fill: 1.0, fillV: 1.0, fov: tall() ? 30 : 15 }); },
+    return fitCam(tall() ? [0.1, -0.55, 0.83] : [0.08, -0.88, 0.47], [...boxPts(-1.1, 1.1, -0.4, 1.0, 0, 0.36), ...boxPts(x0, x1, y0, -0.4, 0, 0.2)], { fill: 0.96, fillV: 0.93, fov: tall() ? 30 : 15 }); },
   c1: () => fitCam(tall() ? [0.5, -0.62, 0.6] : [0.78, -0.18, 0.6], cellPts(1), { fill: 0.98, fillV: 1.2 }),
   c2: () => fitCam(tall() ? [0.5, -0.62, 0.6] : [0.78, -0.18, 0.6], cellPts(2), { fill: 0.98, fillV: 1.2 }),
   c3: () => fitCam(tall() ? [0.5, -0.62, 0.6] : [0.78, -0.18, 0.6], cellPts(3), { fill: 0.98, fillV: 1.2 }),
@@ -558,7 +556,7 @@ function renderReadouts(S) {
     if (n3.mode === "exit") { row("Push at the stern", f2(crossAt(n3.adv - 0.02)), "N"); row("Payload of the arm", "4.91", "N"); }
     if (n3.mode === "free") { row("Episodes stored", f0((n3.f - 0.183) / 0.817 * 1000), "of 1000"); row("Help from drafting (Weihs 2004)", f0(n3.help * 100), "%"); row("Gap to the parent", n3.gap === null ? "away alone" : f0(n3.gap * 1000), n3.gap === null ? "" : "mm");
       row("Lesson", n3.lesson || lessonName(t)); row("Draft", f1((W.G.water_z - n3.pose.z + 0.0145) * 1000), "mm"); } }
-  sec("water"); row("Depth", "95.5", "mm"); row("Parent body P", "stands on the floor, head 11.2 N, tail " + G.tail.floor_load_N + " N");
+  sec("water"); row("Depth", "95.5", "mm"); row("Parent body P", "stands on the floor, head " + G.tail.head_floor_load_N + " N, tail " + G.tail.floor_load_N + " N");
   sec("penetration test"); const pc = CHK && CHK.pen ? CHK.pen : null; row("Worst over the run", pc ? f1(pc.worst_mm) : "-", "mm"); row("Pair", pc ? esc(pc.pair) : "run check.mjs");
   $("#ro").innerHTML = rows.join("") + "</div>";
 }
