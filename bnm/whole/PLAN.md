@@ -1,0 +1,70 @@
+# Whole process page: plan
+
+20 December 2026. Page: `simulator/whole/` (index.html, whole_core.js, data files, scripts). Work data and scripts: `/mnt/user-data/outputs/bnm/whole/`.
+
+## What failed in the Lineage page (looked at two stages, `printLinkage` and `tail_birth`)
+
+1. The tank and the water are not there: a gray floor plane under a dim light; the bodies stand on nothing one can name.
+2. Egg shells of another design, not the bowl and not the forms of the Quilted page.
+3. Dense, dark machinery inside milky shells: one cannot see what an arm is doing, or to what.
+4. Twenty stage buttons plus four generation buttons: the story is cut into pieces, the parallel work is invisible.
+5. Parts appear in place: no source (magazine, tape, other cell), no path, no destination.
+6. Unclear scale: no human reference, no readouts tied to the frame.
+
+Lessons kept: few large stages; every part has a visible source, path and destination; light on the work; the forms of the Quilted page; parallel lanes under one timeline.
+
+## Scene layout (world frame: x to the right, y away from the viewer, z up; meters; z = 0 on the inner floor of a docked body)
+
+Tank made to order, inner 3.20 x 2.50 m, x -1.60..1.60, y -1.50..1.00, floor z -0.015, top z 0.57, water z 0.0805 (95.5 mm of water, as the Quilted page). One lamp at (0, -0.25, 2.6), a soft work light over each cell.
+
+Each cell is a bowl standing in the water with its axis along y: bowl x maps to world -y. Port A of each bowl faces the back (+y), port B the front (-y), toward the open water.
+
+| Cell | Bowl center | Tail at the back port (y 0.5055 .. 0.9475) | Tail at the front port (y 0.0945 .. -0.3475) | Content |
+|---|---|---|---|---|
+| 1 Circuit | (-0.90, 0.30) | A | B until 5.9 h, then free | dry |
+| 2 Arm | (0.00, 0.30) | C | D | gel until the drain, then dry |
+| 3 Shells | (0.90, 0.30) | E | free until B arrives (6.2 h) | gel |
+| Open water | y -0.45 .. -1.45 | parent body P (bowl and tail), newborns N1 Watcher and N2 Listener (born before the run), free tail F parked at (-1.25, -1.15) facing +x | | |
+
+Lane for a tail in transit: y = -0.78. A tail turns in place only there (needs a 0.27 m radius).
+
+## Bill of parts: source, path, destination
+
+| Part | Count | Source | Path | Destination | Moved by |
+|---|---|---|---|---|---|
+| Polyimide sheet 100 x 70 mm | 2 | magazine of tail A | cup, over the front wall | floor of bowl 1, middle | arm A |
+| Silver paste (LaserFactory class) | 1 syringe | on head A | nozzle | traces on the sheet | arm A |
+| Sockets (1.27 mm lattice) | 9 per board | tape in magazine B | arm B carries to the overlap zone, arm A takes and presses | board | B then A |
+| Tiles T44 / T48 (Bergsonne class, 0.8 mm pitch) | 4 kit + sensors (Feeler: 3 flow; next: light, microphone) | tape in magazine A | cup | sockets | arm A |
+| Flex-RV class core (fiction with footing) | 1 per board | magazine A | cup | laminated on its pads | arm A |
+| CM5 class module (bought, 16 nm) | 1 per board | magazine B | arm B to the overlap, hands over | board connectors; A presses, B holds the sheet flat | A and B |
+| Ecoflex 00-30 (sealing) | 1 cartridge | magazine A | nozzle | over the board: the pod | arm A |
+| Pod (sealed board) | 1 to cell 3, 1 stays for the next newborn | floor of bowl 1 | B takes it into magazine B, tail B drives the lane | fresh silicone bed in layer 2 of the pack, bowl 3 | arm B |
+| Silicone DS30 cartridges 50 mL 1:1 | 19 per tail per head, 17 per tail per tail shell | magazine of the printing tail | arm swaps it into the pusher holder | pusher in the tail | own arm |
+| Epoxy (EpoMemory class) | about 790 mL | cartridges in C and D | nozzle | 8 printed links in the gel of bowl 2 | arms C, D |
+| Motors of the arm (bought; count not verified, drawn as the three of the Quilted page) | 3 | magazine D | arm D | into their links, C backs the link | D and C |
+| Bearings, belt (bought) | 2, 1 | magazine C | arm C | base | C |
+| Controller board (bought) | 1 | magazine C | arm C | base | C |
+| Tail shell (silicone, printed in bowl 3) | 1 | bowl 3 | pushed out over the sill like a birth, floats | over the standing arm in bowl 2 (OPEN) | E, B; then open |
+
+## Schedule (real hours)
+
+Cell 1: 0.05 sheet; 0.10 to 0.40 traces; 0.40 to 0.80 sockets; 0.80 to 1.20 tiles; 1.20 to 1.45 core and CM5 (two arms); 1.45 to 1.75 seal; cure to 5.75 (Ecoflex 00-30, 4 h). Meanwhile A alone builds the next board (Sun seeker sensors) 1.80 to 3.60, B joins for the CM5 at 3.40. 5.75 B takes the pod, 5.90 undocks, 6.15 docks at bowl 3.
+
+Cell 2: 0 to 3.7 print links (two arms, 790 mL at 1.8 mL/min each); cure 24 h at room temperature (the 100 degree post cure of EpoMemory cannot happen in water: OPEN) to 27.7; drain the gel to the store and rinse 27.7 to 28.6; assemble from the base up 28.6 to 31.0; the arm stands and waits.
+
+Cell 3: gel in from frame 1. 6.3 to 15.1 head print by E and B (two halves, 8.8 h with the swaps); the pod pressed into a fresh bed in layer 2 at about 7.3; cure 16 h (DS30) to 31.0. Birth 31.0 to 31.15. 31.4 to 39.2 tail shell print (7.8 h); cure to 55.2; 55.3 to 55.5 the tail shell leaves over the sill at partial inflation.
+
+Open water: N1 at 100 percent, N2 at 55 percent from the start, swimming; N1 docks to tail F at 10.0 and undocks; N2 docks to F at 20.0. After the birth: P and N3 in echelon; lessons with demonstration then repetition: echelon (31.2 to 33), approach a tail face (33 to 34.5, newborn at least 39 percent), dock (34.5 to 36, at least 47 percent); excursions alone at 33.5 (10 min), 35.2 (20 min), 37.0 (40 min), 39 on (longer); closed at 100 percent by the rule (away a third of each hour: 7.3 h). Next: 55.5 to 56.3 shell over the arm (OPEN), D undocks, the new tail leaves bowl 2 over its front sill (OPEN), 57.0 N3 docks to it.
+
+Stage row (six names, in time order; Arm comes after Shells because the epoxy cures 24 h): Circuit, Shells, Arm, Birth, Parenting, Next.
+
+## Checks
+
+1. IK on the DexArm geometry of the Quilted page, joint ranges yaw -110..110, J1 0..110, J2 0..85 degrees; every target reached or the frame is flagged.
+2. Two arms in one bowl: least distance between the two link chains (capsules) over all frames, stated clearance 10 mm.
+3. Rigid parts (sockets, tiles, CM5, pod, motors, links, cartridges): released and settled in Rapier 3D (Node bake), gel as a yield stress support; peak overlap recorded.
+4. Soft parts (pack, raft, growth): prescribed from bowl_design.json; penetration test over all frames against bowls, tails, arms, floor, glass; worst pair reported.
+5. Buoyancy and waterline of every floating body from displaced volume (bowl.py float_state); bodies on the floor say so.
+6. Electronics: no electronic part in water or gel at any frame, unless sealed in a pod or inside a dry tail.
+7. Payload: every lifted part and every press under 4.9 N.
