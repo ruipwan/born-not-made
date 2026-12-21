@@ -69,9 +69,9 @@ function capGeo(base, i, pos) { const nv = base.nv, P = [], ix = []; const O = p
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }
 let QTEX = null;
 function quiltMats(clip) {
-  const outerM = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0xffffff), roughness: 0.6, metalness: 0, clearcoat: 0.05, clearcoatRoughness: 0.7, transparent: true, opacity: 0.46, depthWrite: false, side: THREE.FrontSide, clippingPlanes: clip, emissive: new THREE.Color(0x15181b) });
-  const innerM = new THREE.MeshStandardMaterial({ color: new THREE.Color(0xdfe6ea).convertSRGBToLinear(), roughness: 0.5, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: clip });
-  if (QTEX) { outerM.map = QTEX.map; outerM.bumpMap = QTEX.bump; outerM.bumpScale = 0.6; } QM.push(outerM); return { outerM, innerM };
+  const outerM = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0xffffff), roughness: 0.6, metalness: 0, clearcoat: 0.05, clearcoatRoughness: 0.7, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.FrontSide, clippingPlanes: clip, emissive: new THREE.Color(0x15181b) });
+  const innerM = new THREE.MeshStandardMaterial({ color: new THREE.Color(0xdfe6ea).convertSRGBToLinear(), roughness: 0.5, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.FrontSide, clippingPlanes: clip });
+  if (QTEX) { outerM.bumpMap = QTEX.bump; outerM.bumpScale = 0.18; } QM.push(outerM); return { outerM, innerM };
 }
 const QM = [];
 function makeBowl(form, clip) {
@@ -94,7 +94,7 @@ function morph(base, f, out) {
       if (u >= 1) { dst[k] = x; dst[k + 1] = y; dst[k + 2] = z; continue; }
       let lx, ly, lz;
       if (f < 0.02) { lx = x / xt * pL; ly = Math.sign(y) * Math.min(1, Math.abs(y) / 0.16) * pW; lz = 0.003 + s * (pH - 0.006) + (src === O ? 0.0022 : 0); }
-      else { lx = x / xt * Lx; const sw = clamp((s - 0.22) / 0.78, 0, 1); ly = Math.sign(y) * Math.min(Math.abs(y), wRaft - 0.006) * (1 - 0.55 * sw); lz = (f < 0.06 ? 0.02 : 0.03) + sw * (f < 0.389 ? 0.1 : 0.08) + (src === O ? 0.0024 : 0) + 0.004 * Math.sin(sw * 40 + x * 30); }
+      else { lx = x / xt * Lx; const sw = clamp((s - 0.22) / 0.78, 0, 1); ly = Math.sign(y) * Math.min(Math.abs(y), wRaft - 0.006) * (1 - 0.55 * sw); lz = (f < 0.06 ? 0.02 : 0.03) + sw * (f < 0.389 ? 0.1 : 0.08) + (src === O ? 0.0024 : 0) + 0.0015 * Math.sin(sw * 14 + x * 22); }
       dst[k] = lerp(lx, x, u); dst[k + 1] = lerp(ly, y, u); dst[k + 2] = lerp(lz, z, u); } }
 }
 function makeNewborn(form) {
@@ -145,8 +145,8 @@ function makeArm(parent) {
   const grp = new THREE.Group(); parent.add(grp); const mat = clayMat(0xeef2f4, { opacity: 0.16, side: THREE.DoubleSide, sub: 0.3, rough: 0.18 }), links = {};
   for (const n in ARMGEO) { const m = new THREE.Mesh(ARMGEO[n], mat); m.matrixAutoUpdate = false; m.renderOrder = 6.5; grp.add(m); links[n] = m; edgeLines(m, 38, 0.2, 0xdfe3ea); }
   // the motors stay opaque (three, as drawn on the Quilted page; the real count is not verified)
-  const dark = clayMat(0x4a4d52, { rough: 0.4 }), steel = clayMat(0xc4c8cc, { rough: 0.25 }), org = { base: new THREE.Group(), yaw: new THREE.Group() }; for (const g of [org.base, org.yaw]) { g.matrixAutoUpdate = false; grp.add(g); }
-  const add = (g, geo, mt, x, y, z) => { const m = new THREE.Mesh(geo, mt); m.position.set(x, y, z); g.add(m); return m; };
+  const dark = clayMat(0x7d828a, { rough: 0.32, sss: 0.1 }), steel = clayMat(0xc4c8cc, { rough: 0.25 }), org = { base: new THREE.Group(), yaw: new THREE.Group() }; for (const g of [org.base, org.yaw]) { g.matrixAutoUpdate = false; grp.add(g); }
+  const add = (g, geo, mt, x, y, z) => { const m = new THREE.Mesh(geo, mt); m.position.set(x, y, z); g.add(m); edgeLines(m, 30, 0.5); return m; };
   const S = G.arm.S; add(org.base, new THREE.BoxGeometry(0.042, 0.042, 0.04), dark, 0, -0.004, 0.036);
   for (const sg of [-1, 1]) { add(org.yaw, new THREE.BoxGeometry(0.038, 0.042, 0.042), dark, sg * 0.062, S[1], S[2]); add(org.yaw, new THREE.CylinderGeometry(0.024, 0.024, 0.014, 24).rotateZ(Math.PI / 2), steel, sg * 0.034, S[1], S[2]); }
   // the one head: nozzle on its stem, soft cup beside it
@@ -166,7 +166,7 @@ function setHead(a, f, q, ext, tipW) { a.head.position.set(...f.H); a.head.rotat
 /* the feed in the tail: a magazine of 50 mL 1:1 cartridges, one in the holder, the lead screw pusher on a NEMA 17, the 16 element mixer, the hose */
 function makeFeed(parent) {
   const g = new THREE.Group(); g.position.set(-0.09, -0.115, 0.195); parent.add(g);
-  const white = clayMat(0xf4f4f0, { opacity: 0.55, sub: 0.4, side: THREE.DoubleSide }), clear = clayMat(0xeef2f4, { opacity: 0.25, side: THREE.DoubleSide, sub: 0.3 }), dark = clayMat(0x4a4d52, { rough: 0.4 }), steel = clayMat(0xc4c8cc, { rough: 0.25 }), silA = clayMat(0xe9e7df, { opacity: 0.85, sub: 0.5 }), silB = clayMat(0xb9c4cc, { opacity: 0.85, sub: 0.5 });
+  const white = clayMat(0xf4f4f0, { opacity: 0.55, sub: 0.4, side: THREE.DoubleSide }), clear = clayMat(0xeef2f4, { opacity: 0.25, side: THREE.DoubleSide, sub: 0.3 }), dark = clayMat(0x7d828a, { rough: 0.32 }), steel = clayMat(0xc4c8cc, { rough: 0.25 }), silA = clayMat(0xe9e7df, { opacity: 0.85, sub: 0.5 }), silB = clayMat(0xb9c4cc, { opacity: 0.85, sub: 0.5 });
   const barrel = (y, m) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0118, 0.0118, 0.095, 24, 1, true).rotateZ(Math.PI / 2), white); b.position.set(0, y, 0); g.add(b); const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.0108, 0.0108, 1, 20).rotateZ(Math.PI / 2), m); g.add(fill); fill.position.y = y; return fill; };
   const fa = barrel(-0.0125, silA), fb = barrel(0.0125, silB);
   const pist = [-0.0125, 0.0125].map((y) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.0112, 0.0112, 0.006, 20).rotateZ(Math.PI / 2), dark); p.position.y = y; g.add(p); return p; });
@@ -194,7 +194,7 @@ function makePart(p) {
   if (p.mesh && ARMGEO[p.mesh]) { mesh = new THREE.Mesh(ARMGEO[p.mesh], clayMat(0xf1f0ea, { opacity: 0.6, side: THREE.DoubleSide, sub: 0.4, rough: 0.3 })); edgeLines(mesh, 38, 0.3); mesh.userData.link = p.mesh; }
   else { const s = p.size; let hex = 0xe9ebe8, op = 0.9;
     if (/polyimide/.test(p.kind)) { hex = 0xd8a85e; op = 0.75; } else if (/socket/.test(p.kind)) hex = 0x6a6e73; else if (/tile/.test(p.kind)) hex = 0x2e3135; else if (/Compute Module/.test(p.kind)) hex = 0x5f7a6c; else if (/Flex-RV/.test(p.kind)) hex = 0xb8935a;
-    else if (/pod/.test(p.kind)) { hex = 0xe4e9e6; op = 0.55; } else if (/motor/.test(p.kind)) hex = 0x4a4d52; else if (/board/.test(p.kind)) hex = 0x5f7a6c; else if (/bearing/.test(p.kind)) hex = 0xc4c8cc;
+    else if (/pod/.test(p.kind)) { hex = 0xe4e9e6; op = 0.55; } else if (/motor/.test(p.kind)) hex = 0x7d828a; else if (/board/.test(p.kind)) hex = 0x5f7a6c; else if (/bearing/.test(p.kind)) hex = 0xc4c8cc;
     mesh = new THREE.Mesh(new THREE.BoxGeometry(s[0], s[1], s[2]), clayMat(hex, { opacity: op, sub: 0.3, rough: 0.4 })); edgeLines(mesh, 30, 0.35, 0xdfe3ea); }
   mesh.matrixAutoUpdate = false; mesh.renderOrder = 6.6; mesh.visible = false; R3.scene.add(mesh); return mesh;
 }
@@ -205,8 +205,8 @@ const SC3 = {};
 function buildScene() {
   buildGallery(); buildWater();
   // a soft work light over each cell (the Quilted page has one lamp; three cells need light on the work)
-  for (const c of W.CELLS) { const s = new THREE.SpotLight(0xfff2e0, 2.2, 0, 0.42, 0.9, 2); s.position.set(c.c[0], c.c[1] - 0.25, 1.5); s.target.position.set(c.c[0], c.c[1], 0); R3.scene.add(s, s.target); }
-  { const s = new THREE.SpotLight(0xfff2e0, 2.4, 0, 0.62, 0.9, 2); s.position.set(0.0, -1.3, 1.9); s.target.position.set(0, -1.3, 0); R3.scene.add(s, s.target); }
+  for (const c of W.CELLS) { const s = new THREE.SpotLight(0xfff2e0, 14.0, 0, 0.34, 0.8, 2); s.position.set(c.c[0], c.c[1] - 0.15, 1.6); s.target.position.set(c.c[0], c.c[1], 0); R3.scene.add(s, s.target); }
+  { const s = new THREE.SpotLight(0xfff2e0, 9.0, 0, 0.6, 0.85, 2); s.position.set(0.3, -1.45, 2.0); s.target.position.set(0.3, -1.45, 0); R3.scene.add(s, s.target); }
   for (const n in ARMJ.parts) { const p = ARMJ.parts[n], g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(b64f32(p.p), 3)); g.setIndex(new THREE.BufferAttribute(b64u32(p.i), 1)); g.computeVertexNormals(); ARMGEO[n] = g; }
   TAILG = tailGeo();
   for (const c of W.CELLS) { const b = makeBowl("parent", [BXCLIP["c" + c.id]]); b.grp.matrix.copy(poseM(W.bowlPose(c.id))); OBJ.bowls["c" + c.id] = b;
@@ -305,7 +305,7 @@ function applyState(S, now) {
   // water footprints
   for (let i = 0; i < 16; i++) { const f = FP[i]; if (f) { WMASK.uFP.value[i].set(f[0], f[1], f[2], f[3]); WMASK.uFQ.value[i].set(Math.cos(f[4]), Math.sin(f[4])); } else WMASK.uFP.value[i].set(0, 0, 0, -1); }
 }
-function newArmMat(S, n) { const T = W.T, u = W.ease((S.t - T.as1) / 300); const q = W.NA.q.map((v, i) => lerp(v, W.NA.qUp[i], S.t > T.as1 ? u : 0)); return W.linkMats(W.newArmBase(W.NA.x), q)[n]; }
+function newArmMat(S, n) { return W.linkMats(W.newArmBase(W.NA.x), W.NA.qAt(S.t))[n]; }
 let FEEDTAIL = "E";
 function feedState(o, k, S, now) {
   const F = o.feed, T = W.T, printing = (k === "E" || k === "B") && ((S.t > T.hp0 && S.t < T.hp1) || (S.t > T.ts0 && S.t < T.ts1));
@@ -338,18 +338,19 @@ function silverLines(S, b1) { const T = W.T; if (S.t < T.c1_tr0 || S.t > T.b_und
 /* ------------------------------------------------------------------ cameras */
 let CAM = "overview", AUTO = true, CAMSNAP = true, CAMMOVE = false, camGoal = null, TEXTON = false;
 const CAMS = {
-  overview: () => ({ p: [0.25, -5.0, 2.6], t: [0.0, -0.45, 0.0] }),
-  c1: () => { const b = W.toWorld(W.bowlPose(1), [W.BX + 0.01, 0, 0.012]); return { p: [b[0] + 0.2, b[1] - 0.13, 0.27], t: b }; },
-  c2: () => { const b = W.toWorld(W.bowlPose(2), [0.0, 0, 0.07]); return { p: [b[0] + 0.3, b[1] - 0.16, 0.62], t: b }; },
-  c3: () => { const b = W.toWorld(W.bowlPose(3), [0, 0, 0.05]); return { p: [b[0] + 0.48, b[1] - 0.3, 0.42], t: b }; },
+  overview: () => ({ p: [0.1, -3.1, 2.45], t: [0.05, -0.4, 0.0] }),
+  c1: () => { const b = W.toWorld(W.bowlPose(1), [W.BX, 0, 0.01]); return { p: [b[0] + 0.17, b[1] - 0.2, 0.3], t: b }; },
+  c2: () => { const b = W.toWorld(W.bowlPose(2), [0.0, 0, 0.06]); return { p: [b[0] + 0.42, b[1] - 0.46, 0.62], t: b }; },
+  c3: () => { const b = W.toWorld(W.bowlPose(3), [0, 0, 0.04]); return { p: [b[0] + 0.42, b[1] - 0.46, 0.6], t: b }; },
   feed: () => { const tl = STATE && STATE.tails[FEEDTAIL] || W.dockPose(3, "back"), t = W.toWorld(tl, [-0.02, -0.115, 0.195]), o = W.rot(tl.yaw, [0.05, -0.26, 0.09]); return { p: [t[0] + o[0], t[1] + o[1], t[2] + o[2]], t }; },
   birth: () => { const b = W.toWorld(W.bowlPose(3), [0.35, 0, 0.07]); return { p: [b[0] + 0.85, b[1] - 0.05, 0.42], t: b }; },
-  follow: () => { const n = STATE && STATE.nb.N3 && STATE.nb.N3.mode === "free" ? STATE.nb.N3.pose : (STATE ? STATE.P : { x: 0.4, y: -1.2 }); const P = STATE ? STATE.P : n; const t = [(n.x + P.x) / 2, (n.y + P.y) / 2, 0.08]; return { p: [t[0] + 0.3, t[1] - 1.7, 1.05], t }; },
-  section: () => { const b = W.toWorld(W.bowlPose(3), [0, 0, 0.1]); return { p: [b[0] + 1.25, b[1] + 0.05, 0.25], t: b }; },
+  follow: () => { const n = STATE && STATE.nb.N3 && STATE.nb.N3.mode === "free" ? STATE.nb.N3.pose : (STATE ? STATE.P : { x: 0.4, y: -1.2 }); const P = STATE ? STATE.P : n; const t = [(n.x + P.x) / 2, (n.y + P.y) / 2, 0.08]; const k = Math.max(1, Math.hypot(n.x - P.x, n.y - P.y) / 0.7); return { p: [t[0] + 0.45 * k, t[1] - 1.25 * k, 0.95 * k], t }; },
+  section: () => { const c = +activeCell()[1], b = W.toWorld(W.bowlPose(c), [0, 0, 0.1]); return { p: [b[0] + 1.1, b[1] + 0.05, 0.3], t: b }; },
 };
 function setCam(name, snap = false) { if (!CAMS[name]) return; CAM = name; camGoal = CAMS[name](); document.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === name)); if (snap) CAMSNAP = true; CAMMOVE = true;
-  for (const k in BXCLIP) BXCLIP[k].constant = 100; const cut = { c1: "c1", c2: "c2", c3: "c3", section: "c3", feed: null, birth: null }[name];
+  for (const k in BXCLIP) BXCLIP[k].constant = 100; const cut = { c1: "c1", c2: "c2", c3: "c3", section: activeCell(), feed: null, birth: null }[name];
   if (cut) { const c = W.CELLS[+cut[1] - 1]; BXCLIP[cut].normal.set(1, 0, 0); BXCLIP[cut].constant = -(c.c[0] + 0.0); BXCLIP[cut].normal.set(-1, 0, 0); BXCLIP[cut].constant = c.c[0] + (name === "section" ? 0 : 0.02); } }
+function activeCell() { const T = W.T, t = STATE ? STATE.t : 0; return t < T.b_dock3 ? "c1" : (t > T.dr1 - 60 && t < T.as1 + 300) || (t > T.nextShell0 - 600 && t < T.ntOut) ? "c2" : "c3"; }
 function setText(v) { TEXTON = v; $("#vp").classList.toggle("notext", !v); const b = $("#txtBtn"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); if (!v) for (const L of LABS) L.d.style.display = "none"; }
 function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
 function autoCam(S) { const T = W.T, t = S.t; let want = "overview";
@@ -391,7 +392,7 @@ function renderReadouts(S) {
   sec("time"); row("Real time", hms(t)); row("Stage", esc(stageAt(TL.T).name));
   sec("cell 1, circuit (dry)");
   const placed = S.parts.filter((q) => /socket|tile/.test(q.p.kind) && q.seg.frame === "b1" && q.seg.t0 > 1).length;
-  row("Sockets and tiles seated", placed, "of 16"); row("Clock, flexible core", "60", "kHz"); row("Clock, bought module", "2.4", "GHz");
+  row("Sockets and tiles seated", Math.min(16, placed), "of 16"); row("Clock, flexible core", "60", "kHz"); row("Clock, bought module", "2.4", "GHz");
   row("Pod", t < T.c1_se0 ? "not yet" : t < T.c1_cure1 ? "seal cures, " + hm(T.c1_cure1 - t) + " left" : t < T.pod_pressed ? "in the drawer of tail B" : "in the wall of N3");
   sec("cell 2, arm"); row("Links printed", f0(S.print.links * 100), "%"); const asm = W.ASM.filter((r, i) => t > T.as0 + i * 60).length;
   row("Assembly", t < T.as0 ? (t < T.lc1 ? "epoxy gels" : "drain, rinse") : Math.min(12, asm) + " of 12 steps"); row("Steps no cup reaches", W.ASM.filter((r) => r.open).map((r) => r.n).join(", ") || "none");
@@ -444,6 +445,41 @@ const SOURCES = [
   ["Abdel-Rahman et al. 2022, Self-replicating hierarchical modular robotic swarms, Communications Engineering", "https://cba.mit.edu/docs/papers/22.11.Nature.pdf"],
   ["Rapier 3D physics engine (the bake of the loose parts)", "https://rapier.rs/"]];
 
+/* ------------------------------------------------------------------ the macro inset: a second small view of the current work, with a scale bar */
+const INSET = { cam: new THREE.PerspectiveCamera(30, 1.4, 0.001, 6) };
+INSET.cam.up.set(0, 0, 1);
+function insetTarget(S) {
+  const T = W.T, t = S.t, arm = (k) => S.arms[k] && S.tails[k] ? S.arms[k].tipW : null;
+  if (CAM === "c1" && t < T.c1_se1 + 60) { const k = S.arms.B && (S.arms.B.press || (t > T.c1_cm0 && t < T.c1_cm1)) ? "B" : "A"; return { t: arm(k), w: t > T.c1_cm0 && t < T.c1_cm1 ? 0.09 : 0.03, bar: t > T.c1_cm0 && t < T.c1_cm1 ? 0.02 : 0.005, text: t < T.c1_tr1 ? "nozzle writing a silver trace, 0.75 mm" : t < T.c1_so1 ? "socket pressed on the 1.27 mm lattice" : t < T.c1_ti1 ? "tile 4 mm, seated in its socket" : t < T.c1_cm1 ? "module pressed, the sheet held flat" : "silicone over the board: the pod" }; }
+  if (CAM === "feed") { const tl = S.tails[FEEDTAIL]; if (!tl) return null; return { t: W.toWorld(tl, [-0.09 + 0.03, -0.115, 0.195]), w: 0.2, bar: 0.05, side: W.rot(tl.yaw, [0.25, -0.9, 0.35]), text: "two pistons, lead screw, 16 element mixer (3.2 mm bore)" }; }
+  if ((CAM === "c3" || CAM === "section") && ((t > T.hp0 && t < T.hp1) || (t > T.ts0 && t < T.ts1))) { const k = S.arms.B && S.arms.B.draw ? "B" : "E"; const a = arm(k); return a ? { t: a, w: 0.05, bar: 0.01, text: t > T.pod_pressed - 200 && t < T.pod_pressed + 30 ? "the pod pressed into the wet bed" : "1.5 mm bead laid on the layer below" } : null; }
+  if (CAM === "c2" && t > T.as0 && t < T.as1) { const k = S.arms.C && S.arms.C.press ? "C" : "D"; return { t: arm(k), w: 0.16, bar: 0.05, text: "a piece closes between two cups" }; }
+  return null;
+}
+function renderInset(S) {
+  const el = $("#inset"), tg = insetTarget(S); if (!tg || !tg.t) { el.style.display = "none"; return; } el.style.display = "";
+  const r = R3.renderer, hr = R3.host.getBoundingClientRect(), er = el.getBoundingClientRect(), w = er.width - 2, h = er.height - 2, x = er.left - hr.left + 1, y = hr.bottom - er.bottom + 1;
+  const c = INSET.cam; c.aspect = w / h; c.updateProjectionMatrix(); const dist = tg.w / (2 * Math.tan(15 * D2R)) / c.aspect * 1.0 + 0.0, dir = tg.side ? new THREE.Vector3(...tg.side) : new THREE.Vector3(0.55, -0.55, 0.62); dir.normalize();
+  c.position.set(tg.t[0] + dir.x * dist, tg.t[1] + dir.y * dist, tg.t[2] + dir.z * dist); c.lookAt(tg.t[0], tg.t[1], tg.t[2]);
+  const keep = [r.toneMapping, r.outputEncoding, r.toneMappingExposure]; r.setRenderTarget(null); r.setScissorTest(true); r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.setClearColor(0x050506, 1); r.clear(true, true, false);
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.7; r.outputEncoding = THREE.sRGBEncoding; GAL.pts.visible = false; r.render(R3.scene, c); GAL.pts.visible = true;
+  r.toneMapping = keep[0]; r.outputEncoding = keep[1]; r.toneMappingExposure = keep[2]; r.setScissorTest(false); r.setViewport(0, 0, R3.host.clientWidth, R3.host.clientHeight);
+  const pxPerM = w / tg.w; $("#insetBar").style.width = Math.max(8, tg.bar * pxPerM) + "px"; $("#insetBarL").textContent = (tg.bar * 1000) + " mm"; $("#insetTxt").textContent = tg.text;
+}
+/* the lesson label and the echelon line (Text on only) */
+let ECH = null;
+function updateLesson(S) {
+  if (!ECH) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)); ECH = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 })); ECH.frustumCulled = false; R3.scene.add(ECH); }
+  const n = S.nb.N3, el = $("#lessonLab"); const on = TEXTON && n && n.mode === "free";
+  ECH.visible = on && n.gap !== null && n.gap !== undefined;
+  if (ECH.visible) { const P = S.P, side = W.toLocal(P, [n.pose.x, n.pose.y, 0])[1] > 0 ? 1 : -1, a = W.toWorld(P, [-0.12, side * (W.G.forms.parent.B + 0.015), 0.09]), b = W.toWorld(n.pose, [0, -side * W.halfWidth("Feeler", n.f) * Math.sign(Math.cos(n.pose.yaw - P.yaw) || 1), 0.09 - n.pose.z]);
+    ECH.geometry.attributes.position.array.set([...a, b[0], b[1], 0.09]); ECH.geometry.attributes.position.needsUpdate = true; }
+  if (!on) { el.style.display = "none"; return; }
+  _v.set(n.pose.x, n.pose.y, 0.42).project(R3.camera); const w = R3.host.clientWidth, h = R3.host.clientHeight; if (_v.z > 1) { el.style.display = "none"; return; }
+  el.style.display = ""; el.style.left = ((_v.x + 1) / 2 * w) + "px"; el.style.top = ((1 - _v.y) / 2 * h) + "px";
+  el.textContent = lessonName(S.t) + (n.gap !== null && n.gap !== undefined ? " · gap " + f0(n.gap * 1000) + " mm" : "") + " · air " + f0(n.f * 100) + " %";
+}
+
 /* ------------------------------------------------------------------ loop */
 let lastNow = performance.now() / 1000, lastRO = 0, STEPPED = false;
 function frame() { if (!STEPPED) requestAnimationFrame(frame); tick(); }
@@ -454,7 +490,7 @@ function tick(dtOverride) {
   const st = stageAt(TL.T); if (st.i !== TL.lastStage) { TL.lastStage = st.i; log("stage " + (st.i + 1) + ": " + st.name, "a"); }
   const e = lastEvent(t); if (e && e !== TL.lastEv) { TL.lastEv = e; log(e.text); }
   applyState(S, now); if (AUTO) autoCam(S); stepCam(dt);
-  R3.controls.update(); cineRender(now, dt); updateLabels(S);
+  R3.controls.update(); cineRender(now, dt); renderInset(S); updateLabels(S); updateLesson(S);
   if (now - lastRO > 0.15 || dtOverride !== undefined) { lastRO = now; renderReadouts(S); renderOverlay(S); updateTrack(); }
 }
 function wireUI() {
@@ -468,7 +504,7 @@ function wireUI() {
 async function loadAll() {
   const [g, a, b, c] = await Promise.all(["whole_geom.json", "arm.json", "bake.json", "checks.json"].map((u) => fetch(u, { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null)));
   if (!g || !a) throw new Error("data did not load"); G = g; ARMJ = a; CHK = c; W.init(g, b || {}); buildPath();
-  await new Promise((res) => { const img = new Image(); img.onload = () => { QTEX = quiltTextures(img); for (const m of QM) { m.map = QTEX.map; m.bumpMap = QTEX.bump; m.bumpScale = 0.6; m.needsUpdate = true; } res(); }; img.onerror = res; img.src = "quilt_tex.png"; });
+  await new Promise((res) => { const img = new Image(); img.onload = () => { QTEX = quiltTextures(img); for (const t of [QTEX.map, QTEX.bump]) { t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; } for (const m of QM) { m.bumpMap = QTEX.bump; m.bumpScale = 0.18; m.needsUpdate = true; } res(); }; img.onerror = res; img.src = "quilt_tex.png"; });
 }
 window.BNM = { go(k, f = 0.5) { const s = TL.stages.find((x) => x.k === k); if (s) { TL.T = s.d0 + (s.d1 - s.d0) * f; TL.playing = false; $("#play").textContent = "Play"; } }, at(hours) { TL.T = r2d(hours * 3600); TL.playing = false; $("#play").textContent = "Play"; },
   stages: () => TL.stages.map((s) => s.k), state: () => STATE, setAuto, setText, setCam, settle: () => { CAMSNAP = true; }, quality: () => CINE.q,

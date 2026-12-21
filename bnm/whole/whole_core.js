@@ -76,7 +76,10 @@ function seg(p, t0, t1, frame, pos, yaw, o = {}) { p.segs.push(Object.assign({ t
 function armOf(key, tail) { ARMS[key] = { key, tail, prog: [], t: 0, hold: null }; return ARMS[key]; }
 function key(a, t, p, ext = 0, o = {}) { const last = a.prog[a.prog.length - 1]; if (last && a.t > last.t + 1e-3 && t > a.t + 1e-3) a.prog.push({ t: a.t, p: last.p ? last.p.slice() : null, ext: last.ext, q: last.q ? last.q.slice() : undefined }); a.prog.push(Object.assign({ t, p: p ? p.slice() : null, ext }, o)); a.t = t; }
 const SPEED = 0.05;     // m/s of the tool tip, ASSUMED (the DexArm prints at 150 mm/s per its distributor sheet; moves here are slower)
-function moveTo(a, p, ext = 0, o = {}) { let last = a.prog[a.prog.length - 1]; if (a.t > last.t + 1e-3) { a.prog.push({ t: a.t, p: last.p ? last.p.slice() : null, ext: last.ext, q: last.q ? last.q.slice() : undefined }); last = a.prog[a.prog.length - 1]; } /* hold where it is until its next move begins */ const lp = last.p || tipOfQ(last.q, last.ext); const d = Math.hypot(p[0] - lp[0], p[1] - lp[1], p[2] - lp[2]); const dt = Math.max(1.5, d / SPEED) * (o.slow || 1); key(a, a.t + dt, p, ext, o); return a.t; }
+function moveTo(a, p, ext = 0, o = {}) { let last = a.prog[a.prog.length - 1]; if (a.t > last.t + 1e-3) { a.prog.push({ t: a.t, p: last.p ? last.p.slice() : null, ext: last.ext, q: last.q ? last.q.slice() : undefined }); last = a.prog[a.prog.length - 1]; } /* hold where it is until its next move begins */ const lp = last.p || tipOfQ(last.q, last.ext); const d = Math.hypot(p[0] - lp[0], p[1] - lp[1], p[2] - lp[2]); const dt = Math.max(1.5, d / SPEED) * (o.slow || 1);
+  let ok = true; for (let k = 1; k < 10 && ok; k++) { const u = k / 10; ok = !!ikArm([lerp(lp[0], p[0], u), lerp(lp[1], p[1], u), lerp(lp[2], p[2], u)], lerp(last.ext || 0, ext, u)).q; }
+  if (!ok && !o.draw) { const s2 = ikArm(p, ext); if (s2.q) { key(a, a.t + dt, null, ext, Object.assign({}, o, { q: s2.q, jointMove: 1 })); a.prog[a.prog.length - 1].pAfter = p.slice(); return a.t; } }      /* the straight line leaves the reach: move in joint space, which stays inside the ranges */
+  key(a, a.t + dt, p, ext, o); return a.t; }
 function wait(a, dt) { const last = a.prog[a.prog.length - 1]; key(a, a.t + dt, last.p, last.ext, { q: last.q }); return a.t; }
 function foldArm(a, dt = 8) { key(a, a.t + dt, null, 0, { q: FOLD.slice() }); }
 function tipOfQ(q, ext) { return fkArm(q, ext).tip; }
@@ -306,7 +309,8 @@ function build() {
   // posture whose wrist and elbow stay over the flat floor (searched in build/asm_search.js). For each step the arm that can reach the grip point
   // moves the piece, the other (if it can reach) backs the receiving part; a step that no cup can reach is drawn as a prescribed move and marked OPEN.
   const NA = W.NA = { x: 0.07, q: [0, 65 * D2R, 85 * D2R], qUp: [0, AR.A_REST, AR.B_REST] };
-  const LM = W.linkMats(W.newArmBase(NA.x), NA.q), M = W.M;
+  NA.qLow = [0, 100 * D2R, 85 * D2R];      /* once its shoulder motors and board are in, the new arm lowers its own upper arm (J1 100 degrees) so the elbow comes within reach; In_1 106 g plus Join 11 g at 75 mm: about 0.09 N m on the shoulder (holding torque of a NEMA 17 class motor ASSUMED 0.3 N m or more) */
+  const LMhi = W.linkMats(W.newArmBase(NA.x), NA.q), LMlo = W.linkMats(W.newArmBase(NA.x), NA.qLow), M = W.M; let LM = LMhi; NA.poses = [{ t: 0, q: NA.q }];
   const cen = (n) => { const b = AR.links.find((l) => l.name === n).bbox; return [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, (b[0][2] + b[1][2]) / 2]; };
   const S0 = LM._S;
   T.as0 = T.dr1 + 120; const steps = [
@@ -328,12 +332,19 @@ function build() {
   const bf = part("lk_B_Fix", "printed link B_Fix (the base), printed in place", asmSize("B_Fix"), 0.307, { mesh: "B_Fix", src: "printed in place, bowl 2", dst: "stays: the arm stands on it" });
   seg(bf, T.lp0, 1e9, "b2", [0, 0, 0], 0, { mat: LM.B_Fix, printed: [T.lp0, T.lp1] });
   steps.forEach(([n, text, kg, tgtP, recv], i) => {
-    const isLink = !tgtP, sz = asmSize(n);
+    // the posture the new arm holds for this step: the first of a short list in which a cup reaches the piece (the new arm moves itself once its shoulder motors are in)
+    if (i >= 6) { const cand = [[i >= 9 ? 65 : 100, 85], [65, 85], [100, 85], [100, 60], [80, 60], [80, 40], [65, 40], [100, 40]].map(([a1, a2]) => [0, a1 * D2R, a2 * D2R]);
+      let pick = cand[0]; for (const q of cand) { const L = W.linkMats(W.newArmBase(NA.x), q); if ((i >= 9 && (L._W2[2] < 0.03 || Math.abs(L._W2[0]) > 0.11)) || L._E2[2] < 0.03) continue; const c = M.ap(L[n], cen(n)), g0 = 0.004;      /* before the forearm is on, only the elbow must stay over the floor */
+       
+        if (["C", "D"].some((w) => reach(w, c, g0 + 0.008).ok && reach(w, c, g0 + 0.002).ok)) { pick = q; break; } }
+      if (NA.poses[NA.poses.length - 1].q.some((v, k) => Math.abs(v - pick[k]) > 1e-6)) { NA.poses.push({ t: ta, q: pick }); ta += 40; } LM = W.linkMats(W.newArmBase(NA.x), pick); }
+    const isLink = !tgtP, sz = asmSize(n), gh = isLink ? 0.004 : sz[2] / 2;      /* a link is taken by a printed boss on its side, 20 mm over its middle at most */
+   
     const tgt = isLink ? M.ap(LM[n], cen(n)) : tgtP;
     const src = asmSource(n), grip = (pp) => [pp[0], pp[1], pp[2] + (isLink ? sz[2] / 2 : sz[2] / 2)];
     // who moves: the arm that reaches both the source and the target from above
     let who = null;
-    for (const w of ["D", "C"]) { if (reach(w, tgt, 0.015).ok && (src.frame !== "b2" || reach(w, src.pos, 0.03).ok)) { who = w; break; } }
+    for (const w of ["D", "C"]) { if (reach(w, tgt, gh + 0.008).ok && reach(w, tgt, gh + 0.002).ok && (src.frame !== "b2" || reach(w, src.pos, 0.03).ok)) { who = w; break; } }
     if (who && src.frame !== "b2") src.frame = "t" + who;
     const P = part("lk_" + n, n.startsWith("motor") ? "motor of the arm (bought)" : n === "board" ? "controller board (bought)" : n === "bear" ? "bearing and belt (bought)" : "printed link " + n, sz, kg,
       { mesh: isLink ? n : null, elec: n.startsWith("motor") || n === "board", src: src.frame === "b2" ? "floor of bowl 2 (printed in the gel)" : "drawer of tail " + src.frame[1], dst: "the arm, step " + (i + 1) });
@@ -350,10 +361,10 @@ function build() {
     const mover = ARMS[who], ow = who === "C" ? "D" : "C", other = ARMS[ow];
     mover.t = Math.max(mover.t, ta); other.t = Math.max(other.t, ta);
     const sp = src.frame === "b2" ? (who === "C" ? fromBack(src.pos) : fromFront(src.pos)) : src.pos;
-    const gs = [sp[0], sp[1], sp[2] + sz[2] / 2 + 0.002];
+    const gs = [sp[0], sp[1], sp[2] + gh + 0.002];
     moveTo(mover, [gs[0], gs[1], gs[2] + 0.04]); moveTo(mover, gs); const g0 = wait(mover, 2);
     srcSeg(0, g0);
-    const tw = reach(who, tgt, sz[2] / 2 + 0.002).tp, above = reach(who, tgt, sz[2] / 2 + 0.012).tp;
+    const tw = reach(who, tgt, gh + 0.002).tp, above = reach(who, tgt, gh + 0.008).tp;
     moveTo(mover, above, 0, { slow: 1.5 });
     // the other cup backs the receiving part, if it reaches it
     const rp0 = recv === "B_Fix" ? [NA.x - 0.06, 0, 0.09] : M.ap(LM[recv], cen(recv)), rp = [rp0[0] + (ow === "C" ? -0.035 : 0.035), rp0[1], rp0[2]], hold = reach(ow, rp, 0.006); /* the holding cup takes the receiving part on its own side */
@@ -361,7 +372,7 @@ function build() {
     if (hold.ok) { const ha = reach(ow, rp, 0.04).tp; moveTo(other, ha); moveTo(other, hold.tp); t1 = Math.max(mover.t, other.t); rec.holder = ow; }
     mover.t = t1; key(mover, t1 + 6, tw, 0, { press: n.startsWith("motor") ? 3.0 : 2.0 }); key(mover, t1 + 10, tw, 0, { press: n.startsWith("motor") ? 3.0 : 2.0 });
     if (hold.ok) { other.t = t1; key(other, t1 + 10, hold.tp, 0, { press: 1.5 }); }
-    const off = [0, 0, -sz[2] / 2];
+    const off = [0, 0, -gh];
     seg(P, g0, t1, "tip:" + who, off, 0, isLink ? { carried: who, mat: centerMat(linkMat, cen(n)) } : { carried: who });
     seg(P, t1, t1 + 6, "b2", [tgt[0], tgt[1], tgt[2] + 0.004], 0, isLink ? { mat: linkMat, lin: tgt, dz: 0.004 } : { lin: tgt });
     seg(P, t1 + 6, 1e9, "b2", tgt, 0, isLink ? { mat: linkMat, newarm: n } : { bake: n.startsWith("motor") ? "motor_seat" : null });
@@ -369,6 +380,8 @@ function build() {
     W.ASM.push(rec); ta = Math.max(mover.t, other.t) + 20;
   });
   foldArm(Cc, 10); foldArm(Dd, 10); T.as1 = ta;
+  NA.poses.push({ t: T.as1, q: NA.qUp, dur: 300 });
+  NA.qAt = (t) => { const P = NA.poses; let i = 0; while (i < P.length - 1 && P[i + 1].t <= t) i++; if (i === 0) return P[0].q; const u = (t - P[i].t) / (P[i].dur || 40); return P[i - 1].q.map((v, k) => lerp(v, P[i].q[k], ease(u))); };
   lane("c2", T.as0, T.as1, "assemble from the base up, two arms"); ev(T.as0, 2, "Two arms build the arm from the base up: each motor and each joint closes between two cups", "c2");
   lane("c2", T.as1, T.tsOut1 + 600, "the arm stands; it waits for its shell", "wait");
 
