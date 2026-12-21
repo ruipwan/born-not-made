@@ -196,3 +196,14 @@ Old files in `old_pass12/`. Arm bases not moved (see 4); arm programs as round 1
 6. Fold pack does not fit: 5 along, 3 across: 199 x 230 x 107 mm, 30 layers, 15 to 122 mm against a lip of 105 mm. Two prints with half of the layers each would top out near 69 mm: not planned.
 7. Newborn: start scale 0.64, 601 x 262 mm, lips 8.2 mm over the water (boat from 0.61); birth push (chain model) 4.2 / 4.7 / 5.7 N for friction 0.2 / 0.3 / 0.5: over the payload (4.91 N) at 0.5.
 8. Arm scaled 0.7 / 0.6 (numbers only): head 657 / 563 mm, crown 280 / 240 mm, whole 997 / 855 mm, head print 1519 / 1116 mL with the same wall (1063 / 669 mL if the wall scales too); payload 7.0 / 8.2 N with the same motors on shorter links; push at friction 0.3: 2.3 / 1.7 N.
+
+## Round 14 (22 December 2026): what the fixed arm still allows
+
+Old files in `old_pass13/`. Lower lid and corners as round 13.
+1. Height: a least shoulder angle was tested on every target of the run (test hooks BNM_J1MIN, BNM_DRX, BNM_BSHIFT in whole_core.js): 10 degrees loses targets in cells 1 and 2, 20 and 30 degrees also the print; with the drawer place 30 to 80 mm further out the same. Highest working point stays 324 mm (the upper link upright over near targets); at best 317 mm. Crown 387 mm (was 400) with a fuller upper lid (exponent 3.4): 11.1 mm of room. Candidates A 400, B 387, C 372 mm in pass14_00; B applied.
+2. Corner: lowest travel pose with the tool is J1 68.5, J2 0 (top 237 mm, tool 110 mm, 5 mm over the lip); every lower pose puts the tool under the lip; sideways poses stand out of the tail. Without the tool the top could be 182 mm: not applied (a tool change at every dock, and a lower corner on the same lower arc means a shorter head with a cliff from the arm column, 331 mm at 350 mm out, to the corner).
+3. Base spacing: 725 mm is the least with the present targets: 10 mm further in fails in the arm assembly of cell 2 (arm C out of range at 32.37 h, two arms 38 mm into each other); cells 1 and 3 hold to 20 mm; 20 mm further out fails on distance. Not re planned: moving in lowers the lip.
+4. Tail 420 mm behind the dock line (was 470): the two pouches (1230 mL each) bind; at 380 mm 1068 mL fit. 17.3 L, 8.34 kg steel, 13.68 kg empty. Whole with two tails 1325 mm.
+5. Pack: a lens in the round bowl, 15 layers of 3.55 mm, 240 mm wide, 78 to 300 mm long, 6 to 59 mm; drawn and printed layer by layer on the page; check closed (prescribed fold).
+6. Birth: gel topped up to 103 mm. E alone until the bow is over the lip: 3.4 / 3.8 / 4.6 N (friction 0.2 / 0.3 / 0.5); then the cup of B (waiting just outside the lip) shares: 1.6 / 1.8 / 2.2 N each. B on the bow from the start was tried: the arm does not clear the lower lid by 1 to 11 mm.
+7. Head 940 x 410 x 401 mm, 3073 mL, 14.21 h; gel 8.77 / 12.88 L; run 59.28 h.
