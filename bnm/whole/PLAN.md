@@ -68,3 +68,20 @@ Stage row (six names, in time order; Arm comes after Shells because the epoxy cu
 5. Buoyancy and waterline of every floating body from displaced volume (bowl.py float_state); bodies on the floor say so.
 6. Electronics: no electronic part in water or gel at any frame, unless sealed in a pod or inside a dry tail.
 7. Payload: every lifted part and every press under 4.9 N.
+
+## Visual pass 3 (20 December 2026, picture only)
+
+What changed, all in `whole_page.js`, `cine_lib.js` and `index.html` (old files in `old_pass2/`):
+
+1. Skins. One shader for every head (`skinMat`): clear double wall, Fresnel rim, a soft box reflection, a faint quilt computed in the shader (rows 24 mm, fading out before it can alias; `quilt_tex.png` is no longer loaded). Tails use the same shader in its milky setting (translucent, back wall drawn first). A wall without air is milky and lies in slow wrinkles (vertex value `aLimp`); filled, it is clear.
+2. Meshes. The section of the bowl is resampled with a Catmull Rom curve to twice the points, the outer skin is offset along the true normal of the section, rolled rims at the ports. The newborn morph blurs the fill windows of the zones over the grid and lays the unfilled skin as a low mound on the filled floor (its raised ends included); the exit path uses a direction averaged over 60 mm to each side, so the raft bends over the sill instead of folding.
+3. Cutaway. Cell, Feed, Birth and Section cameras draw the bowl in view as a section model: the far half and the floor, the wall shown as a band with a cut line. Feed takes away the near half of the skin of tail B. No clipping plane on the bowls any more.
+4. Cameras. Every view is fitted from outside on the points it must show (`fitCam`), for the picture format at hand (phone too). Overview uses a 15 degree lens and follows the bodies in the water. Parenting looks across the line from the parent to the newborn. The glass walls between the camera and the tank are not drawn.
+5. Light. Eight lamps in the room shader (`spotK`) and as spot lights: a weak fill, two over each cell, one over the open water. In a cell view the other cells go dark; in Parenting the lamp follows the pair. No shadow map.
+6. Macro inset. Drawn from layer 2 only (work piece and tool tips), near and far planes close round the subject, one key light, the ground dimmed.
+7. Feed. The mixer now sits on the head, as the feed numbers of gen_geom.py assume (two hoses, 0.5 m, to the mixer; taper; 1 mm outlet): 16 ribbons, two tones folding into one, the bead at the outlet. In the tail: twin cartridge, two plunger rods, carriage, lead screw under the barrels, the motor folded under them with a belt, manifold; the magazine as 20 twin cartridges in three columns that fit the hull.
+8. Other: gel fills the trough of the hull up to its level (it stood out through the hull before); the pack is a rounded block with the outline of each finished layer; the pod shows its board through the silicone; sensor marks of a newborn sit on the skin and move with it.
+
+One change in `whole_core.js` (a bug the picture brought out): the pod had an open ended segment in the drawer of tail B that hid the later ones, so the pod never left the drawer in the drawn state. One line ends that segment when the arm takes the pod. `node check.mjs .` rerun: all values identical, 8 ok, 3 prescribed, 7 open.
+
+Shots: `shots/pass3_*.png`. Tools: `tools/run.sh`, `tools/shoot2.py`, `tools/smoke.py`.

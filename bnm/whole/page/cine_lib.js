@@ -36,10 +36,12 @@ const LAMP_ANG = 0.78;
 const TANKF = () => { const T = TANK, W = T.x1 - T.x0, D = T.y1 - T.y0, dep = J.WL - T.zf, V = W * D * dep, walls = (2 * (W + 2 * T.th) + 2 * D) * T.th * (T.zt - T.zf) * 1190; return { W, D, dep, L: V * 1000, kg: V * 1000 + walls }; };
 const CU = { uLP: { value: new THREE.Vector3(...TANK.lamp) }, uLD: { value: new THREE.Vector3(0, 0, -1) }, uLC: { value: new THREE.Vector2(Math.cos(LAMP_ANG), Math.cos(LAMP_ANG * 0.19)) }, uLI: { value: 17 },
   uTank: { value: new THREE.Vector4(TANK.x0, TANK.y0, TANK.x1, TANK.y1) }, uTankZ: { value: TANK.zf }, uCaus: { value: 1 }, uLineK: { value: 0.05 },
+  uLs: { value: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector4(TANK.lamp[0], TANK.lamp[1], TANK.lamp[2], i ? 0 : 1)) }, uLCs: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector2(Math.cos(LAMP_ANG), Math.cos(LAMP_ANG * 0.19))) },
   uIL: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uILc: { value: new THREE.Color(1.0, 0.62, 0.34) } };
 const GLSL_CINE = `
 uniform vec3 uLP; uniform vec3 uLD; uniform vec2 uLC; uniform float uLI; uniform vec4 uTank; uniform float uTankZ; uniform float uCaus; uniform float uLineK; uniform vec4 uIL[4]; uniform vec3 uILc;
-float spotK(vec3 p) { vec3 d = p - uLP; float r2 = dot(d, d); float c = dot(d, uLD) * inversesqrt(r2); return smoothstep(uLC.x, uLC.y, c) / max(r2, 0.3); }
+uniform vec4 uLs[8]; uniform vec2 uLCs[8];
+float spotK(vec3 p) { float s = 0.0; for (int i = 0; i < 8; i++) { vec3 d = p - uLs[i].xyz; float r2 = dot(d, d); float c = -d.z * inversesqrt(r2); s += uLs[i].w * smoothstep(uLCs[i].x, uLCs[i].y, c) / max(r2, 0.3); } return s; }   /* the lamps: one weak fill over the whole tank and a pool on each place of work (all point straight down) */
 float inTank(vec3 p) { return step(uTank.x, p.x) * step(p.x, uTank.z) * step(uTank.y, p.y) * step(p.y, uTank.w) * step(uTankZ - 0.03, p.z); }
 /* caustics: seven slow ripples on the surface bend the light; the brightness on a plane below is one over the determinant of the map from the surface to that plane */
 float causW(vec2 p, float t, float g) {
@@ -146,7 +148,8 @@ void main() {
   vec3 V = normalize(cameraPosition - vW); float sg = V.z < 0.0 ? -1.0 : 1.0; vec3 N = normalize(vec3(-gr, 1.0)) * sg;
   float ndv = clamp(dot(N, V), 0.0, 1.0), F = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
   float lit = spotK(vW) * uLI; vec3 H = normalize(normalize(uLP - vW) + V);
-  float spec = pow(max(dot(N, H), 0.0), 700.0) * lit * 5.0;
+  float spec = 0.0;      /* every lamp leaves its glitter and a soft sheen on the ripples: the surface of the water is read from them */
+  for (int i = 0; i < 8; i++) { vec3 dl = uLs[i].xyz - vW; float r2 = dot(dl, dl); vec3 Hi = normalize(dl * inversesqrt(r2) + V); float nh = max(dot(N, Hi), 0.0); spec += uLs[i].w * uLI / max(r2, 0.3) * (5.0 * pow(nh, 700.0) + 0.05 * pow(nh, 48.0)); }
   vec2 ru = vRf.xy / vRf.w + N.xy * 0.04; vec2 rb = vec2(0.0018, 0.0026);
   vec3 refl = (texture2D(tRefl, ru + rb).rgb + texture2D(tRefl, ru - rb).rgb + texture2D(tRefl, ru + vec2(rb.x, -rb.y)).rgb + texture2D(tRefl, ru - vec2(rb.x, -rb.y)).rgb) * 0.25 * uReflOn * (sg > 0.0 ? 1.0 : 0.0);
   float men = 1.0 - smoothstep(0.0, 0.012, min(eM, eT));   // meniscus at the hull
@@ -353,6 +356,6 @@ function initThree() {
 }
 function resize() {
   const { renderer, camera, host } = R3; const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 520 ? 40 : 30; camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (typeof CAMMOVE !== "undefined") CAMMOVE = true;
   if (CINE.Q) { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); if (s.x !== CINE.w || s.y !== CINE.h) cineTargets(s.x, s.y); }
 }

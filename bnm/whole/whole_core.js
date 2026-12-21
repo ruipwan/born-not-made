@@ -246,6 +246,7 @@ function build() {
       const tp0 = Math.max(arm.t + 2, tl0); arm.t = tp0 - 1; moveTo(arm, conv([half[0][0], half[0][1], z + 0.02]), 1);
       // the pod: B lifts it from its drawer and presses it into the fresh bed in layer 2, within the pot life (45 min, Dragon Skin 30)
       if (side > 0 && l === 1) { const tq = T.pod_in; arm.t = Math.max(arm.t, tq - 120); moveTo(arm, [0.105, 0, 0.16]); moveTo(arm, [0.105, 0, 0.1485]); const r0 = wait(arm, 2);
+        pod.segs[pod.segs.length - 1].t1 = tq - 200;      // the pod lay in the drawer until now (its open ended segment hid the ones below: the first match wins)
         seg(pod, tq - 200, tq - 120, "tB", [-0.01, 0, 0.136], 0, { lin: [0.105, 0, 0.136] }); seg(pod, tq - 120, r0, "tB", [0.105, 0, 0.136], 0);
         const bed = [0.05, 0, 0.0044 * 1.6]; moveTo(arm, fromFront([bed[0], bed[1], 0.06])); moveTo(arm, fromFront([bed[0], bed[1], bed[2] + 0.012])); const r1 = wait(arm, 4, { press: 1.2 });
         seg(pod, r0, r1, "tip:B", [0, 0, -0.006], 0, { carried: "B" }); seg(pod, r1, r1 + 6, "b3", [bed[0], bed[1], bed[2] + 0.006], 0, { bake: "pod_bed" }); seg(pod, r1 + 6, 1e9, "nb:N3", [bed[0], bed[1], bed[2] + 0.006 - 0.004], 0, { inwall: 1 });
