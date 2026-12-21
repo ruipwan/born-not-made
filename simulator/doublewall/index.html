@@ -974,12 +974,16 @@ function buildBody() {
   // outline round: the floor plate of the tail stays at z = 0; the keel shell is below it
   const rimM = clayMat(0xe6e4dd, { sub: 0.5 });
   PARTS.rim = loopTube(H.rim, 0.0015, rimM, R3.chamber); if (H.cut) loopTube(H.cut, 0.0012, rimM, R3.chamber);
-  const dk = H.dock.slice(), dk2 = H.dock.slice(), XD = J.read.dock_x; for (let i = 0; i < dk.length; i += 3) { dk[i] = XD + 0.002; dk2[i] = XD - 0.002; }
-  loopTube(dk, 0.002, rimM, R3.chamber); loopTube(dk2, 0.002, rimM, R3.tail);
+  // ring round (20 December 2026): the two white frames that stood on the docking face (the outline of an earlier, wider face) are gone; the cuff of the
+  // head and the rim of the tail already draw the seam. The magnets and the steel disks sit inside the wall at the seam, on the middle line between the
+  // two skins of the cuff, at most as wide as the wall there (they stood up to 24 mm inside the opening before, on no wall at all)
   PARTS.tmag = [];
-  for (const mg of J.magnets) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.0032, 20).rotateZ(Math.PI / 2), clayMat(0x9aa0a8, { rough: 0.3 }));          // round 7: each tail magnet on a tab hinged at its upper edge (the tilt release)
-    const piv = new THREE.Group(); piv.position.set(mg.c[0] - 0.002, mg.c[1], mg.c[2] + 0.0095); a.position.set(-0.0016, 0, -0.0095); piv.add(a); R3.tail.add(piv); PARTS.tmag.push(piv);
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.002, 20).rotateZ(Math.PI / 2), clayMat(0xc9ccd0, { rough: 0.35 })); s.position.set(mg.c[0] + 0.003, mg.c[1], mg.c[2]); R3.chamber.add(s); }
+  { const Q = J.quilt, nvq = Q.nv, Oq = Q.outerF || b64f32(Q.outer), Iq = Q.innerF || b64f32(Q.inner), XD = J.read.dock_x;
+    for (const mg of J.magnets) { let jb = 0, db = 9; for (let j = 0; j < nvq; j++) { const d = Math.hypot(Oq[3 * j + 1] - mg.c[1], Oq[3 * j + 2] - mg.c[2]); if (d < db) { db = d; jb = j; } }
+      const o = [Oq[3 * jb + 1], Oq[3 * jb + 2]], ii = [Iq[3 * jb + 1], Iq[3 * jb + 2]], cy = (o[0] + ii[0]) / 2, cz = (o[1] + ii[1]) / 2, r = Math.max(0.0012, Math.hypot(o[0] - ii[0], o[1] - ii[1]) / 2 - 0.0003);
+      const a = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.0032, 16).rotateZ(Math.PI / 2), clayMat(0x6f757c, { rough: 0.3 }));          // round 7: each tail magnet on a tab hinged at its upper edge (the tilt release)
+      const piv = new THREE.Group(); piv.position.set(XD - 0.0002, cy, cz + r); a.position.set(-0.0016, 0, -r); piv.add(a); R3.tail.add(piv); PARTS.tmag.push(piv);
+      const s = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.002, 16).rotateZ(Math.PI / 2), clayMat(0x8d9399, { rough: 0.35 })); s.position.set(XD + 0.0012, cy, cz); R3.chamber.add(s); } }
   const white = clayMat(0xe9e7e1, { sub: 0.4, clip }), soft = clayMat(0xe4e9ee, { opacity: 0.5, sub: 0.4, clip, side: THREE.DoubleSide });
   // rack forks and kit store: printed with the tail; kit seat bumps: printed with the gel chamber
   const steelM = clayMat(0x8f959c, { rough: 0.35, clip });
