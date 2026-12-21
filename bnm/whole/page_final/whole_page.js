@@ -22,7 +22,7 @@ function buildTime() {
   const st = [["circuit", "Circuit", 0, T.b_dock3 + 60, "Two tails write a circuit on a flexible sheet, seat sockets on a lattice and tiles in the sockets, and seal the board as a pod"],
     ["shells", "Shells", T.b_dock3 + 60, T.bi0, "Tail B brings the pod to cell 3; two tails print the next head folded flat in the gel, the pod inside the wall; in cell 2 the links of a new arm print and cure"],
     ["birth", "Birth", T.bi0, T.free + 60, "The newborn leaves soft at 18 percent of full air, pushed in two strokes over the low sill and drawn the rest of the way"],
-    ["parenting", "Parenting", T.free + 60, T.dr1 - 30, "Beside the parent body the newborn grows as it learns: echelon, finding a tail face, docking; then it goes off alone, longer each time"],
+    ["parenting", "Parenting", T.free + 60, T.dr1 - 30, "Beside the parent body the newborn grows while learning: echelon, finding a tail face, docking; then come trips alone, longer each time"],
     ["arm", "Arm", T.dr1 - 30, T.as1 + 60, "Two tails build the arm from the base up; each motor and each joint closes between two cups; two joints no cup reaches are drawn as open moves"],
     ["next", "Next", T.as1 + 60, T.end, "The tail shell is printed and goes over the new arm; the grown newborn docks to the new tail and becomes a body that can print"]];
   TL.stages = st.map(([k, name, r0, r1, text], i) => ({ k, name, r0, r1, d0: r2d(r0), d1: r2d(r1), text, i }));
@@ -72,18 +72,20 @@ function tailSection() { const p = TAILG.attributes.position.array, ix = TAILG.i
 /* the bowl: the grid of whole_geom.json is the inner face (half section, floor center to roof center). The section is resampled with a Catmull Rom curve to twice the points, so no band of the grid shows in the light; mirrored to a full ring; the outer skin is the inner one offset by the wall along the normal of the section */
 const SJ = 2;
 function bowlBase(form) {
-  const F = G.forms[form], nx = F.nx, m0 = F.m, m = (m0 - 1) * SJ + 1, P = F.P, nv = 2 * m - 2, N = nx * nv;
-  const get = (i, j, c) => { const jj = j < 0 ? -j : j > m0 - 1 ? 2 * (m0 - 1) - j : j, v = P[(i * m0 + jj) * 3 + c]; return c === 1 && jj !== j ? -v : v; };
+  const F = G.forms[form], nx = F.nx, m0 = F.m, m = (m0 - 1) * SJ + 1, nv = 2 * m - 2, N = nx * nv;
   const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-  const H = new Float32Array(nx * m * 3), HO = new Float32Array(nx * m * 3), arc = new Float32Array(nx * m);
-  for (let i = 0; i < nx; i++) { for (let jj = 0; jj < m; jj++) { const j0 = Math.min(m0 - 2, Math.floor(jj / SJ)), t = jj / SJ - j0, k = (i * m + jj) * 3; for (let c = 0; c < 3; c++) H[k + c] = cr(get(i, j0 - 1, c), get(i, j0, c), get(i, j0 + 1, c), get(i, j0 + 2, c), t); if (jj === 0 || jj === m - 1) H[k + 1] = 0; if (H[k + 1] < 0) H[k + 1] = 0; }
-    for (let jj = 0; jj < m; jj++) { const k = (i * m + jj) * 3, ka = (i * m + Math.max(0, jj - 1)) * 3, kb = (i * m + Math.min(m - 1, jj + 1)) * 3; let ty = H[kb + 1] - H[ka + 1], tz = H[kb + 2] - H[ka + 2]; if (jj === 0 || jj === m - 1) tz = 0; if (jj === 0) ty = Math.abs(ty) || 1; if (jj === m - 1) ty = -Math.abs(ty) || -1; const L = Math.hypot(ty, tz) || 1, th = H[k + 2] < 0.01 ? 0.0145 : 0.015;
-      HO[k] = H[k]; HO[k + 1] = H[k + 1] + tz / L * th; HO[k + 2] = H[k + 2] - ty / L * th; if (jj) arc[i * m + jj] = arc[i * m + jj - 1] + Math.hypot(H[k + 1] - H[k - 2], H[k + 2] - H[k - 1]); } }
-  const inner = new Float32Array(N * 3), outer = new Float32Array(N * 3), zone = new Uint8Array(N), gs = new Float32Array(N), xs = new Float32Array(N), uv = new Float32Array(N * 2), mid = Math.floor(nx / 2);
+  const resample = (P) => { const get = (i, j, c) => { const jj = j < 0 ? -j : j > m0 - 1 ? 2 * (m0 - 1) - j : j, v = P[(i * m0 + jj) * 3 + c]; return c === 1 && jj !== j ? -v : v; }, H = new Float32Array(nx * m * 3);
+    for (let i = 0; i < nx; i++) for (let jj = 0; jj < m; jj++) { const j0 = Math.min(m0 - 2, Math.floor(jj / SJ)), t = jj / SJ - j0, k = (i * m + jj) * 3; for (let c = 0; c < 3; c++) H[k + c] = cr(get(i, j0 - 1, c), get(i, j0, c), get(i, j0 + 1, c), get(i, j0 + 2, c), t); if (jj === 0 || jj === m - 1) H[k + 1] = 0; if (H[k + 1] < 0) H[k + 1] = 0; }
+    return H; };
+  // the inner face; the outer skin of the body (whole_geom.json PO: one hull with the tails, with the fairing under each sill); and the outer skin that lies on the inner face, 15 mm off (a body not yet filled has no fairing)
+  const H = resample(F.P), HO = resample(F.PO), HG = new Float32Array(nx * m * 3), arc = new Float32Array(nx * m);
+  for (let i = 0; i < nx; i++) for (let jj = 0; jj < m; jj++) { const k = (i * m + jj) * 3, ka = (i * m + Math.max(0, jj - 1)) * 3, kb = (i * m + Math.min(m - 1, jj + 1)) * 3; let ty = H[kb + 1] - H[ka + 1], tz = H[kb + 2] - H[ka + 2]; if (jj === 0 || jj === m - 1) tz = 0; if (jj === 0) ty = Math.abs(ty) || 1; if (jj === m - 1) ty = -Math.abs(ty) || -1; const L = Math.hypot(ty, tz) || 1, th = H[k + 2] < 0.01 ? 0.0145 : 0.015;
+    HG[k] = H[k]; HG[k + 1] = H[k + 1] + tz / L * th; HG[k + 2] = H[k + 2] - ty / L * th; if (jj) arc[i * m + jj] = arc[i * m + jj - 1] + Math.hypot(H[k + 1] - H[k - 2], H[k + 2] - H[k - 1]); }
+  const inner = new Float32Array(N * 3), outer = new Float32Array(N * 3), hug = new Float32Array(N * 3), zone = new Uint8Array(N), gs = new Float32Array(N), xs = new Float32Array(N), uv = new Float32Array(N * 2), mid = Math.floor(nx / 2);
   for (let i = 0; i < nx; i++) for (let j = 0; j < nv; j++) { const jj = j < m ? j : nv - j, k = (i * m + jj) * 3, d = i * nv + j, sg = j < m ? 1 : -1;
-    inner[3 * d] = H[k]; inner[3 * d + 1] = sg * H[k + 1]; inner[3 * d + 2] = H[k + 2]; outer[3 * d] = HO[k]; outer[3 * d + 1] = sg * HO[k + 1]; outer[3 * d + 2] = HO[k + 2];
-    zone[d] = F.Z[i * m0 + Math.min(m0 - 1, Math.round(jj / SJ))]; gs[d] = jj / (m - 1); xs[d] = i / (nx - 1); uv[2 * d] = P[(i * m0) * 3]; uv[2 * d + 1] = sg * arc[mid * m + jj]; }
-  return { form, F, nx, nv, m, N, inner, outer, zone, gs, xs, uv };
+    inner[3 * d] = H[k]; inner[3 * d + 1] = sg * H[k + 1]; inner[3 * d + 2] = H[k + 2]; outer[3 * d] = HO[k]; outer[3 * d + 1] = sg * HO[k + 1]; outer[3 * d + 2] = HO[k + 2]; hug[3 * d] = HG[k]; hug[3 * d + 1] = sg * HG[k + 1]; hug[3 * d + 2] = HG[k + 2];
+    zone[d] = F.Z[i * m0 + Math.min(m0 - 1, Math.round(jj / SJ))]; gs[d] = jj / (m - 1); xs[d] = i / (nx - 1); uv[2 * d] = F.P[(i * m0) * 3]; uv[2 * d + 1] = sg * arc[mid * m + jj]; }
+  return { form, F, nx, nv, m, N, inner, outer, hug, zone, gs, xs, uv, jl: F.ml * SJ };
 }
 /* a skin over the grid: every quad, or the quads a cut keeps */
 function gridGeo(base, pos, keep) {
@@ -106,24 +108,24 @@ function edgeLineGeo(E, O, I) { const n = E.length / 2, P = new Float32Array(n *
 function skinSet(base, O, I, keep, mats, cutLine) {
   const g = new THREE.Group(), og = gridGeo(base, O, keep), ig = gridGeo(base, I, keep), E = skinEdges(base, keep);
   const o = new THREE.Mesh(og, mats.outerM), i = new THREE.Mesh(ig, mats.innerM); o.renderOrder = 7.2; i.renderOrder = 7.0; o.layers.enable(1); g.add(i, o);
-  const bg = edgeBand(E, O, I), band = new THREE.Mesh(bg, mats.bandM); band.renderOrder = 7.3; g.add(band);
+  const bg = edgeBand(E, O, I), band = new THREE.Mesh(bg, cutLine ? mats.cutM : mats.bandM); band.renderOrder = 7.3; g.add(band);
   let line = null; if (cutLine) { line = new THREE.LineSegments(edgeLineGeo(E, O, I), litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), 1.6)); line.renderOrder = 7.4; g.add(line); }
   return { g, og, ig, bg, E, o, i, band, line };
 }
-/* a rolled rim: a round bead along the mouth of a port, at the middle of the wall */
-function rimTube(base, i, mat, j0 = 0, j1 = null) { const nv = base.nv, pts = []; j1 = j1 ?? nv; for (let j = j0; j < j1; j += 2) { const s = (i * nv + (j % nv)) * 3; pts.push(new THREE.Vector3((base.inner[s] + base.outer[s]) / 2, (base.inner[s + 1] + base.outer[s + 1]) / 2, (base.inner[s + 2] + base.outer[s + 2]) / 2)); }
-  const closed = j1 - j0 >= nv, m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed, "centripetal"), pts.length * 2, 0.0086, 8, closed), mat); m.renderOrder = 7.35; return m; }
-function bowlMats() { return { outerM: skinMat(0.11, 0.7, { quilt: 1 }), innerM: skinMat(0.04, 0.4, { quilt: 0.6, line: 0 }), bandM: clayMat(0xeef1f2, { opacity: 0.82, side: THREE.DoubleSide, sub: 0.3, rough: 0.35, line: 0 }) }; }
+/* the edge of a port: one fine lip, 2.6 mm, on the outer skin all the way round (the seam line when a tail sits there) */
+function lipTube(base, i, mat, j0 = 0, j1 = null) { const nv = base.nv, pts = []; j1 = j1 ?? nv; for (let j = j0; j < j1; j++) { const s = (i * nv + (j % nv)) * 3; pts.push(new THREE.Vector3(base.outer[s], base.outer[s + 1], base.outer[s + 2])); }
+  const closed = j1 - j0 >= nv, m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed, "centripetal"), pts.length * 2, 0.0013, 6, closed), mat); m.renderOrder = 7.35; return m; }
+function bowlMats() { return { outerM: skinMat(0.11, 0.7, { quilt: 1 }), innerM: skinMat(0.04, 0.4, { quilt: 0.6, line: 0 }), bandM: skinMat(0.1, 0.5, { line: 0 }), cutM: clayMat(0xeef1f2, { opacity: 0.82, side: THREE.DoubleSide, sub: 0.3, rough: 0.35, line: 0 }) }; }      // the wall on its edge at a port: clear like the skin; on a cut: white, the solid of a section drawing
 /* a bowl of a cell or of the parent body. cutSide: +1 or -1 takes away that side (local y) and the roof over it for a camera that looks into the cell; the floor stays */
 function makeBowl(form, cutSide = 0) {
   const base = bowlBase(form), grp = new THREE.Group(); grp.matrixAutoUpdate = false; const mats = bowlMats();
   const full = skinSet(base, base.outer, base.inner, null, mats, false); grp.add(full.g);
-  const rimM = clayMat(0xf2f4f4, { opacity: 0.9, sub: 0.4, rough: 0.28, line: 0 }); full.g.add(rimTube(base, 0, rimM), rimTube(base, base.nx - 1, rimM));
+  const rimM = clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0 }); full.g.add(lipTube(base, 0, rimM), lipTube(base, base.nx - 1, rimM));
   let cut = null;
-  if (cutSide) { const { nv, m, inner, F } = base, low = (d) => Math.abs(inner[3 * d + 1]) <= 0.1 && inner[3 * d + 2] <= F.hs + 0.002;
-    const keep = (i, j) => { const near = cutSide > 0 ? j < m - 1 : j >= m - 1; if (!near) return true; const a = i * nv + j, b = i * nv + (j + 1) % nv; return low(a) && low(b) && low(a + nv) && low(b + nv); };
+  if (cutSide) { const { nv, m, jl } = base;      // the near side goes, up from the top of the trough; the trough (the floor, the humps, the fairing under them) stays whole
+    const keep = (i, j) => { const near = cutSide > 0 ? j < m - 1 : j >= m - 1; if (!near) return true; const jj = j < m ? j : nv - j, j2 = (j + 1) < m ? j + 1 : nv - (j + 1); return Math.max(jj, j2) <= jl - 3; };
     cut = skinSet(base, base.outer, base.inner, keep, mats, true); cut.g.visible = false; grp.add(cut.g);
-    const far0 = cutSide > 0 ? m - 1 : 0, far1 = cutSide > 0 ? nv + 1 : m; cut.g.add(rimTube(base, 0, rimM, far0, far1), rimTube(base, base.nx - 1, rimM, far0, far1)); }
+    const far0 = cutSide > 0 ? m - 1 : 0, far1 = cutSide > 0 ? nv + 1 : m; cut.g.add(lipTube(base, 0, rimM, far0, far1), lipTube(base, base.nx - 1, rimM, far0, far1)); }
   R3.scene.add(grp); const b = { grp, base, full, cut, mats, isCut: false };
   b.setCut = (v) => { v = !!v && !!cut; if (v === b.isCut) return; b.isCut = v; full.g.visible = !v; cut.g.visible = v; };
   return b;
@@ -134,10 +136,12 @@ function prepMorph(base) { const { nx, nv, N, zone } = base; let c0 = new Float3
   for (let pass = 0; pass < 6; pass++) for (const c of [c0, c1]) { const t = c.slice(); for (let i = 0; i < nx; i++) for (let j = 0; j < nv; j++) { const d = i * nv + j, a = i > 0 ? d - nv : d, b = i < nx - 1 ? d + nv : d, l = i * nv + (j + nv - 1) % nv, r = i * nv + (j + 1) % nv; c[d] = (2 * t[d] + t[a] + t[b] + t[l] + t[r]) / 6; } }
   base.c0 = c0; base.c1 = c1; }
 function morph(base, f, out) {
-  const F = base.F, xt = F.xt, N = base.N, I = base.inner, O = base.outer, pk = G.fold.pack_mm, pL = pk[0] / 2000, pW = pk[1] / 2000, pH = pk[2] / 1000, S1 = 0.22;
+  const F = base.F, xt = F.xt, N = base.N, I = base.inner, D = W.ease((f - 0.39) / 0.077), pk = G.fold.pack_mm, pL = pk[0] / 2000, pW = pk[1] / 2000, pH = pk[2] / 1000, S1 = 0.22;
   const Lx = f < 0.06 ? lerp(pL, 0.2205, W.ease(f / 0.06)) : f < 0.467 ? 0.2205 : lerp(0.2205, xt, W.ease((f - 0.389) / 0.078));
   const wR = lerp(0.0948, F.B + 0.015, W.ease((f - 0.34) / 0.08)) - 0.005, nx = base.nx, nv = base.nv, uF = W.ease((f - 0.06) / 0.123);
   const floorZ = (x) => { const g = clamp((x + xt) / (2 * xt), 0, 1) * (nx - 1), i0 = Math.min(nx - 2, Math.floor(g)), t = g - i0; return lerp(I[i0 * nv * 3 + 2], I[(i0 + 1) * nv * 3 + 2], t) * uF; };      // the filled floor under the limp skin, with its raised ends
+  // the outer skin: it lies on the inner face until the hoops fill; then the fairing under each sill and the brow over each port stand (one skin, held by the filled cells round the port)
+  let O = base.outer; if (D < 1) { O = base.oD = base.oD || new Float32Array(N * 3); for (let k = 0; k < 3 * N; k++) O[k] = lerp(base.hug[k], base.outer[k], D); }
   for (let d = 0; d < N; d++) { const u = W.ease((f - base.c0[d]) / (base.c1[d] - base.c0[d])), s = base.gs[d], sw = clamp((s - S1) / (1 - S1), 0, 1), wr = Math.sin(Math.PI * sw), fl = Math.min(1, s / S1);
     out.l[d] = f < 0.02 ? 1 : 1 - u;
     for (let q = 0; q < 2; q++) { const src = q ? O : I, dst = q ? out.o : out.i, k = 3 * d, x = src[k], y = src[k + 1], z = src[k + 2];
@@ -150,7 +154,7 @@ function morph(base, f, out) {
       dst[k] = lerp(lx, x, u); dst[k + 1] = lerp(ly, y, u); dst[k + 2] = lerp(lz, z, u); } }
 }
 function makeNewborn(form) {
-  const base = bowlBase(form), grp = new THREE.Group(); grp.matrixAutoUpdate = false; prepMorph(base); const mats = bowlMats(); mats.bandM = skinMat(0.45, 0.4, { milk: 1, hex: 0xf4f5f3, rough: 0.3, line: 0, sss: 1.0 });
+  const base = bowlBase(form), grp = new THREE.Group(); grp.matrixAutoUpdate = false; prepMorph(base); const mats = bowlMats(); 
   const out = { i: new Float32Array(base.N * 3), o: new Float32Array(base.N * 3), l: new Float32Array(base.N) }, full = skinSet(base, base.outer, base.inner, null, mats, false); grp.add(full.g); R3.scene.add(grp);
   const b = { grp, base, full, mats, out, lastKey: "", feats: [] }; grp.visible = false;
   // its sensors leave their marks: windows, membranes and bumps (bowl_design variation features). Each sits on a point of the outer skin and moves with it
@@ -177,21 +181,21 @@ function buildPath() { const x = G.birth.path_x, z = G.birth.path_z, n = x.lengt
   PATH = { x, z, s, nx, nz, L: s[n - 1] }; let i0 = 0; while (i0 < n - 1 && x[i0] < -0.2305) i0++; PATH.s0 = s[i0]; }
 function pathAt(sv) { const P = PATH, s = P.s; let i = 1; while (i < s.length - 1 && s[i] < sv) i++; const u = clamp((sv - s[i - 1]) / ((s[i] - s[i - 1]) || 1), 0, 1); return [lerp(P.x[i - 1], P.x[i], u), lerp(P.z[i - 1], P.z[i], u), lerp(P.nx[i - 1], P.nx[i], u), lerp(P.nz[i - 1], P.nz[i], u)]; }
 
-/* ------------------------------------------------------------------ the tail: translucent milky skin, the arm, the feed, the drawer, the magazine */
+/* ------------------------------------------------------------------ the tail: a white skin, the arm, the feed, the drawer */
 let TAILG = null, TAILSEC = null, ARMGEO = {};
 function makeTail(k) {
   const grp = new THREE.Group(); grp.matrixAutoUpdate = false; R3.scene.add(grp);
   const clip = [TLCLIP[k] = new THREE.Plane(new THREE.Vector3(0, -1, 0), 100)];
-  const back = new THREE.Mesh(TAILG, skinMat(0.14, 0.3, { milk: 1, hex: 0xf4f3ef, rough: 0.35, side: THREE.BackSide, clip, line: 0, sss: 0.5 })); back.renderOrder = 5.9; grp.add(back);
-  const skin = new THREE.Mesh(TAILG, skinMat(0.27, 0.62, { milk: 1, hex: 0xf6f5f1, rough: 0.16, side: THREE.FrontSide, clip, line: 0.9, sss: 0.55 })); skin.renderOrder = 6.8; skin.layers.enable(1); grp.add(skin);
+  // a white body: milky, glossy, nearly opaque; what is inside shows only as a faint shadow. The skin writes depth and is drawn before the clear heads
+  const skin = new THREE.Mesh(TAILG, skinMat(0.86, 0.14, { milk: 1, hex: 0xf7f6f2, rough: 0.2, side: THREE.DoubleSide, clip, line: 0, sss: 0.7 })); skin.material.depthWrite = true; skin.renderOrder = 6.8; skin.layers.enable(1); grp.add(skin);
   const sec = new THREE.LineSegments(TAILSEC, litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), 1.6)); sec.renderOrder = 6.9; sec.visible = false; grp.add(sec);
-  const rim = clayMat(0xeeece6, { sub: 0.5, line: 0 }); const pts = G.ring.map(([y, z]) => [y, z]);
-  const loop = []; for (const [y, z] of pts) loop.push(new THREE.Vector3(-0.25 * Math.max(z - 0.105, 0), y, z)); for (let i = pts.length - 1; i >= 0; i--) loop.push(new THREE.Vector3(-0.25 * Math.max(pts[i][1] - 0.105, 0), -pts[i][0], pts[i][1]));
-  const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 200, 0.0032, 8, true), rim); grp.add(tube);
-  // the magnets of the face (quilt.json magnets on the leaning face)
-  for (const mg of G.tail.magnets) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.004, 20).rotateZ(Math.PI / 2), clayMat(0x6f757c, { rough: 0.3, line: 0 })); d.position.set(mg[0] - 0.002, mg[1], mg[2]); grp.add(d); }
-  const o = { grp, skin, back, sec, clip, k, isCut: false };
-  o.feed = makeFeed(grp); o.drawer = makeDrawer(grp); o.mag = makeMagazine(grp);
+  // the seam: one fine lip round the edge of the face (it lies in the rebate of the lip of the port; docked, the two read as one line)
+  const T = G.tail, P = TAILG.attributes.position.array, loop = []; for (let j = 0; j < T.nv; j++) { const a = 3 * (T.n_hull + j); loop.push(new THREE.Vector3(P[a], P[a + 1], P[a + 2])); }
+  const lip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true, "centripetal"), 2 * T.nv, 0.0011, 6, true), clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0, clip })); lip.renderOrder = 6.85; grp.add(lip);
+  // the nine steel disks in the wall of the face
+  for (const mg of T.magnets) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.002, 16).rotateZ(Math.PI / 2), clayMat(0x8a9097, { rough: 0.3, line: 0 })); d.position.set(mg[0] + 0.0012, mg[1], mg[2]); d.rotation.y = -0.245; grp.add(d); }
+  const o = { grp, skin, sec, clip, k, isCut: false };
+  o.feed = makeFeed(grp); o.drawer = makeDrawer(grp);
   o.arm = makeArm(grp, k === "E" || k === "B"); return o;
 }
 const onL2 = (o) => { o.traverse((x) => x.layers.enable(2)); return o; };     // layer 2: what the macro inset draws (the work piece and the tool tips, nothing else)
@@ -222,12 +226,12 @@ function setHead(a, f, q, ext, printing) { a.head.position.set(...f.H); a.head.r
   if (a.mix) { const on = ext > 0.9; a.mix.g.visible = on; a.stem.visible = a.noz.visible = !on; a.mix.g.position.set(0, 0, -Ls); a.mix.bead.visible = on && !!printing; } }
 /* the mixer on the head (feed numbers of gen_geom.py: the two components come up two hoses and meet here): 16 helical elements in a 3.2 mm bore, each a ribbon turned half a turn, each set a quarter turn against the last and of the other hand; then the taper and the 1 mm outlet. The two tones fold into one: the number of layers doubles with every element */
 const MIXG = { z0: 0.015, el: 0.00375, n: 16, r: 0.0016 };
-function mixTexture() { const w = 64, h = 1024, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"), im = g.createImageData(w, h), A = [246, 243, 232], B = [58, 78, 98];      // across: round the bore; down: from the inlet to the outlet
+function mixTexture() { const w = 64, h = 1024, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"), im = g.createImageData(w, h), A = [246, 243, 232], B = [70, 92, 114];      // across: round the bore; down: from the inlet to the outlet
   for (let y = 0; y < h; y++) { const e = y / h * MIXG.n, i = Math.floor(e), bands = Math.pow(2, Math.min(i, 9)), con = clamp(1 - (i - 1.5) / 4.5, 0, 1); for (let x = 0; x < w; x++) { const v = x / w, ph = (v + 0.5 * (e - i) * (i % 2 ? -1 : 1) + 0.25 * i) * bands; const s = Math.sin(2 * Math.PI * ph), t = 0.5 + 0.5 * con * clamp(s * (w / bands / 3), -1, 1), k = 4 * (y * w + x); for (let q = 0; q < 3; q++) im.data[k + q] = B[q] + (A[q] - B[q]) * t; im.data[k + 3] = 255; } }
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
 let MIXTEX = null;
 function makeMixer() {
-  const g = new THREE.Group(), Mx = MIXG, L = Mx.n * Mx.el, tone = (hex, o = {}) => clayMat(hex, Object.assign({ line: 0, sub: 0.3, rough: 0.35 }, o)), TA = 0xf6f3e8, TB = 0x3a4e62, TM = 0x98a1a7;
+  const g = new THREE.Group(), Mx = MIXG, L = Mx.n * Mx.el, tone = (hex, o = {}) => clayMat(hex, Object.assign({ line: 0, sub: 0.3, rough: 0.35 }, o)), TA = 0xf6f3e8, TB = 0x5d7389, TM = 0x98a1a7;
   MIXTEX = MIXTEX || mixTexture();
   const fl = new THREE.Mesh(new THREE.CylinderGeometry(Mx.r * 0.86, Mx.r * 0.86, L, 28, 1, true).rotateX(Math.PI / 2).translate(0, 0, Mx.z0 + L / 2), new THREE.MeshStandardMaterial({ map: MIXTEX, roughness: 0.4 })); g.add(fl);
   // the ribbons
@@ -237,7 +241,7 @@ function makeMixer() {
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0026, 0.001, 0.01, 24).rotateX(Math.PI / 2).translate(0, 0, 0.01), tone(TM, { opacity: 0.9 })));           // the taper
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.001, 0.00085, 0.005, 16).rotateX(Math.PI / 2).translate(0, 0, 0.0025), tone(0xc4c8cc, { rough: 0.25 })));   // the outlet, 1 mm bore
   const top = Mx.z0 + L; g.add(new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.014, 0.007).translate(0, 0, top + 0.0035), tone(0xf4f4f0, { opacity: 0.85 })));     // the inlet block: two ports
-  for (const sg of [-1, 1]) g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.008, 14).rotateX(Math.PI / 2).translate(0, sg * 0.004, top + 0.011), tone(sg < 0 ? TA : TB)));
+  for (const sg of [-1, 1]) g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.008, 14).rotateX(Math.PI / 2).translate(0, sg * 0.004, top + 0.011), tone(sg > 0 ? TA : TB)));
   const bead = new THREE.Mesh(new THREE.SphereGeometry(0.00085, 14, 10).translate(0, 0, -0.0002), tone(TM)); g.add(bead);
   return { g, bead, top: top + 0.015 };
 }
@@ -249,37 +253,28 @@ function dynTube(n, rad, mat, nr = 6) { const P = new Float32Array((n + 1) * nr 
       for (let j = 0; j < nr; j++) { const an = j / nr * 2 * Math.PI, c = Math.cos(an) * rad, s = Math.sin(an) * rad; P.set([p[0] + u.x * c + v.x * s, p[1] + u.y * c + v.y * s, p[2] + u.z * c + v.z * s], (i * nr + j) * 3); } }
     g.attributes.position.needsUpdate = true; g.computeVertexNormals(); m.visible = true; };
   return m; }
-/* the feed in the tail: a magazine of 50 mL 1:1 cartridges, one in the holder, the lead screw pusher on a NEMA 17, the manifold; two hoses leave for the mixer on the head */
+/* the feed of a tail (whole_geom.json feed): two soft pouches in the stern, component A and component B; one motor on one shaft with two equal gear pump heads, on the floor beside the arm base; two hoses to the one mixer at the tool. Nothing else */
+const TONE_A = 0xf6f3e8, TONE_B = 0x5d7389, PUMP = [-0.245, 0, 0.006];      // the pump: the middle of its motor, on the floor behind the arm base, under the front of the pouches (frame of the tail)
 function makeFeed(parent) {
-  const g = new THREE.Group(), GP = [-0.085, -0.11, 0.195], RZ = 0.18; g.position.set(...GP); g.rotation.z = RZ; parent.add(g);      // turned a little, so the pusher lies along the tapering side of the tail
-  const white = clayMat(0xf4f4f0, { opacity: 0.4, sub: 0.4, side: THREE.DoubleSide, line: 0 }), dark = clayMat(0x7d828a, { rough: 0.32, line: 0 }), steel = clayMat(0xc4c8cc, { rough: 0.25, line: 0 }), silA = clayMat(0xf6f3e8, { sub: 0.5, line: 0 }), silB = clayMat(0x3a4e62, { sub: 0.5, line: 0 });
-  const barrel = (y, m) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0118, 0.0118, 0.095, 28, 1, true).rotateZ(Math.PI / 2), white); b.position.set(0, y, 0); b.renderOrder = 6.6; g.add(b); const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.0106, 0.0106, 1, 24).rotateZ(Math.PI / 2), m); g.add(fill); fill.position.y = y; return fill; };
-  const fa = barrel(-0.0125, silA), fb = barrel(0.0125, silB);
-  const pist = [-0.0125, 0.0125].map((y) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.0112, 0.0112, 0.006, 24).rotateZ(Math.PI / 2), dark); p.position.y = y; g.add(p); return p; });
-  const rods = [-0.0125, 0.0125].map((y) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 10).rotateZ(Math.PI / 2).translate(-0.5, 0, 0), steel); p.position.y = y; g.add(p); return p; });      // two plunger rods as long as the stroke
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.05, 0.042).translate(0, 0, -0.009), steel); g.add(plate); edgeLines(plate, 30, 0.4);                                                                           // the carriage on the nut
-  const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.152, 12).rotateZ(Math.PI / 2), steel); screw.position.set(-0.076, 0, -0.022); g.add(screw);          // the lead screw, 2 mm lead, under the barrels
-  const thr = []; for (let i = 0; i <= 1216; i++) { const t = i / 1216; thr.push(new THREE.Vector3(-0.152 + 0.152 * t, 0.0043 * Math.cos(t * 76 * 2 * Math.PI), -0.022 + 0.0043 * Math.sin(t * 76 * 2 * Math.PI))); }
-  { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(thr), litLine(new THREE.LineBasicMaterial({ color: 0x8a8f95 }), 1.2)); g.add(l); }
-  const motor = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.042, 0.042), dark); motor.position.set(0.026, 0, -0.052); g.add(motor); edgeLines(motor, 30, 0.4);                  // NEMA 17 folded under the barrels, a belt to the screw
-  for (const z of [-0.022, -0.052]) { const pu = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.006, 20).rotateZ(Math.PI / 2), steel); pu.position.set(0.002, 0, z); g.add(pu); }
-  { const bp = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * 2 * Math.PI, up = Math.sin(a) >= 0; bp.push(new THREE.Vector3(0.002, 0.0086 * Math.cos(a), (up ? -0.022 : -0.052) + 0.0086 * Math.sin(a))); } g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bp), litLine(new THREE.LineBasicMaterial({ color: 0x55595e }), 1.2))); }
-  const man = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.026), clayMat(0xf4f4f0, { opacity: 0.85, sub: 0.4, line: 0 })); man.position.set(0.0535, 0, 0); g.add(man);
-  onL2(g); const out = [-1, 1].map((sg) => { const r = W.rot(RZ, [0.0595, sg * 0.0125, 0]); return [GP[0] + r[0], GP[1] + r[1], GP[2]]; });       // where the two hoses leave, in the frame of the tail
-  return { g, fa, fb, pist, rods, plate, out };
+  const g = new THREE.Group(); parent.add(g); const Pc = G.feed.pouch, n = Pc.n, nr = Pc.nr, R = Pc.rings, pouch = [];
+  for (const sg of [1, -1]) { const P = new Float32Array(n * nr * 3), ix = []; for (let i = 0; i < n * nr; i++) { P[3 * i] = R[3 * i]; P[3 * i + 1] = sg * R[3 * i + 1]; P[3 * i + 2] = R[3 * i + 2]; }
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < nr; j++) { const a = i * nr + j, b = i * nr + (j + 1) % nr, c = a + nr, e = b + nr; if (sg > 0) ix.push(a, c, b, b, c, e); else ix.push(a, b, c, b, e, c); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(P, 3)); geo.setIndex(ix); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, clayMat(sg > 0 ? TONE_A : TONE_B, { sub: 0.4, rough: 0.5, line: 0 })); g.add(m); pouch.push(m); }
+  let z1 = -9; for (let i = 2; i < R.length; i += 3) z1 = Math.max(z1, R[i]);
+  const dark = clayMat(0x7d828a, { rough: 0.32, line: 0 }), steel = clayMat(0xc4c8cc, { rough: 0.25, line: 0 }), hx = (h) => PUMP[0] - 0.03 - h * 0.018;
+  const motor = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.042, 0.042), dark); motor.position.set(PUMP[0], PUMP[1], PUMP[2] + 0.021); g.add(motor); edgeLines(motor, 30, 0.4);
+  [0, 1].forEach((h) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.034, 0.034), steel); m.position.set(hx(h), PUMP[1], PUMP[2] + 0.021); g.add(m); edgeLines(m, 30, 0.4); });
+  // two short suction hoses, each from the low front of its pouch to its pump head
+  [1, -1].forEach((sg, h) => { const a = new THREE.Vector3(-0.275, sg * 0.03, 0.075), b = new THREE.Vector3(hx(h), sg * 0.017, PUMP[2] + 0.03), c = new THREE.CatmullRomCurve3([a, new THREE.Vector3(hx(h), sg * 0.034, 0.055), b]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 14, 0.004, 6), clayMat(sg > 0 ? TONE_A : TONE_B, { sub: 0.4, rough: 0.35, line: 0 }))); });
+  onL2(g); const out = [0, 1].map((h) => [hx(h), (h ? -1 : 1) * 0.017, PUMP[2] + 0.012]);       // where the two delivery hoses leave, in the frame of the tail
+  return { g, pouch, z1, out };
 }
+/* the drawer: one thin tray that slides out of the face over the sill, so the arm can take what lies on it (the arm cannot reach inside its own tail) */
 function makeDrawer(parent) { const g = new THREE.Group(); parent.add(g); const m = clayMat(0xeef0ee, { opacity: 0.5, side: THREE.DoubleSide, sub: 0.4, line: 0 });
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.004), m); tray.position.set(0.06, 0, 0.119); g.add(tray); edgeLines(tray, 30, 0.4);
-  for (const y of [-0.055, 0.055]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.003, 0.012), m); w.position.set(0.06, y, 0.125); g.add(w); }
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.003), m); tray.position.set(0.06, 0, 0.1195); g.add(tray); edgeLines(tray, 30, 0.4);
   return { g }; }
-/* the magazine: twin 50 mL cartridges lying in two stacks, each two barrels, one of each component */
-function makeMagazine(parent) { const g = new THREE.Group(); g.position.set(-0.245, 0.016, 0.06); parent.add(g); const sh = clayMat(0xf4f4f0, { opacity: 0.35, sub: 0, side: THREE.DoubleSide, line: 0 }), mA = clayMat(0xf6f3e8, { sub: 0, line: 0 }), mB = clayMat(0x3a4e62, { sub: 0, line: 0 });
-  const bg = new THREE.CylinderGeometry(0.0118, 0.0118, 0.095, 16, 1, true).rotateZ(Math.PI / 2), fg = new THREE.CylinderGeometry(0.0104, 0.0104, 0.09, 14).rotateZ(Math.PI / 2), N = 21;
-  const inst = [[fg, mA, -1], [fg, mB, 1], [bg, sh, -1], [bg, sh, 1]].map(([geo, mat, sg]) => { const m = new THREE.InstancedMesh(geo, mat, N); m.userData.sg = sg; m.renderOrder = mat === sh ? 6.6 : 0; m.frustumCulled = false; g.add(m); return m; });
-  const M4 = new THREE.Matrix4(), Z = new THREE.Matrix4().makeScale(0, 0, 0), shown = new Array(N).fill(null);
-  const show = (i, v) => { if (shown[i] === v) return; shown[i] = v; for (const m of inst) { m.setMatrixAt(i, v ? M4.makeTranslation(0, (i % 3 - 1) * 0.049 + m.userData.sg * 0.0122, Math.floor(i / 3) * 0.0255) : Z); m.instanceMatrix.needsUpdate = true; } };
-  for (let i = 0; i < N; i++) show(i, true);
-  return { g, N, show }; }
 
 /* ------------------------------------------------------------------ parts */
 function makePart(p) {
@@ -344,7 +339,7 @@ function buildScene() {
   SC3.layerLines = []; SC3.beads = []; SC3.hoses = []; const beadM = clayMat(0xdfe3e2, { sub: 0.5, rough: 0.3, line: 0 });
   for (let i = 0; i < 2; i++) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3 * 400), 3)); const l = new THREE.Line(g, lm); l.frustumCulled = false; l.renderOrder = 6.5; R3.scene.add(l); SC3.layerLines.push(onL2(l));
     SC3.beads.push(onL2(dynTube(48, 0.00075, beadM, 6)));
-    SC3.hoses.push([onL2(dynTube(28, 0.0026, clayMat(0xf6f3e8, { sub: 0.4, rough: 0.35, line: 0 }), 6)), onL2(dynTube(28, 0.0026, clayMat(0x3a4e62, { sub: 0.4, rough: 0.35, line: 0 }), 6))]); }
+    SC3.hoses.push([onL2(dynTube(28, 0.0026, clayMat(0xf6f3e8, { sub: 0.4, rough: 0.35, line: 0 }), 6)), onL2(dynTube(28, 0.0026, clayMat(0x5d7389, { sub: 0.4, rough: 0.35, line: 0 }), 6))]); }
   // silver traces and the seal in cell 1
   const sm = new THREE.LineBasicMaterial({ color: 0xf2f6fa }); SC3.silver = new THREE.LineSegments(new THREE.BufferGeometry(), sm); SC3.silver.matrixAutoUpdate = false; SC3.silver.frustumCulled = false; R3.scene.add(onL2(SC3.silver));
   SC3.tray = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.01).translate(0, 0, 0.005), clayMat(0xe9e7e1, { sub: 0.4, opacity: 0.9, line: 0 })); SC3.tray.matrixAutoUpdate = false; R3.scene.add(onL2(SC3.tray)); edgeLines(SC3.tray, 30, 0.4);
@@ -386,7 +381,7 @@ function updateLabels(S) { if (!TEXTON) return; const w = R3.host.clientWidth, h
 
 /* ------------------------------------------------------------------ apply a state */
 const FP = [];      // water footprints: [x, y, halfL, halfW, yaw]
-const CUT = { bowl: null, tail: null };      // what the current camera takes away: one bowl (its near side and roof), one tail (its near half)
+const CUT = { bowl: null, tails: [] };      // what the current camera takes away: one bowl (its near side and roof), one tail (its near half)
 function applyState(S, now) {
   const T = W.T; FP.length = 0;
   for (const c of W.CELLS) FP.push([c.c[0], c.c[1], W.G.forms.parent.xt + 0.015, W.G.forms.parent.B + 0.015, -Math.PI / 2]);
@@ -400,7 +395,7 @@ function applyState(S, now) {
     o.drawer.g.position.x = lerp(o.drawer.g.position.x, use ? 0 : -0.12, 0.25);
     feedState(o, k, S, now);
     // the near half of the skin taken away while the Feed camera looks into this tail: the plane through the middle, the far half stays
-    const cut = CUT.tail === k; o.sec.visible = cut; if (cut) { const n = W.rot(p.yaw, [0, 1, 0]); o.clip[0].normal.set(n[0], n[1], 0); o.clip[0].constant = -(n[0] * p.x + n[1] * p.y); } else o.clip[0].constant = 100;
+    const cut = CUT.tails.includes(k); o.sec.visible = cut; if (cut) { const n = W.rot(p.yaw, [0, 1, 0]); o.clip[0].normal.set(n[0], n[1], 0); o.clip[0].constant = -(n[0] * p.x + n[1] * p.y); } else o.clip[0].constant = 100;
   }
   // P's bowl
   { const b = OBJ.bowls.P; b.grp.visible = true; b.grp.matrix.copy(poseM(S.P)); b.grp.matrixWorldNeedsUpdate = true; FP.push([S.P.x, S.P.y, W.G.forms.parent.xt + 0.015, W.G.forms.parent.B + 0.015, S.P.yaw]); b.gel.set(W.G.gel_z[0]); }
@@ -441,15 +436,11 @@ function applyState(S, now) {
 function newArmMat(S, n) { return W.linkMats(W.newArmBase(W.NA.x), W.NA.qAt(S.t))[n]; }
 const FEEDTAIL = "B";      // the Feed camera looks into tail B: its feed lies on the side the cell cameras see
 function feedState(o, k, S, now) {
-  const F = o.feed, T = W.T, printing = (k === "E" || k === "B") && ((S.t > T.hp0 && S.t < T.hp1) || (S.t > T.ts0 && S.t < T.ts1));
-  // which cartridge: the head job uses 19 per tail, the tail shell 17 (feed numbers); 27.7 min each
-  let used = 0, frac = 1;
-  if (S.t > T.hp0) { const tm = (Math.min(S.t, T.hp1) - T.hp0) / 60, per = W.G.feed.cartridge_min; used = Math.floor(tm / per); frac = 1 - (tm / per - used); if (S.t >= T.hp1) { used = W.G.feed.head.cartridges_per_tail; frac = 0; } }
-  if (S.t > T.ts0) { const tm = (Math.min(S.t, T.ts1) - T.ts0) / 60, per = W.G.feed.cartridge_min; used = Math.floor(tm / per) ; frac = 1 - (tm / per - used); if (S.t >= T.ts1) { used = W.G.feed.tail_shell.cartridges_per_tail; frac = 0; } }
-  if (!(k === "E" || k === "B")) { used = 0; frac = 1; }
-  o.feedInfo = { used, frac, printing };
-  const L = Math.max(0.0005, 0.095 * frac); F.fa.scale.set(L, 1, 1); F.fb.scale.set(L, 1, 1); F.fa.position.x = F.fb.position.x = 0.0475 - L / 2; const px = 0.0475 - L - 0.003; F.pist.forEach((p) => p.position.x = px); F.plate.position.x = px - 0.097; F.rods.forEach((r) => { r.position.x = px; r.scale.x = 0.097; });
-  for (let i = 0; i < o.mag.N; i++) o.mag.show(i, i < 20 && (i < 20 - used % 20 || !(k === "E" || k === "B")));
+  const F = o.feed, T = W.T, Fd = W.G.feed, pr = k === "E" || k === "B", printing = pr && ((S.t > T.hp0 && S.t < T.hp1) || (S.t > T.ts0 && S.t < T.ts1));
+  // what one pouch still holds: filled once, drawn down by the head print and then by the tail shell print (whole_geom.json feed)
+  let used = 0; if (pr) { used += Fd.head.per_component_mL * clamp((S.t - T.hp0) / (T.hp1 - T.hp0), 0, 1) + Fd.tail_shell.per_component_mL * clamp((S.t - T.ts0) / (T.ts1 - T.ts0), 0, 1); }
+  const left = Fd.pouch.each_mL - used, frac = left / Fd.pouch.each_mL; o.feedInfo = { left, frac, printing, pr };
+  for (const m of F.pouch) { const sz = 0.12 + 0.88 * frac; m.scale.z = sz; m.position.z = (PUMP[2] + 0.05) * (1 - sz); }      // a pouch that empties goes flat on its shelf
 }
 const _lp = new THREE.Vector3();
 function beadLines(S) {
@@ -462,7 +453,7 @@ function beadLines(S) {
     if (n > 1) { const pts = [], n0 = Math.max(0, n - 48); for (let q = n0; q < n; q++) pts.push([arr[3 * q], arr[3 * q + 1], arr[3 * q + 2] - 0.00025]); bd.userData.set(pts); } else bd.visible = false;
     // the two hoses from the manifold in the tail to the mixer on the head, one for each component
     const mx = OBJ.tails[k].arm.mix; if (tl && st && mx && mx.g.visible && OBJ.tails[k].grp.visible) { const fk = st.fk, top = [st.tip[0], st.tip[1], st.tip[2] + mx.top], yawH = st.q[0];
-      for (let h = 0; h < 2; h++) { const sg = h ? 1 : -1, off = W.rot(yawH, [0, sg * 0.004, 0]), P0 = OBJ.tails[k].feed.out[h], c = new THREE.CatmullRomCurve3([P0, [P0[0] + 0.03, P0[1] + 0.004, P0[2] + 0.012], [fk.S[0] - 0.01, fk.S[1] + sg * 0.012 - 0.03, fk.S[2] + 0.06], [fk.E[0], fk.E[1] + sg * 0.01, fk.E[2] + 0.035], [fk.W[0], fk.W[1] + sg * 0.008, fk.W[2] + 0.04], [top[0] + off[0], top[1] + off[1], top[2] + 0.02], [top[0] + off[0], top[1] + off[1], top[2] - 0.004]].map((p) => new THREE.Vector3(...W.toWorld(tl, p))), false, "centripetal");
+      for (let h = 0; h < 2; h++) { const sg = h ? -1 : 1, off = W.rot(yawH, [0, sg * 0.004, 0]), P0 = OBJ.tails[k].feed.out[h], c = new THREE.CatmullRomCurve3([P0, [P0[0] + 0.05, sg * 0.05, 0.02], [fk.B ? fk.B[0] : -0.147, sg * 0.062, 0.03], [fk.S[0] - 0.01, fk.S[1] + sg * 0.012 - 0.03, fk.S[2] + 0.06], [fk.E[0], fk.E[1] + sg * 0.01, fk.E[2] + 0.035], [fk.W[0], fk.W[1] + sg * 0.008, fk.W[2] + 0.04], [top[0] + off[0], top[1] + off[1], top[2] + 0.02], [top[0] + off[0], top[1] + off[1], top[2] - 0.004]].map((p) => new THREE.Vector3(...W.toWorld(tl, p))), false, "centripetal");
         const pts = []; for (let j = 0; j <= 28; j++) { c.getPoint(j / 28, _lp); pts.push([_lp.x, _lp.y, _lp.z]); } hs[h].userData.set(pts); } } else { hs[0].visible = hs[1].visible = false; } }
 }
 function silverLines(S, b1) { const T = W.T; if (S.t < T.c1_tr0 || S.t > T.b_undock) { SC3.silver.visible = false; return; }
@@ -491,14 +482,14 @@ const cellPts = (id) => { const c = W.CELLS[id - 1].c; return boxPts(c[0] - 0.17
 const tall = () => R3.camera.aspect < 1.1;
 const FOLLOW = { x: 0.2, y: -0.98 };
 const CAMS = {
-  overview: () => { const S = STATE; let x0 = -1.12, x1 = 1.12, y0 = -1.2;      // the three cells and every body in the water at this moment, with margin
-    if (S) { const P = [S.P, ...Object.values(S.tails), ...Object.values(S.nb).map((n) => n && n.mode !== "pack" && n.mode !== "exit" ? n.pose : null)]; for (const p of P) if (p) { x0 = Math.min(x0, p.x - 0.42); x1 = Math.max(x1, p.x + 0.42); y0 = Math.min(y0, p.y - 0.42); } } else { x0 = -1.8; x1 = 1.5; y0 = -2.2; }
-    return fitCam(tall() ? [0.1, -0.55, 0.83] : [0.08, -0.88, 0.47], [...boxPts(-1.12, 1.12, -0.4, 0.97, 0, 0.36), ...boxPts(x0, x1, y0, -0.4, 0, 0.3)], { fill: 0.95, fillV: 0.95, fov: tall() ? 30 : 15 }); },
+  overview: () => { const S = STATE; let x0 = -1.1, x1 = 1.1, y0 = -1.2;      // the three cells and every body in the water at this moment, with margin
+    if (S) { const P = [S.P, ...Object.values(S.tails), ...Object.values(S.nb).map((n) => n && n.mode !== "pack" && n.mode !== "exit" ? n.pose : null)]; for (const p of P) if (p) { x0 = Math.min(x0, p.x - 0.3); x1 = Math.max(x1, p.x + 0.3); y0 = Math.min(y0, p.y - 0.3); } } else { x0 = -1.8; x1 = 1.5; y0 = -2.2; }
+    return fitCam(tall() ? [0.1, -0.55, 0.83] : [0.08, -0.88, 0.47], [...boxPts(-1.1, 1.1, -0.4, 0.97, 0, 0.3), ...boxPts(x0, x1, y0, -0.4, 0, 0.2)], { fill: 1.0, fillV: 1.0, fov: tall() ? 30 : 15 }); },
   c1: () => fitCam(tall() ? [0.5, -0.62, 0.6] : [0.78, -0.18, 0.6], cellPts(1), { fill: 0.98, fillV: 1.2 }),
   c2: () => fitCam(tall() ? [0.5, -0.62, 0.6] : [0.78, -0.18, 0.6], cellPts(2), { fill: 0.98, fillV: 1.2 }),
   c3: () => fitCam(tall() ? [0.5, -0.62, 0.6] : [0.78, -0.18, 0.6], cellPts(3), { fill: 0.98, fillV: 1.2 }),
-  feed: () => { const tl = STATE && STATE.tails[FEEDTAIL] || W.dockPose(3, "back"), c = W.toWorld(tl, [-0.215, 0, 0]), pts = bodyPts({ x: c[0], y: c[1], z: 0, yaw: tl.yaw }, 0.235, 0.16, 0.33);
-    pts.push(W.toWorld(tl, [0.33, 0.1, 0]), W.toWorld(tl, [0.33, -0.1, 0.3])); const side = W.rot(tl.yaw, [0.25, -1, 0]); return fitCam([side[0], side[1], tall() ? 0.9 : 0.62], pts, tall() ? { fill: 0.9, fillV: 0.6, shift: [0, 0.3] } : { fill: 0.74, fillV: 0.74, shift: [-0.2, 0.2] }); },
+  feed: () => { const tl = STATE && STATE.tails[FEEDTAIL] || W.dockPose(3, "back"), c = W.toWorld(tl, [-0.215, 0, 0]), pts = bodyPts({ x: c[0], y: c[1], z: 0, yaw: tl.yaw }, 0.235, 0.17, 0.36);
+    pts.push(W.toWorld(tl, [0.22, 0.1, 0]), W.toWorld(tl, [0.22, -0.1, 0.3])); const side = W.rot(tl.yaw, [0.3, -1, 0]); return fitCam([side[0], side[1], tall() ? 0.9 : 0.55], pts, tall() ? { fill: 0.9, fillV: 0.6, shift: [0, 0.3] } : { fill: 0.86, fillV: 0.78, shift: [-0.1, 0.22] }); },
   birth: () => { const c = W.CELLS[2].c; return fitCam(tall() ? [0.8, -0.5, 0.5] : [1, -0.16, 0.34], boxPts(c[0] - 0.17, c[0] + 0.17, c[1] - 1.12, c[1] + 0.36, 0, 0.34), { fill: 0.9, fillV: 0.8 }); },
   follow: () => { const S = STATE, n = S && S.nb.N3 && S.nb.N3.mode === "free" ? S.nb.N3 : null, pts = [];
     if (!S) return fitCam([-0.3, 0.74, 0.6], boxPts(-0.6, 0.9, -2.0, -1.3, 0, 0.36));
@@ -506,11 +497,11 @@ const CAMS = {
     if (n) pts.push(...bodyPts(n.pose, 0.29, 0.18, 0.1 + 0.26 * n.f)); if (S.t > W.T.ntDock - 900 && S.tails.N) pts.push(...bodyPts(S.tails.N, 0.02, 0.16, 0.33), W.toWorld(S.tails.N, [-0.45, 0, 0.2]));
     // the camera looks across the line from the parent to the newborn: the two lie side by side in the picture and neither hides the other
     let hx = FOLLOW.x, hy = FOLLOW.y; if (n) { const dx = n.pose.x - S.P.x, dy = n.pose.y - S.P.y, L = Math.hypot(dx, dy); if (L > 0.05) { hx = -dy / L; hy = dx / L; if (hx * FOLLOW.x + hy * FOLLOW.y < 0) { hx = -hx; hy = -hy; } } } FOLLOW.x = hx; FOLLOW.y = hy;
-    const e = tall() ? 0.95 : 0.72; return fitCam([hx, hy, e], pts, { fill: 0.74, fillV: 0.66 }); },
+    const e = tall() ? 1.1 : 0.95; return fitCam([hx, hy, e], pts, { fill: 0.78, fillV: 0.7 }); },
   section: () => { const c = +activeCell()[1]; return fitCam([1, -0.02, 0.1], cellPts(c), { fill: 0.86, fillV: 0.7 }); },
 };
 function setCam(name, snap = false) { if (!CAMS[name]) return; CAM = name; camGoal = CAMS[name](); document.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === name)); if (snap) CAMSNAP = true; CAMMOVE = true; setCut(); $("#vp").classList.toggle("ovlow", name === "overview"); }
-function setCut() { CUT.bowl = { c1: "c1", c2: "c2", c3: "c3", section: activeCell(), birth: "c3", feed: STATE && STATE.t < W.T.b_undock ? "c1" : "c3" }[CAM] || null; CUT.tail = CAM === "feed" ? FEEDTAIL : null; }
+function setCut() { CUT.bowl = { c1: "c1", c2: "c2", c3: "c3", section: activeCell(), birth: "c3", feed: STATE && STATE.t < W.T.b_undock ? "c1" : "c3" }[CAM] || null; CUT.tails = CAM === "feed" ? [FEEDTAIL] : []; }
 function activeCell() { const T = W.T, t = STATE ? STATE.t : 0; return t < T.b_dock3 ? "c1" : (t > T.dr1 - 60 && t < T.as1 + 300) || (t > T.nextShell0 - 600 && t < T.ntOut) ? "c2" : "c3"; }
 function setText(v) { TEXTON = v; $("#vp").classList.toggle("notext", !v); const b = $("#txtBtn"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); if (!v) for (const L of LABS) L.d.style.display = "none"; }
 function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
@@ -559,15 +550,15 @@ function renderReadouts(S) {
   row("Assembly", t < T.as0 ? (t < T.lc1 ? "epoxy gels" : "drain, rinse") : Math.min(12, asm) + " of 12 steps"); row("Steps no cup reaches", W.ASM.filter((r) => r.open).map((r) => r.n).join(", ") || "none");
   sec("cell 3, shells"); const fi = OBJ.tails.E.feedInfo || {}, fb = OBJ.tails.B.feedInfo || {};
   row("Head print", f0(S.print.head * 100), "%"); row("Layer", S.print.head > 0 && S.print.head < 1 ? Math.min(18, 1 + Math.floor(S.print.head * 18)) + " of 18" : "-");
-  row("Cartridges used, E and B", (fi.used || 0) + ", " + (fb.used || 0), "of " + G.feed.head.cartridges_per_tail + " each");
-  const ds = G.feed.materials.DS30; row("Bead, flow", "1.5 mm, " + G.feed.Q_mL_min, "mL/min"); row("Feed pressure (DS30)", f2(ds.total_kPa / 100), "bar"); row("Pusher force", f0(ds.force_N), "N"); row("Mixer residence", f0(G.feed.residence_s), "s");
+  row("Left in a pouch, E and B", f0(fi.left ?? G.feed.pouch.each_mL) + ", " + f0(fb.left ?? G.feed.pouch.each_mL), "of " + G.feed.pouch.each_mL + " mL");
+  const ds = G.feed.materials.DS30; row("Bead, flow", "1.5 mm, " + G.feed.Q_mL_min, "mL/min"); row("Feed pressure (DS30)", f2(ds.total_kPa / 100), "bar"); row("Pump, shaft", f1(G.feed.pump.rpm) + " rpm, " + G.feed.pump.torque_Nm, "N m"); row("Mixer residence", f0(G.feed.residence_s), "s");
   if (t > T.hp1 && t < T.cure1) row("Cure", hm(T.cure1 - t) + " left");
   const n3 = S.nb.N3;
   if (n3 && t >= T.bi0) { sec("newborn N3 (Feeler)"); row("Air", f0(n3.f * 100), "%"); row("Stage", n3.f < 0.183 ? "filling" : n3.f < 0.389 ? "raft" : n3.f < 0.467 ? "dish, a boat" : n3.f < 0.999 ? "can dock" : "closed");
     if (n3.mode === "exit") { row("Push at the stern", f2(crossAt(n3.adv - 0.02)), "N"); row("Payload of the arm", "4.91", "N"); }
     if (n3.mode === "free") { row("Episodes stored", f0((n3.f - 0.183) / 0.817 * 1000), "of 1000"); row("Help from drafting (Weihs 2004)", f0(n3.help * 100), "%"); row("Gap to the parent", n3.gap === null ? "away alone" : f0(n3.gap * 1000), n3.gap === null ? "" : "mm");
       row("Lesson", n3.lesson || lessonName(t)); row("Draft", f1((W.G.water_z - n3.pose.z + 0.0145) * 1000), "mm"); } }
-  sec("water"); row("Depth", "95.5", "mm"); row("Parent body P", "stands on the floor, head 11.2 N, tail 15.4 N");
+  sec("water"); row("Depth", "95.5", "mm"); row("Parent body P", "stands on the floor, head 11.2 N, tail " + G.tail.floor_load_N + " N");
   sec("penetration test"); const pc = CHK && CHK.pen ? CHK.pen : null; row("Worst over the run", pc ? f1(pc.worst_mm) : "-", "mm"); row("Pair", pc ? esc(pc.pair) : "run check.mjs");
   $("#ro").innerHTML = rows.join("") + "</div>";
 }
@@ -581,7 +572,18 @@ function renderProps() {
   const el = $("#props"); let h = "";
   if (TAB === "checks") { if (!CHK) h = '<p class="empty">checks.json did not load</p>'; else { for (const g of CHK.groups) { h += `<div class="ckh">${esc(g.name)}</div>`; for (const c of g.items) h += `<div class="ckrow"><span class="k ${c.k}">${esc({ ok: "ok", no: "no", open: "open", pre: "pres." }[c.k] || c.k)}</span><span>${esc(c.text)}</span></div>`; } } }
   else if (TAB === "parts") { h += '<div class="ckh">Every part: source and destination</div>'; const seen = new Set(); for (const p of W.PARTS) { const key = p.kind.replace(/\d+$/, ""); if (seen.has(key)) continue; seen.add(key); h += `<div class="ckrow"><span class="k pre">${p.elec ? (p.sealed ? "pod" : "elec") : "part"}</span><span>${esc(p.kind)}: from ${esc(p.src || "-")} to ${esc(p.dst || "-")}</span></div>`; } }
-  else if (TAB === "feed") { const F = G.feed, d = F.materials.DS30; h += '<div class="ckh">Feed of the silicone (Dragon Skin 30)</div>' + [["Bead", "1.5 mm at 17 mm/s: " + F.Q_mL_min + " mL/min"], ["Mixer", F.mixer], ["Residence in the mixer", F.residence_s + " s (pot life 45 min)"], ["Pressure, mixer", d.sections_kPa.mixer + " kPa (K = 6 times the empty tube, ASSUMED)"], ["Pressure, two hoses 4 mm, 0.5 m", d.sections_kPa.hose + " kPa (ASSUMED layout)"], ["Pressure, taper and 1 mm outlet", (d.sections_kPa.taper + d.sections_kPa.outlet).toFixed(1) + " kPa (outlet " + f0(d.outlet_share * 100) + " percent of the total)"], ["Total", d.total_kPa + " kPa"], ["Pusher force", d.force_N + " N on 526 mm2 (bore ASSUMED); NEMA 17 on a 2 mm lead gives 188 to 283 N (torque and efficiency ASSUMED)"], ["Screw speed", F.screw_rpm + " rpm; piston " + F.piston_speed_mm_s + " mm/s"], ["One cartridge, 50 mL 1:1", F.cartridge_min + " min"], ["Head", F.head_kg + " kg: " + F.head.silicone_mL + " mL, " + F.head.cartridges + " cartridges (" + F.head.cartridges_per_tail + " per tail), " + F.head.total_h + " h with the swaps"], ["Tail shell", F.tail_shell_kg + " kg: " + F.tail_shell.cartridges + " cartridges, " + F.tail_shell.total_h + " h"], ["Mixer waste", "0.59 mL per mixer, at the end of each job and after a pause longer than the pot life"]].map(([a, b]) => `<div class="ckrow"><span class="k pre">·</span><span><b>${esc(a)}</b>: ${esc(b)}</span></div>`).join(""); }
+  else if (TAB === "feed") { const F = G.feed, d = F.materials.DS30, Pc = F.pouch, Pm = F.pump, Al = F.plunger_alternative, lay = f0(F.head.total_h * 60 / 18);
+    h += '<div class="ckh">Feed of the silicone (Dragon Skin 30)</div>' + [["What a tail carries", "two soft pouches (A and B), one motor with two equal gear pump heads on one shaft, two hoses, one mixer at the tool"],
+      ["Ratio", "1 to 1 by geometry: the two heads turn together and move the same volume per turn"],
+      ["Pouch", Pc.each_mL + " mL each; one tail needs " + Pc.need_each_mL + " mL of each component for the head print and the tail shell print; margin " + f0((Pc.margin - 1) * 100) + " percent; " + Pc.kg_full + " kg of silicone in a full tail"],
+      ["Refill", "none during the run: filled once, before the run"],
+      ["Bead", "1.5 mm at 17 mm/s: " + F.Q_mL_min + " mL/min, " + Pm.each_mL_min + " mL/min of each component"],
+      ["Pump", Pm.disp_mL_rev + " mL per turn and head: " + Pm.rpm + " rpm; shaft torque " + Pm.torque_Nm + " N m at " + Pm.dp_kPa + " kPa; a motor of " + Pm.motor_Nm + " N m drives the shaft direct, margin " + Pm.torque_margin + " times; " + Pm.power_mW + " mW into the silicone (displacement, efficiency " + Pm.efficiency + " and motor ASSUMED)"],
+      ["Pressure, mixer", d.sections_kPa.mixer + " kPa (K = 6 times the empty tube, ASSUMED)"], ["Pressure, two hoses 4 mm, 0.5 m", d.sections_kPa.hose + " kPa (ASSUMED layout)"], ["Pressure, taper and 1 mm outlet", (d.sections_kPa.taper + d.sections_kPa.outlet).toFixed(1) + " kPa (outlet " + f0(d.outlet_share * 100) + " percent of the total)"], ["Total", d.total_kPa + " kPa"],
+      ["Mixer", F.mixer], ["Residence in the mixer", F.residence_s + " s; a layer takes " + lay + " min; pot life " + F.pot_life_min + " min"],
+      ["Pause", "a pause longer than the pot life costs one mixer (0.59 mL). The mixer is the one consumable: one per job, changed by hand between jobs (open)"],
+      ["Head", F.head_kg + " kg: " + F.head.silicone_mL + " mL, " + F.head.total_h + " h with two arms"], ["Tail shell", F.tail_shell_kg + " kg: " + F.tail_shell.silicone_mL + " mL, " + F.tail_shell.total_h + " h"],
+      ["Why no plunger", "two barrels of " + Al.for_both_jobs.bore_mm + " mm bore (piston " + Al.for_both_jobs.piston_area_mm2 + " mm2 each) under one plate need a stroke of " + Al.for_both_jobs.stroke_mm + " mm, and the rods need that length again: " + Al.for_both_jobs.overall_length_mm + " mm in a tail of 442 mm. Force on the plate " + Al.for_both_jobs.force_on_plate_N + " N; a 2 mm lead screw on the same motor gives " + Al.for_both_jobs.screw_force_direct_N + " N, so a reduction of " + Al.for_both_jobs.reduction + " to 1; plate travel " + Al.for_both_jobs.plate_travel_mm_h + " mm per hour. For the head print alone still " + Al.for_the_head_only.overall_length_mm + " mm. Thin barrels of " + Al.thin.bore_mm + " mm need " + Al.thin.force_on_plate_N + " N and " + Al.thin.overall_length_mm + " mm (screw efficiency 0.3 ASSUMED)"]].map(([a, b]) => `<div class="ckrow"><span class="k pre">·</span><span><b>${esc(a)}</b>: ${esc(b)}</span></div>`).join(""); }
   else { const g = G.growth; h += '<div class="ckh">Growth by experience (bowl_design.json)</div>' + [["Rule", g.rule.principle], ["Episode", g.rule.episode], ["Milestones", "a boat at 39 percent, can dock at 47 percent, closed at 100 percent"], ["Time, away a third of each hour", "closed after " + g.time["with the parent, away alone a third of each hour"].closed + " min"], ["Help from drafting", "Weihs 2004, J. Biol. 3:8: up to 90 percent of the thrust for a coasting neonate in echelon, about 20 percent for a grown calf; taken as the schedule here, not computed for these bodies (open)"]].map(([a, b]) => `<div class="ckrow"><span class="k pre">·</span><span><b>${esc(a)}</b>: ${esc(b)}</span></div>`).join(""); }
   el.innerHTML = h;
 }
@@ -613,7 +615,7 @@ function insetTarget(S) {
   const T = W.T, t = S.t, arm = (k) => S.arms[k] && S.tails[k] ? S.arms[k].tipW : null;
   if (CAM === "c1" && t < T.c1_se1 + 60) { const k = S.arms.B && (S.arms.B.press || (t > T.c1_cm0 && t < T.c1_cm1)) ? "B" : "A", big = t > T.c1_cm0 && t < T.c1_cm1; return { t: arm(k), w: big ? 0.09 : 0.034, bar: big ? 0.02 : 0.005, dim: [SC3.tray.material, ...W.PARTS.filter((p) => /polyimide/.test(p.kind)).map((p) => OBJ.parts[p.id].material)], text: t < T.c1_tr1 ? "nozzle writing a silver trace, 0.75 mm" : t < T.c1_so1 ? "socket pressed on the 1.27 mm lattice" : t < T.c1_ti1 ? "tile 4 mm, seated in the socket" : t < T.c1_cm1 ? "module pressed, the sheet held flat" : "silicone over the board: the pod" }; }
   if (CAM === "feed") { const tl = S.tails[FEEDTAIL], a = S.arms[FEEDTAIL], mx = OBJ.tails[FEEDTAIL].arm.mix; if (!tl || !a || !mx || !mx.g.visible) return null; const side = W.rot(tl.yaw + a.q[0], [0.12, -1, 0.1]);
-    return { t: [a.tipW[0], a.tipW[1], a.tipW[2] + 0.043], w: 0.1, bar: 0.01, side, roll: 1, wide: 1, hide: [SC3.pack.m, SC3.tpack.m, SC3.pack.ln, SC3.tpack.ln, ...SC3.layerLines], text: "mixer on the head, turned on one side: 16 elements fold the two components into one; outlet 1 mm, bead 1.5 mm" }; }
+    return { t: [a.tipW[0], a.tipW[1], a.tipW[2] + 0.043], w: 0.1, bar: 0.01, side, roll: 1, wide: 1, hide: [SC3.pack.m, SC3.tpack.m, SC3.pack.ln, SC3.tpack.ln, ...SC3.layerLines, ...SC3.beads], depth: 0.02, text: "mixer on the head, turned on one side: 16 elements fold the two components into one; outlet 1 mm, bead 1.5 mm" }; }
   if ((CAM === "c3" || CAM === "section") && ((t > T.hp0 && t < T.hp1) || (t > T.ts0 && t < T.ts1))) { const pod = t > T.pod_pressed - 200 && t < T.pod_pressed + 30; if (pod && arm("B")) { const a = arm("B"); return { t: [a[0], a[1], a[2] - 0.004], w: 0.19, bar: 0.05, dim: [SC3.pack.m.material], side: [0.5, -0.62, 0.5], text: "the pod pressed into the wet bed" }; }
     const k = S.arms.B && S.arms.B.draw ? "B" : "E"; const a = arm(k); return a ? { t: [a[0], a[1], a[2] + 0.006], w: 0.05, bar: 0.01, dim: [SC3.pack.m.material, SC3.tpack.m.material], side: [0.5, -0.62, 0.42], text: t > T.pod_pressed - 200 && t < T.pod_pressed + 30 ? "the pod pressed into the wet bed" : "1.5 mm bead laid on the layer below" } : null; }
   if (CAM === "c2" && t > T.as0 && t < T.as1) { const k = S.arms.C && S.arms.C.press ? "C" : "D"; return { t: arm(k), w: 0.2, bar: 0.05, text: "a piece closes between two cups" }; }
@@ -623,7 +625,7 @@ function renderInset(S) {
   const el = $("#inset"), tg = insetTarget(S); if (!tg || !tg.t) { el.style.display = "none"; return; } el.style.display = ""; el.classList.toggle("wide", !!tg.wide);
   const r = R3.renderer, hr = R3.host.getBoundingClientRect(), er = el.getBoundingClientRect(), w = er.width - 2, h = er.height - 2, x = er.left - hr.left + 1, y = hr.bottom - er.bottom + 1;
   const c = INSET.cam; c.aspect = w / h; c.updateProjectionMatrix(); const dist = tg.w / (2 * Math.tan(12 * D2R) * c.aspect), dir = tg.side ? new THREE.Vector3(...tg.side) : new THREE.Vector3(0.55, -0.55, 0.62); dir.normalize();
-  c.near = Math.max(0.002, dist - tg.w * 1.6); c.far = dist + tg.w * 1.6; c.updateProjectionMatrix(); c.position.set(tg.t[0] + dir.x * dist, tg.t[1] + dir.y * dist, tg.t[2] + dir.z * dist); c.up.set(0, 0, 1); c.lookAt(tg.t[0], tg.t[1], tg.t[2]); if (tg.roll) c.rotateZ(Math.PI / 2);
+  c.near = Math.max(0.002, dist - (tg.depth ?? tg.w * 1.6)); c.far = dist + (tg.depth ?? tg.w * 1.6); c.updateProjectionMatrix(); c.position.set(tg.t[0] + dir.x * dist, tg.t[1] + dir.y * dist, tg.t[2] + dir.z * dist); c.up.set(0, 0, 1); c.lookAt(tg.t[0], tg.t[1], tg.t[2]); if (tg.roll) c.rotateZ(Math.PI / 2);
   // one soft key from the upper left of the inset camera; the lamps of the room turned low
   const k = SC3.key; k.position.copy(c.position).addScaledVector(new THREE.Vector3(-0.6, 0.75, 0.3).applyQuaternion(c.quaternion), dist); k.target.position.set(tg.t[0], tg.t[1], tg.t[2]); k.target.updateMatrixWorld(); k.intensity = 2.6;
   const dimmed = (tg.dim || []).map((m) => { const c0 = m.color.clone(); m.color.multiplyScalar(0.3); return [m, c0]; }), hidden = (tg.hide || []).filter((o) => o.visible); hidden.forEach((o) => o.visible = false);
