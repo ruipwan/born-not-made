@@ -11,18 +11,21 @@ const poseM = (p) => mat4(M.pose(p));
 /* ------------------------------------------------------------------ time: display seconds <-> real seconds, slow where something changes hands */
 const TL = { T: 0, total: 0, playing: true, speed: 1, knots: [], stages: [], lastStage: -1 };
 function buildTime() {
-  const T = W.T, H = 3600;
+  // real seconds per display second: the smallest rate of the windows that cover a moment; 3400 elsewhere (an hour in a second)
+  const T = W.T, H = 3600, base = 3400;
   const win = [[0, T.c1_cm1 + 60, 9], [T.c1_cm1 + 60, T.c1_se0, 40], [T.c1_se0, T.c1_se1 + 30, 10], [T.c1_se1 + 30, T.c1_cure1, 1800], [T.c1_cure1, T.b_dock3 + 60, 22],
-    [T.b_dock3 + 60, T.hp0 - 60, 200], [T.hp0 - 60, T.pod_pressed + 400, 90], [T.pod_pressed + 400, T.hp1, 2200], [T.hp1, T.lc1, 5500], [T.lc1, T.dr1, 500], [T.dr1, T.as1 + 60, 10], [T.as1 + 60, T.bi0, 1500],
-    [T.bi0, T.free + 60, 7], [T.free + 60, T.free + 240 * 60, 380], [T.free + 240 * 60, T.nextShell0 - 600, 3400], [T.nextShell0 - 600, T.end, 45]];
-  TL.knots = [[0, 0]]; let d = 0; for (const [a, b, r] of win) { if (b <= a) continue; d += (b - a) / r; TL.knots.push([d, b]); }
+    [T.b_dock3 + 60, T.hp0 - 60, 200], [T.hp0 - 60, T.pod_pressed + 400, 90], [T.pod_pressed + 400, T.hp1, 2200], [T.dr1, T.as1 + 60, 10], [T.bi0, T.free + 60, 7],
+    [T.free + 60, T.free + 240 * 60, 380], [T.nextShell0 - 600, T.end, 45], [T.tsOut0, T.tsOut1, 60]];
+  const edges = [...new Set([0, W.total, ...win.flatMap((w) => [w[0], w[1]])])].filter((x) => x >= 0 && x <= W.total).sort((a, b) => a - b);
+  TL.knots = [[0, 0]]; let d = 0;
+  for (let i = 1; i < edges.length; i++) { const a = edges[i - 1], b = edges[i], mid = (a + b) / 2; let r = base; for (const w of win) if (mid >= w[0] && mid < w[1]) r = Math.min(r, w[2]); d += (b - a) / r; TL.knots.push([d, b]); }
   TL.total = d;
   const st = [["circuit", "Circuit", 0, T.b_dock3 + 60, "Two tails write a circuit on a flexible sheet, seat sockets on a lattice and tiles in the sockets, and seal the board as a pod"],
-    ["shells", "Shells", T.b_dock3 + 60, T.as0 - 10, "Tail B brings the pod to cell 3; two tails print the next head folded flat in the gel, the pod inside the wall; the links of a new arm cure in cell 2"],
-    ["arm", "Arm", T.as0 - 10, T.bi0, "Two tails build the arm from the base up; each motor and each joint closes between two cups"],
+    ["shells", "Shells", T.b_dock3 + 60, T.bi0, "Tail B brings the pod to cell 3; two tails print the next head folded flat in the gel, the pod inside the wall; in cell 2 the links of a new arm print and cure"],
     ["birth", "Birth", T.bi0, T.free + 60, "The newborn leaves soft at 18 percent of its air, pushed in two strokes over the low sill and drawn the rest of the way"],
-    ["parenting", "Parenting", T.free + 60, T.nextShell0 - 600, "Beside the parent body the newborn grows as it learns: echelon, finding a tail face, docking; then it goes off alone, longer each time"],
-    ["next", "Next", T.nextShell0 - 600, T.end, "The tail shell goes over the new arm; the grown newborn docks to the new tail and becomes a body that can print"]];
+    ["parenting", "Parenting", T.free + 60, T.dr1 - 30, "Beside the parent body the newborn grows as it learns: echelon, finding a tail face, docking; then it goes off alone, longer each time"],
+    ["arm", "Arm", T.dr1 - 30, T.as1 + 60, "Two tails build the arm from the base up; each motor and each joint closes between two cups; two joints no cup reaches are drawn as open moves"],
+    ["next", "Next", T.as1 + 60, T.end, "The tail shell is printed and goes over the new arm; the grown newborn docks to the new tail and becomes a body that can print"]];
   TL.stages = st.map(([k, name, r0, r1, text], i) => ({ k, name, r0, r1, d0: r2d(r0), d1: r2d(r1), text, i }));
 }
 function d2r(d) { const K = TL.knots; if (d <= 0) return 0; for (let i = 1; i < K.length; i++) if (d <= K[i][0]) return lerp(K[i - 1][1], K[i][1], (d - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][1]; }
@@ -263,7 +266,7 @@ function applyState(S, now) {
     o.drawer.g.position.x = lerp(o.drawer.g.position.x, use ? 0 : -0.12, 0.25);
     feedState(o, k, S, now);
     // the cut away while a camera looks into this tail
-    o.clip[0].constant = (CAM === "feed" && k === FEEDTAIL) ? 0.0 : 100; if (CAM === "feed" && k === FEEDTAIL) o.clip[0].normal.set(...W.rot(p.yaw, [0, -1, 0])), o.clip[0].constant = -(o.clip[0].normal.x * p.x + o.clip[0].normal.y * p.y) - 0.0;
+    o.clip[0].constant = (CAM === "feed" && k === FEEDTAIL) ? 0.0 : 100; if (CAM === "feed" && k === FEEDTAIL) o.clip[0].normal.set(...W.rot(p.yaw, [0, 1, 0])), o.clip[0].constant = -(o.clip[0].normal.x * p.x + o.clip[0].normal.y * p.y) + 0.07;
   }
   // P's bowl
   { const b = OBJ.bowls.P; b.grp.visible = true; b.grp.matrix.copy(poseM(S.P)); b.grp.matrixWorldNeedsUpdate = true; FP.push([S.P.x, S.P.y, W.G.forms.parent.xt + 0.015, W.G.forms.parent.B + 0.015, S.P.yaw]);
@@ -337,10 +340,10 @@ let CAM = "overview", AUTO = true, CAMSNAP = true, CAMMOVE = false, camGoal = nu
 const CAMS = {
   overview: () => ({ p: [0.25, -5.0, 2.6], t: [0.0, -0.45, 0.0] }),
   c1: () => { const b = W.toWorld(W.bowlPose(1), [W.BX + 0.01, 0, 0.012]); return { p: [b[0] + 0.2, b[1] - 0.13, 0.27], t: b }; },
-  c2: () => { const b = W.toWorld(W.bowlPose(2), [0.0, 0, 0.08]); return { p: [b[0] + 0.5, b[1] - 0.28, 0.42], t: b }; },
+  c2: () => { const b = W.toWorld(W.bowlPose(2), [0.0, 0, 0.07]); return { p: [b[0] + 0.3, b[1] - 0.16, 0.62], t: b }; },
   c3: () => { const b = W.toWorld(W.bowlPose(3), [0, 0, 0.05]); return { p: [b[0] + 0.48, b[1] - 0.3, 0.42], t: b }; },
-  feed: () => { const tl = STATE && STATE.tails[FEEDTAIL] || W.dockPose(3, "back"), a = W.toWorld(tl, [-0.03, -0.11, 0.19]), c = W.toWorld(tl, [0.15, -0.0, 0.1]); const t = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2], d = W.rot(tl.yaw, [0.0, -1, 0]); return { p: [t[0] + d[0] * 0.42 + 0.05, t[1] + d[1] * 0.42, t[2] + 0.12], t }; },
-  birth: () => { const b = W.toWorld(W.bowlPose(3), [0.3, 0, 0.06]); return { p: [b[0] + 0.95, b[1] - 0.55, 0.55], t: b }; },
+  feed: () => { const tl = STATE && STATE.tails[FEEDTAIL] || W.dockPose(3, "back"), t = W.toWorld(tl, [-0.02, -0.115, 0.195]), o = W.rot(tl.yaw, [0.05, -0.26, 0.09]); return { p: [t[0] + o[0], t[1] + o[1], t[2] + o[2]], t }; },
+  birth: () => { const b = W.toWorld(W.bowlPose(3), [0.35, 0, 0.07]); return { p: [b[0] + 0.85, b[1] - 0.05, 0.42], t: b }; },
   follow: () => { const n = STATE && STATE.nb.N3 && STATE.nb.N3.mode === "free" ? STATE.nb.N3.pose : (STATE ? STATE.P : { x: 0.4, y: -1.2 }); const P = STATE ? STATE.P : n; const t = [(n.x + P.x) / 2, (n.y + P.y) / 2, 0.08]; return { p: [t[0] + 0.3, t[1] - 1.7, 1.05], t }; },
   section: () => { const b = W.toWorld(W.bowlPose(3), [0, 0, 0.1]); return { p: [b[0] + 1.25, b[1] + 0.05, 0.25], t: b }; },
 };
@@ -350,9 +353,9 @@ function setCam(name, snap = false) { if (!CAMS[name]) return; CAM = name; camGo
 function setText(v) { TEXTON = v; $("#vp").classList.toggle("notext", !v); const b = $("#txtBtn"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); if (!v) for (const L of LABS) L.d.style.display = "none"; }
 function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
 function autoCam(S) { const T = W.T, t = S.t; let want = "overview";
-  if (t < T.c1_cure1 - 60) want = t < 200 ? "overview" : "c1"; else if (t < T.b_dock3 + 60) want = "overview";
-  else if (t < T.pod_pressed + 200) want = t < T.pod_pressed - 220 ? "feed" : "c3"; else if (t < T.hp1) want = "c3"; else if (t < T.lc1) want = t < T.hp1 + 3 * 3600 ? "overview" : "c2"; else if (t < T.as1 + 300) want = "c2"; else if (t < T.bi0) want = "overview";
-  else if (t < T.free + 120) want = "birth"; else if (t < T.nextShell0 - 600) want = "follow"; else if (t < T.ntOut) want = "c2"; else want = "follow";
+  if (t < 200) want = "overview"; else if (t < T.c1_cure1 - 60) want = "c1"; else if (t < T.b_dock3 + 60) want = "overview";
+  else if (t < T.pod_pressed - 220) want = "feed"; else if (t < T.pod_pressed + 200) want = "c3"; else if (t < T.hp1) want = "c3"; else if (t < T.bi0 - 1800) want = "overview";
+  else if (t < T.free + 120) want = "birth"; else if (t < T.dr1 - 30) want = "follow"; else if (t < T.as1 + 300) want = "c2"; else if (t < T.nextShell0 - 600) want = "follow"; else if (t < T.ntOut) want = "c2"; else want = "follow";
   FEEDTAIL = t < T.hp1 + 600 ? "B" : "E"; if (want !== CAM) setCam(want); }
 const CAMV = { p: new THREE.Vector3(), t: new THREE.Vector3(), gp: new THREE.Vector3(), gt: new THREE.Vector3() };
 function damp(cur, goal, vel, tau, dt) { for (const a of ["x", "y", "z"]) { const om = 2 / tau, x = om * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = cur[a] - goal[a], tmp = (vel[a] + om * ch) * dt; vel[a] = (vel[a] - om * tmp) * ex; cur[a] = goal[a] + (ch + tmp) * ex; } }
