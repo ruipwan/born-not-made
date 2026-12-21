@@ -85,7 +85,12 @@ function bowlBase(form) {
   for (let i = 0; i < nx; i++) for (let j = 0; j < nv; j++) { const jj = j < m ? j : nv - j, k = (i * m + jj) * 3, d = i * nv + j, sg = j < m ? 1 : -1;
     inner[3 * d] = H[k]; inner[3 * d + 1] = sg * H[k + 1]; inner[3 * d + 2] = H[k + 2]; outer[3 * d] = HO[k]; outer[3 * d + 1] = sg * HO[k + 1]; outer[3 * d + 2] = HO[k + 2];
     zone[d] = F.Z[i * m0 + Math.min(m0 - 1, Math.round(jj / SJ))]; gs[d] = jj / (m - 1); xs[d] = i / (nx - 1); uv[2 * d] = F.PO[(i * m0 + m0 - 1) * 3]; uv[2 * d + 1] = sg * arc[mid * m + jj]; }
-  return { form, F, nx, nv, m, N, inner, outer, zone, gs, xs, uv, jl: F.ml * SJ };
+  // unit normals of the smooth outer skin, outward: the pleats of a young body are set along them
+  const nrm = new Float32Array(N * 3); { let cx = 0, cy = 0, cz = 0; for (let d = 0; d < N; d++) { cx += outer[3 * d] / N; cy += outer[3 * d + 1] / N; cz += outer[3 * d + 2] / N; }
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nv; j++) { const d = i * nv + j, a = (Math.max(0, i - 1) * nv + j) * 3, b = (Math.min(nx - 1, i + 1) * nv + j) * 3, c = (i * nv + (j + nv - 1) % nv) * 3, e = (i * nv + (j + 1) % nv) * 3;
+      const ux = outer[b] - outer[a], uy = outer[b + 1] - outer[a + 1], uz = outer[b + 2] - outer[a + 2], vx = outer[e] - outer[c], vy = outer[e + 1] - outer[c + 1], vz = outer[e + 2] - outer[c + 2];
+      let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const L = Math.hypot(x, y, z) || 1; x /= L; y /= L; z /= L; if (x * (outer[3 * d] - cx) + y * (outer[3 * d + 1] - cy) + z * (outer[3 * d + 2] - cz) < 0) { x = -x; y = -y; z = -z; } nrm[3 * d] = x; nrm[3 * d + 1] = y; nrm[3 * d + 2] = z; } }
+  return { form, F, nx, nv, m, N, inner, outer, nrm, zone, gs, xs, uv, jl: F.ml * SJ };
 }
 /* a skin over the grid: every quad, or the quads a cut keeps */
 function gridGeo(base, pos, keep) {
@@ -130,29 +135,20 @@ function makeBowl(form, cutSide = 0) {
   b.setCut = (v) => { v = !!v && !!cut; if (v === b.isCut) return; b.isCut = v; full.g.visible = !v; cut.g.visible = v; };
   return b;
 }
-/* the newborn morph: zones fill in order (bowl_design zones). What is not yet filled lies limp on the filled part: a low mound of skin with slow wrinkles, its edge the edge of the raft. The windows of the zones are blurred over the grid, so one zone passes into the next without a step */
-const ZS = [[0, 0.06], [0.06, 0.183], [0.183, 0.389], [0.389, 0.467], [0.467, 0.683], [0.683, 1.0]];
-function prepMorph(base) { const { nx, nv, N, zone } = base; let c0 = new Float32Array(N), c1 = new Float32Array(N); for (let d = 0; d < N; d++) { c0[d] = ZS[zone[d]][0]; c1[d] = ZS[zone[d]][1]; }
-  for (let pass = 0; pass < 6; pass++) for (const c of [c0, c1]) { const t = c.slice(); for (let i = 0; i < nx; i++) for (let j = 0; j < nv; j++) { const d = i * nv + j, a = i > 0 ? d - nv : d, b = i < nx - 1 ? d + nv : d, l = i * nv + (j + nv - 1) % nv, r = i * nv + (j + 1) % nv; c[d] = (2 * t[d] + t[a] + t[b] + t[l] + t[r]) / 6; } }
-  base.c0 = c0; base.c1 = c1; }
-function morph(base, f, out) {
-  const F = base.F, xt = F.xt, N = base.N, I = base.inner, O = base.outer, pk = G.fold.pack_mm, pL = pk[0] / 2000, pW = pk[1] / 2000, pH = pk[2] / 1000, S1 = 0.22;
-  const Lx = f < 0.06 ? lerp(pL, 0.2205, W.ease(f / 0.06)) : f < 0.467 ? 0.2205 : lerp(0.2205, xt, W.ease((f - 0.389) / 0.078));
-  const wR = lerp(0.0948, F.B + 0.015, W.ease((f - 0.34) / 0.08)) - 0.005, nx = base.nx, nv = base.nv, uF = W.ease((f - 0.06) / 0.123);
-  const floorZ = (x) => { const g = clamp((x + xt) / (2 * xt), 0, 1) * (nx - 1), i0 = Math.min(nx - 2, Math.floor(g)), t = g - i0; return lerp(I[i0 * nv * 3 + 2], I[(i0 + 1) * nv * 3 + 2], t) * uF; };      // the filled floor under the limp skin, with its raised ends
-  for (let d = 0; d < N; d++) { const u = W.ease((f - base.c0[d]) / (base.c1[d] - base.c0[d])), s = base.gs[d], sw = clamp((s - S1) / (1 - S1), 0, 1), wr = Math.sin(Math.PI * sw), fl = Math.min(1, s / S1);
-    out.l[d] = f < 0.02 ? 1 : 1 - u;
-    for (let q = 0; q < 2; q++) { const src = q ? O : I, dst = q ? out.o : out.i, k = 3 * d, x = src[k], y = src[k + 1], z = src[k + 2];
-      if (u >= 1) { dst[k] = x; dst[k + 1] = y; dst[k + 2] = z; continue; }
-      const sg = y > 1e-6 ? 1 : y < -1e-6 ? -1 : 0; let lx, ly, lz;
-      if (f < 0.02) { lx = x / xt * pL; ly = sg * Math.min(1, Math.abs(y) / 0.16) * pW; lz = 0.003 + s * (pH - 0.006) + (q ? 0.0022 : 0); }
-      else { lx = x / xt * Lx; const ph = 9 * x;
-        ly = sg * wR * (sw <= 0 ? fl : Math.cos(sw * Math.PI / 2) + 0.03 * wr * Math.sin(9 * sw + ph));
-        lz = floorZ(lx) + 0.006 + 0.024 * Math.pow(wr, 0.8) + wr * (0.003 * Math.sin(11 * sw + 9 * x) + 0.0025 * Math.sin(17 * x + 3 * sw)) + (q ? 0.0024 : 0); }
-      dst[k] = lerp(lx, x, u); dst[k + 1] = lerp(ly, y, u); dst[k + 2] = lerp(lz, z, u); } }
+/* growth (whole_geom.json growth2, the same formula as gen_geom.py): a newborn is a complete small body of its form at scale s(air); the printed skin, whose area never changes, is stored in pleats:
+   folds along the body and rings across it, set inward along the normal; the depth for each scale is solved in gen_geom.py from the constant area. Both skins move together: one wall at every age.
+   ex (in the bowl and through the mouth): the body lies along the path of the keel; Sx, Sy scale the plan, hOf(x) gives the height factor of a section at bowl x (low inside, standing where the roof of the port allows) */
+function growAmp(F, s) { const g = F.grow; if (s >= 1) return 0; let i = 1; while (i < g.s.length - 1 && g.s[i] < s) i++; return lerp(g.A[i - 1], g.A[i], clamp((s - g.s[i - 1]) / (g.s[i] - g.s[i - 1]), 0, 1)); }
+function morph(base, f, out, ex) {
+  const F = base.F, GR = G.growth2, { nx, nv, N, nrm } = base, s = W.nbScale(f), A = growAmp(F, s) * (ex ? ex.amp : 1), Lh = F.outer_length / 2, stp = (u) => { u -= Math.floor(u); const r = u < 0.78 ? u / 0.78 : (1 - u) / 0.22; return r * r * (3 - 2 * r); };      // a flat pleat: the skin rises slowly to the fold and drops over the edge
+  for (let d = 0; d < N; d++) { const i = (d / nv) | 0, j = d - i * nv, jm = j < nv / 2 ? j : nv - j, dd = A * (GR.st1 * (1 - stp(GR.np * jm / nv + 0.5)) + GR.st2 * (1 - stp(GR.mp * Math.abs(i - (nx - 1) / 2) / (nx - 1) + 0.5))), nxx = nrm[3 * d], ny = nrm[3 * d + 1], nz = nrm[3 * d + 2]; out.l[d] = Math.min(1, dd / 0.016) * 0.5;
+    for (let q = 0; q < 2; q++) { const src = q ? base.outer : base.inner, dst = q ? out.o : out.i, k = 3 * d, x = src[k], y = src[k + 1], z = src[k + 2];
+      if (!ex) { dst[k] = s * x - nxx * dd; dst[k + 1] = s * y - ny * dd; dst[k + 2] = s * z - nz * dd; continue; }
+      const sv = ex.s0 + clamp((x / Lh + 1) / 2, 0, 1) * 2 * ex.Sx * Lh, P = pathAt(sv), h = ex.hOf(P[0]), up = s * h * (z + 0.0145) - nz * dd * h, al = -nxx * dd;
+      dst[k] = P[0] + P[2] * up + P[3] * al; dst[k + 1] = ex.Sy * y - ny * dd; dst[k + 2] = P[1] + P[3] * up - P[2] * al; } }
 }
 function makeNewborn(form) {
-  const base = bowlBase(form), grp = new THREE.Group(); grp.matrixAutoUpdate = false; prepMorph(base); const mats = bowlMats(); 
+  const base = bowlBase(form), grp = new THREE.Group(); grp.matrixAutoUpdate = false; const mats = bowlMats(); 
   const out = { i: new Float32Array(base.N * 3), o: new Float32Array(base.N * 3), l: new Float32Array(base.N) }, full = skinSet(base, base.outer, base.inner, null, mats, false); grp.add(full.g); R3.scene.add(grp);
   const b = { grp, base, full, mats, out, lastKey: "", feats: [] }; grp.visible = false;
   // its sensors leave their marks: windows, membranes and bumps (bowl_design variation features). Each sits on a point of the outer skin and moves with it
@@ -163,20 +159,26 @@ function makeNewborn(form) {
     m.userData.d = best; m.userData.off = ft.kind === "flow" ? [0, 0, 0] : ft.kind === "light" ? [0, 0, 0.001] : [0, ft.side * 0.001, 0]; m.renderOrder = 7.5; grp.add(m); b.feats.push(m); }
   return b;
 }
-function updateNewborn(b, f, mapFn) {
-  const key = f.toFixed(4) + (mapFn ? mapFn.key : "");
-  if (key === b.lastKey) return; b.lastKey = key; morph(b.base, f, b.out);
-  if (mapFn) for (const arr of [b.out.i, b.out.o]) for (let k = 0; k < arr.length; k += 3) { const p = mapFn(arr[k], arr[k + 1], arr[k + 2]); arr[k] = p[0]; arr[k + 1] = p[1]; arr[k + 2] = p[2]; }
+function updateNewborn(b, f, ex) {
+  const key = f.toFixed(4) + (ex ? ex.key : "");
+  if (key === b.lastKey) return; b.lastKey = key; morph(b.base, f, b.out, ex);
   setGrid(b.full.og, b.out.o, b.base.nx, b.base.nv, b.out.l); setGrid(b.full.ig, b.out.i, b.base.nx, b.base.nv, b.out.l); setBand(b.full.bg, b.full.E, b.out.o, b.out.i);
-  const q = 0.35 + 0.65 * W.ease((f - 0.2) / 0.6); for (const m of [b.mats.outerM, b.mats.innerM]) m.userData.U.uWr.value = 1; b.mats.outerM.userData.U.uQ.value = q;
-  for (const m of b.feats) { const d = m.userData.d, o = m.userData.off; m.visible = b.out.l[d] < 0.08 && !mapFn; m.position.set(b.out.o[3 * d] + o[0], b.out.o[3 * d + 1] + o[1], b.out.o[3 * d + 2] + o[2]); }
+  const s = W.nbScale(f); for (const m of [b.mats.outerM, b.mats.innerM]) m.userData.U.uWr.value = 0; b.mats.outerM.userData.U.uQ.value = W.ease((s - 0.8) / 0.2);      // the quilt shows as the skin comes taut
+  for (const m of b.feats) { const d = m.userData.d, o = m.userData.off; m.visible = s > 0.9 && !ex; m.position.set(b.out.o[3 * d] + o[0], b.out.o[3 * d + 1] + o[1], b.out.o[3 * d + 2] + o[2]); }
 }
+/* the form of the body in the bowl and through the mouth: from the folded pack (the first air) to the small body lying low, then out along the path; a section stands as far as the roof of the port above it allows */
+function exitForm(b, n) { const F = b.base.F, GR = G.growth2, Fp = G.forms.parent, s0 = GR.s0, pk = G.fold.pack_mm, u = W.ease(n.f / GR.f0), Lh = F.outer_length / 2, Hfull = F.outer_top + 0.0145;
+  const Sx = lerp(pk[0] / 2000 / Lh, s0, u), Sy = lerp(pk[1] / 2000 / F.outer_half_width, s0, u), hIn = lerp(pk[2] / 1000 / (s0 * Hfull), GR.h_exit, u);
+  const hOf = (x) => { if (x <= Fp.a) return hIn; const room = Fp.hs + (x - Fp.a) / Fp.k - 0.012 - pathZ(x); return clamp(room / (s0 * Hfull), hIn, 1); };
+  return { Sx, Sy, hOf, amp: 0.55 + 0.45 * u, s0: sOfX(-Sx * Lh) + n.adv, key: "x" + n.adv.toFixed(4) + u.toFixed(3) }; }
 /* the exit: the raft lies on the path of its underside (bowl_design _path), the bow first; its body length maps to arc length on the path */
 let PATH = null;
 function buildPath() { const x = G.birth.path_x, z = G.birth.path_z, n = x.length, s = [0]; for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]));
   // the direction the soft raft takes over a corner: the mean of the path over 60 mm to each side (a mat does not fold on an edge)
   const nx = [], nz = []; for (let i = 0; i < n; i++) { let tx = 0, tz = 0; for (let k = Math.max(1, i - 12); k <= Math.min(n - 1, i + 12); k++) { tx += x[k] - x[k - 1]; tz += z[k] - z[k - 1]; } const L = Math.hypot(tx, tz) || 1; nx.push(-tz / L); nz.push(tx / L); }
   PATH = { x, z, s, nx, nz, L: s[n - 1] }; let i0 = 0; while (i0 < n - 1 && x[i0] < -0.2305) i0++; PATH.s0 = s[i0]; }
+function sOfX(x) { const P = PATH; let i = 1; while (i < P.x.length - 1 && P.x[i] < x) i++; return lerp(P.s[i - 1], P.s[i], clamp((x - P.x[i - 1]) / ((P.x[i] - P.x[i - 1]) || 1), 0, 1)); }
+function pathZ(x) { const P = PATH; let i = 1; while (i < P.x.length - 1 && P.x[i] < x) i++; return lerp(P.z[i - 1], P.z[i], clamp((x - P.x[i - 1]) / ((P.x[i] - P.x[i - 1]) || 1), 0, 1)); }
 function pathAt(sv) { const P = PATH, s = P.s; let i = 1; while (i < s.length - 1 && s[i] < sv) i++; const u = clamp((sv - s[i - 1]) / ((s[i] - s[i - 1]) || 1), 0, 1); return [lerp(P.x[i - 1], P.x[i], u), lerp(P.z[i - 1], P.z[i], u), lerp(P.nx[i - 1], P.nx[i], u), lerp(P.nz[i - 1], P.nz[i], u)]; }
 
 /* ------------------------------------------------------------------ the tail: a white skin, the arm, the feed, the drawer */
@@ -307,7 +309,7 @@ function buildLamps() {
 /* the light goes where the camera looks: in a cell view the other cells sink into the dark; the lamp over the open water follows the parent and the newborn */
 function stepLamps(S, dt, snap) {
   const k = snap ? 1 : 1 - Math.exp(-dt * 2.2), cell = { c1: 1, c2: 2, c3: 3, feed: +(CUT.bowl || "c3")[1], birth: 3, section: +activeCell()[1] }[CAM] || 0, wk = [1, 1, 1, 1, 1]; let wp = [LAMP0[7][0], LAMP0[7][1]];
-  if (cell) { for (let c = 1; c <= 3; c++) wk[c] = c === cell ? 1.0 : 0.03; wk[4] = CAM === "birth" ? 0.8 : 0.03; wk[0] = 0.2; if (CAM === "birth") { wp = [W.CELLS[2].c[0] + 0.45, W.CELLS[2].c[1] - 1.15]; wk[4] = 0.4; } }
+  if (cell) { for (let c = 1; c <= 3; c++) wk[c] = c === cell ? 1.0 : 0.03; wk[4] = CAM === "birth" ? 0.8 : 0.03; wk[0] = 0.2; if (CAM === "birth") { wp = [W.CELLS[2].c[0], W.CELLS[2].c[1] - 0.75]; wk[4] = 0.75; } }
   if (CAM === "follow") { wk[1] = wk[2] = wk[3] = 0.05; wk[0] = 0.5; const n = S.nb.N3 && S.nb.N3.mode === "free" ? S.nb.N3.pose : S.P; wp = [(S.P.x + n.x) / 2, (S.P.y + n.y) / 2]; }
   for (let i = 0; i < 8; i++) { const u = CU.uLs.value[i], g = i === 0 ? 0 : i === 7 ? 4 : Math.ceil(i / 2), w = LAMP0[i][3] * wk[g]; u.w += (w - u.w) * k; if (i === 7) { u.x += (wp[0] - u.x) * k; u.y += (wp[1] - u.y) * k; LAMPS[i].position.set(u.x, u.y, u.z); LAMPS[i].target.position.set(u.x, u.y, 0); } LAMPS[i].intensity = CU.uLI.value * u.w; }
   const bn = cell ? 0.07 : CAM === "follow" ? 0.2 : 0.4; R3.bounce.intensity += (bn - R3.bounce.intensity) * k;
@@ -402,13 +404,12 @@ function applyState(S, now) {
   // newborns
   for (const k in OBJ.nb) { const b = OBJ.nb[k], n = S.nb[k]; b.grp.visible = !!n; if (!n) continue;
     if (n.mode === "pack") { b.grp.visible = false; continue; }
-    if (n.mode === "exit") { const adv = n.adv, Lr = 0.441, sS = PATH.s0 + adv, mapFn = (x, y, z) => { const u = (x / b.base.F.xt + 1) / 2, sv = sS + u * Lr, q = pathAt(sv); return [q[0] + q[2] * z, y, q[1] + q[3] * z]; }; mapFn.key = adv.toFixed(4);
-      updateNewborn(b, n.f, n.f > 0.03 ? mapFn : null); b.grp.matrix.copy(poseM(n.pose)); }
-    else { updateNewborn(b, n.f, null); b.grp.matrix.copy(poseM(n.pose)); FP.push([n.pose.x, n.pose.y, (n.f < 0.389 ? 0.2205 : b.base.F.xt) + 0.01, (n.f < 0.389 ? 0.095 : b.base.F.B + 0.015) + 0.005, n.pose.yaw]); }
+    if (n.mode === "exit") { updateNewborn(b, Math.max(n.f, 0.0001), exitForm(b, n)); b.grp.matrix.copy(poseM(n.pose)); }
+    else { updateNewborn(b, n.f, null); b.grp.matrix.copy(poseM(n.pose)); const s = W.nbScale(n.f); FP.push([n.pose.x, n.pose.y, s * b.base.F.outer_length / 2 - 0.01, s * (b.base.F.B + 0.015), n.pose.yaw]); }
     b.grp.matrixWorldNeedsUpdate = true; }
   // the print: pack height, the layer being printed, the beads
   const n3 = S.nb.N3, b3 = W.bowlPose(3);
-  SC3.pack.m.visible = SC3.pack.ln.visible = !!n3 && n3.mode === "pack"; if (SC3.pack.m.visible) setPack(SC3.pack, poseM(b3), n3.print, W.PACK.Hh);
+  SC3.pack.m.visible = SC3.pack.ln.visible = !!n3 && (n3.mode === "pack" || (n3.mode === "exit" && n3.f < 0.004)); if (SC3.pack.m.visible) setPack(SC3.pack, poseM(b3), n3.mode === "pack" ? n3.print : 1, W.PACK.Hh);
   beadLines(S);
   SC3.tpack.m.visible = SC3.tpack.ln.visible = S.t > T.ts0 && S.t < T.tsOut1; if (SC3.tpack.m.visible) { let m = poseM(b3); if (S.t > T.tsOut0) { const u = W.ease((S.t - T.tsOut0) / (T.tsOut1 - T.tsOut0)); m = poseM(b3).multiply(new THREE.Matrix4().makeTranslation(0.5 * u, 0, 0.06 * u)); } setPack(SC3.tpack, m, S.print.tail, W.TSPACK.Hh); }
   // cell 1: tray, traces, seal
@@ -488,11 +489,11 @@ const CAMS = {
   c3: () => fitCam(tall() ? [0.5, -0.62, 0.6] : [0.78, -0.18, 0.6], cellPts(3), { fill: 0.98, fillV: 1.2 }),
   feed: () => { const tl = STATE && STATE.tails[FEEDTAIL] || W.dockPose(3, "back"), c = W.toWorld(tl, [-0.215, 0, 0]), pts = bodyPts({ x: c[0], y: c[1], z: 0, yaw: tl.yaw }, 0.235, 0.17, 0.36);
     pts.push(W.toWorld(tl, [0.22, 0.1, 0]), W.toWorld(tl, [0.22, -0.1, 0.3])); const side = W.rot(tl.yaw, [0.3, -1, 0]); return fitCam([side[0], side[1], tall() ? 0.9 : 0.55], pts, tall() ? { fill: 0.9, fillV: 0.6, shift: [0, 0.3] } : { fill: 0.86, fillV: 0.78, shift: [-0.1, 0.22] }); },
-  birth: () => { const c = W.CELLS[2].c; return fitCam(tall() ? [0.8, -0.5, 0.5] : [1, -0.16, 0.34], boxPts(c[0] - 0.17, c[0] + 0.17, c[1] - 1.12, c[1] + 0.36, 0, 0.34), { fill: 0.9, fillV: 0.8 }); },
+  birth: () => { const c = W.CELLS[2].c; return fitCam(tall() ? [0.8, -0.5, 0.5] : [1, -0.3, 0.42], boxPts(c[0] - 0.18, c[0] + 0.18, c[1] - 0.95, c[1] + 0.2, 0, 0.36), { fill: 0.92, fillV: 0.86 }); },
   follow: () => { const S = STATE, n = S && S.nb.N3 && S.nb.N3.mode === "free" ? S.nb.N3 : null, pts = [];
     if (!S) return fitCam([-0.3, 0.74, 0.6], boxPts(-0.6, 0.9, -2.0, -1.3, 0, 0.36));
-    pts.push(...bodyPts(S.P, 0.29, 0.175)); if (S.tails.P) pts.push(...bodyPts(S.tails.P, 0.02, 0.16, 0.33), W.toWorld(S.tails.P, [-0.45, 0.15, 0]), W.toWorld(S.tails.P, [-0.45, -0.15, 0.3]));
-    if (n) pts.push(...bodyPts(n.pose, 0.29, 0.18, 0.1 + 0.26 * n.f)); if (S.t > W.T.ntDock - 900 && S.tails.N) pts.push(...bodyPts(S.tails.N, 0.02, 0.16, 0.33), W.toWorld(S.tails.N, [-0.45, 0, 0.2]));
+    pts.push(...bodyPts(S.P, 0.42, 0.19, 0.39)); if (S.tails.P) pts.push(...bodyPts(S.tails.P, 0.02, 0.16, 0.33), W.toWorld(S.tails.P, [-0.45, 0.15, 0]), W.toWorld(S.tails.P, [-0.45, -0.15, 0.3]));
+    if (n) pts.push(...bodyPts(n.pose, 0.42 * n.s, 0.19 * n.s, 0.39 * n.s)); if (S.t > W.T.ntDock - 900 && S.tails.N) pts.push(...bodyPts(S.tails.N, 0.02, 0.16, 0.33), W.toWorld(S.tails.N, [-0.45, 0, 0.2]));
     // the camera looks across the line from the parent to the newborn: the two lie side by side in the picture and neither hides the other
     let hx = FOLLOW.x, hy = FOLLOW.y; if (n) { const dx = n.pose.x - S.P.x, dy = n.pose.y - S.P.y, L = Math.hypot(dx, dy); if (L > 0.05) { hx = -dy / L; hy = dx / L; if (hx * FOLLOW.x + hy * FOLLOW.y < 0) { hx = -hx; hy = -hy; } } } FOLLOW.x = hx; FOLLOW.y = hy;
     const e = tall() ? 1.1 : 0.95; return fitCam([hx, hy, e], pts, { fill: 0.78, fillV: 0.7 }); },
@@ -552,19 +553,26 @@ function renderReadouts(S) {
   const ds = G.feed.materials.DS30; row("Bead, flow", "1.5 mm, " + G.feed.Q_mL_min, "mL/min"); row("Feed pressure (DS30)", f2(ds.total_kPa / 100), "bar"); row("Pump, shaft", f1(G.feed.pump.rpm) + " rpm, " + G.feed.pump.torque_Nm, "N m"); row("Mixer residence", f0(G.feed.residence_s), "s");
   if (t > T.hp1 && t < T.cure1) row("Cure", hm(T.cure1 - t) + " left");
   const n3 = S.nb.N3;
-  if (n3 && t >= T.bi0) { sec("newborn N3 (Feeler)"); row("Air", f0(n3.f * 100), "%"); row("Stage", n3.f < 0.183 ? "filling" : n3.f < 0.389 ? "raft" : n3.f < 0.467 ? "dish, a boat" : n3.f < 0.999 ? "can dock" : "closed");
-    if (n3.mode === "exit") { row("Push at the stern", f2(crossAt(n3.adv - 0.02)), "N"); row("Payload of the arm", "4.91", "N"); }
+  if (n3 && t >= T.bi0) { sec("newborn N3 (Feeler)"); row("Air", f0(n3.f * 100), "%"); row("Size", f0(n3.s * 100), "% of full"); row("Pleats, overlap", n3.s >= 1 ? "none: the skin is taut" : f0(growDepth(G.forms.Feeler, n3.s)) + " mm, " + G.growth2.np + " along and " + G.growth2.mp + " rings"); row("Stage", n3.f < G.growth2.f0 ? "rising from the pack" : n3.s < G.growth2.s_dock ? "growing, pleated" : "smooth: the ports are true");
+    if (n3.mode === "exit") { row("Out of the mouth", f0(clamp(n3.adv / G.birth.adv_total, 0, 1) * 100), "%"); row("Push and draw (the study, prescribed)", "3.75, 3.29", "N"); row("Payload of the arm", "4.91", "N"); }
     if (n3.mode === "free") { row("Episodes stored", f0((n3.f - 0.183) / 0.817 * 1000), "of 1000"); row("Help from drafting (Weihs 2004)", f0(n3.help * 100), "%"); row("Gap to the parent", n3.gap === null ? "away alone" : f0(n3.gap * 1000), n3.gap === null ? "" : "mm");
-      row("Lesson", n3.lesson || lessonName(t)); row("Draft", f1((W.G.water_z - n3.pose.z + 0.0145) * 1000), "mm"); } }
+      row("Lesson", n3.lesson || lessonName(t)); row("Draft", f1((W.G.water_z - n3.pose.z + 0.0145 * n3.s) * 1000), "mm"); } }
   sec("water"); row("Depth", "95.5", "mm"); row("Parent body P", "stands on the floor, head " + G.tail.head_floor_load_N + " N, tail " + G.tail.floor_load_N + " N");
   sec("penetration test"); const pc = CHK && CHK.pen ? CHK.pen : null; row("Worst over the run", pc ? f1(pc.worst_mm) : "-", "mm"); row("Pair", pc ? esc(pc.pair) : "run check.mjs");
   $("#ro").innerHTML = rows.join("") + "</div>";
 }
-function lessonName(t) { const L = W.T.lessons; if (!L) return "-"; for (const [k, v] of Object.entries(L)) if (t >= v[0] && t < v[1]) return { echelon: "holding the echelon", approachP: "the parent shows: approach a tail face", approachN: "the newborn repeats: approach", dockP: "the parent shows: dock", dockN: "the newborn repeats: dock" }[k]; return t > L.dockN[1] ? "goes off alone, longer each time" : "-"; }
+function growDepth(F, s) { const g = F.grow; let i = 1; while (i < g.s.length - 1 && g.s[i] < s) i++; return lerp(g.overlap_along_mm[i - 1], g.overlap_along_mm[i], clamp((s - g.s[i - 1]) / (g.s[i] - g.s[i - 1]), 0, 1)); }
+function lessonName(t) { const L = W.T.lessons; if (!L) return "-"; for (const [k, v] of Object.entries(L)) if (t >= v[0] && t < v[1]) return { echelon: "holding the echelon", approachP: "the parent shows: approach a tail face", approachN: "the newborn repeats: approach", dockP: "the parent shows: dock", dockN: "the newborn lines up on the tail face; the ports are still pleated" }[k]; return t > L.dockN[1] ? "goes off alone, longer each time" : "-"; }
 function renderOverlay(S) { const st = stageAt(TL.T), e = lastEvent(S.t); $("#ovStage").textContent = st.name; $("#ovStep").textContent = e ? e.text : st.text; $("#ovClock").innerHTML = hms(S.t) + " <span>real time</span>";
   $("#tlClock").textContent = hms(S.t) + " of " + hms(W.total);
   const cells = [["Cell 1", "c1"], ["Cell 2", "c2"], ["Cell 3", "c3"], ["Open water", "ow"]].map(([n, k]) => { const a = W.LANES[k].filter((s) => s.t0 <= S.t && S.t < s.t1).map((s) => s.label); return `<div><b>${n}</b> · ${esc(a.join("; ") || "idle")}</div>`; });
   $("#code").innerHTML = cells.join(""); }
+/* five side views of the newborn at one scale: the same form, smaller and pleated, then larger and smooth */
+function growthStrip(F) { const R = G.growth2, nx = F.nx, m = F.m, PO = F.PO, ages = [R.f0, 0.3, 0.5, 0.75, 1], W0 = 300, pad = 4, cell = (W0 - pad * 6) / 5, k = cell / F.outer_length, H0 = (F.outer_top + 0.0145) * k + 16; let out = "";
+  ages.forEach((f, a) => { const s = W.nbScale(f), A = growAmp(F, s), x0 = pad + a * (cell + pad) + cell / 2, zb = H0 - 12, top = [], bot = [];
+    for (let i = 0; i < nx; i++) { const uu = R.mp * Math.abs(i - (nx - 1) / 2) / (nx - 1) + 0.5, fr = uu - Math.floor(uu), rr = fr < 0.78 ? fr / 0.78 : (1 - fr) / 0.22, rip = A * R.st2 * 2 * (1 - rr * rr * (3 - 2 * rr)), t = (i * m + m - 1) * 3, b = i * m * 3; top.push([x0 + s * PO[t] * k, zb - (s * (PO[t + 2] + 0.0145) - rip) * k]); bot.push([x0 + s * PO[b] * k, zb - (s * (PO[b + 2] + 0.0145) + rip * 0.4) * k]); }
+    out += `<path d="M${top.concat(bot.reverse()).map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L")}Z" fill="none" stroke="#e8e8e4" stroke-width="1"/><text x="${x0}" y="${H0 - 1}" text-anchor="middle" font-size="8" fill="#8e8d87" font-family="monospace">${f0(f * 100)} %</text>`; });
+  return `<svg viewBox="0 0 ${W0} ${H0.toFixed(0)}" width="100%" role="img" aria-label="The newborn at five ages, one scale" style="display:block;margin:2px 0 8px">${out}</svg>`; }
 let TAB = "checks";
 function renderProps() {
   const el = $("#props"); let h = "";
@@ -582,7 +590,16 @@ function renderProps() {
       ["Pause", "a pause longer than the pot life costs one mixer (0.59 mL). The mixer is the one consumable: one per job, changed by hand between jobs (open)"],
       ["Head", F.head_kg + " kg: " + F.head.silicone_mL + " mL, " + F.head.total_h + " h with two arms"], ["Tail shell", F.tail_shell_kg + " kg: " + F.tail_shell.silicone_mL + " mL, " + F.tail_shell.total_h + " h"],
       ["Why no plunger", "two barrels of " + Al.for_both_jobs.bore_mm + " mm bore (piston " + Al.for_both_jobs.piston_area_mm2 + " mm2 each) under one plate need a stroke of " + Al.for_both_jobs.stroke_mm + " mm, and the rods need that length again: " + Al.for_both_jobs.overall_length_mm + " mm in a tail of 442 mm. Force on the plate " + Al.for_both_jobs.force_on_plate_N + " N; a 2 mm lead screw on the same motor gives " + Al.for_both_jobs.screw_force_direct_N + " N, so a reduction of " + Al.for_both_jobs.reduction + " to 1; plate travel " + Al.for_both_jobs.plate_travel_mm_h + " mm per hour. For the head print alone still " + Al.for_the_head_only.overall_length_mm + " mm. Thin barrels of " + Al.thin.bore_mm + " mm need " + Al.thin.force_on_plate_N + " N and " + Al.thin.overall_length_mm + " mm (screw efficiency 0.3 ASSUMED)"]].map(([a, b]) => `<div class="ckrow"><span class="k pre">·</span><span><b>${esc(a)}</b>: ${esc(b)}</span></div>`).join(""); }
-  else { const g = G.growth; h += '<div class="ckh">Growth by experience (bowl_design.json)</div>' + [["Rule", g.rule.principle], ["Episode", g.rule.episode], ["Milestones", "a boat at 39 percent, can dock at 47 percent, closed at 100 percent"], ["Time, away a third of each hour", "closed after " + g.time["with the parent, away alone a third of each hour"].closed + " min"], ["Help from drafting", "Weihs 2004, J. Biol. 3:8: up to 90 percent of the thrust for a coasting neonate in echelon, about 20 percent for a grown calf; taken as the schedule here, not computed for these bodies (open)"]].map(([a, b]) => `<div class="ckrow"><span class="k pre">·</span><span><b>${esc(a)}</b>: ${esc(b)}</span></div>`).join(""); }
+  else { const g = G.growth, R = G.growth2, F = G.forms.Feeler, X = R.exit, fa = F.float_ages;
+    h += '<div class="ckh">Growth: a small pleated body unfolds</div>' + growthStrip(F) + [["Form", "at every age a complete body of the same form; the wall is one double wall throughout"],
+      ["Scale", "s = " + R.s0 + " + " + f2(1 - R.s0) + " (air - " + R.f0 + ") / " + f2(1 - R.f0) + ": " + f0(R.s0 * 100) + " percent of full size at the mouth, full size at 100 percent air (prescribed)"],
+      ["Pleats", "the printed skin keeps its area (" + f2(F.area_m2) + " m2), so a body at " + f0(R.s0 * 100) + " percent stores " + R.area_ratio_at_start + " times the smooth area: " + R.np + " folds along the body and " + R.mp + " rings across, " + R.pleat_spacing_at_start_mm.join(" and ") + " mm apart, folded flat on the body with an overlap of " + R.pleat_overlap_at_start_mm.join(" and ") + " mm (computed from the girth and the length; a flat pleat stores twice its overlap). One sees a soft step of three layers of wall (drawn 9 and 7 mm, assumed). Open, wave like pleats would have to be " + R.open_wave_depth_mm + " mm deep for the same area: not a body. The pleats open as the body grows; at full size the skin is taut"],
+      ["Through the mouth", "the body lies low inside: " + X.length_mm + " x " + X.width_mm + " x " + X.height_mm + " mm; the port is " + X.port_width_mm + " mm wide and " + X.port_height_mm + " mm high over the sill: " + X.clear_a_side_mm + " mm clear on each side, " + X.clear_above_mm + " mm above. Standing (" + X.height_standing_mm + " mm) the body would not pass, and to lift a standing body over the sill takes about " + X.standing_estimate_N + " N (estimate), over the payload of 4.9 N. So each section stands only outside, as far as the roof of the port allows"],
+      ["Forces", "push 3.75 N and draw 3.29 N are those of the bowl study for a low soft raft of the same mass (441 x 190 mm); not computed again for this body (prescribed)"],
+      ["Afloat", fa.map((a) => f0(a.f * 100) + " percent air: sills " + f1(a.sill_over_water_mm) + " mm over the water, draft " + f1(a.draft_mm) + " mm").join("; ") + " (computed from the hull at each scale; the body floats as a boat from scale " + F.boat_from.s + ")"],
+      ["Ports true", "from scale " + R.s_dock + ", " + f0(R.f_dock * 100) + " percent air: only then can the body dock (the earlier figure was 47 percent)"],
+      ["Rule of the air", g.rule.principle], ["Episode", g.rule.episode], ["Time, away a third of each hour", "full size after " + g.time["with the parent, away alone a third of each hour"].closed + " min"],
+      ["Help from drafting", "Weihs 2004, J. Biol. 3:8: up to 90 percent of the thrust for a coasting neonate in echelon, about 20 percent for a grown calf; taken as the schedule here, not computed for these bodies (open)"]].map(([a, b]) => `<div class="ckrow"><span class="k pre">·</span><span><b>${esc(a)}</b>: ${esc(b)}</span></div>`).join(""); }
   el.innerHTML = h;
 }
 const SOURCES = [
