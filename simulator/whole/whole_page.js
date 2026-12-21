@@ -21,7 +21,7 @@ function buildTime() {
   TL.total = d;
   const st = [["circuit", "Circuit", 0, T.b_dock3 + 60, "Two tails write a circuit on a flexible sheet, seat sockets on a lattice and tiles in the sockets, and seal the board as a pod"],
     ["shells", "Shells", T.b_dock3 + 60, T.bi0, "Tail B brings the pod to cell 3; two tails print the next head folded flat in the gel, the pod inside the wall; in cell 2 the links of a new arm print and cure"],
-    ["birth", "Birth", T.bi0, T.free + 60, "The newborn leaves soft at 18 percent of full air, pushed in two strokes over the sill and drawn the rest of the way"],
+    ["birth", "Birth", T.bi0, T.free + 60, "The newborn leaves soft at 18 percent of full air, pushed up the floor arc through the eye shaped opening and drawn the rest of the way"],
     ["arm", "Arm", Math.max(T.dr1 - 30, T.free + 60), T.as1 + 60, "Two tails build the arm from the base up; each motor and each joint closes between two cups. The newborn already floats beside the parent body"],
 ["parenting", "Parenting", Math.max(T.as1 + 60, T.free + 60), T.nextShell0 - 600, "Beside the parent body the newborn grows while learning: echelon, finding a tail face, docking; then come trips alone, longer each time. Meanwhile cell 3 prints the tail shell and cures it"],
     ["next", "Next", T.nextShell0 - 600, T.end, "The cured tail shell leaves cell 3 and goes over the new arm; the grown newborn docks to the new tail and becomes a body that can print"]];
@@ -118,19 +118,26 @@ function skinSet(base, O, I, keep, mats, cutLine) {
   return { g, og, ig, bg, E, o, i, band, line };
 }
 /* the edge of a port: one fine lip, 2.6 mm, on the outer skin all the way round (the seam line when a tail sits there) */
-function lipTube(base, i, mat, j0 = 0, j1 = null) { const nv = base.nv, pts = []; j1 = j1 ?? nv; for (let j = j0; j < j1; j++) { const s = (i * nv + (j % nv)) * 3; pts.push(new THREE.Vector3(base.outer[s], base.outer[s + 1], base.outer[s + 2])); }
-  const closed = j1 - j0 >= nv, m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed, "centripetal"), pts.length * 2, 0.0013, 6, closed), mat); m.renderOrder = 7.35; return m; }
+function holeOf(base) { const F = base.F, nx = base.nx, nv = base.nv, m = base.m, JHs = F.jh * SJ, H = F.hole; return { JHs, is: (i, j) => { if (!(H[i] && H[i + 1])) return false; const jj = j < m ? j : nv - j, j2 = (j + 1) <= m - 1 ? j + 1 : nv - (j + 1); return Math.max(jj, j2) <= JHs; } }; }
+/* the fine lip round an opening: along the edge of the hole, on the outer skin; end: +1 or -1 */
+function lipLoop(base, O, end, half = 0) { const F = base.F, nx = base.nx, nv = base.nv, JHs = F.jh * SJ, idx = []; for (let i = 0; i < nx; i++) if (F.hole[i] && (end > 0 ? i > nx / 2 : i < nx / 2)) idx.push(i);
+  if (!idx.length) return []; const a = [], b = [], i0 = idx[0] - 1, i1 = idx[idx.length - 1] + 1, pt = (i, j) => new THREE.Vector3(O[3 * (i * nv + j)], O[3 * (i * nv + j) + 1], O[3 * (i * nv + j) + 2]);
+  for (const i of idx) { a.push(pt(i, JHs)); b.push(pt(i, nv - JHs)); }
+  // one end of the opening is the lip (the middle of the floor at the station before it); the other is the tip of the head, where the roof closes the ring
+  const lipI = end > 0 ? i0 : i1, tipI = end > 0 ? Math.min(nx - 1, i1) : Math.max(0, i0), pL = pt(lipI, 0), pT = pt(tipI, base.m - 1); if (end < 0) { a.reverse(); b.reverse(); }
+  return half > 0 ? [pL, ...a, pT] : half < 0 ? [pL, ...b, pT] : [pL, ...a, pT, ...b.slice().reverse()]; }
+function lipTube(base, O, end, mat, half = 0) { const raw = lipLoop(base, O, end, half), pts = raw.filter((p, i) => i === 0 || p.distanceTo(raw[i - 1]) > 0.002); if (!half && pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.002) pts.pop(); const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, !half, "catmullrom", 0.5), pts.length * 3, 0.0014, 6, !half), mat); m.renderOrder = 7.35; return m; }
 function bowlMats() { return { outerM: skinMat(0.11, 0.7, { quilt: 1, back: 0.4 }), innerM: skinMat(0.0, 0.16, { quilt: 0, line: 0, back: 0.5 }), bandM: skinMat(0.1, 0.5, { line: 0 }), cutM: clayMat(0xeef1f2, { opacity: 0.82, side: THREE.DoubleSide, sub: 0.3, rough: 0.35, line: 0 }) }; }      // the wall on its edge at a port: clear like the skin; on a cut: white, the solid of a section drawing
 /* a bowl of a cell or of the parent body. cutSide: +1 or -1 takes away that side (local y) and the roof over it for a camera that looks into the cell; the floor stays */
 function makeBowl(form, cutSide = 0) {
   const base = bowlBase(form), grp = new THREE.Group(); grp.matrixAutoUpdate = false; const mats = bowlMats();
-  const full = skinSet(base, base.outer, base.inner, null, mats, false); grp.add(full.g);
-  const rimM = clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0 }); full.g.add(lipTube(base, 0, rimM), lipTube(base, base.nx - 1, rimM));
+  const hole = holeOf(base), full = skinSet(base, base.outer, base.inner, (i, j) => !hole.is(i, j), mats, false); grp.add(full.g);
+  const rimM = clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0 }); full.g.add(lipTube(base, base.outer, 1, rimM), lipTube(base, base.outer, -1, rimM));
   let cut = null;
   if (cutSide) { const { nv, m, jl } = base;      // the near side goes, up from the top of the trough; the trough (the floor, the humps, the fairing under them) stays whole
-    const keep = (i, j) => { const near = cutSide > 0 ? j < m - 1 : j >= m - 1; if (!near) return true; const jj = j < m ? j : nv - j, j2 = (j + 1) < m ? j + 1 : nv - (j + 1); return Math.max(jj, j2) <= jl - 8; };
+    const keep = (i, j) => { if (hole.is(i, j)) return false; const near = cutSide > 0 ? j < m - 1 : j >= m - 1; if (!near) return true; const jj = j < m ? j : nv - j, j2 = (j + 1) < m ? j + 1 : nv - (j + 1); return Math.max(jj, j2) <= jl - 8; };
     cut = skinSet(base, base.outer, base.inner, keep, mats, true); cut.g.visible = false; grp.add(cut.g);
-    const far0 = cutSide > 0 ? m - 1 : 0, far1 = cutSide > 0 ? nv + 1 : m; cut.g.add(lipTube(base, 0, rimM, far0, far1), lipTube(base, base.nx - 1, rimM, far0, far1)); }
+    cut.g.add(lipTube(base, base.outer, 1, rimM, -cutSide), lipTube(base, base.outer, -1, rimM, -cutSide)); }
   R3.scene.add(grp); const b = { grp, base, full, cut, mats, isCut: false };
   b.setCut = (v) => { v = !!v && !!cut; if (v === b.isCut) return; b.isCut = v; full.g.visible = !v; cut.g.visible = v; };
   return b;
@@ -149,7 +156,7 @@ function morph(base, f, out, ex) {
 }
 function makeNewborn(form) {
   const base = bowlBase(form), grp = new THREE.Group(); grp.matrixAutoUpdate = false; const mats = bowlMats(); 
-  const out = { i: new Float32Array(base.N * 3), o: new Float32Array(base.N * 3), l: new Float32Array(base.N) }, full = skinSet(base, base.outer, base.inner, null, mats, false); grp.add(full.g); R3.scene.add(grp);
+  const out = { i: new Float32Array(base.N * 3), o: new Float32Array(base.N * 3), l: new Float32Array(base.N) }, hole = holeOf(base), full = skinSet(base, base.outer, base.inner, (i, j) => !hole.is(i, j), mats, false); grp.add(full.g); R3.scene.add(grp);
   const b = { grp, base, full, mats, out, lastKey: "", feats: [] }; grp.visible = false;
   // its sensors leave their marks: windows, membranes and bumps (bowl_design variation features). Each sits on a point of the outer skin and moves with it
   for (const ft of base.F.features) { const s = ft.kind === "flow" ? 0.02 : ft.kind === "camera" ? 0.015 : ft.kind === "light" ? 0.012 : 0.01;
@@ -169,7 +176,7 @@ function updateNewborn(b, f, ex) {
 /* the form of the body in the bowl and through the mouth: from the folded pack (the first air) to the small body lying low, then out along the path; a section stands as far as the roof of the port above it allows */
 function exitForm(b, n) { const F = b.base.F, GR = G.growth2, Fp = G.forms.parent, s0 = GR.s0, pk = G.fold.pack_mm, u = W.ease(n.f / GR.f0), Lh = F.outer_length / 2, Hfull = F.outer_top + 0.0145;
   const Sx = lerp(pk[0] / 2000 / Lh, s0, u), Sy = lerp(pk[1] / 2000 / F.outer_half_width, s0, u), hIn = lerp(pk[2] / 1000 / (s0 * Hfull), GR.h_exit, u);
-  const hOf = (x) => { if (x <= Fp.a) return hIn; const room = Fp.hs + (x - Fp.a) / Fp.k - 0.012 - pathZ(x); return clamp(room / (s0 * Hfull), hIn, 1); };
+  const hOf = (x) => { if (x <= Fp.a) return hIn; const room = (x < Fp.xt + 0.03 ? Fp.inner_top - 0.03 : 9) - pathZ(x); return clamp(lerp(hIn, room / (s0 * Hfull), clamp((x - Fp.a) / 0.12, 0, 1)), hIn, 1); };      // past the lip the section rises through the opening, as far as the roof over it allows; clear of the tip it stands
   return { Sx, Sy, hOf, amp: 0.55 + 0.45 * u, s0: sOfX(-Sx * Lh) + n.adv, key: "x" + n.adv.toFixed(4) + u.toFixed(3) }; }
 /* the exit: the raft lies on the path of its underside (bowl_design _path), the bow first; its body length maps to arc length on the path */
 let PATH = null;
@@ -190,10 +197,10 @@ function makeTail(k) {
   const skin = new THREE.Mesh(TAILG, skinMat(0.86, 0.14, { milk: 1, hex: 0xf7f6f2, rough: 0.2, side: THREE.DoubleSide, clip, line: 0, sss: 0.7 })); skin.material.depthWrite = true; skin.renderOrder = 6.8; skin.layers.enable(1); grp.add(skin);
   const sec = new THREE.LineSegments(TAILSEC, litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), 1.6)); sec.renderOrder = 6.9; sec.visible = false; grp.add(sec);
   // the seam: one fine lip round the edge of the face (it lies in the rebate of the lip of the port; docked, the two read as one line)
-  const T = G.tail, P = TAILG.attributes.position.array, loop = []; for (let j = 0; j < T.nv; j++) { const a = 3 * (T.n_hull + j); loop.push(new THREE.Vector3(P[a], P[a + 1], P[a + 2])); }
-  const lip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true, "centripetal"), 2 * T.nv, 0.0011, 6, true), clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0, clip })); lip.renderOrder = 6.85; grp.add(lip);
+  const T = G.tail, loop = T.lip.map((p) => new THREE.Vector3(p[0], p[1], p[2] + 0.001));
+  const lip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true, "centripetal", 0.5), 3 * loop.length, 0.0012, 6, true), clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0, clip })); lip.renderOrder = 6.85; grp.add(lip);
   // the nine steel disks in the wall of the face
-  for (const mg of T.magnets) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.002, 16).rotateZ(Math.PI / 2), clayMat(0x8a9097, { rough: 0.3, line: 0 })); d.position.set(mg[0] + 0.0012, mg[1], mg[2]); d.rotation.y = -0.245; grp.add(d); }
+  for (const mg of T.magnets) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.002, 16).rotateZ(Math.PI / 2), clayMat(0x8a9097, { rough: 0.3, line: 0 })); d.position.set(mg[0], mg[1], mg[2] + 0.001); d.rotation.y = Math.PI / 2 - 0.85; grp.add(d); }
   const o = { grp, skin, sec, clip, k, isCut: false };
   o.feed = makeFeed(grp); o.drawer = makeDrawer(grp);
   o.arm = makeArm(grp, k === "E" || k === "B"); return o;
@@ -594,9 +601,9 @@ function renderProps() {
     h += '<div class="ckh">Growth: a small pleated body unfolds</div>' + growthStrip(F) + [["Form", "at every age a complete body of the same form; the wall is one double wall throughout"],
       ["Scale", "s = " + R.s0 + " + " + f2(1 - R.s0) + " (air - " + R.f0 + ") / " + f2(1 - R.f0) + ": " + f0(R.s0 * 100) + " percent of full size at the mouth, full size at 100 percent air (prescribed)"],
       ["Pleats", "the printed skin keeps its area (" + f2(F.area_m2) + " m2), so a body at " + f0(R.s0 * 100) + " percent stores " + R.area_ratio_at_start + " times the smooth area: " + R.np + " folds along the body and " + R.mp + " rings across, " + R.pleat_spacing_at_start_mm.join(" and ") + " mm apart, folded flat on the body with an overlap of " + R.pleat_overlap_at_start_mm.join(" and ") + " mm (computed from the girth and the length; a flat pleat stores twice its overlap). One sees a soft step of three layers of wall (drawn 9 and 7 mm, assumed). Open, wave like pleats would have to be " + R.open_wave_depth_mm + " mm deep for the same area: not a body. The pleats open as the body grows; at full size the skin is taut"],
-      ["Through the mouth", "the body lies low inside: " + X.length_mm + " x " + X.width_mm + " x " + X.height_mm + " mm; the port is " + X.port_width_mm + " mm wide and " + X.port_height_mm + " mm high over the sill: " + X.clear_a_side_mm + " mm clear on each side, " + X.clear_above_mm + " mm above. Standing (" + X.height_standing_mm + " mm) the body would not pass, and to lift a standing body over the sill takes about " + X.standing_estimate_N + " N (estimate), over the payload of 4.9 N. So each section stands only outside, as far as the roof of the port allows"],
+      ["Through the mouth", "the body lies low inside: " + X.length_mm + " x " + X.width_mm + " x " + X.height_mm + " mm; the opening is " + X.port_width_mm + " mm across and runs from the lip at 105 mm up the floor arc: " + X.clear_a_side_mm + " mm clear on each side at the lip, " + X.clear_above_mm + " mm under the roof. Standing (" + X.height_standing_mm + " mm) the body would not pass, and to lift a standing body over the lip takes about " + X.standing_estimate_N + " N (estimate), over the payload of 4.9 N. So the body slides up the arc lying low, and each section stands only outside, past the tip of the head"],
       ["Forces", "push 3.75 N and draw 3.29 N are those of the bowl study for a low soft raft of the same mass (441 x 190 mm); not computed again for this body (prescribed)"],
-      ["Afloat", fa.map((a) => f0(a.f * 100) + " percent air: sills " + f1(a.sill_over_water_mm) + " mm over the water, draft " + f1(a.draft_mm) + " mm").join("; ") + " (computed from the hull at each scale; the body floats as a boat from scale " + F.boat_from.s + ")"],
+      ["Afloat", fa.map((a) => f0(a.f * 100) + " percent air: lips " + f1(a.sill_over_water_mm) + " mm over the water, draft " + f1(a.draft_mm) + " mm").join("; ") + " (computed from the hull at each scale; the body floats as a boat from scale " + F.boat_from.s + ")"],
       ["Ports true", "from scale " + R.s_dock + ", " + f0(R.f_dock * 100) + " percent air: only then can the body dock (the earlier figure was 47 percent)"],
       ["Rule of the air", g.rule.principle], ["Episode", g.rule.episode], ["Time, away a third of each hour", "full size after " + g.time["with the parent, away alone a third of each hour"].closed + " min"],
       ["Help from drafting", "Weihs 2004, J. Biol. 3:8: up to 90 percent of the thrust for a coasting neonate in echelon, about 20 percent for a grown calf; taken as the schedule here, not computed for these bodies (open)"]].map(([a, b]) => `<div class="ckrow"><span class="k pre">·</span><span><b>${esc(a)}</b>: ${esc(b)}</span></div>`).join(""); }

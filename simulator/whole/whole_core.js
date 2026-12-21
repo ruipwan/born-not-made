@@ -267,7 +267,7 @@ function build() {
   // the birth: fill the spine and the floor third (0.98 L), B undocks and waits outside, E pushes in two strokes, B's cup draws the rest
   T.bi0 = T.cure1; T.fill1 = T.bi0 + 0.98 / 0.5 * 60;        // a diaphragm pump at 0.5 L/min (bowl_design, ASSUMED class)
   T.bU = T.fill1 + 20; T.bOut = T.bU + 60;
-  const BW_X = 0.60, bwait = toWorld(bowlPose(3), [BW_X, 0, 0]);         // B backs off until its face stands 115 mm beyond the bow of the raft once pushed (bow at bowl x 0.4845)
+  const BW_X = 0.622, bwait = toWorld(bowlPose(3), [BW_X, 0, 0]);         // B backs off until its face stands 115 mm beyond the bow of the raft once pushed (bow at bowl x 0.4845)
   tp("B", T.bU, d3); tp("B", T.bOut, { x: bwait[0], y: bwait[1], yaw: d3.yaw });
   // one continuous emergence (round 7): arm E pushes the first 202 mm (the reach band of the study), then the cup of tail B holds the bow and the tail backs away; the advance is one eased curve, 1.8 mm/s on average
   const ADV1 = G.birth.adv_push, ADVT = G.birth.adv_total, GR = G.growth2, bow0 = GR.s0 * G.forms.Feeler.outer_length / 2; W.ADV = { push: ADV1, total: ADVT };
@@ -279,7 +279,7 @@ function build() {
   for (let k = 1; k <= 8; k++) { const t = lerp(T.s1a, th, k / 8); key(E, t, fromBack([xP0 + advAt(t), 0, zP]), 0, { push: "s1" }); } moveTo(E, fromBack([0.0, 0, zP + 0.05])); foldArm(E, 10);
   // the cup of B takes the bow where the push ends and holds it while the tail backs away
   B.t = T.bOut; key(B, B.t, null, 0, { q: FOLD.slice() });
-  { const bx = BW_X - (bow0 + ADV1) + 0.006; moveTo(B, [bx, 0, 0.12]); key(B, th, [bx, 0, 0.092], 0); key(B, T.draw1, [bx, 0, 0.092], 0, { push: "draw" }); moveTo(B, [bx - 0.02, 0, 0.13]); foldArm(B, 8); }
+  { const bx = BW_X - (bow0 + ADV1) + 0.006; moveTo(B, [bx, 0, 0.12]); key(B, th, [bx, 0, 0.092], 0); key(B, T.draw1, [bx, 0, 0.092], 0, { push: "draw" }); moveTo(B, [bx, 0, 0.14]); foldArm(B, 8); }
   tp("B", th, { x: bwait[0], y: bwait[1], yaw: d3.yaw }); for (let k = 1; k <= 12; k++) { const t = lerp(th, T.draw1, k / 12), w = toWorld(bowlPose(3), [BW_X + advAt(t) - ADV1, 0, 0]); tp("B", t, { x: w[0], y: w[1], yaw: d3.yaw }); }
   const bend = toWorld(bowlPose(3), [BW_X + ADVT - ADV1, 0, 0]);
   lane("c3", T.bi0, T.free, "birth"); ev(T.bi0, 3, "The first air: the folded pack rises into a small pleated body, complete, lying low in the gel", "birth");
@@ -521,7 +521,7 @@ function lessonPlan() {
  
   const st0 = (s) => { const q = stadium(s); return { x: q[0], y: q[1], z: 0, yaw: q[2] }; };
   const v = W.SWIM.v, J0 = T.free + 1100, sAt = (t) => 0.3 + (t - J0) * v;
-  const P = [], N = [], PRE = 0.36;      // a body comes to a tail face, and leaves it, along the axis of the port: the roof of the head reaches 171 mm over the tail and the belly of the tail 84 mm under the head, so nothing may move sideways or turn within 255 mm of the docked place
+  const P = [], N = [], PRE = 0.42;      // a body comes to a tail face, and leaves it, along the axis of the port: the roof of the head reaches 171 mm over the tail and the belly of the tail 84 mm under the head, so nothing may move sideways or turn within 255 mm of the docked place
   const seg2 = (t0, t1, A, mid, B, u) => { const tm = t0 + (t1 - t0) * u; return [{ t0, t1: tm, k: "go", a: A, b: mid }, { t0: tm, t1, k: "go", a: mid, b: B }]; };
   // P: stadium until 100 min, show the approach, back to the stadium, show the dock, stadium again
   P.push({ t0: T.free, t1: J0, k: "hold", a: st0(0.3) }); P.push({ t0: J0, t1: m(100), k: "stad", s0: 0.3 });
@@ -538,11 +538,11 @@ function lessonPlan() {
   // N3: floats out, joins P in echelon; watches the demonstrations from beside the waypoint; repeats each one
   const wN = { x: -0.15, y: -2.65, z: 0, yaw: 0 };
   const ex = (() => { const w = toWorld(bowlPose(3), [G.birth.adv_total, 0, 0]); return { x: w[0], y: w[1], z: 0, yaw: -Math.PI / 2 }; })();
-  const A1 = { x: 1.4, y: -0.36, z: 0, yaw: -Math.PI / 2 }, A2 = { x: 1.45, y: -1.05, z: 0, yaw: -Math.PI / 2 }, A3 = { x: 1.0, y: -2.3, z: 0, yaw: 0 };
+  const A1 = { x: 1.45, y: -0.42, z: 0, yaw: -Math.PI / 2 }, A2 = { x: 1.45, y: -1.6, z: 0, yaw: -Math.PI / 2 }, A3 = { x: 1.0, y: -2.3, z: 0, yaw: 0 };
   N.push({ t0: T.free, t1: T.free + 300, k: "go", a: ex, b: A1 }); N.push({ t0: T.free + 300, t1: T.free + 600, k: "go", a: A1, b: A2 }); N.push({ t0: T.free + 600, t1: T.free + 900, k: "go", a: A2, b: A3 });
   N.push({ t0: T.free + 900, t1: J0, k: "go", a: A3, b: "ech@" + J0 }); N.push({ t0: J0, t1: m(100), k: "ech" });
   const Wm = { x: 0.6, y: -1.3, z: 0, yaw: -Math.PI / 2 };
-  N.push({ t0: m(100), t1: m(110), k: "go", a: "ech@" + m(100), b: "ech@" + m(100) }); N.push({ t0: m(110), t1: m(115), k: "go", a: "ech@" + m(100), b: Wm }); N.push({ t0: m(115), t1: m(122), k: "go", a: Wm, b: wN }); N.push({ t0: m(122), t1: m(130), k: "hold", a: wN });
+  N.push({ t0: m(100), t1: m(112), k: "go", a: "ech@" + m(100), b: "ech@" + m(100) }); N.push({ t0: m(112), t1: m(116), k: "go", a: "ech@" + m(100), b: Wm }); N.push({ t0: m(116), t1: m(122), k: "go", a: Wm, b: wN }); N.push({ t0: m(122), t1: m(130), k: "hold", a: wN });
   N.push({ t0: m(130), t1: m(135), k: "hold", a: wN }, { t0: m(135), t1: m(140), k: "go", a: wN, b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } });      /* waits until the parent body has passed */ N.push(...seg2(m(140), m(146), { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, fApp(aN, PRE), fApp(aN, 0.03), 0.65)); N.push({ t0: m(146), t1: m(150), k: "hold", a: fApp(aN, 0.03), lesson: "approach" });
   N.push(...seg2(m(150), m(154), fApp(aN, 0.03), fApp(aN, PRE), { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, 0.35), { t0: m(154), t1: m(160), k: "go", a: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, b: wN }); N.push({ t0: m(160), t1: m(190), k: "hold", a: wN });
   N.push({ t0: m(190), t1: m(195), k: "hold", a: wN }, { t0: m(195), t1: m(200), k: "go", a: wN, b: { x: -0.8, y: -1.04, z: 0, yaw: Math.PI } }); N.push(...seg2(m(200), m(206), { x: -0.8, y: -1.04, z: 0, yaw: Math.PI }, fApp(aN, PRE), fApp(aN, 0.03), 0.65)); N.push({ t0: m(206), t1: m(212), k: "hold", a: fApp(aN, 0.03), lesson: "line up" });
@@ -570,12 +570,12 @@ function parentAndNewborns(S, t) {
   const Pp = Pat(t); S.P = Pp; { const w = toWorld(Pp, [-Fp.a, 0, 0]); S.tails.P = { x: w[0], y: w[1], z: 0, yaw: Pp.yaw }; }
   // N1 Watcher (full grown, born before the run) and N2 Listener (growing alone): to the left of the open water; each docks once to tail F
   const fApp = (aa) => ({ x: FPOSE.x + aa, y: FPOSE.y, z: 0, yaw: Math.PI });
-  const dockVisit = (home, aa, tDock, wp) => { const d = (t - tDock) / 60; if (d < -12 || d > 18) return null; const ap = fApp(aa), ap3 = Object.assign({}, ap, { x: ap.x + 0.36 });
+  const dockVisit = (home, aa, tDock, wp) => { const d = (t - tDock) / 60; if (d < -12 || d > 18) return null; const ap = fApp(aa), ap3 = Object.assign({}, ap, { x: ap.x + 0.42 });
     if (d < -8) return interp2(home, wp, ease((d + 12) / 4)); if (d < -4) return interp2(wp, ap3, ease((d + 8) / 4)); if (d < 0) return interp2(ap3, ap, ease((d + 4) / 4)); if (d < 6) return ap; if (d < 10) return interp2(ap, ap3, ease((d - 6) / 4)); if (d < 14) return interp2(ap3, wp, ease((d - 10) / 4)); return interp2(wp, home, ease((d - 14) / 4)); };
-  const h1 = { x: -1.53 + 0.02 * Math.cos(t / 4000), y: -0.30 + 0.02 * Math.sin(t / 5400), z: 0, yaw: Math.PI + 0.04 * Math.sin(t / 3000) };
-  const p1 = dockVisit(h1, G.forms.Watcher.a, 10 * H, { x: -1.0, y: -0.62, z: 0, yaw: Math.PI }) || h1; p1.z = W.floatZ("Watcher", 1); nb("N1", "Watcher", p1, 1.0, { docked: Math.abs(t - 10 * H - 180) < 180 ? "F" : null });
+  const h1 = { x: -1.53 + 0.02 * Math.cos(t / 4000), y: -0.36 + 0.02 * Math.sin(t / 5400), z: 0, yaw: Math.PI + 0.04 * Math.sin(t / 3000) };
+  const p1 = dockVisit(h1, G.forms.Watcher.a, 10 * H, { x: -0.85, y: -0.5, z: 0, yaw: Math.PI }) || h1; p1.z = W.floatZ("Watcher", 1); nb("N1", "Watcher", p1, 1.0, { docked: Math.abs(t - 10 * H - 180) < 180 ? "F" : null });
   const f2 = Math.min(1, 0.55 + 0.45 * Math.min(1, t / (16 * H)));
-  const h2 = { x: -1.3 + 0.02 * Math.sin(t / 3300), y: -1.92 + 0.03 * Math.cos(t / 2600), z: 0, yaw: Math.PI / 2 + 0.06 * Math.sin(t / 2700) };
+  const h2 = { x: -1.5 + 0.02 * Math.sin(t / 3300), y: -1.92 + 0.03 * Math.cos(t / 2600), z: 0, yaw: Math.PI / 2 + 0.06 * Math.sin(t / 2700) };
   const p2 = dockVisit(h2, G.forms.Listener.a, 20 * H, { x: -0.85, y: -1.2, z: 0, yaw: Math.PI }) || h2; p2.z = W.floatZ("Listener", f2); nb("N2", "Listener", p2, f2, { docked: Math.abs(t - 20 * H - 180) < 180 ? "F" : null });
   if (t < T.hp0) return;
   const b3 = bowlPose(3);
@@ -598,7 +598,7 @@ function parentAndNewborns(S, t) {
   } else if (sg.k === "go") { const a = typeof sg.a === "string" ? ech(+sg.a.slice(4)) : sg.a, b = typeof sg.b === "string" ? ech(+sg.b.slice(4)) : sg.b; pose = interp2(a, b, u); }
   else { pose = sg.a; lesson = sg.lesson || null; docked = sg.docked ? "F" : null; }
   // the end: dock to the new tail
-  if (t > T.ntOut) { const NT = S.tails.N; if (NT) { const dp = toWorld(NT, [G.forms.Feeler.a, 0, 0]), dpose = { x: dp[0], y: dp[1], z: 0, yaw: NT.yaw }; const pre = toWorld(NT, [G.forms.Feeler.a + 0.36, 0, 0]), ppose = { x: pre[0], y: pre[1], z: 0, yaw: NT.yaw }, up = Object.assign({}, pose, { y: -1.7 }), turned = Object.assign({}, up, { yaw: NT.yaw }), dt2 = t - T.ntOut;
+  if (t > T.ntOut) { const NT = S.tails.N; if (NT) { const dp = toWorld(NT, [G.forms.Feeler.a, 0, 0]), dpose = { x: dp[0], y: dp[1], z: 0, yaw: NT.yaw }; const pre = toWorld(NT, [G.forms.Feeler.a + 0.42, 0, 0]), ppose = { x: pre[0], y: pre[1], z: 0, yaw: NT.yaw }, up = Object.assign({}, pose, { y: -1.7 }), turned = Object.assign({}, up, { yaw: NT.yaw }), dt2 = t - T.ntOut;
       if (dt2 < 150) pose = interp2(pose, up, ease(dt2 / 150)); else if (dt2 < 300) pose = interp2(up, turned, ease((dt2 - 150) / 150)); else if (dt2 < 700) pose = interp2(turned, ppose, ease((dt2 - 300) / 400)); else { const u2 = ease((dt2 - 700) / (T.ntDock - T.ntOut - 700)); pose = interp2(ppose, dpose, u2); if (u2 >= 1) docked = "N"; } } }
   pose.z = W.floatZ("Feeler", f);
   nb("N3", "Feeler", pose, f, { mode: "free", g, help: lerp(0.9, 0.2, g), gap, away, lesson, docked });
