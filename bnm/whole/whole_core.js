@@ -142,7 +142,7 @@ function build() {
   for (const L of traces) { moveTo(A, fromBack([L[0][0], L[0][1], tray[2] + 0.0025]), 1); for (let i = 1; i < L.length; i++) { const p = L[i - 1], q = L[i], d = Math.hypot(q[0] - p[0], q[1] - p[1]); key(A, A.t + d / 0.005, fromBack([q[0], q[1], tray[2] + 0.0025]), 1, { draw: "silver" }); } moveTo(A, fromBack([L[L.length - 1][0], L[L.length - 1][1], tray[2] + 0.012]), 1); }
   T.c1_tr1 = A.t; lane("c1", T.c1_tr0, T.c1_tr1, "silver traces"); ev(T.c1_tr0, 1, "Arm A writes the silver traces with the one nozzle", "c1");
   W.TRACES = traces;
-  // sockets on the 1.27 mm lattice: B brings each strip from its drawer to the overlap, A presses them (the floor takes the press: one arm)
+  // sockets on the 1.27 mm lattice: B brings each strip from the drawer to the overlap, A presses them (the floor takes the press: one arm)
   const sockets = socketSites(); T.c1_so0 = T.c1_tr1 + 10;
   B.t = T.c1_so0 - 40; key(B, B.t, null, 0, { q: FOLD.slice() });
   let ti = T.c1_so0;
