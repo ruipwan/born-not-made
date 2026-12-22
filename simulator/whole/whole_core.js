@@ -12,8 +12,8 @@ W.clamp = clamp; W.lerp = lerp; W.ease = ease;
 
 /* ------------------------------------------------------------------ layout: one body in one tank (22 Dec: one head, one pair of tails, nothing else) */
 const TANK = { x0: -1.65, x1: 2.15, y0: -1.30, y1: 1.74, zf: -0.015, zt: 0.57, th: 0.015 };
-const HOME = { x: -0.75, y: -0.25, z: 0, yaw: 0 };      // where the body stands while it works and gives "birth": the port of tail B points to +x, into the open water
-const BENCH = { x: -0.75, y: 1.44, z: 0, yaw: 0 };      // round 17: the first pair, one head and tails A and B, stands here and makes the circuit and the parts of an arm; the second pair, a head and tail C, stands at HOME and prints the next head
+const HOME = { x: -0.60, y: -0.25, z: 0, yaw: 0 };      // where the body stands while it works and gives "birth": the port of tail B points to +x, into the open water
+const BENCH = { x: -0.60, y: 1.44, z: 0, yaw: 0 };      // round 17: the first pair, one head and tails A and B, stands here and makes the circuit and the parts of an arm; the second pair, a head and tail C, stands at HOME and prints the next head
 W.TANK = TANK; W.HOME = HOME; W.BENCH = BENCH;
 let G = null, AR = null, BOWL = null;
 function rot(yaw, p) { const c = Math.cos(yaw), s = Math.sin(yaw); return [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]]; }
@@ -202,25 +202,24 @@ function build() {
   lane("body", T.lp0, T.lp1, "parts of an arm, epoxy, " + Math.round(X.mL) + " mL"); lane("body", T.lp1, T.lc1, "epoxy cures, 24 h", "cure"); lane("body", T.lc1, T.dr1, "gel drains"); ev(T.lp0, "The two arms print a new arm in epoxy, in two pieces: the turntable, and all six links in one print, with gel in every joint"); ev(T.lc1, "The gel drains");
   assemble(A, B, X, conv);
   T.cure0 = T.hp1; T.cure1 = T.cure0 + 16 * H; lane("body2", T.cure0, T.cure1, "cure, 16 h (Dragon Skin 30)", "cure");
-  // ================================================= the "birth", as the soft body simulation gave it (soft.c, birth.json, birth.bin): the air goes into the hollow of the body, the pack opens and floats up; the cup of arm C holds the valve at
-  // the tip of the stern, pushes it to the end of its reach, and from there the cord, filled by the same air, grows and pushes the body over the lip. The simulation runs faster than life (every force stays static); here it is stretched to real time.
-  const SM = W.SIM; T.bi0 = T.cure1; T.bU = T.b3; T.air0 = T.bi0 + 60; const iC = SM.phase.findIndex((p) => p === 1), sPush = iC * SM.dt, sCord = SM.result.cord_from_s, sFree = SM.result.free_s, sEnd = (SM.frames - 1) * SM.dt;
-  T.s1a = T.air0 + 360; T.pushEnd = T.s1a + 55; T.cordOff = T.pushEnd + 170; T.free = T.cordOff + 45; T.simK = [[T.air0, 0], [T.s1a, sPush], [T.pushEnd, sCord], [T.cordOff, sFree], [T.free, sEnd]];
-  const valve = (t) => W.simAt(t).valve;
-  C.t = T.air0 - 40; key(C, C.t, null, 0, { q: FOLD.slice() }); { const v0 = valve(T.air0); moveTo(C, fromBack([v0[0], v0[1], v0[2] + 0.04])); moveTo(C, fromBack(v0)); key(C, T.air0, fromBack(v0), 0); }
-  const cupAt = (p) => { const c = [Math.max(p[0], -0.120), p[1], Math.min(p[2], 0.148)]; return fromBack(c); };
-  for (let k = 1; k <= 40; k++) { const t = lerp(T.air0, T.s1a, k / 40); key(C, t, cupAt(valve(t)), 0, { push: "air" }); }
-  for (let k = 1; k <= 12; k++) { const t = lerp(T.s1a, T.pushEnd, k / 12); key(C, t, cupAt(valve(t)), 0, { push: "push" }); }
-  T.cordBase = valve(T.pushEnd).slice(); key(C, T.cordOff, cupAt(T.cordBase), 0, { push: "cord" }); moveTo(C, fromBack([T.cordBase[0] - 0.03, 0, 0.16])); foldArm(C, 10);
+  // ================================================= the "birth" (soft/kin.py, birth.json, birth.bin): a movement along a path, as on the Quilted page, checked against the head. Two channels in the floor fill first and straighten the pack; the body lies as a flat, cupped strip from the
+  // pack over the lip; arm C pushes the stern while the air follows, so every section opens only outside; at the end of the reach the parent body backs away
+  const SM = W.SIM; T.bi0 = T.cure1; T.bU = T.b3; T.air0 = T.bi0 + 60; const i1 = SM.phase.indexOf(1), i2 = SM.phase.indexOf(2), iE = SM.frames - 1;
+  T.s1a = T.air0 + 110; T.pushEnd = T.s1a + 150; T.free = T.pushEnd + 50; T.simK = [[T.air0, 0], [T.s1a, i1 - 1], [T.pushEnd, i2 - 1], [T.free, iE]];
+  const ROD = W.ROD = { L: SM.rod_m, up: 0.050 }, tipFor = (v, c) => [v[0] - c * ROD.L, v[1], v[2] - c * ROD.up], cr = (v) => ease((v[0] + 0.02) / 0.20), holdC = (t) => { const v = W.simAt(t).valve, c = cr(v), p = tipFor(v, c); return fromBack([Math.max(p[0], -0.120), p[1], clamp(p[2] + 0.012 * (1 - c), 0.030, 0.150)]); };
+  W.RODS = []; C.t = T.air0 - 40; key(C, C.t, null, 0, { q: FOLD.slice() }); { const p = holdC(T.air0); moveTo(C, [p[0], p[1], p[2] + 0.05]); moveTo(C, p); key(C, T.air0, p, 0); }
+  for (let k = 1; k <= 12; k++) { const t = lerp(T.air0, T.s1a, k / 12); key(C, t, holdC(t), 0, { push: "air" }); }
+  for (let k = 1; k <= 40; k++) { const t = lerp(T.s1a, T.pushEnd, k / 40); key(C, t, holdC(t), 0, { push: "push" }); }
+  { const p = holdC(T.pushEnd); W.RODS.push({ t0: T.air0, t1: T.pushEnd + 8, c: (t) => cr(W.simAt(Math.min(t, T.pushEnd)).valve) * (1 - ease((t - T.pushEnd - 2) / 6)) }); moveTo(C, [p[0] - 0.03, p[1], p[2] + 0.02]); foldArm(C, 10); }
   lane("body2", T.bi0, T.free, "birth, from the open side");
-  ev(T.air0, "The cup of arm C sits on the valve at the stern and gives the air: the pack opens and the body floats up on the gel"); ev(T.s1a, "Arm C pushes the stern: the bow comes out on the open side"); ev(T.pushEnd, "Arm C is at the end of its reach; the cord at the stern fills and goes on pushing"); ev(T.cordOff, "The body is over the lip and swims free");
+  ev(T.air0, "Two channels in the floor of the newborn fill first: the folds open and the flat body reaches over the lip"); ev(T.s1a, "Arm C pushes the stern and the air follows: every part opens only when it is outside"); ev(T.pushEnd, "Arm C is at the end of its reach: the parent body backs away and the stern slips off the lip");
 
   /* ================================================= growing up beside the parent body; then tail B docks to the grown newborn */
   growPlan();
-  lane("body2", T.free, T.P0, "rests", "wait"); lane("body2", T.P0, T.park, "swims its laps", "comp"); lane("body2", T.park, T.end, "stands beside the new body", "wait");
-  lane("ow", T.free, T.park, "the newborn grows: beside the parent body, then alone for longer and longer", "comp"); lane("ow", T.fill0, T.fill1, "takes in gel and settles"); lane("ow", T.nd0, T.nd1, "tail B docks", "transit"); lane("ow", T.nd1, T.end, "a second body", "comp");
-T.nd0 = Math.max(T.nd0, T.as1 + 60); T.nd1 = T.nd0 + 420; T.end = T.nd1 + 420; tp("B", T.nd0, F1); { const e = echelon(T.park), dk = dockAt({ x: e.x, y: e.y, z: 0, yaw: Math.PI }, "back", G.forms.Feeler.a), f = W.rot(dk.yaw, [-0.5, 0, 0]); T.preD = { x: dk.x + f[0], y: dk.y + f[1], yaw: dk.yaw }; const far = Math.max(F1.x + offX, T.preD.x + 0.15); tp("B", T.nd0 + 140, { x: far, y: F1.y, yaw: Math.PI }); tp("B", T.nd0 + 260, { x: far, y: T.preD.y, yaw: T.preD.yaw }); tp("B", T.nd0 + 300, T.preD); tp("B", T.nd1, dk); }
-  ev(T.free, "The newborn floats free, small and pleated"); ev(T.P0, "The parent body swims off with one tail; the newborn falls in beside it"); LP.EXC.forEach((e, i) => { ev(e.t0, "The newborn stays alone for " + ["", "one lap", "two laps", "three laps"][e.laps]); if (!i) ev(e.t1, "The parent body comes by again and the newborn falls in beside it"); });
+  lane("body2", T.free, LP.C[LP.C.length - 1].t1, "gives air by contact", "comp"); lane("body2", LP.C[LP.C.length - 1].t1, T.end, "stands near the newborn", "wait");
+  lane("ow", T.free, T.park, "the newborn grows: air by contact at first, then with the own pump", "comp"); lane("ow", T.fill0, T.fill1, "takes in gel and settles"); lane("ow", T.nd0, T.nd1, "tail B docks", "transit"); lane("ow", T.nd1, T.end, "a second body", "comp");
+T.nd0 = Math.max(T.nd0, T.as1 + 60); T.nd1 = T.nd0 + 420; T.end = T.nd1 + 420; tp("B", T.nd0, F1); { const e = newbornPose(T.park).pose, dk = dockAt({ x: e.x, y: e.y, z: 0, yaw: Math.PI }, "back", G.forms.Feeler.a), f = W.rot(dk.yaw, [-0.5, 0, 0]); T.preD = { x: dk.x + f[0], y: dk.y + f[1], yaw: dk.yaw }; const far = Math.max(F1.x + offX, T.preD.x + 0.15); tp("B", T.nd0 + 140, { x: far, y: F1.y, yaw: Math.PI }); tp("B", T.nd0 + 260, { x: far, y: T.preD.y, yaw: T.preD.yaw }); tp("B", T.nd0 + 300, T.preD); tp("B", T.nd1, dk); }
+  ev(T.free, "The newborn floats free, small and pleated"); LP.C.forEach((c, i) => ev(c.t0 + CT.go, i ? "Contact " + (i + 1) + ": a breath of air, and another stretch of pleats unfolds" : "First contact: the valve at the stern meets the soft strip on the flank of the parent body, and a breath of air goes over")); ev(LP.C[LP.C.length - 1].t1 + 60, "Contact is no longer needed: from here on the newborn fills with the own pump, slowly");
   ev(T.fill0, "Full grown, the skin is taut. The new head takes in gel and settles on the floor, level with a tail"); ev(T.nd0, "Tail B comes to the new head"); ev(T.nd1 + 40, "Three heads, three tails");
   W.total = T.end;
 }
@@ -258,39 +257,23 @@ function growthAt(course, dtmin) { const t = course.t, f = course.f; if (dtmin <
 W.growthAt = growthAt;
 
 /* ------------------------------------------------------------------ the laps: P swims a stadium, the newborn beside it on the outside. s: arc length from the start of the lower straight; s < 0 is the way there from HOME */
-const STAD = { cx: 0.0, cy: 0.10, L: 0.25, r: 0.35 }, V = 0.002, RAMP = 400;
-const LAP = 4 * STAD.L + 2 * Math.PI * STAD.r; W.STAD = STAD; W.stadLen = () => LAP;
-function stadium(s) { const { cx, cy, L, r } = STAD; if (s < 0) return { x: cx - L + s, y: cy - r, z: 0, yaw: 0 }; const n = Math.floor(s / LAP) * 2 * Math.PI; s %= LAP;
-  if (s < 2 * L) return { x: cx - L + s, y: cy - r, z: 0, yaw: n }; s -= 2 * L;
-  if (s < Math.PI * r) { const a = -Math.PI / 2 + s / r; return { x: cx + L + r * Math.cos(a), y: cy + r * Math.sin(a), z: 0, yaw: n + a + Math.PI / 2 }; } s -= Math.PI * r;
-  if (s < 2 * L) return { x: cx + L - s, y: cy + r, z: 0, yaw: n + Math.PI }; s -= 2 * L;
-  const a = Math.PI / 2 + s / r; return { x: cx - L + r * Math.cos(a), y: cy + r * Math.sin(a), z: 0, yaw: n + a + Math.PI / 2 }; }
 let LP = null; W.LPLAN = () => LP;
-function growPlan() {
-  const S0 = STAD.cx - STAD.L - HOME.x;      // the way from HOME to the lap
-  T.P0 = T.free + 360; const sP = 3 * STAD.L + Math.PI * STAD.r, tFull = 440 * 60, n = Math.ceil(((tFull - 360) * V - S0 - sP) / LAP), D = S0 + n * LAP + sP;      // whole laps until the newborn is full grown, then the middle of the upper straight
-  T.park = T.P0 + D / V + RAMP; LP = { S0, D, n, EXC: [] };
-  const tAt = (s) => T.P0 + RAMP / 2 + (s + S0) / V, sN = STAD.L + 0.12; let k = 2;
-  for (const m of [1, 1, 2, 3, 3]) { const e = { laps: m, t0: tAt(sN + k * LAP), t1: tAt(sN + (k + m) * LAP) }; if (e.t1 < T.park - 0.9 * LAP / V) LP.EXC.push(e); k += m + 1; }
-  LP.join = tAt(HOME.x + G.birth.exit_x + 0.06 + 0.12 - (STAD.cx - STAD.L));
-  T.fill0 = T.park + 60; T.fill1 = T.fill0 + 8.75 / 0.5 * 60; T.nd0 = T.fill1 + 60; T.nd1 = T.nd0 + 160; T.end = T.nd1 + 420;
-}
-function parentPose(t) { if (t <= T.P0) return HOME; const te = t - T.P0, TT = T.park - T.P0; let d;      // speed V with a slow start and a slow stop
-  if (te < RAMP) d = V * te * te / (2 * RAMP); else if (te < TT - RAMP) d = V * (te - RAMP / 2); else { const q = Math.max(0, TT - te); d = LP.D - V * q * q / (2 * RAMP); } return stadium(d - LP.S0); }
+/* after the "birth": no laps. The newborn floats in front of the open port. Two ways to get air, each with a one way valve: a breath from a grown body by contact (fast), the own pump (slow) */
+const CT = W.CT = { go: 45, on: 25, back: 45, df: 0.035, at: [12, 25, 45, 80, 140] };
+function growPlan() { const f0 = G.growth2.f0, tF = 440 * 60; LP = { S0: 0, D: 0, n: 0, EXC: [], C: CT.at.map((m) => ({ t0: T.free + m * 60 - CT.go, t1: T.free + m * 60 + CT.on + CT.back })), pump: (1 - f0 - CT.df * CT.at.length) / tF }; T.P0 = T.free; T.park = T.free + tF;
+  T.fill0 = T.park + 60; T.fill1 = T.fill0 + 8.75 / 0.5 * 60; T.nd0 = T.fill1 + 60; T.nd1 = T.nd0 + 160; T.end = T.nd1 + 420; }
+const growF = (t) => { if (t <= T.free) return G.growth2.f0; let f = G.growth2.f0 + LP.pump * (Math.min(t, T.park) - T.free); for (const c of LP.C) f += CT.df * ease((t - c.t0 - CT.go) / CT.on); return Math.min(1, f); }; W.growF = growF;
+/* where the newborn floats: the stern tip keeps its place in front of the port while the body grows forward; in the end it stands where tail B can dock */
+const HALF = 0.456; function newbornX(t) { const s = W.nbScale(growF(t)), x0 = HOME.x + W.SIM.end[0], tip = x0 - HALF * G.growth2.s0 + 0.17 * ease((t - T.free) / 260), last = LP.C[LP.C.length - 1].t1, x = tip + HALF * s, u = ease((t - last) / (T.park - 600 - last)); return lerp(x, HOME.x + 0.72, u); }
+const calm = (t) => { let a = ease((t - T.free - 120) / 300) * (1 - ease((t - T.park + 600) / 500)); for (const c of LP.C) a *= 1 - (t < c.t0 + CT.go ? ease((t - c.t0 + 30) / 60) : 1 - ease((t - c.t1) / 120)); return a; };      // it only drifts, and lies still for a contact
+function newbornPose(t) { const a = calm(t), tt = t - T.free, touch = LP.C.find((c) => t > c.t0 + CT.go - 3 && t < c.t0 + CT.go + CT.on + 3); return { pose: { x: newbornX(t) + 0.012 * a * Math.sin(tt / 260), y: HOME.y + 0.030 * a * Math.sin(tt / 410), z: 0, yaw: 0.07 * a * Math.sin(tt / 530) }, gap: null, away: 0, touch: !!touch }; }
+W.valveAt = (t) => { const s = W.nbScale(growF(t)); return { x: newbornX(t) - HALF * s, y: HOME.y, z: W.floatZ("Feeler", growF(t)) + W.SIM.valve_rest_z * s / G.growth2.s0 }; };
+const flank = (z) => { const F = W.SIM.flank; let i = 0; while (i < F.length - 2 && F[i + 1][0] < z) i++; return lerp(F[i][1], F[i + 1][1], clamp((z - F[i][0]) / (F[i + 1][0] - F[i][0]), 0, 1)); };
+/* the parent body backs off the newborn, turns the flank to it (every grown body has the strip on both flanks, so it works with the ports taken), and glides up for each contact */
+function parentPose(t) { const S = W.SIM, bk = S.back[S.frames - 1]; if (t <= T.pushEnd) return HOME; if (t <= T.free) return { x: HOME.x - W.simAt(t).back, y: HOME.y, z: 0, yaw: 0 };
+  const u = clamp((t - T.free) / 480, 0, 1), far = HOME.x - bk - 0.05, vx = (q) => { const v = W.valveAt(q); return v.x - flank(v.z) - 0.002; }, rest = vx(T.free + 480) - 0.09; let x = u < 0.35 ? lerp(HOME.x - bk, far, ease(u / 0.35)) : lerp(far, rest, ease((u - 0.8) / 0.2));
+  for (const c of LP.C) if (t > c.t0 && t < c.t1) x = lerp(x, vx(Math.max(t, c.t0 + CT.go)), t < c.t0 + CT.go ? ease((t - c.t0) / CT.go) : 1 - ease((t - c.t0 - CT.go - CT.on) / CT.back)); return { x, y: HOME.y, z: 0, yaw: -Math.PI / 2 * ease((u - 0.42) / 0.45) }; }
 W.parentPose = parentPose;
-const growF = (t) => growthAt(G.growth.course["with the parent, away alone a third of each hour"], (t - T.free) / 60); W.growF = growF;
-const gapOf = (f) => lerp(0.03, 0.08, clamp((f - 0.183) / 0.817, 0, 1)), echOff = (f) => G.forms.parent.B + 0.015 + gapOf(f) + W.halfWidth("Feeler", f);
-function echelon(t) { const fP = parentPose(t), f = growF(t), b = toWorld(fP, [-0.12, -echOff(f), 0]); return { x: b[0], y: b[1], z: 0, yaw: fP.yaw }; }      // on the outside of the lap
-W.AWAY = { x: 0.0, y: -0.98, z: 0, yaw: 0 };      // where the newborn stays alone while the parent body swims whole laps
-function newbornPose(t) {
-  const e0 = W.SIM.end, out = { x: HOME.x + e0[0], y: HOME.y + e0[1], z: 0, yaw: HOME.yaw + e0[3] }, side = { x: HOME.x + G.birth.exit_x + 0.06, y: HOME.y - echOff(growF(LP.join)) - 0.01, z: 0, yaw: 0 };
-  const clear = { x: HOME.x + G.birth.exit_x + 0.10, y: out.y, z: 0, yaw: out.yaw * 0.5 };      // first straight out from under the tip of the head, then to the side
-  if (t < LP.join) return { pose: t < T.free + 90 ? interp2(out, clear, ease((t - T.free) / 90)) : interp2(clear, side, ease((t - T.free - 90) / 230)), gap: null, away: 0 };
-  const e = echelon(Math.min(t, T.park)); if (t < LP.join + 90) return { pose: interp2(side, e, ease((t - LP.join) / 90)), gap: null, away: 0 };
-  for (const x of LP.EXC) if (t >= x.t0 && t < x.t1 + 300) { const back = t >= x.t1, ep = back ? e : echelon(x.t0), w = back ? 1 - ease((t - x.t1) / 300) : ease((t - x.t0) / 300), aw = Object.assign({}, W.AWAY, { yaw: Math.round(ep.yaw / (2 * Math.PI)) * 2 * Math.PI });
-    const q = interp2(ep, aw, w); return { pose: { x: q.x + 0.04 * Math.sin((t - x.t0) / 400) * w, y: q.y, z: 0, yaw: q.yaw + 0.08 * Math.sin((t - x.t0) / 700) * w }, gap: null, away: w }; }
-  return { pose: e, gap: gapOf(growF(t)), away: 0 };
-}
 
 /* ------------------------------------------------------------------ the way out: the line of the keel, and the form of the body along it (shared by the page and the check) */
 let PATH = null;
@@ -379,6 +362,7 @@ W.state = function (t) {
   S.gel = t < T.hp0 ? g0 : t < T.s1a ? lerp(g0, g1, clamp((t - T.hp0) / (T.hp1 - T.hp0), 0, 1)) : lerp(g1, g0, clamp((W.simAt(t).out - 0.1) / 0.9, 0, 1));
   S.gelN = t < T.fill0 ? 0 : lerp(0.002, g0, Math.sqrt(clamp((t - T.fill0) / (T.fill1 - T.fill0), 0, 1)));      // and in the new head at the end
   { let n = 0; while (n < T.LAY.length - 1 && t >= T.LAY[n + 1]) n++; S.print = { head: t < T.hp0 ? 0 : t >= T.hp1 ? 1 : (n + clamp((t - T.LAY[n]) / ((T.LAY[n + 1] || T.hp1) - T.LAY[n]), 0, 0.999)) / T.LAY.length, links: clamp((t - T.lp0) / (T.lp1 - T.lp0), 0, 1) }; }
+  S.rod = 0; for (const r of W.RODS || []) if (t >= r.t0 && t <= r.t1) S.rod = Math.max(S.rod, r.c(t));
   S.shelf = W.shelfAt(t); S.shelfA = W.shelfA(t); newborn(S, t);
   return S;
 };
@@ -392,14 +376,14 @@ function trackAt(p, t) { const K = W.BAKE.tracks && W.BAKE.tracks[p.id]; if (p.t
   let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (X[m] <= t) lo = m; else hi = m; } const u = (t - X[lo]) / (X[hi] - X[lo]), a = D.slice(7 * lo, 7 * lo + 7), b = D.slice(7 * hi, 7 * hi + 7), sg = a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6] < 0 ? -1 : 1, d = a.map((v, i) => lerp(v, (i > 2 ? sg : 1) * b[i], u)), L = Math.hypot(d[3], d[4], d[5], d[6]); for (let i = 3; i < 7; i++) d[i] /= L; return { f: S.f, d }; }
 /* the simulated birth at a time: the place of the valve, the air, the pressure, the force, the share that is out */
 W.simT = (t) => { const K = T.simK; if (t <= K[0][0]) return 0; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) return lerp(K[i - 1][1], K[i][1], (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][1]; };
-W.simAt = (t) => { const S = W.SIM, v = clamp(W.simT(t) / S.dt, 0, S.frames - 1), i = Math.min(S.frames - 2, Math.floor(v)), u = v - i, m = (A) => lerp(A[i], A[i + 1], u); return { i, u, valve: [0, 1, 2].map((k) => lerp(S.valve[i][k], S.valve[i + 1][k], u)), V: m(S.V_L), p: m(S.p_Pa), F: m(S.F_N), out: m(S.out) }; };
+W.simAt = (t) => { const S = W.SIM, v = clamp(W.simT(t), 0, S.frames - 1), i = Math.min(S.frames - 2, Math.floor(v)), u = v - i, m = (A) => lerp(A[i], A[i + 1], u); return { i, u, valve: [0, 1, 2].map((k) => lerp(S.valve[i][k], S.valve[i + 1][k], u)), back: m(S.back), V: m(S.V_L), p: m(S.p_Pa), F: m(S.F_N), out: m(S.out) }; };
 /* the one newborn: a pack in the gel, then the way out, then free */
 function newborn(S, t) {
   if (t < T.hp0) return; const F0 = G.growth2.f0, put = (f, pose, extra) => { S.nb.N = Object.assign({ form: "Feeler", key: "N", f, pose, s: W.nbScale(f) }, extra); };
   if (t < T.air0) { put(0, HOME, { mode: "pack", print: S.print ? S.print.head : 0 }); return; }
   if (t < T.free) { const q = W.simAt(t); put(F0, HOME, { mode: "exit", sim: q, adv: q.out }); return; }
-  const f = growF(t), n = newbornPose(t), sink = ease((t - T.fill0) / (T.fill1 - T.fill0)); n.pose = Object.assign({}, n.pose, { z: W.floatZ("Feeler", f) * (1 - sink) });
-  put(f, n.pose, { mode: "free", settle: 1 - ease((t - T.free) / 240), gap: n.gap, away: n.away, help: lerp(0.9, 0.2, clamp((f - F0) / (1 - F0), 0, 1)), docked: t >= T.nd1 ? "B" : null });
+  const f = growF(t), n = newbornPose(t), sink = ease((t - T.fill0) / (T.fill1 - T.fill0)); n.pose = Object.assign({}, n.pose, t > T.park ? { yaw: Math.PI } : {}, { z: W.floatZ("Feeler", f) * (1 - sink) });
+  put(f, n.pose, { mode: "free", settle: 1 - ease((t - T.free) / 90), gap: n.gap, away: n.away, touch: n.touch, docked: t >= T.nd1 ? "B" : null });
 }
 W.interp2 = interp2;
 function interp2(a, b, u) { let dy = b.yaw - a.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: 0, yaw: a.yaw + dy * u }; }
