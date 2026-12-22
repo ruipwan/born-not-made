@@ -1,0 +1,3 @@
+import {createRequire} from "module";import fs from "fs";const require=createRequire(import.meta.url);const D="/home/claude/born-not-made/simulator/whole/";const W=require(D+"whole_core.js"),G=JSON.parse(fs.readFileSync(D+"whole_geom.json"));W.init(G,JSON.parse(fs.readFileSync(D+"bake.json")));
+const a=G.forms.parent.a;const o=[];for(let z=.010;z<=.112;z+=.003){let lo=null,hi=null;for(let x=-.3;x<.3;x+=.001){let ok=true;for(const y of [0,.04,.08,.10,.125])for(const zz of [z+.002,z+.012])if(!W.ikArm([a+x,y,zz],1).q)ok=false;if(ok){if(lo===null)lo=x;hi=x}}o.push([+z.toFixed(3),+lo.toFixed(3),+hi.toFixed(3)])}
+fs.writeFileSync("oneArm.json",JSON.stringify(o));console.log(o.filter((_,i)=>i%3==0).map(q=>q.map(v=>Math.round(v*1000)).join(" ")).join(" | "));

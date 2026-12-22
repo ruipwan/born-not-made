@@ -51,6 +51,7 @@ GP_H, GP_B, GP_W = 1.1, 2.3, 6.0                # (round 6) the slope g'(1) of t
 MAP_CROWN = lambda c_mm: 0.093 + c_mm / 1000 * (32 / 48)             # the variation rule of the study, mapped into the new range
 MAP_B = lambda b_mm: b_mm / 1000 + 0.024
 ML, MU, NX = 18, 32, 141; M = ML + MU; DN = 3; JH = 5
+RS = 0.61; TSK = 0.0010; SKINF = (RS / 0.90) ** 2 * TSK / 0.0015      # round 17: ONE tail prints the head. The skin is 1.0 mm and printed at 0.61 of the full size; the grown body is the same silicone, stretched
 P_ARC = 2.2; OPEN_W = 0.160; OPEN_C = 0.030; RIM = 0.012      # the work floor inside: z = 105 mm (x / a)^2.2 up to the lip; the opening: 320 mm across, its low edge 30 mm deep, 12 mm of rim
 def eye(x, xa, xb, c):      # round 16: the edge of a port is one smooth eye, round toward the lip, narrowing to the corner
     t = (abs(x) - xa) / (xb - xa); return c * t ** 0.25 * (1 - t) ** 0.78 if 0 < t < 1 else 0.0
@@ -193,7 +194,7 @@ DEPTH = [0.020, 0.010, 0.012, 0.011, 0.0148, 0.0148]; KG_M2 = BW.SIGMA + BW.GEL_
 forms = {}; GR = {}
 for name, ex in FORMS:
     b = form_of(ex); P, PO, Z, hole, xst = b.grid(); GR[name] = (b, P, PO, hole, xst)
-    ar, cen = quad_area(P); hq = (hole[:-1] & hole[1:])[:, None] & (np.arange(M - 1)[None, :] < JH); ar = ar * ~hq; b.area_cen = (ar, cen); A_ = float(ar.sum()); shell = BW.SIGMA * A_; film = BW.GEL_FILM_KG * A_ / BW.SIL['area_face_m2']
+    ar, cen = quad_area(P); hq = (hole[:-1] & hole[1:])[:, None] & (np.arange(M - 1)[None, :] < JH); ar = ar * ~hq; b.area_cen = (ar, cen); A_ = float(ar.sum()); shell = BW.SIGMA * A_ * SKINF; film = BW.GEL_FILM_KG * A_ / BW.SIL['area_face_m2']
     if ex is None: mass = shell + film + BW.KIT_KG
     else: mo = bowl_old(ex).mass(); mass = ex['mass_kg'] - (mo['shell'] + mo['film']) + shell + film      # the tiles of the study, the shell of the new form
     fs = b.float_state(mass); zq = Z[:-1, :-1]; air = np.array([float(ar[zq == q].sum()) * DEPTH[q] for q in range(6)]); cum = np.cumsum(air) / air.sum()
@@ -222,7 +223,7 @@ _bp, _P, _PO, _hole, _xst = GR['parent']
 # MP rings across it take up the length. A flat pleat of overlap w stores 2 w of skin, so w1 = girth (1 - s) / (2 NP) and w2 = length (1 - s) / (2 MP) (COMPUTED from the form).
 # What one sees of a flat pleat is a soft step, three layers of wall thick: drawn 9 mm (along) and 7 mm (rings) while the overlap is over 20 mm, fading with the overlap; the page uses the same numbers.
 # (A first try with open, wave like pleats needs waves 90 mm deep on a body 224 mm wide for the same area: not a body. Flat pleats are the only form that stores it.)
-S0 = 0.64; F0 = 0.183; NP = 8; MP = 3; ST1 = 0.009; ST2 = 0.007; H_EXIT = 0.45; S_DOCK = 0.97
+S0 = 0.50; F0 = 0.183; NP = 8; MP = 3; ST1 = 0.009; ST2 = 0.007; H_EXIT = 0.45; S_DOCK = 0.97
 def hull_table(b):
     zs = np.linspace(-KEEL, HS, 34); xs = np.linspace(-X0, X0, 121); acc = np.zeros(len(zs))
     for x in xs:
@@ -230,8 +231,8 @@ def hull_table(b):
     return zs, acc * 1000
 for name, ex in FORMS:
     b, P_, PO_, hole_, xst_ = GR[name]; mid = PO_[NX // 2]; girth = 2 * float(np.sum(np.linalg.norm(np.diff(mid, axis=0), axis=1))); top = PO_[:, -1]; length = float(np.sum(np.linalg.norm(np.diff(top, axis=0), axis=1)))
-    tab_s = [round(float(v), 3) for v in np.linspace(S0, 1.0, 11)]; ov1 = [round(girth * (1 - sc) / (2 * NP) * 1000, 1) for sc in tab_s]; ov2 = [round(length * (1 - sc) / (2 * MP) * 1000, 1) for sc in tab_s]
-    tab_A = [round(min(1.0, o / 20.0), 3) for o in ov1]; dep = [round(a_ * (ST1 + ST2) * 1000, 1) for a_ in tab_A]
+    tab_s = [round(float(v), 3) for v in np.unique(np.append(np.linspace(S0, 1.0, 11), RS))]; ov1 = [round(girth * max(RS - sc, 0) / (2 * NP) * 1000, 1) for sc in tab_s]; ov2 = [round(length * max(RS - sc, 0) / (2 * MP) * 1000, 1) for sc in tab_s]
+    tab_A = [round(min(1.0, o / 8.0), 3) for o in ov1]; dep = [round(a_ * (ST1 + ST2) * 1000, 1) for a_ in tab_A]
     zs, VL = hull_table(b); M_ = forms[name]['mass_kg']; fl = []
     for f_ in (F0, 0.3, 0.5, 0.75, 1.0):
         sc = S0 + (1 - S0) * (f_ - F0) / (1 - F0); need = M_ / sc ** 3
@@ -245,7 +246,7 @@ for name, ex in FORMS:
 _F = forms['Feeler']; _pt = dict(forms['parent']['port']); _pt['height_mm'] = round((forms['parent']['inner_top'] - HS) * 1000); _ex_w = 2 * _F['outer_half_width'] * S0; _ex_h_stand = (_F['outer_top'] + KEEL) * S0; _ex_h = _ex_h_stand * H_EXIT
 GROWTH2 = dict(rule='scale s = S0 + (1 - S0)(f - F0)/(1 - F0), f the air fraction (PRESCRIBED, linear). The overlap of the flat pleats from the constant skin area (COMPUTED); the step drawn is three layers of wall (ASSUMED 9 and 7 mm). Height: inside the bowl the body lies at half of the proportional height; each section stands as it comes out, as far as the roof of the port above allows (PRESCRIBED).',
                s0=S0, f0=F0, np=NP, mp=MP, st1=ST1, st2=ST2, h_exit=H_EXIT, s_dock=S_DOCK, f_dock=round(F0 + (S_DOCK - S0) / (1 - S0) * (1 - F0), 3),
-               area_ratio_at_start=round(1 / S0 ** 2, 2), pleat_spacing_at_start_mm=[round(_F['grow']['girth_mm'] * S0 / NP), round(_F['grow']['length_mm'] * S0 / MP)], pleat_overlap_at_start_mm=[_F['grow']['overlap_along_mm'][0], _F['grow']['overlap_rings_mm'][0]], open_wave_depth_mm=90,
+               area_ratio_at_start=round((RS / S0) ** 2, 2), s_taut=RS, stretch_full=round(1 / RS, 2), skin_full_mm=round(TSK * 1000 * RS ** 2, 2), air_full_kPa=round(2 * 0.34e6 * (RS ** -2 - RS ** 4) * 2 * TSK * RS ** 2 / 0.20 / 1000, 1), pleat_spacing_at_start_mm=[round(_F['grow']['girth_mm'] * S0 / NP), round(_F['grow']['length_mm'] * S0 / MP)], pleat_overlap_at_start_mm=[_F['grow']['overlap_along_mm'][0], _F['grow']['overlap_rings_mm'][0]], open_wave_depth_mm=90,
                exit=dict(length_mm=round(_F['outer_length'] * S0 * 1000), width_mm=round(_ex_w * 1000), height_mm=round(_ex_h * 1000), height_standing_mm=round(_ex_h_stand * 1000),
                          port_width_mm=_pt['width_mm'], port_height_mm=_pt['height_mm'], clear_a_side_mm=round((_pt['width_mm'] - _ex_w * 1000) / 2), clear_above_mm=round(_pt['height_mm'] - _ex_h * 1000), clear_above_if_standing_mm=round(_pt['height_mm'] - _ex_h_stand * 1000),
                          standing_estimate_N=round(0.5 * 1000 * (_F['outer_length'] * S0 * _ex_w * 0.8) * 0.035 * 9.81 * (math.sin(math.radians(55)) + 0.3 * math.cos(math.radians(55))), 1)))
@@ -385,12 +386,12 @@ tail_shell_mL = tail_shell_kg / SG30 * 1000
 def job(mL, arms=2):
     per = mL / arms; dep_min = per / (Qf * 6e7)
     return dict(silicone_mL=round(mL), per_tail_mL=round(per), per_component_mL=round(per / 2), deposition_h=round(dep_min / 60, 2), total_h=round(dep_min / 60, 2), mixer_end_waste_mL=0.59 * arms)
-FEED['head'] = job(head_mL); FEED['tail_shell'] = job(tail_shell_mL)
+FEED['head'] = job(head_mL, 1); FEED['tail_shell'] = job(tail_shell_mL)
 FEED['head_kg'] = head_kg; FEED['tail_shell_kg'] = round(tail_shell_kg, 3)
 # The feed of a tail (round of 21 Dec: first principles). Two soft pouches, component A and component B, lie in the stern of the tail. One motor turns one shaft with two equal
 # gear pump heads: the ratio is 1 to 1 by geometry. Two hoses run up the arm to the one static mixer at the tool. Nothing else.
 # Why no plunger: a plate that pushes two pistons needs the barrel and, behind it, the rods: twice the stroke in length. See plunger_alternative.
-MARGIN = 1.10; need = head_mL / 2 / 2                                   # mL of one component in one tail: one filling prints one head
+MARGIN = 1.10; need = head_mL / 2                                   # mL of one component in one tail: one filling prints one head
 pouch_mL = math.ceil(need * MARGIN / 10) * 10
 DISP = 0.30                                                                              # mL per turn of one pump head (ASSUMED: a small external gear pump)
 qc = Qf * 6e7 / 2; dp = feed['DS30']['total_kPa'] * 1000; eta = 0.5                      # eta ASSUMED (viscous losses at 20 Pa s)
@@ -408,7 +409,7 @@ def plunger(bore_mm, mL):
 FEED['plunger_alternative'] = dict(why_not='two barrels, one plate, one lead screw: the plate and its rods need the stroke once more behind the barrels; the tail is 480 mm long and tapers, and the arm stands on its middle line',
                                    for_both_jobs=plunger(66, pouch_mL), for_the_head_only=plunger(66, round(head_mL / 4 * MARGIN)), thin=plunger(40, round(head_mL / 4 * MARGIN)),
                                    assumed='screw efficiency 0.3 and motor 0.4 N m ASSUMED')
-FEED['pause'] = 'the mixed silicone sits ' + str(FEED['residence_s']) + ' s in the mixer while printing; a layer takes 29 min, under the pot life of 45 min. A pause longer than the pot life costs one mixer (0.59 mL): the mixer is the one consumable, one per job, changed by hand between jobs (open)'
+FEED['pause'] = 'the mixed silicone sits ' + str(FEED['residence_s']) + ' s in the mixer while printing; neighbor lines of a panel follow each other within minutes, under the pot life of 45 min. A pause longer than the pot life costs one mixer (0.59 mL): the mixer is the one consumable, one per job, changed by hand between jobs (open)'
 # the pouch as drawn: a pillow in the stern, one on each side of the middle plane; its section is an ellipse inside the skin of the tail, its height set so that it holds pouch_mL
 PD0, PD1 = 0.19, LT - 0.035; PZ0 = 0.035                                  # the pouches lie on a shelf 62 mm over the keel: the pump and its motor stand under their front end
 def pouch_rings(hk, n=20, nr=16):
@@ -440,7 +441,7 @@ _sx = np.array(BD['_path']['x']); _sz = np.array(BD['_path']['z']); _gelz = floa
 PATH_X = [round(float(x), 4) for x in np.linspace(-0.8, 1.7, 560)]
 _fa = forms['Feeler']['float_ages'][0]; KEEL_OUT = BD['simulator']['water_z'] - _fa['draft_mm'] / 1000          # where the keel of the small body floats outside
 _sm = lambda u: u * u * (3 - 2 * u)
-WG = 0.095; DENS = 0.88; STERN0 = -0.155; TIP_END = 0.033      # round 15: the gathered body in the bowl: 200 mm wide, at 0.80 of the length; its stern begins at -155 mm and the arm can follow it to +33 mm
+WG = 0.095; DENS = 0.88; STERN0 = -0.133; TIP_END = 0.024      # round 15: the gathered body in the bowl: 200 mm wide, at 0.80 of the length; its stern begins at -155 mm and the arm can follow it to +33 mm
 ZFLOAT = round((HS - 0.002) - forms['Feeler']['mass_kg'] / (1000 * 0.75 * 2 * WG * DENS * S0 * forms['Feeler']['outer_length']), 4)      # the draft of the gathered body in the gel: weight over the plan (shape factor 0.75 ASSUMED)
 PATH_Z = [round(float(HS if x < -X0 else max(ZFLOAT, _bp.zr(x) + 0.003) if x <= X0 else HS + 0.003 + (KEEL_OUT - HS - 0.003) * _sm(min(1.0, (x - X0) / 0.26))), 4) for x in PATH_X]
 # the passage (round 9, computed from the forms; the body itself is prescribed): lying low, under the upper lid from the lip to the corner, its shoulders under the rims of the lower lid where the opening is narrower than the body
@@ -506,20 +507,27 @@ if _best['height_ok']:
 # round 16: ONE crease pattern. The seams of the double wall run from corner to corner (32 at the middle); four of them are the creases that divide the ring into floor, side, roof, side. Folded flat on these four
 # the body is a strip of 4 panels, one on the other; three creases across fold the strip in four, the stern at the bottom, the bow on top: 16 panels. Printed in this folded state: skin 1.5 mm, 0.5 mm of gel, skin 1.5 mm, and 1.0 mm of gel to the next panel (ASSUMED),
 # so that only the seams and the folds touch. Printed at 0.90 of the full size: the air stretches the skin by the rest.
-RS = 0.90; PIT = 0.0045; SKN = 0.0035; _len = _Ff['grow']['length_mm'] / 1000 * RS; _gir = _Ff['grow']['girth_mm'] / 1000 * RS; POD_T = 0.012; POD_LAYER = 7;      # the second length is turned over by the first fold, so there the floor panel is the uppermost of the four
-_z = 0.012; _seg = []
-for k_ in range(3):
-    _xh = min(0.128, math.sqrt(max(_z - 0.002, 0) / LK) - 0.002); _seg.append((_xh, _z)); _z += 4 * PIT + (POD_T - SKN if k_ == 1 else 0.0)
-_seg.append(((_len - 2 * sum(q[0] for q in _seg)) / 2, _z)); _ptop = _z + 4 * PIT; _PL = []; _acc = 0.0; _room = 9.0; _cre = []
+PIT = 2 * TSK + 0.0005 + 0.0010; SKN = 2 * TSK + 0.0005; _len = _Ff['grow']['length_mm'] / 1000 * RS; _gir = _Ff['grow']['girth_mm'] / 1000 * RS; POD_T = 0.012; POD_LAYER = 7; NSEG = 5      # the second length is turned over by the first fold, so there the floor panel is the uppermost of the four
+# round 17: one arm lays every panel, so every panel lies in the reach of the one arm (data/one_arm_window.json: height, near edge, far edge, for half widths up to 125 mm) and on the bowl floor.
+_WN = np.array(json.load(open(os.path.join(HERE, 'data', 'one_arm_window.json')))); _win = lambda z: (float(np.interp(z, _WN[:, 0], _WN[:, 1])), float(np.interp(z, _WN[:, 0], _WN[:, 2])))
+_z = 0.012; _zs = []; _eg = []
+for k_ in range(NSEG):
+    top_ = _z + 3 * PIT + SKN + (POD_T - SKN if k_ == 1 else 0.0); n_, f_ = _win(top_); fl_ = math.sqrt(max(_z - 0.002, 0) / LK) - 0.002; _zs.append(_z); _eg.append([max(n_, -fl_) + 0.001, min(f_, fl_) - 0.001]); _z = top_ + 0.0010
+_ptop = _z - 0.0010
+for k_ in range(NSEG - 1):      # two lengths that meet at a fold end at the same place: far, near, far, near
+    if k_ % 2 == 0: v_ = min(_eg[k_][1], _eg[k_ + 1][1]); _eg[k_][1] = _eg[k_ + 1][1] = v_
+    else: v_ = max(_eg[k_][0], _eg[k_ + 1][0]); _eg[k_][0] = _eg[k_ + 1][0] = v_
+_sum = sum(e[1] - e[0] for e in _eg); print('fold: room for', round(_sum * 1000), 'mm, the flat body needs', round(_len * 1000)); _eg[-1][0] += max(0.0, _sum - _len); _reach_ok = _sum >= _len - 1e-6
+_PL = []; _acc = 0.0; _room = 9.0; _cre = []
 def _half(x_, z_): q = _bp.sec(float(x_))[0]; k9 = int(np.argmax(q[:, 0])); return float(np.interp(z_, q[:k9 + 1, 1] + np.arange(k9 + 1) * 1e-9, q[:k9 + 1, 0]))
-for k_, (xh_, z_) in enumerate(_seg):
-    xs_ = np.linspace(-xh_, xh_, 13); d_ = 1 if k_ % 2 == 0 else -1; f_ = [(_acc + (x_ * d_ + xh_)) / _len for x_ in xs_]; ws = [_gir / 8 * math.sqrt(max(1 - abs(2 * q - 1) ** 2.3, 0.0)) for q in f_]; _acc += 2 * xh_; _cre.append(round(2 * _acc / _len - 1, 4))
-    for x_, w_ in zip(xs_, ws): _room = min(_room, _half(x_, z_) - w_)
-    for q in range(4): _PL.append([round(xh_, 4), round(max(ws), 4), round(z_ + q * PIT, 4), [round(w_, 4) for w_ in ws]])
-_ok = bool(_room > 0 and _ptop <= HS - 0.002 - 0.010 and _seg[-1][0] <= 0.1285)
-_fd = dict(BD['fold']); _fd['pack_layers'] = _PL; _fd['layer_mm'] = SKN * 1000; _fd['pitch_mm'] = PIT * 1000; _fd['layers'] = len(_PL); _fd['pack_mm'] = [round(2000 * max(p[0] for p in _PL)), round(2000 * max(p[1] for p in _PL)), round((_ptop - 0.012) * 1000, 1)]; _fd['pack_z0_mm'] = 12.0
-_ta = dict(_fd['two_arms']); _ta['pack_x_mm'] = [-_fd['pack_mm'][0] / 2, _fd['pack_mm'][0] / 2]; _fd['two_arms'] = _ta; out['fold'] = _fd; out['growth2']['rings'] = _cre[:3]; out['growth2']['seams'] = 32; out['growth2']['half_girth'] = round(_Ff['grow']['girth_mm'] / 2000, 4)
-out['fold2'] = dict(double_wall_flat_mm=SKN * 1000, pitch_mm=PIT * 1000, flat_body_mm=[round(_len * 1000), round(_gir * 500)], printed_at=RS, segments_mm=[round(2000 * q[0]) for q in _seg], panel_width_mm=round(_gir * 250), side_room_mm=round(_room * 1000, 1), closes=_ok, layers=len(_PL), bottom_mm=12.0, top_mm=round(_ptop * 1000, 1), limit_mm=round((HS - 0.012) * 1000, 1), pod_layer=POD_LAYER, pod_at=round(2 * ((_cre[0] + 1) / 2 + (_cre[1] + 1) / 2) / 2 - 1, 4), fold_strain_pct=round(100 * 1.5 / (2 * (0.5 + 0.75))), seam_mm_at_middle=round(_gir * 1000 / 32, 1))
+for k_, ((n_, f_), z_) in enumerate(zip(_eg, _zs)):
+    xh_ = (f_ - n_) / 2; xc_ = (f_ + n_) / 2; xs_ = np.linspace(-xh_, xh_, 13); d_ = 1 if k_ % 2 == 0 else -1; q_ = [(_acc + (x_ * d_ + xh_)) / _len for x_ in xs_]; ws = [_gir / 8 * math.sqrt(max(1 - abs(2 * q - 1) ** 2.3, 0.0)) for q in q_]; _acc += 2 * xh_; _cre.append(round(2 * _acc / _len - 1, 4))
+    for x_, w_ in zip(xs_, ws): _room = min(_room, _half(x_ + xc_, z_) - w_)
+    for q in range(4): _PL.append([round(xh_, 4), round(max(ws), 4), round(z_ + q * PIT, 4), [round(w_, 4) for w_ in ws], round(xc_, 4)])
+_ok = bool(_room > 0 and _ptop <= HS - 0.002 - 0.010 and _reach_ok)
+_fd = dict(BD['fold']); _fd['pack_layers'] = _PL; _fd['layer_mm'] = SKN * 1000; _fd['pitch_mm'] = PIT * 1000; _fd['layers'] = len(_PL); _fd['pack_mm'] = [round(2000 * max(p[0] for p in _PL)), round(2000 * max(p[1] for p in _PL)), round((_ptop - 0.012) * 1000, 1)]; _fd['pack_xc_mm'] = round(500 * (min(e[0] for e in _eg) + max(e[1] for e in _eg)), 1); _fd['pack_z0_mm'] = 12.0
+_ta = dict(_fd['two_arms']); _ta['pack_x_mm'] = [-_fd['pack_mm'][0] / 2, _fd['pack_mm'][0] / 2]; _fd['two_arms'] = _ta; out['fold'] = _fd; out['growth2']['rings'] = _cre[:NSEG - 1]; out['growth2']['seams'] = 32; out['growth2']['half_girth'] = round(_Ff['grow']['girth_mm'] / 2000, 4)
+out['fold2'] = dict(double_wall_flat_mm=SKN * 1000, pitch_mm=PIT * 1000, flat_body_mm=[round(_len * 1000), round(_gir * 500)], printed_at=RS, segments_mm=[round(1000 * (e[1] - e[0])) for e in _eg], skin_mm=TSK * 1000, pack_x_mm=[round(1000 * min(e[0] for e in _eg)), round(1000 * max(e[1] for e in _eg))], panel_width_mm=round(_gir * 250), side_room_mm=round(_room * 1000, 1), closes=_ok, layers=len(_PL), bottom_mm=12.0, top_mm=round(_ptop * 1000, 1), limit_mm=round((HS - 0.012) * 1000, 1), pod_layer=POD_LAYER, pod_at=round(2 * ((_cre[0] + 1) / 2 + (_cre[1] + 1) / 2) / 2 - 1, 4), fold_strain_pct=round(100 * TSK / (2 * (0.0005 + TSK / 2))), seam_mm_at_middle=round(_gir * 1000 / 32, 1))
 print('fold2', out['fold2'], _cre)
 os.makedirs(OUT, exist_ok=True)
 json.dump(out, open(os.path.join(OUT, 'whole_geom.json'), 'w'), separators=(',', ':'))

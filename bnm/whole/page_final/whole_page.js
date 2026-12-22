@@ -12,18 +12,20 @@ const TL = { T: 0, total: 0, playing: true, speed: 1, knots: [], stages: [], las
 function buildTime() {
   // real seconds per display second: the smallest rate of the windows that cover a moment; 3400 elsewhere (an hour in a second)
   const T = W.T, base = 3400;
-  const win = [[0, T.c1_cm1 + 60, 14], [T.c1_cm1 + 60, T.c1_se1 + 30, 14], [T.c1_se1 + 30, T.c1_cure1, 2600], [T.c1_cure1, T.tray_up + 30, 12], [T.tray_up + 30, T.hp0 - 60, 170], [T.hp0 - 60, T.pod_pressed - 260, 700], [T.pod_pressed - 260, T.pod_pressed + 60, 30], [T.pod_pressed + 60, T.hp1, 2600],
-    [T.cure0, T.cure1 - 120, 9000], [T.cure1 - 120, T.air0, 14], [T.air0, T.free + 40, 11], [T.free + 40, T.P0 + 900, 60], [T.P0 + 900, T.park, 330], [T.park, T.nd0, 110], [T.nd0, T.nd1 + 40, 14], [T.nd1 + 40, T.end, 40]];
+  const win = [[0, T.c1_cm1 + 10, 11], [T.c1_cm1 + 10, T.c1_se1 + 20, 40], [T.c1_se1 + 20, T.c1_cure1 - 20, 1900], [T.c1_cure1 - 20, T.pod_up, 7], [T.pod_up, T.b1, 170], [T.b1, T.b2, 34], [T.b2, T.pod_pressed + 30, 8], [T.pod_pressed + 30, T.lp0, 55], [T.lp0, T.lp1, 1500], [T.lp1, T.hp1, 2400],
+    [T.cure0, T.cure1 - 60, 9000], [T.cure1 - 60, T.air0, 14], [T.air0, T.free + 40, 11], [T.free + 40, T.P0 + 900, 60], [T.P0 + 900, T.lc1, 330], [T.lc1 - 60, T.dr1 + 60, 95], [T.dr1 + 60, T.park, 330], [T.park, T.nd0, 110], [T.nd0, T.nd1 + 40, 26], [T.nd1 + 40, T.end, 40]];
   const edges = [...new Set([0, W.total, ...win.flatMap((w) => [w[0], w[1]])])].filter((x) => x >= 0 && x <= W.total).sort((a, b) => a - b);
   TL.knots = [[0, 0]]; let d = 0;
   for (let i = 1; i < edges.length; i++) { const a = edges[i - 1], b = edges[i], mid = (a + b) / 2; let r = base; for (const w of win) if (mid >= w[0] && mid < w[1]) r = Math.min(r, w[2]); d += (b - a) / r; TL.knots.push([d, b]); }
   TL.total = d;
-  const st = [["circuit", "Circuit", 0, T.tray_up + 30, "One head, two tails. The two arms make the circuit of the newborn in the dry head and seal it as a pod"],
-    ["print", "Print", T.tray_up + 30, T.hp1, "Gel fills the head. Both arms print the next head folded flat, with the pod inside the wall"],
-    ["cure", "Cure", T.hp1, T.bi0 - 120, "The silicone cures for 16 hours in the gel"],
-    ["birth", "Birth", T.bi0 - 120, T.free, "Tail B leaves the port open. The newborn fills with air and comes out on that one side, little by little"],
+  const st = [["circuit", "Circuit", 0, T.c1_se1 + 60, "The first pair, one head and two tails: the two arms make the circuit of the newborn on the bench"],
+    ["print", "Print", T.c1_se1 + 60, T.c1_cure1 - 20, "The second pair, one head and one tail: tail C alone prints the next head, folded flat in the gel"],
+    ["pod", "Pod", T.c1_cure1 - 20, T.lp0, "Tail B carries the sealed circuit over and lays it into the wall that is being printed"],
+    ["arm", "Arm parts", T.lp0, T.hp1, "The first pair prints the links of an arm in epoxy, while tail C finishes the head"],
+    ["cure", "Cure", T.hp1, T.bi0 - 60, "The head cures for 16 hours in the gel, the links for 24"],
+    ["birth", "Birth", T.bi0 - 60, T.free, "The newborn fills with air and comes out on the open side, little by little"],
     ["growing", "Growing up", T.free, T.park, "The newborn grows beside the parent body, and stays alone for longer and longer"],
-    ["next", "Next", T.park, T.end, "The grown head takes in gel, and tail B docks to it: one pair of tails, two bodies"]];
+    ["next", "Next", T.park, T.end, "The grown head takes in gel, and tail B docks to it: a new body"]];
   TL.stages = st.map(([k, name, r0, r1, text], i) => ({ k, name, r0, r1, d0: r2d(r0), d1: r2d(r1), text, i }));
 }
 function d2r(d) { const K = TL.knots; if (d <= 0) return 0; for (let i = 1; i < K.length; i++) if (d <= K[i][0]) return lerp(K[i - 1][1], K[i][1], (d - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][1]; }
@@ -31,10 +33,10 @@ function r2d(r) { const K = TL.knots; if (r <= 0) return 0; for (let i = 1; i < 
 
 /* ------------------------------------------------------------------ the skins of this page: one clear material for every head, one milky material for every tail */
 const SKIN_GLSL = `uniform float uA0; uniform float uA1; uniform float uQ; uniform float uWr; uniform float uMilk; uniform float uBack; varying vec2 vQuv; varying float vLimp;
-/* the seams of the double wall: lines from corner to corner, 32 at the middle; toward the corners every second one ends, so no channel gets narrower than the bead can print. Three creases cross them: the folds of the pack. 0 on a seam */
+/* the seams of the double wall: lines from corner to corner, 32 at the middle; toward the corners every second one ends, so no channel gets narrower than the bead can print. Four creases cross them: the folds of the pack. 0 on a seam */
 float quiltS(float v, float p) { return sin(3.14159 * fract(v / p)); }
 float quiltH(vec2 u) { float k = sqrt(max(1.0 - pow(min(abs(u.x) / 0.4697, 1.0), 2.3), 0.0004)); float p = QP; float L = clamp(log2(0.021 / (p * k)), 0.0, 1.999); float n = floor(L); float a = p * exp2(n);
-  float h = mix(quiltS(u.y, a), quiltS(u.y, 2.0 * a), smoothstep(0.55, 1.0, L - n)); vec3 dr = abs(vec3(u.x) - QR); float d = min(dr.x, min(dr.y, dr.z)); return h * mix(0.35, 1.0, smoothstep(0.0, 0.006, d)); }
+  float h = mix(quiltS(u.y, a), quiltS(u.y, 2.0 * a), smoothstep(0.55, 1.0, L - n)); vec4 dr = abs(vec4(u.x) - QR); float d = min(min(dr.x, dr.w), min(dr.y, dr.z)); return h * mix(0.35, 1.0, smoothstep(0.0, 0.006, d)); }
 float quiltFade() { return 1.0 - smoothstep(0.18, 0.55, fwidth(vQuv.y) / 0.03); }
 `;
 function skinMat(a0, a1, o = {}) {
@@ -54,7 +56,7 @@ function skinMat(a0, a1, o = {}) {
       float kb = gl_FrontFacing ? 1.0 : uBack;                                     /* the far side of the same shell, seen through the near side: fainter, so one body reads as one shell */
       gl_FragColor = vec4(bodyS + totalSpecular + rimS, aS) * kb; }\n` });
     sh.vertexShader = "attribute float aLimp; varying vec2 vQuv; varying float vLimp;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvQuv = uv; vLimp = aLimp;");
-    sh.fragmentShader = "#define QP " + (G.growth2.half_girth / 16).toFixed(5) + "\n#define QR vec3(" + G.growth2.rings.map((r) => (r * 0.4697).toFixed(4)).join(",") + ")\n" + SKIN_GLSL + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+    sh.fragmentShader = "#define QP " + (G.growth2.half_girth / 16).toFixed(5) + "\n#define QR vec4(" + G.growth2.rings.map((r) => (r * 0.4697).toFixed(4)).join(",") + ")\n" + SKIN_GLSL + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
     { float hq = 0.0; float kq = 0.0;
       if (uQ > 0.0) { hq += quiltH(vQuv) * 0.0011 * uQ * quiltFade() * (1.0 - 0.6 * vLimp); }
       if (uWr > 0.0) { hq += (fbm(vQuv * vec2(7.0, 10.0)) + 0.4 * fbm(vQuv * vec2(15.0, 6.0) + 3.7)) * 0.0045 * uWr * vLimp; }     /* a limp skin lies in low, slow wrinkles */
@@ -189,7 +191,7 @@ function makeTail(k) {
   const T = G.tail, loop = T.lip.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
   const lip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true, "centripetal", 0.5), 3 * loop.length, 0.0022, 8, true), clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0, clip })); lip.renderOrder = 6.85; grp.add(lip);
   const o = { grp, skin, sec, clip, k, isCut: false };
-  o.feed = makeFeed(grp); o.drawer = makeDrawer(grp);
+  o.feed = makeFeed(grp); if (k === "B") o.drawer = makeDrawer(grp);
   o.arm = makeArm(grp, true); return o;
 }
 const onL2 = (o) => { o.traverse((x) => x.layers.enable(2)); return o; };     // layer 2: what the macro inset draws (the work piece and the tool tips, nothing else)
@@ -206,8 +208,8 @@ function makeArm(parent, mixer) {
   const hb = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.052).translate(0, 0, 0.026), cl); head.add(hb); edgeLines(hb, 30, 0.35);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 16).rotateX(Math.PI / 2).translate(0, 0, -0.5), cl); head.add(stem);
   const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.0013, 0.0008, 0.012, 12).rotateX(Math.PI / 2), steel); head.add(noz);
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.0075, 0.012, 20, 1, true).rotateX(Math.PI / 2), soft); head.add(cup);
-  const a = { grp, links, org, head, stem, noz, cup, mix: null };
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.0075, 0.012, 20, 1, true).rotateX(Math.PI / 2), soft); head.add(cup); const nip = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0015, 0.012, 14).rotateX(Math.PI / 2), soft); head.add(nip);
+  const a = { grp, links, org, head, stem, noz, cup, nip, mix: null };
   if (mixer) { a.mix = makeMixer(); head.add(a.mix.g); }
   onL2(head); return a;
 }
@@ -215,7 +217,7 @@ function poseArmObj(a, base, q, ext) {
   const L = W.linkMats(base, q); for (const n in a.links) a.links[n].matrix.copy(mat4(L[n])); a.org.base.matrix.copy(mat4(base)); a.org.yaw.matrix.copy(mat4(L._yaw));
   const f = W.fkArm(q, ext); return f;
 }
-function setHead(a, f, q, ext, printing) { a.head.position.set(...f.H); a.head.rotation.set(0, 0, q[0]); const Ls = G.arm.tools.cup + (G.arm.tools.needle - G.arm.tools.cup) * ext;
+function setHead(a, f, q, ext, printing, wide) { a.cup.visible = !!wide; a.nip.visible = !wide && ext < 0.1; a.nip.position.set(0, 0, -G.arm.tools.cup + 0.006); a.head.position.set(...f.H); a.head.rotation.set(0, 0, q[0]); const Ls = G.arm.tools.cup + (G.arm.tools.needle - G.arm.tools.cup) * ext;
   a.stem.scale.set(1, 1, Ls - 0.006); a.noz.position.set(0, 0, -Ls + 0.012 * (1 - ext)); a.cup.position.set(0, 0, -G.arm.tools.cup + 0.006);      // the cup sits round the nozzle: one head, a valve decides between silicone and suction
   if (a.mix) { const on = ext > 0.9; a.mix.g.visible = on; a.stem.visible = a.noz.visible = !on; a.mix.g.position.set(0, 0, -Ls); a.mix.bead.visible = on && !!printing; } }
 /* the mixer on the head (feed numbers of gen_geom.py: the two components come up two hoses and meet here): 16 helical elements in a 3.2 mm bore, each a ribbon turned half a turn, each set a quarter turn against the last and of the other hand; then the taper and the 1 mm outlet. The two tones fold into one: the number of layers doubles with every element */
@@ -265,22 +267,28 @@ function makeFeed(parent) {
   onL2(g); const out = [0, 1].map((h) => [hx(h), (h ? -1 : 1) * 0.017, PUMP[2] + 0.012]);       // where the two delivery hoses leave, in the frame of the tail
   return { g, pouch, z1, out };
 }
-/* the drawer: one thin tray that slides out of the face over the sill, so the arm can take what lies on it (the arm cannot reach inside its own tail) */
-function makeDrawer(parent) { const g = new THREE.Group(); parent.add(g); const m = clayMat(0xeef0ee, { opacity: 0.5, side: THREE.DoubleSide, sub: 0.4, line: 0 });
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.003), m); tray.position.set(W.DRX - 0.045, 0, 0.1195); g.add(tray); edgeLines(tray, 30, 0.4);
+/* the shelf of tail B: a plate on two rails that run back into the tail, long enough that a third of them stays inside when the plate is out. It carries the pod and nothing else */
+function makeDrawer(parent) { const g = new THREE.Group(); parent.add(g); const m = clayMat(0xeef0ee, { opacity: 0.75, side: THREE.DoubleSide, sub: 0.4, line: 0 }), BN = W.BN;
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.09, 0.003), m); tray.position.set(0, 0, BN.shelfZ - 0.0015); g.add(tray); edgeLines(tray, 30, 0.5);
+  for (const y of [-0.036, 0.036]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.006, 0.006), m); r.position.set(-0.09, y, BN.shelfZ - 0.006); g.add(r); edgeLines(r, 30, 0.35); }
   return { g }; }
 
 /* ------------------------------------------------------------------ parts */
 function makePart(p) {
   let mesh;
-  if (p.mesh && ARMGEO[p.mesh]) { mesh = new THREE.Mesh(ARMGEO[p.mesh], clayMat(0xf1f0ea, { opacity: 0.6, side: THREE.DoubleSide, sub: 0.4, rough: 0.3 })); edgeLines(mesh, 38, 0.3); mesh.userData.link = p.mesh; }
+  if (p.mesh && ARMGEO[p.mesh]) { const b = G.arm.links.find((l) => l.name === p.mesh).bbox, clip = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 9)]; mesh = new THREE.Mesh(ARMGEO[p.mesh], clayMat(0xf4f1e6, { opacity: 0.9, side: THREE.DoubleSide, sub: 0.4, rough: 0.3, line: 0, clip })); mesh.userData.clip = clip[0];
+    mesh.userData.pre = new THREE.Matrix4().makeRotationY(p.lie ? Math.PI / 2 : 0).multiply(new THREE.Matrix4().makeTranslation(...[0, 1, 2].map((i) => -(b[0][i] + b[1][i]) / 2))); }
   else { const s = p.size; let hex = 0xe9ebe8, op = 0.9;
     if (/^pod/.test(p.kind)) { hex = 0xe9edea; op = 0.5; } else if (/polyimide/.test(p.kind)) { hex = 0xd8a85e; op = 0.75; } else if (/socket/.test(p.kind)) hex = 0x6a6e73; else if (/tile/.test(p.kind)) hex = 0x2e3135; else if (/Compute Module/.test(p.kind)) hex = 0x5f7a6c; else if (/Flex-RV/.test(p.kind)) hex = 0xb8935a;
     else if (/pod/.test(p.kind)) { hex = 0xe4e9e6; op = 0.55; } else if (/motor/.test(p.kind)) hex = 0x7d828a; else if (/board/.test(p.kind)) hex = 0x5f7a6c; else if (/bearing/.test(p.kind)) hex = 0xc4c8cc;
-    mesh = new THREE.Mesh(new THREE.BoxGeometry(s[0], s[1], s[2]), clayMat(hex, { opacity: op, sub: 0.3, rough: 0.4 })); edgeLines(mesh, 30, 0.35, 0xdfe3ea);
+    const BN = W.BN, bx = (w, d, h, x, y, z) => new THREE.BoxGeometry(w, d, h).toNonIndexed().translate(x, y, z), join = (L) => { const n = L.reduce((a, g) => a + g.attributes.position.count, 0), P = new Float32Array(3 * n), g = new THREE.BufferGeometry(); let o = 0; for (const q of L) { P.set(q.attributes.position.array, o); o += q.attributes.position.array.length; } g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.computeVertexNormals(); return g; };
+    let geo = new THREE.BoxGeometry(s[0], s[1], s[2]);
+    if (p.hollow) { const pl = BN.plate, w = BN.wall, h = s[2] - pl, zc = s[2] / 2 - h / 2; geo = join([bx(s[0], s[1], pl, 0, 0, -s[2] / 2 + pl / 2), ...[-1, 1].flatMap((q) => [bx(w, s[1], h, q * (s[0] / 2 - w / 2), 0, zc), bx(s[0] - 2 * w, w, h, 0, q * (s[1] / 2 - w / 2), zc)])]); }
+    if (p.id === "tray") { const D = BN.dam, F = [bx(BN.tray[0], BN.tray[1], 0.0025, 0, 0, -0.00125)]; for (const q of [-1, 1]) { F.push(bx(D[0] + 2 * D[3], D[3], D[2], 0, q * (D[1] / 2 + D[3] / 2), D[2] / 2), bx(D[3], D[1], D[2], q * (D[0] / 2 + D[3] / 2), 0, D[2] / 2)); for (const y of [-1, 0, 1]) F.push(bx(0.004, 0.004, y ? 0.001 : 0.002, q * (BN.tray[0] / 2 - 0.006), y * (BN.tray[1] / 2 - 0.006), y ? -0.003 : -0.0035)); } geo = join(F); hex = 0xb9c0c4; op = 0.6; }      // the tray stands on feet cut to the curve of the floor
+    mesh = new THREE.Mesh(geo, clayMat(hex, { opacity: op, sub: 0.3, rough: 0.4 })); edgeLines(mesh, 30, 0.35, 0xdfe3ea);
     if (/^pod/.test(p.kind)) {      // the pod: the board seen through its silicone (sheet, module, core, tiles)
       const add = (w, d, h, x, y, hx) => { const c = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), clayMat(hx, { sub: 0, rough: 0.45, line: 0 })); c.position.set(x, y, -s[2] / 2 + 0.002 + h / 2); mesh.add(c); };
-      add(0.1, 0.07, 0.0006, 0, 0, 0xd8a85e); add(0.04, 0.055, 0.004, -0.022, 0, 0x5f7a6c); add(0.02, 0.012, 0.0012, 0.02, 0.02, 0xb8935a); for (let i = 0; i < 6; i++) add(0.0044, 0.0044, 0.0026, 0.012 + (i % 3) * 0.012, -0.024 + Math.floor(i / 3) * 0.012, 0x2e3135); } }
+      add(0.1, 0.07, 0.0013, 0, 0, 0xd8a85e); for (const q of W.PARTS) if (q.goal) add(q.size[0], q.size[1], q.size[2], q.goal[0], q.goal[1], /Compute/.test(q.kind) ? 0x5f7a6c : /Flex/.test(q.kind) ? 0xb8935a : 0x2e3135); } }
   mesh.matrixAutoUpdate = false; mesh.renderOrder = 6.6; mesh.visible = false; R3.scene.add(mesh); onL2(mesh); return mesh;
 }
 /* the board's insides drawn on the pod: the pod contains the sheet, the sockets, the tiles and the module, seen through the silicone */
@@ -302,8 +310,9 @@ function buildLamps() {
 }
 /* the light goes where the camera looks: in a cell view the other cells sink into the dark; the lamp over the open water follows the parent and the newborn */
 function stepLamps(S, dt, snap) {
-  const T = W.T, k = snap ? 1 : 1 - Math.exp(-dt * 2.2), n = S.nb.N, free = n && n.mode === "free", work = S.t < T.free, close = CAM === "close" || CAM === "feed" || CAM === "section";
+  const T = W.T, k = snap ? 1 : 1 - Math.exp(-dt * 2.2), n = S.nb.N, free = n && n.mode === "free", work = S.t < T.free || (CAM === "close" && focusBench(S.t)), close = CAM === "close" || CAM === "feed" || CAM === "section";
   const wp = free ? [(S.P.x + n.pose.x) / 2, (S.P.y + n.pose.y) / 2] : S.t > T.bi0 ? [W.HOME.x + 0.75, W.HOME.y] : [0.3, 0.0], wk = [work ? 0.4 : 0.9, work ? 1 : 0.12, work ? 1 : 0.12, S.t > T.bi0 ? 1 : close ? 0.05 : 0.35];
+  { const h = focusBench(S.t) ? W.BENCH : W.HOME; const two = !close && CAM !== "birth" && S.t < T.P0; [1, 2].forEach((i) => { const b = two ? (i === 1 ? W.BENCH : W.HOME) : h, u = CU.uLs.value[i], gx = b.x + (two ? 0 : i === 1 ? -0.42 : 0.42), gy = b.y - 0.25; u.x += (gx - u.x) * k; u.y += (gy - u.y) * k; LAMPS[i].position.set(u.x, u.y, u.z); LAMPS[i].target.position.set(u.x, u.y, 0); }); }
   for (let i = 0; i < 4; i++) { const u = CU.uLs.value[i], w = LAMP0[i][3] * wk[i]; u.w += (w - u.w) * k; if (i === 3) { u.x += (wp[0] - u.x) * k; u.y += (wp[1] - u.y) * k; LAMPS[i].position.set(u.x, u.y, u.z); LAMPS[i].target.position.set(u.x, u.y, 0); } LAMPS[i].intensity = CU.uLI.value * u.w; }
   const bn = close ? 0.1 : 0.3; R3.bounce.intensity += (bn - R3.bounce.intensity) * k;
   // the glass walls between the camera and the tank are not drawn (like the near side of a bowl in a cell view)
@@ -316,8 +325,8 @@ function makePack(L, Wd, layers) { const sh = roundRect(L, Wd, 0.014), geo = new
   const pts = sh.getPoints(10), P = []; for (let k = 1; k <= layers; k++) for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; P.push(a.x, a.y, k / layers, b.x, b.y, k / layers); }
   const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); const ln = new THREE.LineSegments(lg, litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false }), 1.0)); ln.matrixAutoUpdate = false; ln.renderOrder = 6.45; ln.frustumCulled = false; R3.scene.add(ln);
   onL2(m); onL2(ln); return { m, ln, per: pts.length * 2, layers }; }
-/* the pack: 16 panels, each a double wall lying flat, cut to the outline of the body at that place, with gel between them */
-function makeLens(list, t) { const V = [], Ln = []; for (const q of list) { const [xh, , z0, w] = q, z1 = z0 + t, n = w.length - 1, X = (i) => -xh + 2 * xh * i / n, tri = (...a) => V.push(...a.flat());
+/* the pack: 20 panels, each a double wall lying flat, cut to the outline of the body at that place, with gel between them */
+function makeLens(list, t) { const V = [], Ln = []; for (const q of list) { const [xh, , z0, w, xc = 0] = q, z1 = z0 + t, n = w.length - 1, X = (i) => xc - xh + 2 * xh * i / n, tri = (...a) => V.push(...a.flat());
     for (let i = 0; i < n; i++) { const a = [X(i), -w[i]], b = [X(i + 1), -w[i + 1]], c = [X(i + 1), w[i + 1]], d = [X(i), w[i]], T1 = (p) => [p[0], p[1], z1], T0 = (p) => [p[0], p[1], z0];
       tri(T1(a), T1(b), T1(c), T1(a), T1(c), T1(d), T0(a), T0(c), T0(b), T0(a), T0(d), T0(c), T0(a), T0(b), T1(b), T0(a), T1(b), T1(a), T0(c), T0(d), T1(d), T0(c), T1(d), T1(c)); Ln.push(...T1(a), ...T1(b), ...T1(d), ...T1(c)); }
     const e = (i) => tri([X(i), -w[i], z0], [X(i), w[i], z0], [X(i), w[i], z1], [X(i), -w[i], z0], [X(i), w[i], z1], [X(i), -w[i], z1]); e(0); e(n); Ln.push(X(0), -w[0], z1, X(0), w[0], z1, X(n), -w[n], z1, X(n), w[n], z1); }
@@ -330,20 +339,20 @@ function buildScene() {
   buildGallery(); buildWater(); buildLamps(); CINE.haze.uniforms.uAir.value = 0.007; CINE.haze.uniforms.uWat.value = 0.006;
   for (const n in ARMJ.parts) { const p = ARMJ.parts[n], g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(b64f32(p.p), 3)); g.setIndex(new THREE.BufferAttribute(b64u32(p.i), 1)); g.computeVertexNormals(); ARMGEO[n] = g; }
   TAILG = tailGeo(); TAILSEC = tailSection();
-  OBJ.bowls.P = makeBowl("parent", 1); OBJ.bowls.P.gel = makeGel(OBJ.bowls.P);
-  for (const k of ["A", "B"]) OBJ.tails[k] = makeTail(k);
+  OBJ.bowls.P = makeBowl("parent", 1); OBJ.bowls.P.gel = makeGel(OBJ.bowls.P); OBJ.bowls.Q = makeBowl("parent", 1); OBJ.bowls.Q.gel = makeGel(OBJ.bowls.Q);
+  for (const k of ["A", "B", "C"]) OBJ.tails[k] = makeTail(k);
   OBJ.nb.N = makeNewborn("Feeler");
   for (const p of W.PARTS) OBJ.parts[p.id] = makePart(p);
   // the print: the folded pack grows layer by layer; the bead of the current layer is drawn from the arm programs
   SC3.pack = W.PACK.list ? makeLens(W.PACK.list, W.PACK.t) : makePack(W.PACK.L, W.PACK.W, W.PACK.layers);
   const lm = litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }), 1.4);
   SC3.layerLines = []; SC3.beads = []; SC3.hoses = []; const beadM = clayMat(0xdfe3e2, { sub: 0.5, rough: 0.3, line: 0 });
-  for (let i = 0; i < 2; i++) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3 * 400), 3)); const l = new THREE.Line(g, lm); l.frustumCulled = false; l.renderOrder = 6.5; R3.scene.add(l); SC3.layerLines.push(onL2(l));
+  for (let i = 0; i < 3; i++) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3 * 400), 3)); const l = new THREE.Line(g, lm); l.frustumCulled = false; l.renderOrder = 6.5; R3.scene.add(l); SC3.layerLines.push(onL2(l));
     SC3.beads.push(onL2(dynTube(48, 0.00075, beadM, 6)));
     SC3.hoses.push([onL2(dynTube(28, 0.0026, clayMat(0xf6f3e8, { sub: 0.4, rough: 0.35, line: 0 }), 6)), onL2(dynTube(28, 0.0026, clayMat(0x5d7389, { sub: 0.4, rough: 0.35, line: 0 }), 6))]); }
   // silver traces and the seal in cell 1
   const sm = new THREE.LineBasicMaterial({ color: 0xf2f6fa }); SC3.silver = new THREE.LineSegments(new THREE.BufferGeometry(), sm); SC3.silver.matrixAutoUpdate = false; SC3.silver.frustumCulled = false; R3.scene.add(onL2(SC3.silver));
-  SC3.seal = new THREE.Mesh(new THREE.BoxGeometry(0.104, 0.074, 0.012).translate(0, 0, 0.006), clayMat(0xeef0ec, { opacity: 0.45, sub: 0.5, line: 0, rough: 0.25 })); SC3.seal.matrixAutoUpdate = false; SC3.seal.renderOrder = 6.7; R3.scene.add(onL2(SC3.seal));
+  SC3.seal = new THREE.Mesh(new THREE.BoxGeometry(W.BN.dam[0], W.BN.dam[1], 0.0122).translate(0, 0, 0.0061), clayMat(0xeef0ec, { opacity: 0.45, sub: 0.5, line: 0, rough: 0.25 })); SC3.seal.matrixAutoUpdate = false; SC3.seal.renderOrder = 6.7; R3.scene.add(onL2(SC3.seal));
   // the cord: a sleeve at the stern of the newborn, filled by the same air
   SC3.cord = dynTube(30, 0.025, clayMat(0xf1f4f5, { opacity: 0.5, side: THREE.DoubleSide, sub: 0.5, sss: 0.5, rough: 0.25, line: 0 }), 18); SC3.cord.renderOrder = 6.6;
   buildLabels();
@@ -366,8 +375,8 @@ function makeGel(b) { const base = b.base, { nx, nv, m, inner } = base, grp = ne
 const LABS = [];
 function buildLabels() { const vp = $("#vp");
   const add = (txt, fn, cls = "") => { const d = document.createElement("div"); d.className = "lab " + cls; d.textContent = txt; vp.appendChild(d); LABS.push({ d, fn }); };
-  for (const k of ["A", "B"]) add("tail " + k, (S) => S.tails[k] ? W.toWorld(S.tails[k], [-0.25, 0, 0.33]) : null);
-  add("parent body", (S) => [S.P.x, S.P.y, 0.44], "w"); add("newborn", (S) => S.nb.N && S.nb.N.mode === "free" ? [S.nb.N.pose.x, S.nb.N.pose.y, S.nb.N.pose.z + 0.42 * S.nb.N.s] : null, "k");
+  for (const k of ["A", "B", "C"]) add("tail " + k, (S) => S.tails[k] ? W.toWorld(S.tails[k], [-0.25, 0, 0.33]) : null);
+  add("second pair: prints the head", (S) => S.t < W.T.air0 ? [S.P.x, S.P.y, 0.44] : null, "w"); add("parent body", (S) => S.t >= W.T.air0 ? [S.P.x, S.P.y, 0.44] : null, "w"); add("first pair: circuit and arm", () => [W.BENCH.x, W.BENCH.y, 0.44], "w"); add("newborn", (S) => S.nb.N && S.nb.N.mode === "free" ? [S.nb.N.pose.x, S.nb.N.pose.y, S.nb.N.pose.z + 0.42 * S.nb.N.s] : null, "k");
 }
 const _v = new THREE.Vector3();
 /* the title block: no label may lie on it */
@@ -384,23 +393,22 @@ const CUT = { bowl: null, tails: [] };      // what the current camera takes awa
 function waterline(base, s, z) { const O = base.outer; let L = 0.02, B = 0.02; for (let d = 0; d < base.N; d += 1) if (O[3 * d + 2] <= z) { L = Math.max(L, Math.abs(O[3 * d])); B = Math.max(B, O[3 * d + 1]); } return [s * L, s * B]; }
 function applyState(S, now) {
   const T = W.T; FP.length = 0;
-  OBJ.bowls.P.setCut(CUT.bowl);
+  const near = CAM === "close" || CAM === "feed" || CAM === "section" || CAM === "birth", fb = focusBench(S.t); OBJ.bowls.P.setCut(CUT.bowl && !fb); OBJ.bowls.Q.setCut(CUT.bowl && fb);      // a near view shows one pair only
   // tails and their arms
-  for (const k in OBJ.tails) { const o = OBJ.tails[k], p = S.tails[k]; o.grp.visible = true;
+  for (const k in OBJ.tails) { const o = OBJ.tails[k], p = S.tails[k]; o.grp.visible = !near || (Math.abs(p.y - (fb ? W.BENCH.y : S.P.y)) < 0.5);
     o.grp.matrix.copy(poseM(p)); o.grp.matrixWorldNeedsUpdate = true; FP.push([p.x, p.y, -(G.tail.length - 0.004), 0.158, p.yaw]);
-    const a = S.arms[k], printing = !!(a && a.draw && a.key && a.key.layer !== undefined); if (a) { const f = poseArmObj(o.arm, W.tailArmBase(), a.q, a.ext); setHead(o.arm, f, a.q, a.ext, printing); o.arm.grp.visible = true; } else { const f = poseArmObj(o.arm, W.tailArmBase(), W.FOLD, 0); setHead(o.arm, f, W.FOLD, 0, false); }
-    // the drawer slides out over the sill when its arm takes from it (design addition of this page)
-    const use = S.parts.some((q) => q.seg.frame === "t" + k && q.pos[0] > 0.05) || (a && a.tip[0] > 0.08 && a.tip[2] > 0.11 && a.tip[0] < 0.13);
-    o.drawer.g.position.x = lerp(o.drawer.g.position.x, use ? 0 : -0.14, 0.25);
+    const a = S.arms[k], printing = !!(a && a.draw && a.key && a.key.layer !== undefined); if (a) { const f = poseArmObj(o.arm, W.tailArmBase(), a.q, a.ext); setHead(o.arm, f, a.q, a.ext, printing, k === "C" || (k === "B" && S.t > T.c1_cure1 - 60 && S.t < T.b4)); o.arm.grp.visible = true; } else { const f = poseArmObj(o.arm, W.tailArmBase(), W.FOLD, 0); setHead(o.arm, f, W.FOLD, 0, false); }
+    if (o.drawer) { o.drawer.g.position.x = W.SHELF_IN * S.shelf; o.drawer.g.visible = S.shelf > 0.02; }
     feedState(o, k, S, now);
     // the near half of the skin taken away while the Feed camera looks into this tail: the plane through the middle, the far half stays
     const cut = CUT.tails.includes(k); o.sec.visible = cut; if (cut) { const n = W.rot(p.yaw, [0, 1, 0]); o.clip[0].normal.set(n[0], n[1], 0); o.clip[0].constant = -(n[0] * p.x + n[1] * p.y); } else o.clip[0].constant = 100;
   }
   // the head of the body
-  { const b = OBJ.bowls.P; b.grp.visible = true; b.grp.matrix.copy(poseM(S.P)); b.grp.matrixWorldNeedsUpdate = true; { const w = waterline(b.base, 1, W.G.water_z); FP.push([S.P.x, S.P.y, w[0], w[1], S.P.yaw]); } b.gel.set(S.gel);
-    for (const l of b.lips.back) l.visible = false; for (const l of b.lips.front) l.visible = S.t >= T.bU + 1; }      // a port with a tail in it shows one edge only, the edge of the tail
+  { const b = OBJ.bowls.P; b.grp.visible = !(near && fb); b.grp.matrix.copy(poseM(S.P)); b.grp.matrixWorldNeedsUpdate = true; { const w = waterline(b.base, 1, W.G.water_z); FP.push([S.P.x, S.P.y, w[0], w[1], S.P.yaw]); } b.gel.set(S.gel);
+    for (const l of b.lips.back) l.visible = false; for (const l of b.lips.front) l.visible = !(S.t > T.b2 - 2 && S.t < T.b3 + 2);
+    const c = OBJ.bowls.Q; c.grp.visible = !(near && !fb); c.grp.matrix.copy(poseM(W.BENCH)); c.grp.matrixWorldNeedsUpdate = true; { const w = waterline(c.base, 1, W.G.water_z); FP.push([W.BENCH.x, W.BENCH.y, w[0], w[1], 0]); } c.gel.set(S.gelA); for (const l of c.lips.back) l.visible = false; for (const l of c.lips.front) l.visible = (S.t > T.b1 + 2 && S.t < T.b4 - 2) || S.t > T.nd0 + 2; }      // a port with a tail in it shows one edge only, the edge of the tail
   // newborns
-  for (const k in OBJ.nb) { const b = OBJ.nb[k], n = S.nb[k]; b.grp.visible = !!n; if (!n) continue;
+  for (const k in OBJ.nb) { const b = OBJ.nb[k], n = S.nb[k]; b.grp.visible = !!n && !(near && fb); if (!n) continue;
     if (n.mode === "pack") { b.grp.visible = false; continue; }
     if (n.mode === "exit") { updateNewborn(b, Math.max(n.f, 0.0001), Object.assign(W.exitForm(n.form, n.adv, n.air), { key: "x" + n.adv.toFixed(4) + n.air.toFixed(3) })); b.grp.matrix.copy(poseM(n.pose)); }
     else { updateNewborn(b, n.f, null); b.grp.matrix.copy(poseM(n.pose)); const s = W.nbScale(n.f), w = waterline(b.base, s, (W.G.water_z - n.pose.z) / s); FP.push([n.pose.x, n.pose.y, w[0], w[1], n.pose.yaw]); }
@@ -408,18 +416,20 @@ function applyState(S, now) {
     if (S.gelN > 0.004) { if (!b.gel) b.gel = makeGel(b); b.gel.set(S.gelN); } else if (b.gel) b.gel.set(-1); }
   // the print: pack height, the layer being printed, the beads
   const n3 = S.nb.N, b3 = W.HOME;
-  SC3.pack.m.visible = SC3.pack.ln.visible = !!n3 && (n3.mode === "pack" || (n3.mode === "exit" && n3.air < 0.02)); if (SC3.pack.m.visible) setPack(SC3.pack, poseM(b3), n3.mode === "pack" ? n3.print : 1, W.PACK.Hh);
+  SC3.pack.m.visible = SC3.pack.ln.visible = !!n3 && !(near && fb) && (n3.mode === "pack" || (n3.mode === "exit" && n3.air < 0.02)); if (SC3.pack.m.visible) setPack(SC3.pack, poseM(b3), n3.mode === "pack" ? n3.print : 1, W.PACK.Hh);
   beadLines(S);
   cordLine(S, n3);
   // the circuit: traces, seal
-  const b1 = poseM(W.HOME).multiply(new THREE.Matrix4().makeTranslation(W.BX, 0, 0));
+  const b1 = poseM(W.BENCH);
   silverLines(S, b1);
-  SC3.seal.visible = S.t > T.c1_se0 && S.t < T.c1_cure1 + 60; if (SC3.seal.visible) { SC3.seal.matrix.copy(b1).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.0105)).multiply(new THREE.Matrix4().makeScale(1, 1, clamp((S.t - T.c1_se0) / (T.c1_se1 - T.c1_se0), 0.02, 1))); SC3.seal.matrixWorldNeedsUpdate = true; }
+  SC3.seal.visible = S.t > T.c1_se0 && S.t < T.c1_se1 && !(near && !fb); if (SC3.seal.visible) { SC3.seal.matrix.copy(b1).multiply(new THREE.Matrix4().makeTranslation(0, 0, W.BN.tz)).multiply(new THREE.Matrix4().makeScale(1, 1, clamp((S.t - T.c1_se0) / (T.c1_se1 - T.c1_se0), 0.02, 1))); SC3.seal.matrixWorldNeedsUpdate = true; }
   // parts
   for (const p of W.PARTS) OBJ.parts[p.id].visible = false;
   for (const q of S.parts) { const mesh = OBJ.parts[q.p.id]; mesh.visible = true; let m;
     m = new THREE.Matrix4().makeTranslation(...q.w).multiply(new THREE.Matrix4().makeRotationZ(q.yawW)); if (q.rot3) m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(...q.rot3)));
     if (q.seg.inwall && n3 && n3.mode !== "pack") m = podIn(OBJ.nb.N, n3);
+    if (mesh.userData.pre) { m.multiply(mesh.userData.pre); mesh.userData.clip.constant = S.t < T.lp1 ? 0.009 + 0.095 * S.print.links : 9; }
+    if (near && (q.seg.frame === "b0" || q.seg.frame === "tB" && S.t < T.b1 + 200) !== fb) mesh.visible = false;
     mesh.matrix.copy(m); mesh.matrixWorldNeedsUpdate = true; }
   // water footprints
   for (let i = 0; i < 16; i++) { const f = FP[i]; if (f) { WMASK.uFP.value[i].set(f[0], f[1], f[2], f[3]); WMASK.uFQ.value[i].set(Math.cos(f[4]), Math.sin(f[4])); } else WMASK.uFP.value[i].set(0, 0, 0, -1); }
@@ -431,19 +441,19 @@ function podIn(b, n) { const { nx, nv } = b.base, i = b.base.podI ?? (b.base.pod
 function cordLine(S, n) { const T = W.T, C = SC3.cord; if (!n || n.mode !== "exit" || S.t < T.pushEnd - 4 || S.t > T.cordOff + 40) { C.visible = false; return; }
   const h = W.valveAt(T.pushEnd), s0 = W.sOfX(h[0]), s1 = W.sOfX(G.birth.stern0) + n.adv + 0.012, back = W.ease((S.t - T.cordOff) / 38), a = lerp(s0, s1 - 0.004, back), pts = []; if (s1 - a < 0.006) { C.visible = false; return; }
   const grow = W.ease(clamp((s1 - a) / 0.05, 0, 1)); for (let i = 0; i <= 30; i++) { const u = i / 30, q = W.pathAt(lerp(a, s1, u)), up = 0.035 * grow; pts.push(W.toWorld(W.HOME, [q[0] + q[2] * up, 0, q[1] + q[3] * up])); } C.userData.set(pts); }
-const FEEDTAIL = "B";      // the Feed camera looks into tail B: its feed lies on the side the cell cameras see
+const FEEDTAIL = "C";      // the Feed camera looks into tail C, the one that prints the head
 function feedState(o, k, S, now) {
   const F = o.feed, T = W.T, Fd = W.G.feed, pr = true, printing = S.t > T.hp0 && S.t < T.hp1;
   // what one pouch still holds: filled once, drawn down by the head print (whole_geom.json feed)
-  const used = Fd.head.per_component_mL * clamp((S.t - T.hp0) / (T.hp1 - T.hp0), 0, 1);
+  const used = k === "C" ? Fd.head.per_component_mL * clamp((S.t - T.hp0) / (T.hp1 - T.hp0), 0, 1) : W.G.epoxy_total_mL / 4 * clamp((S.t - T.lp0) / (T.lp1 - T.lp0), 0, 1);
   const left = Fd.pouch.each_mL - used, frac = left / Fd.pouch.each_mL; o.feedInfo = { left, frac, printing, pr };
   for (const m of F.pouch) { const sz = 0.12 + 0.88 * frac; m.scale.z = sz; m.position.z = (PUMP[2] + 0.05) * (1 - sz); }      // a pouch that empties goes flat on its shelf
 }
 const _lp = new THREE.Vector3();
 function beadLines(S) {
   const T = W.T; let i = 0;
-  for (const k of ["A", "B"]) { const l = SC3.layerLines[i], bd = SC3.beads[i], hs = SC3.hoses[i]; i++; const a = W.ARMS[k], tl = S.tails[k], arr = l.geometry.attributes.position.array; let n = 0;
-    const st = S.arms[k]; const cur = st && st.key && st.key.layer !== undefined && st.draw ? st.key.layer : -1;
+  for (const k of ["A", "B", "C"]) { const l = SC3.layerLines[i], bd = SC3.beads[i], hs = SC3.hoses[i]; i++; const a = W.ARMS[k], tl = S.tails[k], arr = l.geometry.attributes.position.array; let n = 0;
+    const st = S.arms[k]; const cur = st && st.key && st.key.layer < 1000 && st.draw ? st.key.layer : -1;
     if (cur >= 0 && tl) { for (const kk of a.prog) { if (kk.t > S.t) break; if (kk.layer === cur && kk.draw && n < 398) { const w = W.toWorld(tl, kk.p); arr.set([w[0], w[1], w[2] + 0.001], 3 * n); n++; } } if (n) { arr.set(st.tipW, 3 * n); n++; } }
     l.geometry.setDrawRange(0, n); l.geometry.attributes.position.needsUpdate = true; l.visible = n > 1;
     // the last stretch of the bead as a round bead, 1.5 mm (the macro inset shows it at its size)
@@ -453,10 +463,12 @@ function beadLines(S) {
       for (let h = 0; h < 2; h++) { const sg = h ? -1 : 1, off = W.rot(yawH, [0, sg * 0.004, 0]), P0 = OBJ.tails[k].feed.out[h], c = new THREE.CatmullRomCurve3([P0, [P0[0] + 0.05, sg * 0.05, 0.02], [fk.B ? fk.B[0] : -0.147, sg * 0.062, 0.03], [fk.S[0] - 0.01, fk.S[1] + sg * 0.012 - 0.03, fk.S[2] + 0.06], [fk.E[0], fk.E[1] + sg * 0.01, fk.E[2] + 0.035], [fk.W[0], fk.W[1] + sg * 0.008, fk.W[2] + 0.04], [top[0] + off[0], top[1] + off[1], top[2] + 0.02], [top[0] + off[0], top[1] + off[1], top[2] - 0.004]].map((p) => new THREE.Vector3(...W.toWorld(tl, p))), false, "centripetal");
         const pts = []; for (let j = 0; j <= 28; j++) { c.getPoint(j / 28, _lp); pts.push([_lp.x, _lp.y, _lp.z]); } hs[h].userData.set(pts); } } else { hs[0].visible = hs[1].visible = false; } }
 }
-function silverLines(S, b1) { const T = W.T; if (S.t < T.c1_tr0 || S.t > T.pod_up) { SC3.silver.visible = false; return; }
-  const pts = [], tray = 0.0115; let prev = null; for (const kk of W.ARMS.A.prog) { if (kk.t > S.t) break; if (kk.draw === "silver") { const p = [kk.p[0] - W.G.forms.parent.a - W.BX, kk.p[1], tray + 0.0007]; if (prev) pts.push(...prev, ...p); prev = p; } else prev = kk.p && kk.draw === undefined ? null : prev; }
-  const st = S.arms.A; if (st && st.draw === "silver" && prev) pts.push(...prev, st.tip[0] - W.G.forms.parent.a - W.BX, st.tip[1], tray + 0.0007);
+function silverLines(S, b1) { const T = W.T; if (S.t < T.c1_tr0 || S.t > T.c1_se1 || (CAM !== "overview" && CAM !== "follow" && !focusBench(S.t))) { SC3.silver.visible = false; return; }
+  const pts = [], zt = W.BN.tz + W.BN.board[2] + 0.0003, a = W.G.forms.parent.a; for (const k of ["A", "B"]) { const sg = k === "A" ? 1 : -1, loc = (p) => [sg * (p[0] - a), sg * p[1], zt]; let prev = null; for (const kk of W.ARMS[k].prog) { if (kk.t > S.t) break; if (kk.draw === "silver") { const p = loc(kk.p); if (prev) pts.push(...prev, ...p); prev = p; } else prev = kk.p ? loc(kk.p) : null; }
+    const st = S.arms[k]; if (st && st.draw === "silver" && prev) pts.push(...prev, ...loc(st.tip)); }
   SC3.silver.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)); SC3.silver.matrix.copy(b1); SC3.silver.matrixWorldNeedsUpdate = true; SC3.silver.visible = pts.length > 0; }
+/* which pair the near cameras look at: the bench while it works on something new, else the head that is being printed and born */
+function focusBench(t) { const T = W.T; return t < T.c1_se1 + 60 || (t > T.c1_cure1 - 60 && t < T.b1 + 60) || (t > T.lp0 - 40 && t < T.lp0 + 0.8 * (T.lp1 - T.lp0)) || (t > T.lc1 - 60 && t < T.dr1 + 60); }
 
 /* ------------------------------------------------------------------ cameras: every view is taken from outside the bodies and framed on what it shows */
 let CAM = "overview", AUTO = true, CAMSNAP = true, CAMMOVE = false, camGoal = null, TEXTON = false;
@@ -476,29 +488,30 @@ function fitCam(dir, pts, o = {}) {
 const boxPts = (x0, x1, y0, y1, z0, z1) => { const P = []; for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) P.push([x, y, z]); return P; };
 const bodyPts = (p, hl, hw, zt = 0.36) => { const P = []; for (const a of [-hl, hl]) for (const b of [-hw, hw]) for (const z of [0, zt]) P.push(W.toWorld(p, [a, b, z])); return P; };
 const HM = () => W.HOME;
-const workPts = () => { const h = W.HOME; return boxPts(h.x - 0.66, h.x + 0.66, h.y - 0.2, h.y + 0.2, 0, 0.42); };
+const WK = () => STATE && !focusBench(STATE.t) ? W.HOME : W.BENCH;
+const workPts = () => { const h = WK(); return boxPts(h.x - 0.66, h.x + 0.66, h.y - 0.2, h.y + 0.2, 0, 0.42); };
 const tailPts = (p) => [W.toWorld(p, [0, 0.15, 0.28]), W.toWorld(p, [0, -0.15, 0]), W.toWorld(p, [-0.54, 0.05, 0]), W.toWorld(p, [-0.54, -0.05, 0.1])];
 const tall = () => R3.camera.aspect < 1.1;
 const FOLLOW = { x: 0.2, y: -0.98 };
 const CAMS = {
-  overview: () => { const S = STATE; if (!S) return fitCam([0.1, -0.86, 0.5], workPts()); const pts = [...bodyPts(S.P, 0.47, 0.2, 0.41), ...tailPts(S.tails.A), ...tailPts(S.tails.B)], n = S.nb.N;
+  overview: () => { const S = STATE; if (!S) return fitCam([0.1, -0.86, 0.5], workPts()); const pts = [...bodyPts(S.P, 0.47, 0.2, 0.41), ...bodyPts(W.BENCH, 0.47, 0.2, 0.41), ...tailPts(S.tails.A), ...tailPts(S.tails.B), ...tailPts(S.tails.C)], n = S.nb.N;
     if (n && n.mode === "free") pts.push(...bodyPts(n.pose, 0.47 * n.s, 0.2 * n.s, 0.4 * n.s)); if (n && n.mode === "exit") pts.push([W.HOME.x + 1.15, W.HOME.y, 0]);
     if (n && n.mode === "free") for (const [x, y] of [[-1.15, 0], [1.25, 0], [0, -1.1], [0, 1.15]]) pts.push([x, y, 0]);      // the whole lap stays in the picture
     const up = n && n.mode === "free"; return fitCam(tall() ? [0.1, -0.6, 0.8] : up ? [0.08, -0.72, 0.69] : [0.1, -0.84, 0.5], pts, { fill: 0.93, fillV: 0.88, fov: tall() ? 30 : 20 }); },
-  close: () => fitCam(tall() ? [0.2, -0.7, 0.75] : [0.16, -0.8, 0.62], boxPts(W.HOME.x - 0.44, W.HOME.x + 0.44, W.HOME.y - 0.2, W.HOME.y + 0.2, 0, 0.36), { fill: 0.98, fillV: 1.05 }),
-  feed: () => { const tl = STATE ? STATE.tails.B : W.dockAt(W.HOME, "front"), pts = [...tailPts(tl), W.toWorld(tl, [0.24, 0.1, 0]), W.toWorld(tl, [0.24, -0.1, 0.32])]; return fitCam([0.3, -1, tall() ? 0.8 : 0.5], pts, tall() ? { fill: 0.9, fillV: 0.6, shift: [0, 0.3] } : { fill: 0.84, fillV: 0.76, shift: [0.1, 0.14] }); },
+  close: () => fitCam(tall() ? [0.2, -0.7, 0.75] : [0.16, -0.8, 0.62], boxPts(WK().x - 0.44, WK().x + 0.44, WK().y - 0.2, WK().y + 0.2, 0, 0.36), { fill: 0.98, fillV: 1.05 }),
+  feed: () => { const tl = STATE ? STATE.tails.C : W.dockAt(W.HOME, "back"), pts = [...tailPts(tl), W.toWorld(tl, [0.24, 0.1, 0]), W.toWorld(tl, [0.24, -0.1, 0.32])]; return fitCam([0.3, -1, tall() ? 0.8 : 0.5], pts, tall() ? { fill: 0.9, fillV: 0.6, shift: [0, 0.3] } : { fill: 0.84, fillV: 0.76, shift: [0.1, 0.14] }); },
   birth: () => { const h = W.HOME; return fitCam(tall() ? [0.35, -0.8, 0.5] : [0.3, -0.92, 0.34], boxPts(h.x - 0.62, h.x + 1.12, h.y - 0.2, h.y + 0.2, 0, 0.4), { fill: 0.94, fillV: 0.8 }); },
-  follow: () => { const S = STATE; if (!S) return fitCam([-0.3, -0.74, 0.6], workPts()); const n = S.nb.N && S.nb.N.mode === "free" ? S.nb.N : null, pts = [...bodyPts(S.P, 0.45, 0.19, 0.39), ...tailPts(S.tails.A)];
+  follow: () => { const S = STATE; if (!S) return fitCam([-0.3, -0.74, 0.6], workPts()); const n = S.nb.N && S.nb.N.mode === "free" ? S.nb.N : null, pts = [...bodyPts(S.P, 0.45, 0.19, 0.39), ...tailPts(S.tails.C)];
     if (n) pts.push(...bodyPts(n.pose, 0.45 * n.s, 0.19 * n.s, 0.39 * n.s)); if (S.t > W.T.nd0 - 60) pts.push(...tailPts(S.tails.B));
     return fitCam([0.12, -0.8, tall() ? 0.9 : 0.62], pts, { fill: 0.8, fillV: 0.72 }); },
-  section: () => { const S = STATE, h = S ? S.P : W.HOME, d = W.rot(h.yaw, [0.02, -1, 0.0]), out = S && S.nb.N && S.nb.N.mode === "exit" ? 0.5 : 0; return fitCam([d[0], d[1], 0.09], boxPts(-0.76, 0.76 + out, -0.05, 0.05, 0, 0.42).map((q) => W.toWorld(h, q)), { fill: 0.92, fillV: 0.8 }); },
+  section: () => { const S = STATE, h = S && !focusBench(S.t) ? S.P : W.BENCH, d = W.rot(h.yaw, [0.02, -1, 0.0]), out = S && S.nb.N && S.nb.N.mode === "exit" ? 0.5 : 0; return fitCam([d[0], d[1], 0.09], boxPts(-0.76, 0.76 + out, -0.05, 0.05, 0, 0.42).map((q) => W.toWorld(h, q)), { fill: 0.92, fillV: 0.8 }); },
 };
 function setCam(name, snap = false) { if (!CAMS[name]) return; CAM = name; camGoal = CAMS[name](); document.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === name)); if (snap) CAMSNAP = true; CAMMOVE = true; setCut(); $("#vp").classList.toggle("ovlow", name === "overview"); }
-function setCut() { const T = W.T, t = STATE ? STATE.t : 0; CUT.bowl = (CAM === "close" || CAM === "section" || CAM === "feed" || CAM === "birth") && t < T.P0; CUT.tails = CAM === "feed" ? [FEEDTAIL] : []; }
+function setCut() { const T = W.T, t = STATE ? STATE.t : 0; CUT.bowl = (CAM === "close" || CAM === "section" || CAM === "feed" || CAM === "birth") && (t < T.P0 || focusBench(t)); CUT.tails = CAM === "feed" ? [FEEDTAIL] : []; }
 function setText(v) { TEXTON = v; $("#vp").classList.toggle("notext", !v); const b = $("#txtBtn"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); if (!v) for (const L of LABS) L.d.style.display = "none"; }
 function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
 function autoCam(S) { const T = W.T, t = S.t; let want = "overview";
-  if (t < 130) want = "overview"; else if (t < T.c1_se1 + 200) want = "close"; else if (t < T.c1_cure1 - 600) want = "overview"; else if (t < T.hp0 + 1500) want = "close"; else if (t < T.pod_pressed - 600) want = "feed"; else if (t < T.hp1 - 7000) want = "close"; else if (t < T.bi0 - 100) want = "overview"; else if (t < T.free + 60) want = "birth"; else if (t < T.park - 200) want = "overview"; else want = "follow";
+  if (t < 36) want = "overview"; else if (t < T.c1_se1 + 50) want = "close"; else if (t < T.hp0 + 400) want = "overview"; else if (t < T.c1_cure1 - 3600) want = "feed"; else if (t < T.c1_cure1 - 60) want = "close"; else if (t < T.b1 + 20) want = "close"; else if (t < T.b2 - 20) want = "overview"; else if (t < T.b3 + 30) want = "close"; else if (t < T.lp0) want = "overview"; else if (t < T.lp0 + 0.78 * (T.lp1 - T.lp0)) want = "close"; else if (t < T.bi0 - 60) want = "overview"; else if (t < T.free + 60) want = "birth"; else if (t > T.lc1 && t < T.dr1 + 50) want = "close"; else if (t < T.nd0 - 60) want = "overview"; else want = "overview";
   if (want !== CAM) setCam(want); }
 const CAMV = { p: new THREE.Vector3(), t: new THREE.Vector3(), gp: new THREE.Vector3(), gt: new THREE.Vector3() };
 function damp(cur, goal, vel, tau, dt) { for (const a of ["x", "y", "z"]) { const om = 2 / tau, x = om * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = cur[a] - goal[a], tmp = (vel[a] + om * ch) * dt; vel[a] = (vel[a] - om * tmp) * ex; cur[a] = goal[a] + (ch + tmp) * ex; } }
@@ -511,8 +524,8 @@ function stepCam(dt) { if (!camGoal) return; if (!(AUTO || CAMMOVE || CAMSNAP)) 
 function renderTrack() {
   const tr = $("#track"); tr.innerHTML = '<div class="stg2" id="stg2"></div><div class="ph" id="ph"></div>';
   const s2 = $("#stg2"); for (const s of TL.stages) { const d = document.createElement("div"); d.className = "seg"; d.style.flex = String(s.d1 - s.d0); d.textContent = s.name; d.title = s.text; d.onclick = (e) => { e.stopPropagation(); TL.T = s.d0 + 0.02; }; s2.appendChild(d); }
-  const ln = $("#lanes"); ln.innerHTML = ""; const names = { body: "the body", ow: "open water" };
-  for (const k of ["body", "ow"]) { const n = document.createElement("div"); n.className = "ln"; n.textContent = names[k]; ln.appendChild(n);
+  const ln = $("#lanes"); ln.innerHTML = ""; const names = { body: "first pair", body2: "second pair", ow: "open water" };
+  for (const k of ["body", "body2", "ow"]) { const n = document.createElement("div"); n.className = "ln"; n.textContent = names[k]; ln.appendChild(n);
     const lt = document.createElement("div"); lt.className = "lt"; lt.dataset.lane = k; ln.appendChild(lt);
     for (const s of W.LANES[k]) { const a = r2d(s.t0) / TL.total, b = r2d(Math.min(s.t1, W.total)) / TL.total; if (b - a <= 0) continue; const i = document.createElement("i"); i.className = s.kind; i.style.left = (a * 100) + "%"; i.style.width = Math.max(0.15, (b - a) * 100) + "%"; i.textContent = s.label; i.title = s.label + " · " + hms(s.t0) + " to " + hms(s.t1); lt.appendChild(i); }
     const cur = document.createElement("b"); lt.appendChild(cur);
@@ -532,14 +545,14 @@ function pushAt(x) { const C = G.birth.force.by_mu["0.3"].curve; let i = 0; whil
 function renderReadouts(S) {
   const T = W.T, t = S.t, rows = [], sec = (h) => rows.push((rows.length ? "</div>" : "") + `<div class="rg"><h4>${esc(h)}</h4>`), row = (k, v, u = "") => rows.push(`<div class="rr"><span>${esc(k)}</span><span>${v}${u ? `<em>${esc(u)}</em>` : ""}</span></div>`);
   sec("time"); row("Real time", hms(t)); row("Stage", esc(stageAt(TL.T).name));
-  sec("the body"); row("Heads, tails", t < T.nd1 ? (t < T.free ? "1, 2" : "2, 2") : "2, 2"); row("Tails on the head", t < T.bU ? "2" : "1"); row("Gel in the head", S.gel > 0.003 ? f0(S.gel * 1000) : "none: dry", S.gel > 0.003 ? "mm" : "");
-  if (t < T.hp0) { sec("circuit"); const placed = S.parts.filter((q) => /^(so|ti)/.test(q.p.id) && q.seg.frame === "b1" && q.seg.t0 > 1 && !q.seg.carried).length; row("Sockets and tiles seated", t > T.c1_se1 ? 16 : Math.min(16, placed), "of 16"); row("Clock, flexible core", "60", "kHz"); row("Clock, bought module", "2.4", "GHz"); row("Pod", t < T.c1_se0 ? "not yet" : t < T.c1_cure1 ? "seal cures, " + hm(T.c1_cure1 - t) + " left" : "in the drawer of tail B"); }
-  else if (t < T.bi0) { const fi = OBJ.tails.A.feedInfo || {}, NL = W.PACK.layers, ds = G.feed.materials.DS30; sec("print"); row("Head print", f0(S.print.head * 100), "%"); row("Layer", S.print.head < 1 ? Math.min(NL, 1 + Math.floor(S.print.head * NL)) + " of " + NL : "done"); row("Pod", t < T.pod_pressed ? "in the drawer of tail B" : "in the wall"); row("Left in each pouch", f0(fi.left ?? G.feed.pouch.each_mL), "of " + G.feed.pouch.each_mL + " mL");
+  sec("the two pairs"); row("First pair", t > T.b1 && t < T.b4 || t > T.nd0 ? "1 head, 1 tail" : "1 head, 2 tails"); row("Second pair", "1 head, 1 tail"); row("Gel, first pair", S.gelA > 0.003 ? f0(S.gelA * 1000) : "none: dry", S.gelA > 0.003 ? "mm" : ""); row("Gel, second pair", f0(S.gel * 1000), "mm");
+  if (t < T.c1_cure1 + 100) { sec("circuit"); const placed = W.PARTS.filter((q) => q.placed && t >= q.placed).length, PS = W.BAKE.stats || {}; row("Parts in place", placed, "of " + W.PARTS.filter((q) => q.placed).length); const g = W.GRIPS.find((q) => t >= q.t0 && t < q.t1); row("Vacuum", g ? "on, arm " + g.arm + ": " + (g.wide ? "10.6" : "up to 0.42") + " N" : "off"); if (g) { const p = W.PARTS.find((q) => q.id === g.part); row("Weight on the cup", (p.mass * 9.81 < 0.1 ? f1(p.mass * 9810) + " mN" : f2(p.mass * 9.81) + " N")); } if (PS.circuit) row("Largest shoulder torque (simulated)", f2(PS.circuit.tau[1]), "N m"); row("Pod", t < T.c1_se0 ? "not yet" : t < T.c1_cure1 ? "seal cures, " + hm(T.c1_cure1 - t) + " left" : "goes to the shelf of tail B"); }
+  if (t >= T.hp0 && t < T.bi0) { const fi = OBJ.tails.C.feedInfo || {}, NL = W.PACK.layers, ds = G.feed.materials.DS30; sec("print"); row("Head print", f0(S.print.head * 100), "%"); row("Layer", S.print.head < 1 ? Math.min(NL, 1 + Math.floor(S.print.head * NL)) + " of " + NL : "done"); row("Pod", t < T.c1_cure1 ? "on the bench" : t < T.pod_pressed ? "with tail B" : "in the wall"); row("Left in each pouch", f0(fi.left ?? G.feed.pouch.each_mL), "of " + G.feed.pouch.each_mL + " mL");
     row("Bead, flow", "1.5 mm, " + G.feed.Q_mL_min, "mL/min"); row("Feed pressure", f2(ds.total_kPa / 100), "bar"); row("Mixer residence", f0(G.feed.residence_s), "s"); if (t > T.hp1) row("Cure", hm(T.cure1 - t) + " left"); }
   const n = S.nb.N;
   if (n && t >= T.air0) { sec("newborn"); row("Air", f0(n.f * 100), "%"); row("Size", f0(n.s * 100), "% of full");
-    if (n.mode === "exit") { const st = W.pathAt(W.sOfX(G.birth.stern0) + n.adv)[0]; row("Out over the lip", f0(100 * outShare(n)), "%"); row("Push needed (friction 0.3, estimate)", n.adv > 0 ? pushAt(st).toFixed(1) : "0", "N"); row("What pushes", t < T.s1a ? "the first air" : t < T.pushEnd ? "arm A, up to 4.9 N" : t < T.cordOff && pushAt(st) > 0 ? "the cord, " + G.birth.force.cord.push_N + " N" : "the weight outside"); }
-    else { row("Pleats, overlap", n.s >= 1 ? "none: the skin is taut" : f0(growDepth(G.forms.Feeler, n.s)) + " mm"); row("Swims", n.docked ? "docked to tail B" : t > T.fill0 ? "takes in gel" : n.gap === null ? (n.away > 0.5 ? "alone" : "on the way") : "beside the parent body, " + f0(n.gap * 1000) + " mm"); if (t < T.park) row("Help from drafting (Weihs 2004)", n.gap === null ? "0" : f0(n.help * 100), "%"); } }
+    if (n.mode === "exit") { const st = W.pathAt(W.sOfX(G.birth.stern0) + n.adv)[0]; row("Out over the lip", f0(100 * outShare(n)), "%"); row("Push needed (friction 0.3, estimate)", n.adv > 0 ? pushAt(st).toFixed(1) : "0", "N"); row("What pushes", t < T.s1a ? "the first air" : t < T.pushEnd ? "arm C, up to 4.9 N" : t < T.cordOff && pushAt(st) > 0 ? "the cord, " + G.birth.force.cord.push_N + " N" : "the weight outside"); }
+    else { row("Pleats, overlap", n.s >= G.growth2.s_taut ? "none: the skin stretches, " + f0((n.s / G.growth2.s_taut - 1) * 100) + " percent" : f0(growDepth(G.forms.Feeler, n.s)) + " mm"); row("Swims", n.docked ? "docked to tail B" : t > T.fill0 ? "takes in gel" : n.gap === null ? (n.away > 0.5 ? "alone" : "on the way") : "beside the parent body, " + f0(n.gap * 1000) + " mm"); if (t < T.park) row("Help from drafting (Weihs 2004)", n.gap === null ? "0" : f0(n.help * 100), "%"); } }
   sec("water"); row("Depth", "95.5", "mm");
   sec("overlap test"); const pc = CHK && CHK.pen ? CHK.pen : null; row("Worst over the run", pc ? f1(pc.worst_mm) : "-", "mm");
   $("#ro").innerHTML = rows.join("") + "</div>";
@@ -549,7 +562,7 @@ function growDepth(F, s) { const g = F.grow; let i = 1; while (i < g.s.length - 
 function lessonName(n) { return n.docked ? "docked" : n.away > 0.5 ? "alone" : n.gap !== null ? "beside the parent body" : "swims"; }
 function renderOverlay(S) { const st = stageAt(TL.T), e = lastEvent(S.t); $("#ovStage").textContent = st.name; $("#ovStep").textContent = e ? e.text : st.text; $("#ovClock").innerHTML = hms(S.t) + " <span>real time</span>";
   $("#tlClock").textContent = hms(S.t) + " of " + hms(W.total);
-  const cells = [["The body", "body"], ["Open water", "ow"]].map(([n, k]) => { const a = W.LANES[k].filter((s) => s.t0 <= S.t && S.t < s.t1).map((s) => s.label); return `<div><b>${n}</b> · ${esc(a.join("; ") || "idle")}</div>`; });
+  const cells = [["First pair", "body"], ["Second pair", "body2"], ["Open water", "ow"]].map(([n, k]) => { const a = W.LANES[k].filter((s) => s.t0 <= S.t && S.t < s.t1).map((s) => s.label); return `<div><b>${n}</b> · ${esc(a.join("; ") || "idle")}</div>`; });
   $("#code").innerHTML = cells.join(""); }
 /* five side views of the newborn at one scale: the same form, smaller and pleated, then larger and smooth */
 function growthStrip(F) { const R = G.growth2, nx = F.nx, m = F.m, PO = F.PO, ages = [R.f0, 0.3, 0.5, 0.75, 1], W0 = 300, pad = 4, cell = (W0 - pad * 6) / 5, k = cell / F.outer_length, H0 = (F.outer_top + 0.0145) * k + 16; let out = "";
@@ -570,20 +583,20 @@ function renderProps() {
       ["Bead", "1.5 mm at 17 mm/s: " + F.Q_mL_min + " mL/min, " + Pm.each_mL_min + " mL/min of each component"],
       ["Pump", Pm.disp_mL_rev + " mL per turn and head: " + Pm.rpm + " rpm; shaft torque " + Pm.torque_Nm + " N m at " + Pm.dp_kPa + " kPa; a motor of " + Pm.motor_Nm + " N m drives the shaft direct, margin " + Pm.torque_margin + " times; " + Pm.power_mW + " mW into the silicone (displacement, efficiency " + Pm.efficiency + " and motor ASSUMED)"],
       ["Pressure, mixer", d.sections_kPa.mixer + " kPa (K = 6 times the empty tube, ASSUMED)"], ["Pressure, two hoses 4 mm, 0.5 m", d.sections_kPa.hose + " kPa (ASSUMED layout)"], ["Pressure, taper and 1 mm outlet", (d.sections_kPa.taper + d.sections_kPa.outlet).toFixed(1) + " kPa (outlet " + f0(d.outlet_share * 100) + " percent of the total)"], ["Total", d.total_kPa + " kPa"],
-      ["Mixer", F.mixer], ["Residence in the mixer", F.residence_s + " s; a layer takes " + lay + " min on each side; pot life " + F.pot_life_min + " min, so a bead lies on silicone that has begun to set (the bond is an open test)"],
+      ["Mixer", F.mixer], ["Residence in the mixer", F.residence_s + " s; a layer takes " + lay + " min; neighbor lines follow each other within minutes; pot life " + F.pot_life_min + " min"],
       ["Pause", "a pause longer than the pot life costs one mixer (0.59 mL). The mixer is the one consumable: one per job, changed by hand between jobs (open)"],
-      ["Head", F.head_kg + " kg: " + F.head.silicone_mL + " mL, " + F.head.total_h + " h with two arms"],
+      ["Head", F.head_kg + " kg: " + F.head.silicone_mL + " mL, " + F.head.total_h + " h with one arm"],
       ["Why no plunger", "two barrels of " + Al.for_both_jobs.bore_mm + " mm bore (piston " + Al.for_both_jobs.piston_area_mm2 + " mm2 each) under one plate need a stroke of " + Al.for_both_jobs.stroke_mm + " mm, and the rods need that length again: " + Al.for_both_jobs.overall_length_mm + " mm in a tail of 442 mm. Force on the plate " + Al.for_both_jobs.force_on_plate_N + " N; a 2 mm lead screw on the same motor gives " + Al.for_both_jobs.screw_force_direct_N + " N, so a reduction of " + Al.for_both_jobs.reduction + " to 1; plate travel " + Al.for_both_jobs.plate_travel_mm_h + " mm per hour. For the head print alone still " + Al.for_the_head_only.overall_length_mm + " mm. Thin barrels of " + Al.thin.bore_mm + " mm need " + Al.thin.force_on_plate_N + " N and " + Al.thin.overall_length_mm + " mm (screw efficiency 0.3 ASSUMED)"]].map(([a, b]) => `<div class="ckrow"><span class="k pre">·</span><span><b>${esc(a)}</b>: ${esc(b)}</span></div>`).join(""); }
   else { const g = G.growth, R = G.growth2, F = G.forms.Feeler, X = R.exit, fa = F.float_ages, BF = G.birth.force;
     h += '<div class="ckh">Growth: a small pleated body unfolds</div>' + growthStrip(F) + [["Form", "at every age a complete body of the same form; the wall is one double wall throughout"],
       ["Scale", "s = " + R.s0 + " + " + f2(1 - R.s0) + " (air - " + R.f0 + ") / " + f2(1 - R.f0) + ": " + f0(R.s0 * 100) + " percent of full size at the mouth, full size at 100 percent air (prescribed)"],
-      ["One crease pattern", "the seams of the double wall, the folds of the pack and the pleats of the young body are the same lines. " + R.seams + " seams run from corner to corner; toward the corners every second one ends, so no channel is narrower than a bead can print. Three creases cross them"],
-      ["How the pack folds", "four of the seams divide the ring into floor, side, roof and side. Folded flat on these four, the body is a strip of 4 panels, " + G.fold2.panel_width_mm + " mm wide. Three creases across fold the strip in lengths of " + G.fold2.segments_mm.join(", ") + " mm: " + G.fold2.layers + " panels, " + G.fold2.bottom_mm + " to " + G.fold2.top_mm + " mm high, " + G.fold2.side_room_mm + " mm clear of the sides (computed)"],
-      ["How it prints", "in the folded state, panel by panel. Skin 1.5 mm, gel 0.5 mm, skin 1.5 mm, then 1.0 mm of gel to the next panel: only the seams and the folds touch, so nothing else fuses (gaps assumed). Printed at " + f0(G.fold2.printed_at * 100) + " percent of full size; the air stretches the skin by the rest. Opening a fold strains the skin about " + G.fold2.fold_strain_pct + " percent; Dragon Skin 30 breaks at 364 percent (data sheet)"],
-      ["While it is young", "at " + f0(R.s0 * 100) + " percent of full size the skin (" + f2(F.area_m2) + " m2) is " + R.area_ratio_at_start + " times too large. The surplus lies in " + R.np + " pleats on the seams, overlap " + R.pleat_overlap_at_start_mm[0] + " mm, and at the three creases, overlap " + R.pleat_overlap_at_start_mm[1] + " mm. They open as the body grows; at full size the skin is taut"],
-      ["The way out", "one side only. Tail B lets go; the cup of arm A sits on the valve at the stern and gives the air. Inside, the body lies gathered (" + f0(G.birth.wid_in * 2000) + " mm wide, at " + f0(G.birth.dens * 100) + " percent of the length, floating in the gel); each part fills to the full start size (" + X.width_mm + " mm) once it is over the lip and clear of the port (" + X.port_width_mm + " mm)"],
-      ["What pushes", "arm A follows the stern for " + f0(G.birth.adv_push * 1000) + " mm, to the end of its reach. Then the cord, a sleeve " + BF.cord.d_mm + " mm wide at the stern, fills with the same air (" + BF.cord.p_kPa + " kPa, assumed) and grows up to " + BF.cord.longest_mm + " mm: " + BF.cord.push_N + " N, by the rule of Hawkes et al. 2017 (about half of pressure times area). When " + f0(BF.by_mu["0.3"].out_then * 100) + " percent is outside, the weight there draws the rest over the lip. Nothing pulls from outside"],
-      ["Forces", "estimated with a limp chain on the way out (shape factor and friction assumed): arm A " + ["0.2", "0.3", "0.5"].map((m) => BF.by_mu[m].arm + " N at friction " + m).join(", ") + "; payload 4.9 N, so at 0.5 the arm alone is not enough. The cord then needs " + ["0.2", "0.3", "0.5"].map((m) => BF.by_mu[m].cord).join(", ") + " N. Not a bench result"],
+      ["One crease pattern", "the seams of the double wall, the folds of the pack and the pleats of the young body are the same lines. " + R.seams + " seams run from corner to corner; toward the corners every second one ends, so no channel is narrower than a bead can print. Four creases cross them"],
+      ["How the pack folds", "four of the seams divide the ring into floor, side, roof and side. Folded flat on these four, the body is a strip of 4 panels, " + G.fold2.panel_width_mm + " mm wide. Four creases across fold the strip in lengths of " + G.fold2.segments_mm.join(", ") + " mm: " + G.fold2.layers + " panels, " + G.fold2.bottom_mm + " to " + G.fold2.top_mm + " mm high, " + G.fold2.side_room_mm + " mm clear of the sides (computed)"],
+      ["How it prints", "by one arm, in the folded state, panel by panel; every panel lies in the reach of tail C (computed). Skin 1.0 mm, gel 0.5 mm, skin 1.0 mm, then 1.0 mm of gel to the next panel: only the seams and the folds touch, so nothing else fuses (gaps assumed). Printed at " + f0(G.fold2.printed_at * 100) + " percent of full size; the air stretches the skin by the rest. Opening a fold strains the skin about " + G.fold2.fold_strain_pct + " percent; Dragon Skin 30 breaks at 364 percent (data sheet)"],
+      ["While it is young", "at " + f0(R.s0 * 100) + " percent of full size the skin (" + f2(F.area_m2) + " m2) is " + R.area_ratio_at_start + " times too large. The surplus lies in " + R.np + " pleats on the seams, overlap " + R.pleat_overlap_at_start_mm[0] + " mm, and at the four creases, overlap " + R.pleat_overlap_at_start_mm[1] + " mm. They are open at " + f0(R.s_taut * 100) + " percent; from there on the air stretches the skin, " + R.stretch_full + " times in each direction at full size, where each skin is " + R.skin_full_mm + " mm thick. That needs about " + R.air_full_kPa + " kPa of air (estimate, neo Hooke with the 100 percent modulus of Dragon Skin 30)"],
+      ["The way out", "one side only: the second pair has one tail, so the other port is open. The cup of arm C sits on the valve at the stern and gives the air. Inside, the body lies gathered (" + f0(G.birth.wid_in * 2000) + " mm wide, at " + f0(G.birth.dens * 100) + " percent of the length, floating in the gel); each part fills to the full start size (" + X.width_mm + " mm) once it is over the lip and clear of the port (" + X.port_width_mm + " mm)"],
+      ["What pushes", "arm C follows the stern for " + f0(G.birth.adv_push * 1000) + " mm, to the end of its reach. Then the cord, a sleeve " + BF.cord.d_mm + " mm wide at the stern, fills with the same air (" + BF.cord.p_kPa + " kPa, assumed) and grows up to " + BF.cord.longest_mm + " mm: " + BF.cord.push_N + " N, by the rule of Hawkes et al. 2017 (about half of pressure times area). When " + f0(BF.by_mu["0.3"].out_then * 100) + " percent is outside, the weight there draws the rest over the lip. Nothing pulls from outside"],
+      ["Forces", "estimated with a limp chain on the way out (shape factor and friction assumed): arm C " + ["0.2", "0.3", "0.5"].map((m) => BF.by_mu[m].arm + " N at friction " + m).join(", ") + "; payload 4.9 N. The cord then needs " + ["0.2", "0.3", "0.5"].map((m) => BF.by_mu[m].cord).join(", ") + " N. Not a bench result"],
       ["Afloat", fa.map((a) => f0(a.f * 100) + " percent air: lips " + f1(a.sill_over_water_mm) + " mm over the water, draft " + f1(a.draft_mm) + " mm").join("; ") + " (computed from the hull at each scale; the body floats as a boat from scale " + F.boat_from.s + ")"],
       ["Ports true", "from scale " + R.s_dock + ", " + f0(R.f_dock * 100) + " percent air: only then can the body dock"],
       ["Rule of the air", g.rule.principle], ["Episode", g.rule.episode], ["Time, away a third of each hour", "full size after " + g.time["with the parent, away alone a third of each hour"].closed + " min"],
@@ -607,18 +620,18 @@ const SOURCES = [
   ["Weihs 2004, The hydrodynamics of dolphin drafting, Journal of Biology", "https://pmc.ncbi.nlm.nih.gov/articles/PMC416558"],
   ["Hawkes et al. 2017, A soft robot that navigates its environment through growth, Science Robotics", "https://escholarship.org/content/qt3nx45751/qt3nx45751.pdf"],
   ["Brodbeck, Hauser, Iida 2015, Morphological evolution of physical robots, PLoS ONE", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4474803/"],
-  ["Rapier 3D physics engine (the bake of the loose parts)", "https://rapier.rs/"]];
+  ["MuJoCo, Google DeepMind: the physics engine of the bench, in its WebAssembly build", "https://github.com/google-deepmind/mujoco"]];
 
 /* ------------------------------------------------------------------ the macro inset: a second small view of the work piece and the tool tips alone (layer 2), on a plain dark ground under one soft key, with a scale bar */
 const INSET = { cam: new THREE.PerspectiveCamera(24, 1.4, 0.001, 6), bg: new THREE.Color(0x0d0d0e), roll: new THREE.Quaternion() };
 INSET.cam.up.set(0, 0, 1); INSET.cam.layers.set(2);
 function insetTarget(S) {
   const T = W.T, t = S.t, arm = (k) => S.arms[k] && S.tails[k] ? S.arms[k].tipW : null, side = [0.2, -0.75, 0.5];
-  if (CAM === "close" && t < T.c1_se1 + 60) { const k = S.arms.B.press || (t > T.c1_cm0 && t < T.c1_cm1) ? "B" : "A", big = t > T.c1_cm0 && t < T.c1_cm1; return { t: arm(k), w: big ? 0.09 : 0.034, bar: big ? 0.02 : 0.005, side, dim: W.PARTS.filter((p) => /polyimide|tray/.test(p.kind)).map((p) => OBJ.parts[p.id].material), text: t < T.c1_tr1 ? "nozzle writing a silver trace, 0.75 mm" : t < T.c1_so1 ? "socket pressed on the 1.27 mm lattice" : t < T.c1_ti1 ? "tile 4 mm, seated in the socket" : t < T.c1_cm1 ? "module pressed, the sheet held flat" : "silicone over the board: the pod" }; }
+  if (CAM === "close" && t < T.c1_se1 + 10) { const busy = (q) => { const f = W.FOLD, c = S.arms[q].q; return Math.hypot(c[0] - f[0], c[1] - f[1], c[2] - f[2]); }, k = busy("B") > busy("A") ? "B" : "A", big = t > T.c1_cm0 && t < T.c1_cm1; return { t: arm(k), w: big ? 0.09 : 0.034, bar: big ? 0.02 : 0.005, side, dim: W.PARTS.filter((p) => /polyimide|tray/.test(p.kind)).map((p) => OBJ.parts[p.id].material), text: t < T.c1_tr1 ? "nozzle writing a silver trace, 0.75 mm" : t < T.c1_so1 ? "socket, held by the vacuum alone" : t < T.c1_ti1 ? "tile 4 mm, dropped into its socket" : t < T.c1_cm1 ? "bought module, held by the vacuum alone" : "silicone over the board: the pod" }; }
   if (CAM === "feed" && t < T.hp1) { const tl = S.tails[FEEDTAIL], a = S.arms[FEEDTAIL], mx = OBJ.tails[FEEDTAIL].arm.mix; if (!mx.g.visible) return null; const sd = W.rot(tl.yaw + a.q[0], [0.12, 1, 0.1]);
     return { t: [a.tipW[0], a.tipW[1], a.tipW[2] + 0.043], w: 0.1, bar: 0.01, side: sd, roll: 1, wide: 1, hide: [SC3.pack.m, SC3.pack.ln, ...SC3.layerLines, ...SC3.beads], depth: 0.02, text: "mixer on the head, turned on one side: 16 elements fold the two components into one; outlet 1 mm, bead 1.5 mm" }; }
   if ((CAM === "close" || CAM === "section") && t > T.hp0 && t < T.hp1) { const pod = t > T.pod_pressed - 200 && t < T.pod_pressed + 30; if (pod) { const a = arm("B"); return { t: [a[0], a[1], a[2] - 0.004], w: 0.19, bar: 0.05, dim: [SC3.pack.m.material], side, text: "the pod pressed into the wet bed" }; }
-    const a = arm(S.arms.B.draw ? "B" : "A"); return { t: [a[0], a[1], a[2] + 0.006], w: 0.05, bar: 0.01, dim: [SC3.pack.m.material], side, text: "1.5 mm bead laid on the layer below" }; }
+    if (focusBench(t)) return null; const a = arm("C"); return { t: [a[0], a[1], a[2] + 0.006], w: 0.05, bar: 0.01, dim: [SC3.pack.m.material], side, text: "1.5 mm bead laid on the layer below" }; }
   return null;
 }
 function renderInset(S) {

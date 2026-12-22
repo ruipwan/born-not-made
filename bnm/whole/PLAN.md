@@ -224,3 +224,10 @@ Old files in old_pass15/.
 3. Now one pattern: 32 seams corner to corner, 4 of them creases (floor, side, roof, side), 3 creases across. 16 panels, lengths 171, 256, 256, 215 mm, 310 mm wide, pitch 4.5 mm (skin 1.5, gel 0.5, skin 1.5, gel 1.0: ASSUMED), 12 to 92.5 mm, gel 103, 5.4 mm to the sides. Printed at 0.90, stretched by the air. Pod on the floor panel of the second length (layer 8). Figure shots/pass16_fold_pattern.png (fold_fig.py).
 4. The arms go back to the start of a panel on their own side (they crossed at 0.8 mm before).
 Open: air path through closed folds, order of opening, gel films of 0.5 and 1.0 mm.
+
+## Round 17 (22 Dec 2026)
+Two pairs: BENCH (head, tails A and B: circuit, links of an arm) and HOME (head, tail C alone: head print, birth). Tail B carries the pod over and back.
+One arm prints the head: RS 0.61, skin 1.0 mm, 5 lengths x 4 panels = 20 panels, S0 0.50, stretch 1.64 at full size (6.4 kPa estimate).
+Rigid parts simulated in MuJoCo 4.2.0 wasm (physics.mjs; node bake_mj.mjs, ONLY=bench|pod|links, KEEP=old.json). live.html runs the same model live.
+No shelves: all parts on a flat tray on the floor. Picking from the deck of the own tail is impossible with the DexArm at real size: near reach about 200 mm at deck height; turned round, the elbow goes 35 to 80 mm through the roof (deck2.mjs).
+Next: assembly of the arm in physics; soft body (pack opening, birth) as a shell simulation.
