@@ -1,0 +1,54 @@
+"""Soft newborn, input of soft.c: a structured shell (stations x ring) in the folded state of the pack, its rest form (the Feeler at the printed scale), and the signed distance of the head (wall with the open port)."""
+import json, numpy as np, math
+from scipy.ndimage import distance_transform_edt as edt
+G=json.load(open('../whole_geom.json')); F=G['forms']['Feeler']; nx,m=F['nx'],F['m']; PO=np.array(F['PO']).reshape(nx,m,3); RS=G['fold2']['printed_at']
+NU,NV=49,64; H=NV//2
+top=PO[:,-1]; sl=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(top,axis=0),axis=1))]); L=sl[-1]
+fi=np.interp(np.linspace(0,L,NU),sl,np.arange(nx)); fi[0]=1.0; fi[-1]=nx-2.0
+def half(f):
+    i=min(nx-2,int(f)); q=PO[i]*(1-f+i)+PO[i+1]*(f-i); a=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]); t=np.linspace(0,a[-1],H+1); return np.stack([np.interp(t,a,q[:,k]) for k in range(3)],1),a[-1]
+rest=np.zeros((NU,NV,3)); gir=np.zeros(NU)
+for u in range(NU):
+    h,g=half(fi[u]); gir[u]=2*g*RS
+    for v in range(NV):
+        j=v if v<=H else NV-v; p=h[j].copy(); 
+        if v>H: p[1]*=-1
+        rest[u,v]=p*RS
+hole=np.array(F['hole']); hl=np.array([hole[int(round(f))] for f in fi]); jh=F['jh']
+# opening of the newborn itself: the first ring points beside the floor middle, near both ends
+af=np.array([np.interp(jh, np.arange(m), np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(PO[int(round(f))],axis=0),axis=1))])/max(1e-9,np.linalg.norm(np.diff(PO[int(round(f))],axis=0),axis=1).sum())) for f in fi])
+face=np.ones((NU-1,NV),int)
+for u in range(NU-1):
+    if hl[u] and hl[u+1]:
+        for v in range(NV):
+            j=v if v<H else NV-1-v
+            if (j+0.5)/H<min(af[u],af[u+1]): face[u,v]=2      # the port: printed closed, a thin skin that the tail opens when it docks
+PL=G['fold']['pack_layers']; ns=len(PL)//4; seg=[(PL[4*k][4]-PL[4*k][0],PL[4*k][4]+PL[4*k][0],PL[4*k][2]) for k in range(ns)]; pit=G['fold2']['pitch_mm']/1000; ln=[b-a for a,b,_ in seg]; cum=np.concatenate([[0],np.cumsum(ln)])
+s=np.linspace(0,cum[-1],NU); X=np.zeros((NU,NV,3)); X2=np.zeros((NU,NV,3)); lay=np.zeros((NU,NV),int); segi=np.zeros(NU,int)
+for u in range(NU):
+    k=min(ns-1,int(np.searchsorted(cum,s[u],side='right')-1)); segi[u]=k; d=s[u]-cum[k]; a,b,z=seg[k]; x=a+d if k%2==0 else b-d; w=max(gir[u]/8,0.002)
+    for v in range(NV):
+        q4=((v+0.5*NV/4)%NV)/(NV/4); q=int(q4); r=q4-q; y=-w+2*w*r if q%2==0 else w-2*w*r; X[u,v]=[x,y,z+(q if k%2==0 else 3-q)*pit+0.0012]; X2[u,v]=[x,y,0.05*(4*k+(q if k%2==0 else 3-q))]; lay[u,v]=4*k+(q if k%2==0 else 3-q)
+print('stations',NU,'ring',NV,'length',round(cum[-1],3),'segments',np.round(ln,3),'max girth',gir.max(),'hole faces',(face==0).sum())
+# head: solid wall between the inner and the outer skin, minus the front port; tail C closes the back port
+P=G['forms']['parent']; Pi=np.array(P['P']).reshape(nx,m,3); Pou=np.array(P['PO']).reshape(nx,m,3); pt=P['port']; h=0.0025; x0,y0,z0=-0.30,0.0,-0.03; NX,NY,NZ=int(0.82/h),int(0.225/h),int(0.44/h)
+xs=x0+h*np.arange(NX); ys=y0+h*np.arange(NY); zs=z0+h*np.arange(NZ); S=np.ones((NX,NY,NZ),bool)   # True: free
+from matplotlib.path import Path
+YY,ZZ=np.meshgrid(ys,zs,indexing='ij'); pts=np.stack([YY.ravel(),ZZ.ravel()],1)
+def sect(A,x):
+    i=int(np.clip(np.searchsorted(A[:,0,0],x)-1,0,nx-2)); t=np.clip((x-A[i,0,0])/(A[i+1,0,0]-A[i,0,0]+1e-12),0,1); return A[i,:,1:]*(1-t)+A[i+1,:,1:]*t
+wo=lambda x: np.interp(x,pt['wo_x'],pt['wo_w'],left=0,right=0); hi=lambda x: np.interp(x,pt['wo_x'],pt['slab_hi']); 
+for i,x in enumerate(xs):
+    if abs(x)>=Pou[-1,0,0]: continue
+    o=sect(Pou,x); po=Path(np.vstack([[-0.001,o[0,1]],o,[-0.001,o[-1,1]]])).contains_points(pts).reshape(NY,NZ)
+    inn=np.zeros_like(po)
+    if abs(x)<Pi[-1,0,0]: q=sect(Pi,x); inn=Path(np.vstack([[-0.001,q[0,1]],q,[-0.001,q[-1,1]]])).contains_points(pts).reshape(NY,NZ)
+    wall=po&~inn
+    if x>pt['wo_x'][0]:
+        w=wo(x); zc=hi(x)+0.004; wall&=~((YY<w)&(ZZ<zc+0.02))        # the open port
+    S[i]=~wall
+D=np.where(S,edt(S)*h-h/2,-(edt(~S)*h-h/2)).astype(np.float32)
+with open('in.bin','wb') as f:
+    np.array([NU,NV,NX,NY,NZ],np.int32).tofile(f); X.astype(np.float64).tofile(f); X2.astype(np.float64).tofile(f); rest.astype(np.float64).tofile(f); face.astype(np.int32).tofile(f); np.array([x0,y0,z0,h],np.float64).tofile(f); D.tofile(f)
+B=G['birth']; json.dump(dict(NU=NU,NV=NV,fi=[round(float(v),4) for v in fi],bed=[PL[7][4],PL[7][2]]),open('meta.json','w')); print('pod panel',PL[7][4],PL[7][2],'segment of station', [int((segi==k).sum()) for k in range(ns)])
+np.savez('prep.npz',X=X,rest=rest,face=face,xs=xs,ys=ys,zs=zs,D=D)

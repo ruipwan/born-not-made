@@ -231,3 +231,9 @@ One arm prints the head: RS 0.61, skin 1.0 mm, 5 lengths x 4 panels = 20 panels,
 Rigid parts simulated in MuJoCo 4.2.0 wasm (physics.mjs; node bake_mj.mjs, ONLY=bench|pod|links, KEEP=old.json). live.html runs the same model live.
 No shelves: all parts on a flat tray on the floor. Picking from the deck of the own tail is impossible with the DexArm at real size: near reach about 200 mm at deck height; turned round, the elbow goes 35 to 80 mm through the roof (deck2.mjs).
 Next: assembly of the arm in physics; soft body (pack opening, birth) as a shell simulation.
+
+## Round 18 (22 Dec 2026): the birth as a soft body
+soft/prep.py, soft.c, export.py -> birth.bin, birth.json. 3136 points, 119 frames. Final: ./soft -id 9 -end 80 -air 16 -wait 1 -dt 0.0006 -frames 160 -tau 0.012 -v 0.02 -after 12 -ts 0.0013 -p1 200 -mu 0.3 -fc 4.9
+Air in the double wall alone does not open the pack; air in the hollow does. Prints at 0.61, 0.52, 0.50 wedge at the port; 0.44 passes at friction 0.2, 0.3, 0.5. RS 0.44, 16 panels, skin 1.3 mm. Arm 0.86 N, cord 3.64 N.
+Assumed: 200 Pa during the push, cord 5 kPa, faster than life, ports closed by a thin skin. Adult stretch 2.27 is an open risk.
+Next: assembly of the arm in physics.
