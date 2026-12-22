@@ -376,10 +376,12 @@ function buildScene() {
   buildLabels();
 }
 /* the gel in a bowl: it fills the trough of the hull up to its level. Its sides are the inner skin below the level; its top is flat */
+/* plain lit material: no surface normals in it, so there is nothing that a phone could compute wrong */
+function gelMat(hex, op, gain, clip) { const m = litLine(new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).convertSRGBToLinear(), transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }), gain); if (clip) m.clippingPlanes = clip; return m; }
 function makeGel(b) { const base = b.base, { nx, nv, m, inner } = base, grp = new THREE.Group(); b.grp.add(grp);
-  const clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), side = new THREE.Mesh(b.full.ig, clayMat(0xcfe0ea, { line: 0, opacity: 0.13, side: THREE.DoubleSide, sub: 0, rough: 0.3, clip: [clip] })); side.renderOrder = 4; grp.add(side);
+  const clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), side = new THREE.Mesh(b.full.ig, gelMat(0xcfe0ea, 0.13, 1.0, [clip])); side.renderOrder = 4; grp.add(side);
   const P = new Float32Array(nx * 2 * 3), ix = []; for (let i = 0; i < nx - 1; i++) ix.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3);
-  const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.BufferAttribute(P, 3)); tg.setIndex(ix); const top = new THREE.Mesh(tg, clayMat(0xd9e8f0, { line: 0, opacity: 0.3, side: THREE.DoubleSide, sub: 0, rough: 0.12 })); top.renderOrder = 6; top.frustumCulled = false; grp.add(top);
+  const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.BufferAttribute(P, 3)); tg.setIndex(ix); const top = new THREE.Mesh(tg, gelMat(0xd9e8f0, 0.3, 1.0)); top.renderOrder = 6; top.frustumCulled = false; grp.add(top);
   const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(nx * 2 * 3 * 2), 3)); const ln = new THREE.LineSegments(lg, litLine(new THREE.LineBasicMaterial({ color: 0xdfeef6, transparent: true, opacity: 0.55, depthWrite: false }), 1.2)); ln.renderOrder = 6.1; ln.frustumCulled = false; grp.add(ln);
   const g = { grp, clip, z: -1 };
   g.set = (z) => { grp.visible = z > 0.005; if (!grp.visible || Math.abs(z - g.z) < 0.0004) return; g.z = z; clip.constant = z; const LP = lg.attributes.position.array; let nl = 0, prev = null;
