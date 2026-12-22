@@ -1,6 +1,6 @@
 // Born, Not Made, Whole process: runs the physics of the bench once from start to end and records where every part is. Run: node bake_mj.mjs (needs npm i @mujoco/mujoco; MJ=path of mujoco.js)
 import fs from "fs"; import { createRequire } from "module"; import { fileURLToPath, pathToFileURL } from "url"; import path from "path";
-const D = path.dirname(fileURLToPath(import.meta.url)) + "/", require = createRequire(import.meta.url), W = require(D + "whole_core.js"), G = JSON.parse(fs.readFileSync(D + "whole_geom.json")); W.init(G, {}, JSON.parse(fs.readFileSync(D + "birth.json")));
+const D = path.dirname(fileURLToPath(import.meta.url)) + "/", require = createRequire(import.meta.url), W = require(D + "whole_core.js"), G = JSON.parse(fs.readFileSync(D + "whole_geom.json")); W.init(G, {}, JSON.parse(fs.readFileSync(D + "birth.json")), JSON.parse(fs.readFileSync(D + "birth_tail.json")));
 const load = (await import(pathToFileURL(process.env.MJ || D + "vendor/mujoco.js"))).default, mj = await load(), { makeBench, PH, gelForce } = await import("./physics.mjs"), T = W.T;
 const thin = (R) => {      // keep only the samples a straight line does not give within 0.03 mm and 0.002 rad
   const K = [0]; let a = 0; const ok = (a, b) => { for (let i = a + 1; i < b; i++) { const u = (R[i].t - R[a].t) / (R[b].t - R[a].t); for (let j = 0; j < 7; j++) if (Math.abs(R[a].d[j] + (R[b].d[j] - R[a].d[j]) * u - R[i].d[j]) > (j < 3 ? 3e-5 : 1e-3)) return false; } return true; };

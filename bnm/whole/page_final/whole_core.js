@@ -47,6 +47,8 @@ function ikArm(p, ext) {     // tool tip p in the tail frame -> q, or null with 
 }
 W.fkArm = fkArm; W.ikArm = ikArm;
 const FOLD = [0, 30 * D2R, 75 * D2R];      // round 12: the seated arm rests leaning in (top 299 mm), so the upper lid can be low
+/* round 24: at rest the forearm lies level and the tool stands over the platform, clear of what lies there. FOLD stays the key word of the arm programs (and sets their times); REST is the pose */
+const REST = [0, 0, 15 * D2R], isFold = (q) => Math.abs(q[1] - FOLD[1]) < 1e-9 && Math.abs(q[2] - FOLD[2]) < 1e-9, poseOf = (q) => isFold(q) ? [q[0], REST[1], REST[2]] : q;
 let DRX = 0.105;      // where a part lies on the drawer of a tail, in the frame of the tail: 252 mm in front of the arm base (set in init from the place of the base)      // folded inside the tail: forearm down, tip 25 mm behind the face, 50 mm high
 
 /* ------------------------------------------------------------------ schedule: real time in hours, built once by build() */
@@ -77,7 +79,7 @@ function moveTo(a, p, ext = 0, o = {}) { let last = a.prog[a.prog.length - 1]; i
 function wait(a, dt) { const last = a.prog[a.prog.length - 1]; key(a, a.t + dt, last.p, last.ext, { q: last.q }); return a.t; }
 function foldArm(a, dt = 8) { key(a, a.t + dt, null, 0, { q: FOLD.slice() }); }
 function tipOfQ(q, ext) { return fkArm(q, ext).tip; }
-W.FOLD = FOLD;
+W.FOLD = REST;
 // round 9: the travel pose. The corners of the eye stand at mid height, so a tail comes and goes with the arm laid low and forward: top 238 mm, the tool tip 110 mm up
 const LOW = [0, 68.5 * D2R, 0]; W.LOW = LOW;
 function awayW(k, t) { const A = TAILS[k] && TAILS[k].away; if (!A) return 0; let w = 0; for (const [t0, t1] of A) { if (t >= t0 - 5 && t <= t1 + 5) return 1; if (t > t0 - 30 && t < t0) w = Math.max(w, ease((t - (t0 - 30)) / 25)); if (t > t1 && t < t1 + 30) w = Math.max(w, ease((t1 + 30 - t) / 25)); } return w; }
@@ -96,12 +98,12 @@ W.frame = function (S, f) {
 };
 
 /* ------------------------------------------------------------------ the build of the whole run */
-W.init = function (geom, bake, birth) { W.SIM = birth || W.SIM || null;
+W.init = function (geom, bake, birth, birthTail) { W.SIM = birth || W.SIM || null; W.SIMT = birthTail || W.SIMT || null;      /* the ways out: the head, the tail */
   G = geom; AR = G.arm; if (typeof process !== 'undefined' && process.env && process.env.BNM_J1MIN) W.J1MIN = +process.env.BNM_J1MIN; if (typeof process !== 'undefined' && process.env && process.env.BNM_BSHIFT) AR.base_tail = [AR.base_tail[0] + +process.env.BNM_BSHIFT, AR.base_tail[1], AR.base_tail[2]]; BOWL = G.forms.parent; W.G = G; W.BAKE = bake || {}; DRX = AR.base_tail[0] + 0.252 + ((typeof process !== 'undefined' && process.env && +process.env.BNM_DRX) || 0); W.DRX = DRX;
   W.buildPath(); build();
-  TAILS.A.away = []; TAILS.C.away = []; TAILS.B.away = [[T.b1, T.b2], [T.b3, T.b4], [T.nd0, T.nd1]];
+  TAILS.A.away = []; TAILS.C.away = []; TAILS.B.away = [[T.b1, T.b2], [T.b3, T.b4], [T.ub0, T.ub3]]; TAILS.D.away = [[T.dl0, T.nd1]];
   // the rule of the arm: a tail that is not seated carries the arm folded low; the arm unfolds after the tail has seated and folds before the tail lets go (25 s each)
-  ev(T.nd1 + 5, "Tail B is seated: the arm unfolds into the new head"); EVENTS.sort((p, q) => p.t - q.t);
+  EVENTS.sort((p, q) => p.t - q.t);
 };
 
 /* the bench: one flat tray on the floor of the head of the first pair. The board lies in the middle inside a low dam; every part lies beside it, so nothing has to be handed over and no shelf hangs in the air */
@@ -109,10 +111,10 @@ const BN = W.BN = { tz: 0.008, tray: [0.120, 0.200], board: [0.100, 0.070, 0.001
 const GRIPS = W.GRIPS = [];      // {arm, part, t0, t1, wide}: the vacuum is on
 function build() {
   for (const k in LANES) LANES[k].length = 0; PARTS.length = 0; EVENTS.length = 0; GRIPS.length = 0; W.TOOLROT = []; W.CRANKS = [];
-  for (const k of ["A", "B", "C"]) TAILS[k] = { path: [] };
+  for (const k of ["A", "B", "C", "D"]) TAILS[k] = { path: [] };
   const tp = (k, t, pose) => TAILS[k].path.push({ t, pose: Object.assign({ z: 0 }, pose) });
   tp("B", 0, dockAt(BENCH, "front"));
-  for (const k of ["A", "B", "C"]) armOf(k, k);
+  for (const k of ["A", "B", "C", "D"]) armOf(k, k);
   for (const k in ARMS) key(ARMS[k], 0, null, 0, { q: FOLD.slice() });
   const A = ARMS.A, B = ARMS.B, C = ARMS.C;
   const a = BOWL.a, fromBack = (p) => [a + p[0], p[1], p[2]], fromFront = (p) => [a - p[0], -p[1], p[2]], conv = { A: fromBack, B: fromFront, C: fromBack };
@@ -208,20 +210,53 @@ function build() {
   const SM = W.SIM; T.bi0 = T.cure1; T.bU = T.b3; T.air0 = T.bi0 + 60; const i1 = SM.phase.indexOf(1), i2 = SM.phase.indexOf(2), iE = SM.frames - 1;
   T.s1a = T.air0 + 110; T.pushEnd = T.s1a + 150; T.free = T.pushEnd + 50; T.simK = [[T.air0, 0], [T.s1a, i1 - 1], [T.pushEnd, i2 - 1], [T.free, iE]];
   const ROD = W.ROD = { L: SM.rod_m, up: 0.050 }, tipFor = (v, c) => [v[0] - c * ROD.L, v[1], v[2] - c * ROD.up], crv = (v) => ease((v[0] + 0.02) / 0.20), holdC = (t) => { const v = W.simAt(t).valve, c = crv(v), p = tipFor(v, c); return fromBack([Math.max(p[0], -0.120), p[1], clamp(p[2] + 0.012 * (1 - c), 0.030, 0.150)]); };
-  W.RODS = []; C.t = T.air0 - 40; key(C, C.t, null, 0, { q: FOLD.slice() }); { const p = holdC(T.air0); moveTo(C, [p[0], p[1], p[2] + 0.05]); moveTo(C, p); key(C, T.air0, p, 0); }
-  for (let k = 1; k <= 12; k++) { const t = lerp(T.air0, T.s1a, k / 12); key(C, t, holdC(t), 0, { push: "air" }); }
-  for (let k = 1; k <= 40; k++) { const t = lerp(T.s1a, T.pushEnd, k / 40); key(C, t, holdC(t), 0, { push: "push" }); }
+  W.RODS = []; C.t = T.air0 - 40; key(C, C.t, null, 0, { q: FOLD.slice() }); { const p = holdC(T.air0); moveTo(C, [p[0], p[1], p[2] + 0.05]); moveTo(C, p, 0.5); key(C, T.air0, p, 0.5); }
+  for (let k = 1; k <= 12; k++) { const t = lerp(T.air0, T.s1a, k / 12); key(C, t, holdC(t), 0.5, { push: "air" }); }
+  for (let k = 1; k <= 40; k++) { const t = lerp(T.s1a, T.pushEnd, k / 40); key(C, t, holdC(t), 0.5, { push: "push" }); }
   { const p = holdC(T.pushEnd); W.RODS.push({ t0: T.air0, t1: T.pushEnd + 8, c: (t) => crv(W.simAt(Math.min(t, T.pushEnd)).valve) * (1 - ease((t - T.pushEnd - 2) / 6)) }); moveTo(C, [p[0] - 0.03, p[1], p[2] + 0.02]); foldArm(C, 10); }
   lane("body2", T.bi0, T.free, "birth, from the open side");
   ev(T.air0, "Two channels in the floor of the newborn fill first: the folds open and the flat body reaches over the lip"); ev(T.s1a, "Arm C pushes the stern and the air follows: every part opens only when it is outside"); ev(T.pushEnd, "Arm C is at the end of its reach: the parent body backs away and the stern slips off the lip");
 
-  /* ================================================= growing up beside the parent body; then tail B docks to the grown newborn */
+  /* ================================================= growing up beside the parent body; then the new tail with the new arm docks to the new head */
   growPlan();
-  lane("body2", T.free, T.P0, "rests", "wait"); lane("body2", T.P0, T.rest, "swims one lap with the newborn", "comp"); lane("body2", T.rest, T.end, "rests beside the newborn", "wait");
-  lane("ow", T.free, T.park, "the newborn grows with the own pump", "comp"); lane("ow", T.fill0, T.fill1, "takes in gel and settles"); lane("ow", T.nd0, T.nd1, "tail B docks", "transit"); lane("ow", T.nd1, T.end, "a second body", "comp");
-T.nd0 = Math.max(T.nd0, T.as1 + 60); T.nd1 = T.nd0 + 420; T.end = T.nd1 + 420; tp("B", T.nd0, F1); { const e = echelon(T.park), dk = dockAt({ x: e.x, y: e.y, z: 0, yaw: 0 }, "front", G.forms.Feeler.a), f = W.rot(dk.yaw, [-0.5, 0, 0]); T.preD = { x: dk.x + f[0], y: dk.y + f[1], yaw: dk.yaw }; const far = Math.max(F1.x + offX, T.preD.x + 0.15); tp("B", T.nd0 + 140, { x: far, y: F1.y, yaw: Math.PI }); tp("B", T.nd0 + 260, { x: far, y: T.preD.y, yaw: T.preD.yaw }); tp("B", T.nd0 + 300, T.preD); tp("B", T.nd1, dk); }
-  ev(T.free, "The newborn floats free, small and pleated"); ev(T.P0, "The parent body swims one lap; the newborn swims alongside"); ev(T.rest, "The lap is done: both rest, and the newborn goes on filling with the own small pump");
-  ev(T.fill0, "Full grown, the skin is taut. The new head takes in gel and settles on the floor, level with a tail"); ev(T.nd0, "Tail B comes to the new head"); ev(T.nd1 + 40, "Three heads, three tails");
+  /* ================================================= the tail of the new robot: tail C prints the shell in the same gel, with the same skin and the same way out as the head */
+  const ST = W.SIMT, TP = ST.ply, NT = TP.length, TL_ = T.tlayer = ST.mL / 1.8 * 60 / NT, PT = 1, pod2 = part("pod2", "pod of the new tail, made the same way in the run before, 104 x 74 x 12 mm", [0.104, 0.074, podH], 0.098, { elec: true, sealed: true, src: "the platform of tail C", dst: "the belly of the new tail" });
+  T.pod2X = 0.038; T.tp0 = T.rest + 120; T.TLAY = []; C.t = T.tp0 - 40; key(C, C.t, null, 0, { q: FOLD.slice() });
+  for (let l = 0; l < NT; l++) { const L = TP[l], z = L[2] + 0.6 * W.PACK.t, half = layerPath(L), len = pathLen(half), mid = l === PT ? 0.5 : 2; moveTo(C, fromBack([half[0][0], half[0][1], z + 0.006]), 1); T.TLAY.push(C.t); key(C, C.t + 2, fromBack([half[0][0], half[0][1], z + 0.002]), 1); let run = 0, stopped = false;
+    for (let i = 1; i < half.length; i++) { const p = half[i - 1], q = half[i], d = Math.hypot(q[0] - p[0], q[1] - p[1]); run += d; key(C, C.t + d / len * TL_ * 0.97, fromBack([q[0], q[1], z + 0.002]), 1, { draw: "bead", layer: 100 + l });
+      if (!stopped && run / len > mid) { stopped = true; moveTo(C, fromBack([q[0], q[1], z + 0.02]), 1); foldArm(C, 12); const t0 = C.t, bx = L[4], zb = L[2] + 0.0012, lx = a + bx, P = 2 * Math.PI / 3, PX = T.pod2X;      // the crank stays turned back: arm C takes the pod from the own platform and lays the pod down in front
+        moveTo(C, [a - 0.05, 0, 0.160]); { const u = C.t; wait(C, 9); W.TOOLROT.push({ arm: "C", t0: u, t1: C.t, a: 0, b: P }); } cr(C, [PX, 0, 0.130], P); cr(C, [PX, 0, Z_ + podH + 0.004], P); cr(C, [PX, 0, Z_ + podH], P, { slow: 2 }); T.pod2_in = C.t; wait(C, 2);
+        cr(C, [PX, 0, 0.130], P, { slow: 3 }); cr(C, [PX + 0.07, 0, 0.130], P, { slow: 2 }); cr(C, [lx, 0, 0.100], P, { slow: 2 }); cr(C, [lx, 0, zb + podH + 0.004], P, { slow: 2 }); cr(C, [lx, 0, zb + podH], P, { slow: 4 }); wait(C, 4); T.pod2_pressed = C.t; GRIPS.push({ arm: "C", part: "pod2", t0: T.pod2_in, t1: C.t, wide: 1 }); T.bedAt2 = [bx, 0, zb + podH / 2]; wait(C, 2);
+        cr(C, [lx, 0, 0.100], P); cr(C, [PX + 0.07, 0, 0.130], P); moveTo(C, [a - 0.05, 0, 0.160]); { const u = C.t; wait(C, 6); W.TOOLROT.push({ arm: "C", t0: u, t1: C.t, a: P, b: 0 }); } W.CRANKS.push({ arm: "C", t0, t1: C.t }); foldArm(C, 8); wait(C, 60); moveTo(C, fromBack([q[0], q[1], z + 0.006]), 1); } }
+    moveTo(C, fromBack([half[half.length - 1][0], half[half.length - 1][1], z + 0.006]), 1); }
+  foldArm(C, 12); T.tp1 = C.t; T.tcure1 = T.tp1 + 16 * H;
+  { const i1 = ST.phase.indexOf(1), i2 = ST.phase.indexOf(2); T.d_air0 = T.tcure1 + 60; T.d_s1a = T.d_air0 + 110; T.d_pushEnd = T.d_s1a + 150; T.d_free = T.d_pushEnd + 50; T.simK2 = [[T.d_air0, 0], [T.d_s1a, i1 - 1], [T.d_pushEnd, i2 - 1], [T.d_free, ST.frames - 1]]; }
+  const holdT = (t) => { const v = W.simAt2(t).valve, c = crv(v), p = tipFor(v, c); return fromBack([Math.max(p[0], -0.120), p[1], clamp(p[2] + 0.012 * (1 - c), 0.030, 0.150)]); };
+  C.t = T.d_air0 - 40; key(C, C.t, null, 0, { q: FOLD.slice() }); { const p = holdT(T.d_air0); moveTo(C, [p[0], p[1], p[2] + 0.05]); moveTo(C, p, 0.5); key(C, T.d_air0, p, 0.5); }
+  for (let k = 1; k <= 52; k++) { const t = k <= 12 ? lerp(T.d_air0, T.d_s1a, k / 12) : lerp(T.d_s1a, T.d_pushEnd, (k - 12) / 40); key(C, t, holdT(t), 0.5, { push: k <= 12 ? "air" : "push" }); }
+  { const p = holdT(T.d_pushEnd); W.RODS.push({ t0: T.d_air0, t1: T.d_pushEnd + 8, c: (t) => crv(W.simAt2(Math.min(t, T.d_pushEnd)).valve) * (1 - ease((t - T.d_pushEnd - 2) / 6)) }); moveTo(C, [p[0] - 0.03, p[1], p[2] + 0.02]); foldArm(C, 10); }
+  /* ================================================= the tail grows with the own pump; the floor of the first head rises; tail B makes room; the new tail docks there; the new arm pushes itself in; the new tail docks to the new head */
+  W.PREST = Object.assign({}, stadium(LP.D - LP.S0), { yaw: 0 }); T.d_park = T.d_free + 440 * 60 * ST.mL / P3.silicone_mL; T.d_sink = T.d_park + 600;
+  T.fl0 = T.d_park - 1500; T.fl1 = T.fl0 + 1450;      /* 12.1 L at 0.5 L a minute */ T.ub0 = T.d_park; T.ub1 = T.ub0 + 200; T.dm0 = T.d_sink + 30; T.dm1 = T.dm0 + 420;
+  const D = ARMS.D, F1b = F1, wait0 = { x: 1.50, y: 1.15, yaw: Math.PI };
+  tp("B", T.ub0, F1); tp("B", T.ub0 + 70, { x: F1.x + offX, y: F1.y, yaw: Math.PI }); tp("B", T.ub1, wait0);
+  T.cl0 = T.dm1 + 40; { const r0 = 0.213, r1 = 0.389, zb = 0.098, bx = AR.base_tail[0], O = W.CLIMB = { x0: 0.3525, st: [] }; let dx = O.x0; const dzOf = O.dz = (d) => 0.012 * ease(d / 0.045);
+    D.prog.length = 0; D.t = T.cl0; const P1 = [bx + r0, 0, zb], q0 = X.q, q1 = ikArm(P1, 0).q; key(D, D.t, null, -1.5, { q: q0.slice() }); key(D, D.t + 5, null, -0.9, { q: q0.map((v, i) => (v + q1[i]) / 2) }); key(D, D.t + 5, P1, 0);      // the tool is drawn into the head while the arm stands folded
+    for (let k = 0; k < 2; k++) { if (k) key(D, D.t + 10, [bx + r0, 0, zb + 0.012 - dzOf(dx)], 0);      /* let go and slide the cup back over the floor, never lifted: stretched out, the arm would tip over */ wait(D, 2.5); const t0 = D.t; for (let q = 1; q <= 24; q++) { const u = q / 24, r = lerp(r0, r1, ease(u)), d = dx - (r - r0); key(D, t0 + 16 * u, [bx + r, 0, zb + 0.012 - dzOf(d)], 0, { draw: "slide" }); } O.st.push({ t0, t1: D.t, d0: dx, r0 }); dx -= r1 - r0; wait(D, 1.5); }
+    key(D, D.t + 1.5, [bx + r1 - 0.012, 0, zb + 0.024], 0); key(D, D.t + 4, [bx + 0.300, 0, zb + 0.040], 0); foldArm(D, 8); T.cl1 = D.t + 4;
+    A.t = T.cl0 - 30; key(A, A.t, null, 0, { q: FOLD.slice() }); key(A, T.cl0 - 15, null, 0, { q: [0.9, FOLD[1] + 0.002, FOLD[2]] }); key(A, T.cl1, null, 0, { q: [0.9, FOLD[1] + 0.002, FOLD[2]] }); key(A, T.cl1 + 12, null, 0, { q: FOLD.slice() }); }      // arm A turns aside inside the own tail
+  T.dl0 = T.cl1 + 40; T.fl2 = T.dl0 + 60; T.fill0 = T.dm0; T.fill1 = T.fill0 + 8.75 / 0.5 * 60; T.nd0 = Math.max(T.dl0, T.fill1 - 300); T.nd1 = T.nd0 + 420; if (T.nd0 > T.dl0) T.dl0 = T.nd0;
+  { const s0 = { x: ST.end[0], y: HOME.y, yaw: Math.PI }, s1 = { x: 0.80, y: HOME.y, yaw: Math.PI }; tp("D", T.d_free, s0); tp("D", T.d_free + 160, s1); tp("D", T.dm0, s1); tp("D", T.dm0 + 180, { x: 0.86, y: 0.55, yaw: Math.PI }); tp("D", T.dm0 + 320, { x: F1.x + 0.80, y: F1.y, yaw: Math.PI }); tp("D", T.dm1, F1);
+    const e = echelon(T.park), nh = { x: e.x, y: e.y, z: 0, yaw: 0 }, dk = dockAt(nh, "front", G.forms.Feeler.a), f = W.rot(dk.yaw, [-0.5, 0, 0]); T.preD = { x: dk.x + f[0], y: dk.y + f[1], yaw: dk.yaw }; const far = Math.max(F1.x + offX, T.preD.x + 0.15);
+    tp("D", T.dl0, F1); tp("D", T.dl0 + 110, { x: far, y: F1.y, yaw: Math.PI }); tp("D", T.dl0 + 260, { x: far, y: T.preD.y, yaw: T.preD.yaw }); tp("D", T.dl0 + 300, T.preD); tp("D", T.nd1, dk);
+    T.ub2 = T.dl0 + 230; T.ub3 = T.ub2 + 200; tp("B", T.ub2, wait0); tp("B", T.ub2 + 110, { x: F1.x + offX, y: F1.y, yaw: Math.PI }); tp("B", T.ub3, F1); }
+  { const L = PLY[0], z = L[2] + 0.6 * W.PACK.t, half = layerPath(L).slice(0, 12), aN = G.forms.Feeler.a, fr = (p) => [aN + p[0], p[1], p[2]];      /* the new robot has one tail, so the pack lies on the side of the tail, as at tail C */ D.t = T.nd1 + 40; moveTo(D, fr([half[0][0], half[0][1], z + 0.02]), 1); T.next0 = D.t; const len = pathLen(half); for (let i = 1; i < half.length; i++) { const p = half[i - 1], q = half[i]; key(D, D.t + Math.hypot(q[0] - p[0], q[1] - p[1]) / len * 420, fr([q[0], q[1], z + 0.002]), 1, { draw: "bead", layer: 200 }); } T.end = Math.max(D.t + 60, T.ub3 + 60); }
+  lane("body2", T.free, T.P0, "rests", "wait"); lane("body2", T.P0, T.rest, "swims one lap with the newborn", "comp"); lane("body2", T.tp0, T.tp1, "tail print, one arm, " + (ST.mL / 1000).toFixed(2) + " L"); lane("body2", T.tp1, T.tcure1, "cure, 16 h", "cure"); lane("body2", T.d_air0, T.d_free, "birth of the tail"); lane("body2", T.d_free, T.end, "rests", "wait");
+  lane("ow", T.free, T.park, "the new head grows with the own pump", "comp"); lane("ow", T.d_free, T.d_park, "the new tail grows with the own pump", "comp"); lane("ow", T.dm0, T.dm1, "the new tail fetches the arm", "transit"); lane("ow", T.nd0, T.nd1, "the new tail docks", "transit"); lane("ow", T.nd1, T.end, "the next head begins");
+  lane("body", T.fl0, T.fl1, "the floor rises"); lane("body", T.cl0, T.cl1, "the new arm moves in");
+  ev(T.free, "The new head floats free, small and pleated"); ev(T.P0, "The parent body swims one lap; the newborn swims alongside"); ev(T.rest, "The lap is done: both rest, and the new head goes on filling with the own small pump");
+  ev(T.tp0, "Tail C prints again: the shell of the tail that the new head still needs"); ev(T.pod2_in - 20, "Arm C lays the pod of the tail into the wet belly panel, then prints on over the pod"); ev(T.d_air0, "The tail goes the same way as the head: the folds open and the flat body reaches over the lip"); ev(T.d_s1a, "Arm C pushes the stern, the air follows"); ev(T.d_free, "The new tail floats free, small and pleated, and fills with the own small pump");
+  ev(T.fl0, "The floor of the first head is a double wall: gel fills the wall and lifts the new arm level with the platform of a tail"); ev(T.ub0, "Tail B makes room; the new tail, full grown, takes in water and settles"); ev(T.dm0, "The new tail comes to the first head; the new head takes in gel and settles"); ev(T.cl0, "The new arm holds on to the floor with the cup and pushes: the arm slides backward into the new tail, on to the seat"); ev(T.dl0, "The new tail leaves with the arm folded low"); ev(T.nd1 + 5, "The new tail is seated: the new robot is complete"); ev(T.next0, "The new arm lays the first line of the next head");
   W.total = T.end;
 }
 
@@ -270,7 +305,7 @@ const X1 = () => HOME.x - W.SIM.back[W.SIM.frames - 1];      // where the parent
 function growPlan() { const S0 = STAD.cx - STAD.L - X1(), D = S0 + LAP + STAD.L; T.P0 = T.free + 360; T.rest = T.P0 + D / V + RAMP; T.park = T.free + 440 * 60; LP = { S0, D };
   LP.join = T.P0 + RAMP / 2 + (HOME.x + G.birth.exit_x + 0.18 - X1()) / V;
   T.fill0 = T.park + 60; T.fill1 = T.fill0 + 8.75 / 0.5 * 60; T.nd0 = T.fill1 + 60; T.nd1 = T.nd0 + 160; T.end = T.nd1 + 420; }
-function parentPose(t) { if (t <= T.pushEnd) return HOME; if (t <= T.free) return { x: HOME.x - W.simAt(t).back, y: HOME.y, z: 0, yaw: 0 }; if (t <= T.P0) return { x: X1(), y: HOME.y, z: 0, yaw: 0 }; const te = t - T.P0, TT = T.rest - T.P0; let d;      // speed V with a slow start and a slow stop
+function parentPose(t) { if (T.d_pushEnd && t > T.d_pushEnd) { const q = stadium(LP.D - LP.S0); return { x: q.x - W.simAt2(t).back, y: q.y, z: 0, yaw: 0 }; } if (t <= T.pushEnd) return HOME; if (t <= T.free) return { x: HOME.x - W.simAt(t).back, y: HOME.y, z: 0, yaw: 0 }; if (t <= T.P0) return { x: X1(), y: HOME.y, z: 0, yaw: 0 }; const te = t - T.P0, TT = T.rest - T.P0; let d;      // speed V with a slow start and a slow stop
   if (te < RAMP) d = V * te * te / (2 * RAMP); else if (te < TT - RAMP) d = V * (te - RAMP / 2); else { const q = Math.max(0, TT - te); d = LP.D - V * q * q / (2 * RAMP); } return stadium(d - LP.S0); }
 W.parentPose = parentPose;
 const growF = (t) => G.growth2.f0 + (1 - G.growth2.f0) * clamp((t - T.free) / (T.park - T.free), 0, 1); W.growF = growF;
@@ -297,7 +332,7 @@ function armAt(a, t) {
   const P = a.prog; let i = 0; if (t <= P[0].t) i = 0; else { let lo = 0, hi = P.length - 1; if (t >= P[hi].t) { lo = hi; } else { while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].t <= t) lo = m; else hi = m; } } i = lo; }
   const k0 = P[i], k1 = P[Math.min(i + 1, P.length - 1)], u = k1 === k0 ? 0 : clamp((t - k0.t) / Math.max(1e-6, k1.t - k0.t), 0, 1);
   const lin = k1.draw ? u : ease(u);
-  const q0 = k0.q || solve(k0), q1 = k1.q || solve(k1);
+  const q0 = k0.q ? poseOf(k0.q) : solve(k0), q1 = k1.q ? poseOf(k1.q) : solve(k1);
   let q, tip, why = "";
   if (k0.p && k1.p) { tip = k0.p.map((v, j) => lerp(v, k1.p[j], lin)); const ext = lerp(k0.ext, k1.ext, lin); const s = ikArm(tip, ext); if (s.q) q = s.q; else { q = q0.map((v, j) => lerp(v, q1[j], lin)); why = s.why; } return { q, ext, tip, why, draw: k1.draw && u > 0 && u < 1 ? k1.draw : null, press: k1.press && u >= 0 ? k1.press : 0, key: k1, push: k1.push || null, u }; }
   q = q0.map((v, j) => lerp(v, q1[j], ease(u))); const ext = lerp(k0.ext, k1.ext, ease(u));
@@ -355,19 +390,20 @@ W.crankAt = (k, t) => { let v = 0; for (const c of W.CRANKS) if (c.arm === k) v 
 
 W.state = function (t) {
   const S = { t, tails: {}, arms: {}, parts: [], nb: {}, cells: {} };
-  S.P = parentPose(t); S.tails.A = dockAt(BENCH, "back"); S.tails.C = dockAt(S.P, "back"); S.tails.B = interpPath(TAILS.B.path, t);
-  for (const k in ARMS) { const a = ARMS[k], tl = S.tails[a.tail]; if (!tl) continue; const st = armAt(a, t);
-    { const w = awayW(a.tail, t); if (w > 0) { const g = w * clamp(1 - Math.hypot(st.q[0] - FOLD[0], st.q[1] - FOLD[1], st.q[2] - FOLD[2]) / 0.35, 0, 1); if (g > 0) { st.q = st.q.map((v, i) => v + (LOW[i] - FOLD[i]) * g); st.tip = fkArm(st.q, st.ext).tip; st.low = g; } } }
+  S.P = parentPose(t); S.tails.A = dockAt(BENCH, "back"); S.tails.C = dockAt(S.P, "back"); S.tails.B = interpPath(TAILS.B.path, t); newTail(S, t);
+  for (const k in ARMS) { const a = ARMS[k], tl = S.tails[a.tail]; if (!tl || (k === "D" && t < T.cl0)) continue; const st = armAt(a, t);
+    { const w = awayW(a.tail, t); if (w > 0) { const g = w * clamp(1 - Math.hypot(st.q[0] - REST[0], st.q[1] - REST[1], st.q[2] - REST[2]) / 0.35, 0, 1); if (g > 0) { st.q = st.q.map((v, i) => v + (LOW[i] - REST[i]) * g); st.tip = fkArm(st.q, st.ext).tip; st.low = g; } } }
     const f = fkArm(st.q, st.ext);
-    S.arms[k] = Object.assign(st, { fk: f, tipW: toWorld(tl, f.tip), yawW: tl.yaw + st.q[0] }); }
+    const sh = k === "D" ? W.climbAt(t) : null; S.arms[k] = Object.assign(st, { fk: f, shift: sh, tipW: toWorld(tl, sh ? [f.tip[0] + sh[0], f.tip[1], f.tip[2] + sh[1]] : f.tip), yawW: tl.yaw + st.q[0] }); }
   // parts
   // every loose part is where the rigid body engine left it (physics.js, tracks in bake.json: position and quaternion in the frame of the first pair's head, of tail B or of the head at HOME)
-  for (const p of PARTS) { if (p.from && t < p.from || p.until && t >= p.until) continue; const inwall = p.wallFrom && t >= p.wallFrom, q = inwall ? { f: "b1", d: [T.bedAt[0], 0, T.bedAt[2] + p.size[2] / 2, 0, 0, 0, 1] } : trackAt(p, t); const fr = W.frame(S, q.f), pos = q.d.slice(0, 3), carried = GRIPS.find((g) => g.part === p.id && t > g.t0 && t < g.t1);
-    S.parts.push({ p, seg: { frame: q.f, carried: carried ? carried.arm : null, inwall }, frame: fr, pos, yaw: 0, rot3: q.d.slice(3), w: toWorld(fr, pos), yawW: fr.yaw }); }
+  const lift = S.lift = W.liftAt(t);
+  for (const p of PARTS) { if (p.from && t < p.from || p.until && t >= p.until || p.asm && t >= T.cl0) continue; const inwall = p.wallFrom && t >= p.wallFrom, q = p.id === "pod2" ? pod2At(t) : inwall ? { f: "b1", d: [T.bedAt[0], 0, T.bedAt[2] + p.size[2] / 2, 0, 0, 0, 1] } : trackAt(p, t); const fr = W.frame(S, q.f), pos = q.d.slice(0, 3); if (q.f === "b0") pos[2] += lift; const carried = GRIPS.find((g) => g.part === p.id && t > g.t0 && t < g.t1);
+    S.parts.push({ p, seg: { frame: q.f, carried: carried ? carried.arm : null, inwall: inwall || (p.id === "pod2" && t >= T.pod2_pressed) }, frame: fr, pos, yaw: 0, rot3: q.d.slice(3), w: toWorld(fr, pos), yawW: fr.yaw }); }
   // the gel in the head: none while the circuit is made; it rises as the silicone goes in and falls again as the newborn leaves (the newborn weighs what the difference holds)
   const g0 = G.gel_z[0], g1 = G.gel_z[1], up = (a, b) => lerp(0.002, g0, Math.sqrt(clamp((t - a) / (b - a), 0, 1)));
   S.gelA = t < T.gel0 ? 0 : t < T.lp0 ? up(T.gel0, T.gel1) : t < T.lc1 ? lerp(g0, g1, clamp((t - T.lp0) / 1200, 0, 1)) : W.drainZ(t);      // the head of the first pair
-  S.gel = t < T.hp0 ? g0 : t < T.s1a ? lerp(g0, g1, clamp((t - T.hp0) / (T.hp1 - T.hp0), 0, 1)) : lerp(g1, g0, clamp((W.simAt(t).out - 0.1) / 0.9, 0, 1));
+  S.gel = t < T.hp0 ? g0 : t < T.s1a ? lerp(g0, g1, clamp((t - T.hp0) / (T.hp1 - T.hp0), 0, 1)) : t < T.tp0 ? lerp(g1, g0, clamp((W.simAt(t).out - 0.1) / 0.9, 0, 1)) : t < T.d_s1a ? lerp(g0, (g0 + g1) / 2, clamp((t - T.tp0) / (T.tp1 - T.tp0), 0, 1)) : lerp((g0 + g1) / 2, g0, clamp((W.simAt2(t).out - 0.1) / 0.9, 0, 1));
   S.gelN = t < T.fill0 ? 0 : lerp(0.002, g0, Math.sqrt(clamp((t - T.fill0) / (T.fill1 - T.fill0), 0, 1)));      // and in the new head at the end
   { let n = 0; while (n < T.LAY.length - 1 && t >= T.LAY[n + 1]) n++; S.print = { head: t < T.hp0 ? 0 : t >= T.hp1 ? 1 : (n + clamp((t - T.LAY[n]) / ((T.LAY[n + 1] || T.hp1) - T.LAY[n]), 0, 0.999)) / T.LAY.length, links: clamp((t - T.lp0) / (T.lp1 - T.lp0), 0, 1) }; }
   S.rod = 0; for (const r of W.RODS || []) if (t >= r.t0 && t <= r.t1) S.rod = Math.max(S.rod, r.c(t));
@@ -376,20 +412,31 @@ W.state = function (t) {
 };
 W.drainZ = (t) => lerp(0.002, G.gel_z[1], Math.sqrt(clamp(1 - (t - T.lc1) / (T.dr1 - T.lc1), 0, 1)));
 
+/* the new tail: a pack in the gel, the way out, then a small complete tail that grows (scale from the air, afloat on the own hull), takes in water and stands level with the others */
+function newTail(S, t) { if (t < T.tp0) return; const pose = () => ({ x: S.P.x, y: S.P.y, z: 0, yaw: 0 }); if (t < T.d_air0) { let n = 0; while (n < T.TLAY.length - 1 && t >= T.TLAY[n + 1]) n++; S.nt = { mode: "pack", pose: pose(), print: t >= T.tp1 ? 1 : (n + clamp((t - T.TLAY[n]) / ((T.TLAY[n + 1] || T.tp1) - T.TLAY[n]), 0, 0.999)) / T.TLAY.length }; return; }
+  if (t < T.d_free) { S.nt = { mode: "exit", sim: W.simAt2(t), pose: { x: stadium(LP.D - LP.S0).x, y: S.P.y, z: 0, yaw: 0 } }; return; }
+  const f = G.growth2.f0 + (1 - G.growth2.f0) * clamp((t - T.d_free) / (T.d_park - T.d_free), 0, 1), s = W.nbScale(f), h = W.SIMT.hull, need = W.SIMT.mass_kg / (s * s * s); let i = 1; while (i < h.L.length - 1 && h.L[i] < need) i++; const zl = lerp(h.z[i - 1], h.z[i], clamp((need - h.L[i - 1]) / ((h.L[i] - h.L[i - 1]) || 1), 0, 1)), z = (G.water_z - s * zl) * (1 - ease((t - T.d_park) / (T.d_sink - T.d_park)));
+  S.tails.D = Object.assign({}, interpPath(TAILS.D.path, t), { z }); S.nt = { mode: "free", f, s, pose: S.tails.D, settle: 1 - ease((t - T.d_free) / 90) }; }
+/* the floor of the first head: how far the tray and the new arm are lifted */
+W.LIFT = 0.089; W.liftAt = (t) => W.LIFT * (T.fl0 ? ease((t - T.fl0) / (T.fl1 - T.fl0)) * (1 - ease((t - T.fl2) / 1450)) : 0);
+/* the new arm on the way into the seat: how far the base stands from the seat, over it, and the pitch (tried in MuJoCo: climb_mj.mjs) */
+W.climbAt = (t) => { const O = W.CLIMB; if (t >= T.cl1) return null; let d = O.x0; for (const s of O.st) if (t >= s.t0) d = s.d0 - (Math.min(ARMS.D && t < s.t1 ? armAt(ARMS.D, t).tip[0] - AR.base_tail[0] : 0.389, 0.389) - s.r0); const v = clamp((0.045 - d) / 0.045, 0, 1); return [d, O.dz(d), 1.4 * D2R * Math.sin(Math.PI * v)]; };
+function pod2At(t) { const h = W.POD.size[2] / 2; if (t < T.pod2_in) return { f: "tC", d: [T.pod2X, 0, BN.deckZ + h, 0, 0, 0, 1] }; if (t < T.pod2_pressed) { const s = armAt(ARMS.C, t), an = W.toolRot("C", t); return { f: "tC", d: [s.tip[0] + BN.crank * Math.cos(an), s.tip[1] + BN.crank * Math.sin(an), s.tip[2] - BN.drop - h, 0, 0, 0, 1] }; } return { f: "b1", d: [...T.bedAt2, 0, 0, 0, 1] }; }
 W.trackAt = trackAt;
 function trackAt(p, t) { const K = W.BAKE.tracks && W.BAKE.tracks[p.id]; if (p.tail && t < T.as0) return { f: "t" + p.tail, d: [...p.rel, ...p.q0] }; if (!K) return { f: "b0", d: [...(p.at0 || [0, 0, BN.tz - 0.002]), ...(p.q0 || [0, 0, 0, 1])] };
   let S = K[0]; for (const s of K) if (s.t[0] <= t) S = s; const X = S.t, D = S.d; if (t <= X[0]) return { f: S.f, d: D.slice(0, 7) }; const n = X.length; if (t >= X[n - 1]) return { f: S.f, d: D.slice(7 * (n - 1), 7 * n) };
   let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (X[m] <= t) lo = m; else hi = m; } const u = (t - X[lo]) / (X[hi] - X[lo]), a = D.slice(7 * lo, 7 * lo + 7), b = D.slice(7 * hi, 7 * hi + 7), sg = a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6] < 0 ? -1 : 1, d = a.map((v, i) => lerp(v, (i > 2 ? sg : 1) * b[i], u)), L = Math.hypot(d[3], d[4], d[5], d[6]); for (let i = 3; i < 7; i++) d[i] /= L; return { f: S.f, d }; }
 /* the simulated birth at a time: the place of the valve, the air, the pressure, the force, the share that is out */
-W.simT = (t) => { const K = T.simK; if (t <= K[0][0]) return 0; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) return lerp(K[i - 1][1], K[i][1], (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][1]; };
-W.simAt = (t) => { const S = W.SIM, v = clamp(W.simT(t), 0, S.frames - 1), i = Math.min(S.frames - 2, Math.floor(v)), u = v - i, m = (A) => lerp(A[i], A[i + 1], u); return { i, u, valve: [0, 1, 2].map((k) => lerp(S.valve[i][k], S.valve[i + 1][k], u)), back: m(S.back), V: m(S.V_L), p: m(S.p_Pa), F: m(S.F_N), out: m(S.out) }; };
+W.simT = (t, K = T.simK) => { if (t <= K[0][0]) return 0; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) return lerp(K[i - 1][1], K[i][1], (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][1]; };
+W.simAt2 = (t) => W.simAt(t, W.SIMT, T.simK2);
+W.simAt = (t, S = W.SIM, K = T.simK) => { const v = clamp(W.simT(t, K), 0, S.frames - 1), i = Math.min(S.frames - 2, Math.floor(v)), u = v - i, m = (A) => lerp(A[i], A[i + 1], u); return { i, u, valve: [0, 1, 2].map((k) => lerp(S.valve[i][k], S.valve[i + 1][k], u)), back: m(S.back), V: m(S.V_L), p: m(S.p_Pa), F: m(S.F_N), out: m(S.out) }; };
 /* the one newborn: a pack in the gel, then the way out, then free */
 function newborn(S, t) {
   if (t < T.hp0) return; const F0 = G.growth2.f0, put = (f, pose, extra) => { S.nb.N = Object.assign({ form: "Feeler", key: "N", f, pose, s: W.nbScale(f) }, extra); };
   if (t < T.air0) { put(0, HOME, { mode: "pack", print: S.print ? S.print.head : 0 }); return; }
   if (t < T.free) { const q = W.simAt(t); put(F0, HOME, { mode: "exit", sim: q, adv: q.out }); return; }
   const f = growF(t), n = newbornPose(t), sink = ease((t - T.fill0) / (T.fill1 - T.fill0)); n.pose = Object.assign({}, n.pose, { z: W.floatZ("Feeler", f) * (1 - sink) });
-  put(f, n.pose, { mode: "free", settle: 1 - ease((t - T.free) / 90), gap: n.gap, docked: t >= T.nd1 ? "B" : null });
+  put(f, n.pose, { mode: "free", settle: 1 - ease((t - T.free) / 90), gap: n.gap, docked: t >= T.nd1 ? "D" : null });
 }
 W.interp2 = interp2;
 function interp2(a, b, u) { let dy = b.yaw - a.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: 0, yaw: a.yaw + dy * u }; }

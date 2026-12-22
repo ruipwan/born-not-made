@@ -264,3 +264,11 @@ Next: decide the last part; then palm tool, new fold in gen_geom, contact and pu
 ## Round 23 (in work, copy in /home/claude/work/w23): no sliding shelves
 - A fixed platform at the mouth of every tail (local x -30..65 mm, 150 wide, top 110 mm). A second cup on a crank, 120 mm off the axis, 15 mm lower, turned by joint 4: back to reach the own platform, forward to place. Pod by arm B, motors by arm A.
 Round 23 done (22 Dec): platform and crank live. The artist's decisions of 10:55: no air by contact, nothing added to the parent body; the newborn fills itself; one lap together, then both rest. Assembly: arm A hangs the motors with the crank (carry 2.9 mm high for the give of the arm), lifts the linkage with the straight cup; arm B pushes the shafts in. Left: the small parts of the circuit still lie on the tray in the head from the start.
+
+## Round 24 (22 Dec): the run is complete, head + tail + arm = one robot
+- User: the tail shape was not printed, so the process could not finish.
+- Tail shell: printed by tail C on the same gel after the lap (318 mL, 12 panels, one piece), pod 2 laid with the crank at 120 degrees from the own platform, 16 h cure, path birth (soft/tail/prep_t.py, kin_t.py; birth_tail.bin/json), growth with own pump, then water ballast.
+- New arm is 1.08 kg, cups lift 0.5 kg: never carried. The floor of head 1 (double wall) fills with 12.1 L of gel and rises 89 mm; new tail docks at the front port (tail B steps aside); arm pushes itself back in two strokes of 176 mm (climb_mj.mjs, 5 runs, within 1 mm, tilt 1.4 degrees, 1.6 N m). Cup is never lifted between strokes: the arm would tip forward. Magnets in the seat, 30 N assumed.
+- Tried and dropped: climbing from the bowl floor (36 degree flap, out of reach); assembly on the platform (upright linkage needs tool height 0.26, limit 0.21).
+- Rest pose of all arms changed: tool over the platform (q 0, 15 degrees), before it cut through the fixed platform. Same key times, so the baked tracks hold.
+- Open: motors, pump, cables by hand; battery in the turntable; raised floor untested; pod 2 from the run before.
