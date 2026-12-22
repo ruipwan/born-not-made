@@ -207,3 +207,11 @@ Old files in `old_pass13/`. Lower lid and corners as round 13.
 5. Pack: a lens in the round bowl, 15 layers of 3.55 mm, 240 mm wide, 78 to 300 mm long, 6 to 59 mm; drawn and printed layer by layer on the page; check closed (prescribed fold).
 6. Birth: gel topped up to 103 mm. E alone until the bow is over the lip: 3.4 / 3.8 / 4.6 N (friction 0.2 / 0.3 / 0.5); then the cup of B (waiting just outside the lip) shares: 1.6 / 1.8 / 2.2 N each. B on the bow from the start was tried: the arm does not clear the lower lid by 1 to 11 mm.
 7. Head 940 x 410 x 401 mm, 3073 mL, 14.21 h; gel 8.77 / 12.88 L; run 59.28 h.
+
+## Round 15 (22 December 2026): one head, one pair of tails, birth from one side
+
+Old files in old_pass14/. The cells for the arm assembly and the tail shell print are gone; the run is one line: circuit, gel, print, cure, birth, growing up, tail B docks to the grown newborn (two bodies).
+1. Form: candidate A (crown 400 mm); tail 540 mm behind the dock line, top line nearly straight from the corner to a low rounded end, bottom rising a little (the green line). Whole with two tails 1565 mm.
+2. Birth: tail B leaves; the cup of arm A on the valve at the stern gives the air and pushes 188 mm (end of reach +33 mm); then a cord (50 mm, 3.5 kPa assumed, 3.44 N) grows from the stern; the weight outside takes over. Inside 88 percent of the length and 190 mm wide, outside full. Arm 3.45 / 4.39 / 6.25 N, cord 0.9 / 1.76 / 3.46 N at friction 0.2 / 0.3 / 0.5.
+3. Bugs fixed: water level never set (surface drawn at -130 mm, under the floor); newborn in the head 27 mm too high; grown newborn docked 48 mm too high (now takes in gel and settles); loose circuit parts left in the head after sealing; cup drawn 28 mm beside the tool; layer count 18 in the readouts (15); layer time 29 min in the text (57 min, over the pot life: open item); the tray left in the head.
+4. New checks: body against head on the whole way out; last docking; true plan outlines.

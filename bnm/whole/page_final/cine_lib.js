@@ -27,7 +27,7 @@ function log(msg, cls = "") {
   el.appendChild(d); while (el.children.length > 160) el.firstChild.remove(); el.scrollTop = el.scrollHeight;
 }
 
-const UW = { uTime: { value: 0 }, uWL: { value: -0.13 } };
+const UW = { uTime: { value: 0 }, uWL: { value: J.WL } };
 /* the gallery: one square glass tank on a dark plinth, one spotlight straight above. CU holds what every shader needs to know about the light, the tank and the inner lights. */
 const TANK = Object.assign({ zr: -0.95, lamp: [0, -0.45, 3.1] }, WC.TANK);   /* outline round: replaced from quilt.json (tank) at load: the bodies 50 mm nearer the rear glass, the floor 50 mm lower under the keels, the lamp over the middle of the tank */
 function syncTank() {}
@@ -140,7 +140,7 @@ function buildWater() {      // the water fills the tank to the waterline; the s
     fragmentShader: "uniform vec4 uFP[16]; uniform vec2 uFQ[16]; uniform sampler2D tRefl; uniform float uReflOn; varying vec2 vXY; varying vec3 vW; varying vec4 vRf;\n" + GLSL_ETA + GLSL_CINE + `
 void main() {
   float eM = 1.0;
-  for (int i = 0; i < 16; i++) { vec4 f = uFP[i]; if (f.w < 0.0) continue; vec2 d = vXY - f.xy; vec2 q = vec2(d.x * uFQ[i].x + d.y * uFQ[i].y, -d.x * uFQ[i].y + d.y * uFQ[i].x); vec2 e = abs(q) - vec2(f.z, f.w) + 0.06; float sd = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - 0.06; if (sd < -0.002) discard; eM = min(eM, sd); }
+  for (int i = 0; i < 16; i++) { vec4 f = uFP[i]; if (f.w < 0.0) continue; vec2 d = vXY - f.xy; vec2 q = vec2(d.x * uFQ[i].x + d.y * uFQ[i].y, -d.x * uFQ[i].y + d.y * uFQ[i].x); float L = abs(f.z), sd; if (f.z < 0.0 && q.x > 0.05) sd = max(q.x - 0.05, abs(q.y) - f.w); else sd = abs(q.x) >= L ? length(vec2(abs(q.x) - L, q.y)) : (abs(q.y) - f.w * sqrt(1.0 - pow(abs(q.x) / L, f.z < 0.0 ? 1.3 : 2.4))) * 0.85;      /* the water line of a head is a spindle; of a tail (length negative) half a spindle */ if (sd < -0.002) discard; eM = min(eM, sd); }
   float eT = 1.0;
   vec2 gr = vec2(0.0);
   for (int i = 0; i < 6; i++) { float fi = float(i); float th = 0.3 + 1.63 * fi + 0.11 * fi * fi; float k = 9.0 + 2.2 * fi + 0.45 * fi * fi; vec2 d = vec2(cos(th), sin(th)); gr += d * cos(k * dot(d, vXY) - 0.33 * sqrt(9.81 * k) * uTime + 1.7 * fi) * (0.026 - 0.002 * fi); }
