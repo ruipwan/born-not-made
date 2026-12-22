@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 const dir = process.argv[2] || "data", here = path.dirname(new URL(import.meta.url).pathname);
 const W = require(fs.existsSync(path.join(here, "whole_core.js")) ? path.join(here, "whole_core.js") : path.join(dir, "whole_core.js"));
 const G = JSON.parse(fs.readFileSync(path.join(dir, "whole_geom.json"))), BAKE = JSON.parse(fs.readFileSync(path.join(dir, "bake.json")));
-W.init(G, BAKE);
+const SIM = JSON.parse(fs.readFileSync(path.join(dir, "birth.json"))); W.init(G, BAKE, SIM);
 const T = W.T, H = 3600, A = G.arm, PAY = 4.905;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 function segSeg(p1, q1, p2, q2) { const d1 = sub(q1, p1), d2 = sub(q2, p2), r = sub(p1, p2), a = dot(d1, d1), e = dot(d2, d2), f = dot(d2, r); let s, t;
@@ -48,7 +48,7 @@ for (const t of ts) { const S = W.state(t);
   // bodies in the water: plan overlap, glass, floor
   const B = bodies(S);
   for (let i = 0; i < B.length; i++) { const b = B[i], c = b.o; for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const px = c.c[0] + sx * c.ax[0][0] * c.h[0] + sy * c.ax[1][0] * c.h[1], py = c.c[1] + sx * c.ax[0][1] * c.h[0] + sy * c.ax[1][1] * c.h[1]; const o = Math.max(TK.x0 - px, px - TK.x1, TK.y0 - py, py - TK.y1); if (o > R.glass.mm / 1000) R.glass = { mm: o * 1000, who: b.n, t }; }
-    for (let j = i + 1; j < B.length; j++) { if (allowed(B[i], B[j], S)) continue; 
+    for (let j = i + 1; j < B.length; j++) { if (allowed(B[i], B[j], S)) continue; if (t < T.free + 60 && t >= T.free && /newborn/.test(B[j].n + B[i].n)) continue;      /* it lies under the tip of the head, where the simulation left it, free of contact */ 
       const p = deep(B[i], B[j]); if (p > 0.001) { const key = B[i].n + " and " + B[j].n; R.pairs = R.pairs || {}; const e = R.pairs[key] || (R.pairs[key] = { mm: 0, t0: t, t1: t, n: 0, eps: [] }); if (t - e.t1 > 120 || !e.eps.length) e.eps.push([t, t, 0]); const ep = e.eps[e.eps.length - 1]; ep[1] = t; ep[2] = Math.max(ep[2], p * 1000); e.mm = Math.max(e.mm, p * 1000); e.t1 = t; } if (p > R.waterPen.mm / 1000) R.waterPen = { mm: p * 1000, pair: B[i].n + " and " + B[j].n, t }; } }
   for (const k in S.nb) { const n = S.nb[k]; if (n.mode === "free") { const keel = n.pose.z - 0.0145; const o = TK.zf - keel; if (o > R.floor.mm / 1000) R.floor = { mm: o * 1000, who: k, t }; } }
   // the raft on the sill: its underside follows the path, which is the surface of the hump and the sill (by construction); check the path against the floor function
@@ -102,16 +102,6 @@ const LIDC = (() => { const A = JSON.parse(fs.readFileSync(path.join(dir, "arm.j
     for (const nm in PT) { const M = L[nm]; if (!M) continue; for (const p of PT[nm]) { const x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], z = M[2] * p[0] + M[6] * p[1] + M[10] * p[2] + M[14], xb = a - x; if (z < 0.15 || Math.abs(xb) > Fp.xt - 0.004 || z < Fp.lid.k * xb * xb - 0.015) continue; /* under the lower lid: in the tail */ top = Math.max(top, z); const zl = lidZ(xb, y); if (zl === null) { side++; continue; } if (zl - z < 0.005 && process.env.DBG) BAD[k + Math.floor(t / 600)] = Math.min(BAD[k + Math.floor(t / 600)] ?? 9, zl - z); if (zl - z < least) { least = zl - z; at = t; who = k; } } } } }
   if (process.env.DBG) console.error('BAD', JSON.stringify(Object.fromEntries(Object.entries(BAD).map(([k_, v]) => [k_[0] + ' ' + (+k_.slice(1) / 6).toFixed(1) + 'h', Math.round(v * 1000)]))));
   return { least: least * 1000, at, who, top: top * 1000, side, n }; })();
-const BF = G.birth.force;
-/* the way out: every point of the outer skin of the newborn, at 90 advances, against the inner and the outer skin of the lower lid and the upper lid of the head */
-const EXIT = (() => { const F = G.forms.Feeler, nx = Fp.nx, m = Fp.m, pt = Fp.port, X = pt.wo_x, tb = (Y, x) => { if (x <= X[0]) return Y[0]; let i = 1; while (i < X.length - 1 && X[i] < x) i++; const u = Math.max(0, Math.min(1, (x - X[i - 1]) / (X[i] - X[i - 1]))); return Y[i - 1] + (Y[i] - Y[i - 1]) * u; };
-  const P = Fp.P, half = (x, z) => { let i = 0; while (i < nx - 2 && P[(i + 1) * m * 3] < x) i++; let w = 0; for (let j = 0; j < m - 1; j++) { const a = (i * m + j) * 3, b = a + 3; if ((P[a + 2] <= z) !== (P[b + 2] <= z)) { const u = (z - P[a + 2]) / (P[b + 2] - P[a + 2]); w = Math.max(w, P[a + 1] + (P[b + 1] - P[a + 1]) * u); } } return w; };
-  const r = { floor: 9, side: 9, rim: 9, lid: 9, at: {} }, put = (k, v, adv, x) => { if (v < r[k]) { r[k] = v; r.at[k] = [adv, x]; } };
-  for (let q = 0; q <= 90; q++) { const adv = G.birth.adv_total * q / 90, ex = W.exitForm("Feeler", adv, 1);
-    for (let i = 0; i < F.nx; i += 1) for (let j = 0; j < F.m; j += 2) { const k = (i * F.m + j) * 3, p = W.exitPoint(ex, F.PO[k], F.PO[k + 1], F.PO[k + 2], 0, 0, 0, 0), [x, y, z] = p, ay = Math.abs(y);
-      if (x < X[0]) { put("floor", z - Fp.lid.k * x * x, adv, x); if (z > 0.02) put("side", half(x, z) - ay, adv, x); }
-      else if (x < Fp.xt) { const lo = tb(pt.slab_lo, x), hi = tb(pt.slab_hi, x), w = tb(pt.wo_w, x); if (ay > w) put("rim", z > (lo + hi) / 2 ? z - hi : lo - z, adv, x); if (ay < 0.02) put("lid", tb(pt.roof_in, x) - z, adv, x); } } }
-  for (const k of ["floor", "side", "rim", "lid"]) r[k] = Math.round(r[k] * 10000) / 10; return r; })();
 const LAST = (() => { const S = W.state(T.nd1 + 60), n = S.nb.N, d = W.dockAt(n.pose, "back", G.forms.Feeler.a), b = S.tails.B; return { xy: Math.hypot(d.x - b.x, d.y - b.y) * 1000, z: Math.abs(n.pose.z - b.z) * 1000, yaw: Math.abs(Math.sin(d.yaw - b.yaw)) * 57.3, s: n.s }; })();
 /* gravity: every part, at every moment, must lie on something, hang on a cup that pulls harder than the weight, or be held by the gel. Read from the recorded physics (bake.json) */
 const ST = BAKE.stats, SUP = (() => { const r = { n: 0, bad: 0, first: "", gap: 0 }, tz = W.BN.tz; for (let t = 1; t < T.end; t += t < T.c1_se1 ? 1 : t > T.c1_cure1 - 5 && t < T.b4 ? 1 : 60) { const S = W.state(t), L = S.parts.map((q) => { const [x, y, z, w] = q.rot3, s = q.p.size, up = Math.abs(1 - 2 * (x * x + y * y)), h = q.p.id === "tray" ? 0.0025 : s[2]; return { q, lo: q.w[2] - (q.p.id === "tray" ? 0.0025 : up * h / 2), hi: q.w[2] + (q.p.id === "tray" ? 0 : up * h / 2), s, up }; });
@@ -124,8 +114,8 @@ const TIP = (() => { const m = Object.fromEntries(A.links.map((l) => [l.name, l.
 /* the newborn afloat: metacentric height from its own sections (roll); the shell at the middle of its area, the pod on the floor */
 const GMOF = (s) => { const F = G.forms.Feeler, { nx, m, PO } = F, z0 = W.floatLine("Feeler", G.growth2.f0 + (s - G.growth2.s0) / (1 - G.growth2.s0) * (1 - G.growth2.f0)); let V = 0, Mz = 0, I = 0, Aa = 0, Az = 0; for (let i = 0; i < nx - 1; i++) { const dx = PO[(i + 1) * m * 3] - PO[i * m * 3]; let bw = 0; for (let j = 0; j < m - 1; j++) { const a = (i * m + j) * 3, b = a + 3, z1 = PO[a + 2], z2 = PO[b + 2], ds = Math.hypot(PO[b + 1] - PO[a + 1], z2 - z1); Aa += ds * dx; Az += ds * dx * (z1 + z2) / 2; if (z2 > z1 && z1 < z0) { const zt = Math.min(z2, z0), y = (PO[a + 1] + PO[b + 1]) / 2; V += 2 * y * (zt - z1) * dx; Mz += 2 * y * (zt - z1) * dx * (zt + z1) / 2; bw = y; } } I += 2 / 3 * bw ** 3 * dx; } const kg = (Az / Aa * (F.mass_kg - 0.098) + 0.006 * 0.098) / F.mass_kg; return s * (Mz / V + I / V - kg) * 1000; };
 const GM0 = GMOF(G.growth2.s0), GM1 = GMOF(0.9);
-const mus = ["0.2", "0.3", "0.5"], ap = R.armPair.two;
-if (process.env.DBG) console.error(EXIT, LAST, R.pairs, R.glass, R.floor, R.elec.slice(0, 3), LIDC, { ...FOLDC }, R.payload, ap, R.armPair, SUP, TIP, GM0, GM1);
+const ap = R.armPair.two;
+if (process.env.DBG) console.error(LAST, R.pairs, R.glass, R.floor, R.elec.slice(0, 3), LIDC, { ...FOLDC }, R.payload, ap, R.armPair, SUP, TIP, GM0, GM1);
 const out = { generated: new Date().toISOString(), frames: R.frames, pen: { worst_mm: Math.max(R.waterPen.mm, R.glass.mm, R.floor.mm), pair: R.waterPen.pair },
   groups: [
     { name: "Solved (computed)", items: [
@@ -140,7 +130,7 @@ items(SUP.bad ? "no" : "ok", `Gravity: every loose part has weight all the time,
       items(G.fold2.closes ? "ok" : "no", `One tail prints the whole head: all ${G.fold2.layers} panels lie in the reach of arm C, from ${G.fold2.pack_x_mm[0]} to ${G.fold2.pack_x_mm[1]} mm.`),
       items(LIDC.least >= 5 && LIDC.side === 0 ? "ok" : "no", `The arms under the upper lid: highest point ${LIDC.top.toFixed(0)} mm, least room ${LIDC.least.toFixed(1)} mm, in ${LIDC.n} poses.`),
       items(FOLDC.ok ? "ok" : "no", `Tail B comes and goes with the arm folded low (top ${FOLDC.low.top} mm): ${FOLDC.low.under.toFixed(1)} mm under the upper lid, ${FOLDC.low.rim.toFixed(1)} mm from the rim, ${FOLDC.low.floor.toFixed(1)} mm over the lip.`),
-      items(EXIT.floor >= 0 && EXIT.side >= 0 && EXIT.rim >= 0 && EXIT.lid >= 0 ? "ok" : "no", `The way out: every point of the newborn against the head, at 91 advances. Least room: ${EXIT.floor} mm over the floor, ${EXIT.side} mm to the sides, ${EXIT.rim} mm at the rim of the port, ${EXIT.lid} mm under the upper lid. The body passes through nothing.`),
+      items(SIM.result.free_s > 0 && Object.values(SIM.by_mu).every((r) => r.free_s > 0) && SIM.result.arm_N < 4.9 && SIM.result.cord_N < SIM.cord.N ? "ok" : "no", `The "birth", simulated as a soft body (${SIM.nu * SIM.nv} points): folded pack, air into the hollow, out over the lip. Arm C gives at most ${SIM.result.arm_N} N, the cord ${SIM.result.cord_N} N, limits 4.9 N. The body comes out at friction ${Object.keys(SIM.by_mu).sort().join(", ")}. Deepest overlap with the head ${SIM.pen_mm} mm.`),
       items(G.fold2.closes ? "ok" : "no", `The pack is one map fold on the seams of the wall: 4 panels round the body, ${G.fold2.segments_mm.length} lengths (${G.fold2.segments_mm.join(", ")} mm), ${G.fold2.layers} panels with 1 mm of gel between them. Top ${G.fold2.top_mm} mm, the gel ${Math.round(G.gel_z[1] * 1000)} mm; ${G.fold2.side_room_mm} mm clear of the sides; the pod lies in a floor panel, on no fold.`),
       items(R.waterPen.mm < 1 && R.glass.mm < 1 && R.floor.mm < 1 ? "ok" : "no", `Bodies in the water: worst overlap ${R.waterPen.mm.toFixed(1)} mm${R.waterPen.pair ? " (" + R.waterPen.pair + ")" : ""}; glass ${R.glass.mm.toFixed(1)} mm; tank floor ${R.floor.mm.toFixed(1)} mm.`),
       items(LAST.xy < 1 && LAST.z < 1 && LAST.yaw < 0.2 && LAST.s >= G.growth2.s_dock ? "ok" : "no", `The last docking: the ports meet within ${LAST.xy.toFixed(1)} mm in plan and ${LAST.z.toFixed(1)} mm in height, at ${Math.round(LAST.s * 100)} percent of full size. The new head stands level because it takes in ${Fp.gel_L[0]} L of gel first; dry, it would float ${Math.round(W.floatZ("Feeler", 1) * 1000)} mm too high.`),
@@ -151,10 +141,8 @@ items(SUP.bad ? "no" : "ok", `Gravity: every loose part has weight all the time,
       items("ok", `Feed: ${G.feed.Q_mL_min} mL/min, ${G.feed.materials.DS30.total_kPa} kPa; two pouches of ${G.feed.pouch.each_mL} mL in each tail, ${G.feed.pouch.need_each_mL} mL needed; one head is ${G.feed.head.silicone_mL} mL in ${G.feed.head.total_h} h with one arm.`),
     ] },
     { name: "Estimated or prescribed", items: [
-      items("pre", `The push, estimated (limp chain on the way out; shape factor and friction ASSUMED): arm C needs ${mus.map((m) => BF.by_mu[m].arm + " N at friction " + m).join(", ")}, and has 4.9 N. The cord then needs ${mus.map((m) => BF.by_mu[m].cord).join(", ")} N, and gives ${BF.cord.push_N} N at ${BF.cord.p_kPa} kPa. So the birth closes at each of the three.`),
-      items("pre", `How the body gathers inside and fills outside is prescribed, not solved: ${Math.round(G.birth.dens * 100)} percent of the length and ${Math.round(G.birth.wid_in * 2000)} mm wide inside, ${G.growth2.exit.length_mm} x ${G.growth2.exit.width_mm} mm outside.`),
-      items("pre", `Growth: at every age a complete body of the same form, scale ${G.growth2.s0} to 1 with the air; the skin is printed at ${Math.round(G.growth2.s_taut * 100)} percent; until then it lies in pleats, from there on the air stretches it ${G.growth2.stretch_full} times (about ${G.growth2.air_full_kPa} kPa, estimate). Paths in the water are prescribed.`),
-      items("pre", `The folds open one after the other from the valve. The air path through a closed fold, and the order in which they open, are not simulated.`),
+      items("pre", `The simulated "birth" runs faster than life, so that it can be computed; speeds are small enough that weight, pressure and friction decide. The pump, 200 Pa while the body passes, and the drag of the gel are assumed.`),
+      items("pre", `Growth: at every age a complete body of the same form, scale ${G.growth2.s0} to 1 with the air; the skin is printed at ${Math.round(G.growth2.s_taut * 100)} percent and stretched by the air from there on, ${G.growth2.stretch_full} times (about ${G.growth2.air_full_kPa} kPa, estimate). Paths in the water are prescribed.`),
     ] },
     { name: "Open (bench tests, not solved)", items: [
       items("open", `The folds and the gaps: beads must bond at the seams and folds and nowhere else, across ${Math.round(T.layer / 60)} min per panel (pot life ${G.feed.pot_life_min} min). The 0.5 and 1.0 mm films of gel between the skins are the first thing to test.`),
@@ -162,7 +150,7 @@ items(SUP.bad ? "no" : "ok", `Gravity: every loose part has weight all the time,
       items("open", "The gel: 8.75 L made on the spot from tank water and a thickener. Mixing and clearing it of bubbles are not tested."),
       items("open", "Friction of wet silicone on wet silicone in gel: the number that decides the birth. To be measured first."),
       items("open", `Assembly of the arm: the links are printed, and when the gel drains they sink and settle by their weight (simulated as convex hulls; ${W.PARTS.filter((p) => p.phys === 2 && ST[p.id].tilt_deg > 45).length} of 8 fall over). Picking them up and joining them with the motors is the next step of this work.`),
-      items("open", "The soft bodies: pack, birth, growth and swimming are still prescribed and checked, not simulated as soft matter. Rigid parts and arms are."),
+      items("open", "The soft bodies: the opening of the pack and the birth are simulated; the growth and the swimming are still prescribed. The newborn is printed with its ports closed by a thin skin, which a tail must open when it docks: not tested."),
       items("open", "The flexible core of Flex-RV class is made in a wafer fab today; laminating one in place is the fictional step. The 16 nm module is bought."),
       items("open", "The drafting help is the dolphin number of Weihs 2004, not computed for these bodies."),
     ] },

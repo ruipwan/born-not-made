@@ -96,7 +96,7 @@ W.frame = function (S, f) {
 };
 
 /* ------------------------------------------------------------------ the build of the whole run */
-W.init = function (geom, bake) {
+W.init = function (geom, bake, birth) { W.SIM = birth || W.SIM || null;
   G = geom; AR = G.arm; if (typeof process !== 'undefined' && process.env && process.env.BNM_J1MIN) W.J1MIN = +process.env.BNM_J1MIN; if (typeof process !== 'undefined' && process.env && process.env.BNM_BSHIFT) AR.base_tail = [AR.base_tail[0] + +process.env.BNM_BSHIFT, AR.base_tail[1], AR.base_tail[2]]; BOWL = G.forms.parent; W.G = G; W.BAKE = bake || {}; DRX = AR.base_tail[0] + 0.252 + ((typeof process !== 'undefined' && process.env && +process.env.BNM_DRX) || 0); W.DRX = DRX;
   W.buildPath(); build();
   TAILS.A.away = []; TAILS.C.away = []; TAILS.B.away = [[T.b1, T.b2], [T.b3, T.b4], [T.nd0, T.nd1]];
@@ -105,7 +105,7 @@ W.init = function (geom, bake) {
 };
 
 /* the bench: one flat tray on the floor of the head of the first pair. The board lies in the middle inside a low dam; every part lies beside it, so nothing has to be handed over and no shelf hangs in the air */
-const BN = W.BN = { tz: 0.008, tray: [0.120, 0.200], board: [0.100, 0.070, 0.0013], dam: [0.106, 0.076, 0.0125, 0.0016], plate: 0.0007, sockH: 0.0022, wall: 0.0006, slack: 0.0004, tileH: 0.0015, cupN: 0.0015, cupW: 0.0075, gripX: 0.035, shelfX: 0.165, shelfZ: 0.121, vac: 60000 };
+const BN = W.BN = { tz: 0.008, tray: [0.120, 0.200], board: [0.100, 0.070, 0.0013], dam: [0.106, 0.076, 0.0125, 0.0016], plate: 0.0007, sockH: 0.0022, wall: 0.0006, slack: 0.0004, tileH: 0.0015, cupN: 0.0015, cupW: 0.0075, gripX: 0.041, shelfX: 0.165, shelfZ: 0.121, vac: 60000 };
 const GRIPS = W.GRIPS = [];      // {arm, part, t0, t1, wide}: the vacuum is on
 function build() {
   for (const k in LANES) LANES[k].length = 0; PARTS.length = 0; EVENTS.length = 0; GRIPS.length = 0;
@@ -198,22 +198,18 @@ function build() {
   T.lp1 = Math.max(A.t, B.t); T.lc1 = T.lp1 + 24 * H; T.dr1 = T.lc1 + G.forms.parent.gel_L[0] / 0.5 * 60;
   lane("body", T.lp0, T.lp1, "links of an arm, epoxy, " + Math.round(G.epoxy_total_mL) + " mL"); lane("body", T.lp1, T.lc1, "epoxy cures, 24 h", "cure"); lane("body", T.lc1, T.dr1, "gel drains"); ev(T.lp0, "The two arms print the links of a new arm in epoxy: the gel holds every link where it is printed"); ev(T.lc1, "The gel drains and the links sink to the floor");
   T.cure0 = T.hp1; T.cure1 = T.cure0 + 16 * H; lane("body2", T.cure0, T.cure1, "cure, 16 h (Dragon Skin 30)", "cure");
-  // ================================================= the "birth" from one side (22 Dec): tail B lets go and leaves the port open. The cup of arm A sits on the valve at the stern of the folded newborn and gives
-  // the air. The body fills from the bow: the part that has come over the lip swells to full width outside, the rest waits gathered inside. Arm A follows the stern to the end of its reach (+33 mm);
-  // from there the cord (a sleeve at the stern, filled by the same air) grows and keeps pushing until the weight outside draws the last part over the lip. Nothing pulls from outside.
-  const BI = G.birth;
-  T.bi0 = T.cure1; T.bU = T.b3; T.air0 = T.bi0 + 60; T.s1a = T.air0 + 60; T.draw1 = T.s1a + BI.adv_total / 0.0014; T.free = T.draw1 + 20;
-  const advAt = W.advAt = (t) => { const u = clamp((t - T.s1a) / (T.draw1 - T.s1a), 0, 1); return BI.adv_total * u * u * u * (10 - 15 * u + 6 * u * u); };
-  const when = (adv) => { let lo = T.s1a, hi = T.draw1; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (advAt(m) < adv) lo = m; else hi = m; } return hi; };
-  T.pushEnd = when(BI.adv_push); T.cordOff = when(BI.adv_lip);
-  const valve = W.valveAt = (t) => { const st = W.pathAt(W.sOfX(BI.stern0) + advAt(t)), up = ease((t - T.air0) / (T.s1a - T.air0)); return [st[0] - 0.006, 0, st[1] + 0.035 - (BI.z_float - 0.006) * (1 - up) * (advAt(t) > 0 ? 0 : 1)]; };
-  C.t = T.air0 - 40; key(C, C.t, null, 0, { q: FOLD.slice() }); { const v0 = valve(T.air0); moveTo(C, fromBack([v0[0], 0, v0[2] + 0.05])); moveTo(C, fromBack(v0)); key(C, T.air0, fromBack(v0), 0); }
-  for (let k = 1; k <= 4; k++) { const t = lerp(T.air0, T.s1a, k / 4); key(C, t, fromBack(valve(t)), 0, { push: "air" }); }
-  for (let k = 1; k <= 14; k++) { const t = lerp(T.s1a, T.pushEnd, k / 14); key(C, t, fromBack(valve(t)), 0, { push: "push" }); }
-  { const h = valve(T.pushEnd); key(C, T.cordOff, fromBack(h), 0, { push: "cord" }); moveTo(C, fromBack([h[0] - 0.03, 0, h[2] + 0.05])); foldArm(C, 10); }
+  // ================================================= the "birth", as the soft body simulation gave it (soft.c, birth.json, birth.bin): the air goes into the hollow of the body, the pack opens and floats up; the cup of arm C holds the valve at
+  // the tip of the stern, pushes it to the end of its reach, and from there the cord, filled by the same air, grows and pushes the body over the lip. The simulation runs faster than life (every force stays static); here it is stretched to real time.
+  const SM = W.SIM; T.bi0 = T.cure1; T.bU = T.b3; T.air0 = T.bi0 + 60; const iC = SM.phase.findIndex((p) => p === 1), sPush = iC * SM.dt, sCord = SM.result.cord_from_s, sFree = SM.result.free_s, sEnd = (SM.frames - 1) * SM.dt;
+  T.s1a = T.air0 + 360; T.pushEnd = T.s1a + 55; T.cordOff = T.pushEnd + 170; T.free = T.cordOff + 45; T.simK = [[T.air0, 0], [T.s1a, sPush], [T.pushEnd, sCord], [T.cordOff, sFree], [T.free, sEnd]];
+  const valve = (t) => W.simAt(t).valve;
+  C.t = T.air0 - 40; key(C, C.t, null, 0, { q: FOLD.slice() }); { const v0 = valve(T.air0); moveTo(C, fromBack([v0[0], v0[1], v0[2] + 0.04])); moveTo(C, fromBack(v0)); key(C, T.air0, fromBack(v0), 0); }
+  const cupAt = (p) => { const c = [Math.max(p[0], -0.120), p[1], Math.min(p[2], 0.148)]; return fromBack(c); };
+  for (let k = 1; k <= 40; k++) { const t = lerp(T.air0, T.s1a, k / 40); key(C, t, cupAt(valve(t)), 0, { push: "air" }); }
+  for (let k = 1; k <= 12; k++) { const t = lerp(T.s1a, T.pushEnd, k / 12); key(C, t, cupAt(valve(t)), 0, { push: "push" }); }
+  T.cordBase = valve(T.pushEnd).slice(); key(C, T.cordOff, cupAt(T.cordBase), 0, { push: "cord" }); moveTo(C, fromBack([T.cordBase[0] - 0.03, 0, 0.16])); foldArm(C, 10);
   lane("body2", T.bi0, T.free, "birth, from the open side");
-  ev(T.air0, "The cup of arm C sits on the valve at the stern: the first air, and the folded head rises in the gel");
-  ev(T.s1a, "The newborn comes out on the open side, little by little: each part fills once it is over the lip"); ev(T.pushEnd, "Arm C is at the end of its reach; the cord at the stern fills and goes on pushing"); ev(T.cordOff, "The stern is over the lip: the cup lets go of the cord");
+  ev(T.air0, "The cup of arm C sits on the valve at the stern and gives the air: the pack opens and the body floats up on the gel"); ev(T.s1a, "Arm C pushes the stern: the bow comes out on the open side"); ev(T.pushEnd, "Arm C is at the end of its reach; the cord at the stern fills and goes on pushing"); ev(T.cordOff, "The body is over the lip and swims free");
 
   /* ================================================= growing up beside the parent body; then tail B docks to the grown newborn */
   growPlan();
@@ -283,8 +279,9 @@ const gapOf = (f) => lerp(0.03, 0.08, clamp((f - 0.183) / 0.817, 0, 1)), echOff 
 function echelon(t) { const fP = parentPose(t), f = growF(t), b = toWorld(fP, [-0.12, -echOff(f), 0]); return { x: b[0], y: b[1], z: 0, yaw: fP.yaw }; }      // on the outside of the lap
 W.AWAY = { x: 0.0, y: -0.98, z: 0, yaw: 0 };      // where the newborn stays alone while the parent body swims whole laps
 function newbornPose(t) {
-  const out = { x: HOME.x + G.birth.exit_x, y: HOME.y, z: 0, yaw: 0 }, side = { x: out.x + 0.06, y: HOME.y - echOff(growF(LP.join)) - 0.01, z: 0, yaw: 0 };
-  if (t < LP.join) return { pose: interp2(out, side, ease((t - T.free - 30) / 280)), gap: null, away: 0 };
+  const e0 = W.SIM.end, out = { x: HOME.x + e0[0], y: HOME.y + e0[1], z: 0, yaw: HOME.yaw + e0[3] }, side = { x: HOME.x + G.birth.exit_x + 0.06, y: HOME.y - echOff(growF(LP.join)) - 0.01, z: 0, yaw: 0 };
+  const clear = { x: HOME.x + G.birth.exit_x + 0.10, y: out.y, z: 0, yaw: out.yaw * 0.5 };      // first straight out from under the tip of the head, then to the side
+  if (t < LP.join) return { pose: t < T.free + 90 ? interp2(out, clear, ease((t - T.free) / 90)) : interp2(clear, side, ease((t - T.free - 90) / 230)), gap: null, away: 0 };
   const e = echelon(Math.min(t, T.park)); if (t < LP.join + 90) return { pose: interp2(side, e, ease((t - LP.join) / 90)), gap: null, away: 0 };
   for (const x of LP.EXC) if (t >= x.t0 && t < x.t1 + 300) { const back = t >= x.t1, ep = back ? e : echelon(x.t0), w = back ? 1 - ease((t - x.t1) / 300) : ease((t - x.t0) / 300), aw = Object.assign({}, W.AWAY, { yaw: Math.round(ep.yaw / (2 * Math.PI)) * 2 * Math.PI });
     const q = interp2(ep, aw, w); return { pose: { x: q.x + 0.04 * Math.sin((t - x.t0) / 400) * w, y: q.y, z: 0, yaw: q.yaw + 0.08 * Math.sin((t - x.t0) / 700) * w }, gap: null, away: w }; }
@@ -301,17 +298,6 @@ const bis = (A, v) => { let lo = 0, hi = A.length - 1; while (hi - lo > 1) { con
 W.sOfX = (v) => { const P = PATH, i = bis(P.x, v); return lerp(P.s[i], P.s[i + 1], clamp((v - P.x[i]) / (P.x[i + 1] - P.x[i]), 0, 1)); };
 W.pathAt = (v) => { const P = PATH, i = bis(P.s, v), u = clamp((v - P.s[i]) / (P.s[i + 1] - P.s[i]), 0, 1); return [lerp(P.x[i], P.x[i + 1], u), lerp(P.z[i], P.z[i + 1], u), lerp(P.nx[i], P.nx[i + 1], u), lerp(P.nz[i], P.nz[i + 1], u)]; };
 const tab = (X, Y, x) => { const i = clamp(bis(X, x), 0, X.length - 2); return lerp(Y[i], Y[i + 1], clamp((x - X[i]) / (X[i + 1] - X[i]), 0, 1)); };
-/* the body at an advance: inside gathered (narrow, low, at 0.80 of the length), outside at the full size of the start scale. air: 0 the folded pack, 1 risen */
-W.exitForm = function (form, adv, air) {
-  const F = G.forms[form], BI = G.birth, s0 = G.growth2.s0, Fp = G.forms.parent, pt = Fp.port, pk = G.fold.pack_mm, Lh = F.outer_length / 2, Hf = F.outer_top + 0.0145, u = ease(air);
-  const gL = (x) => ease((x - 0.28) / 0.20), gW = (x) => ease((x - 0.35) / 0.23), dIn = lerp(pk[0] / 2000 / (s0 * Lh), BI.dens, u), wIn = lerp(pk[1] / 2000, BI.wid_in, u) / F.outer_half_width, hIn = lerp(pk[2] / 1000 / (s0 * Hf), G.growth2.h_exit, u);
-  const N = 80, tabS = [W.sOfX(BI.stern0) + adv]; for (let k = 0; k < N; k++) { const x = W.pathAt(tabS[k])[0]; tabS.push(tabS[k] + 2 / N * s0 * Lh * lerp(dIn, 1, gL(x))); }
-  const hOf = (x) => lerp(hIn, 1, ease((x - 0.29) / 0.33));      // it stands up in one slow curve, always under the upper lid (tested in check.mjs)
-  return { u, s0, Lh, sAt: (q) => { const v = clamp(q, 0, 1) * N, i = Math.min(N - 1, Math.floor(v)); return lerp(tabS[i], tabS[i + 1], v - i); }, sy: (x) => lerp(wIn, s0, gW(x)), hOf, zoff: (x) => -(BI.z_float - 0.006) * (1 - u) * (x < 0.2 ? 1 : 0), amp: 0.55 + 0.45 * u }; };
-/* a point of the body (x, y, z of the full form; n its normal, dd the depth of the pleat there) in the frame of the head */
-W.exitPoint = function (ex, x, y, z, nx, ny, nz, dd) { const P = W.pathAt(ex.sAt((x / ex.Lh + 1) / 2)); P[2] *= 0.45; { const l = Math.hypot(P[2], P[3]); P[2] /= l; P[3] /= l; }      /* a soft body sags over the lip: its sections stay near upright */
-  const h = ex.hOf(P[0]), up = ex.s0 * h * (z + 0.0145) - nz * dd * h, al = -nx * dd; return [P[0] + P[2] * up + P[3] * al, ex.sy(P[0]) * y - ny * dd, P[1] + P[3] * up - P[2] * al + ex.zoff(P[0])]; };
-
 /* ------------------------------------------------------------------ evaluation */
 function interpPath(path, t) { if (!path.length) return null; if (t <= path[0].t) return path[0].pose; for (let i = 1; i < path.length; i++) if (t < path[i].t) { const a = path[i - 1], b = path[i], u = ease((t - a.t) / Math.max(1e-6, b.t - a.t)); let dy = b.pose.yaw - a.pose.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; return { x: lerp(a.pose.x, b.pose.x, u), y: lerp(a.pose.y, b.pose.y, u), z: 0, yaw: a.pose.yaw + dy * u }; } return path[path.length - 1].pose; }
 W.interpPath = interpPath;
@@ -344,7 +330,7 @@ W.state = function (t) {
   // the gel in the head: none while the circuit is made; it rises as the silicone goes in and falls again as the newborn leaves (the newborn weighs what the difference holds)
   const g0 = G.gel_z[0], g1 = G.gel_z[1], up = (a, b) => lerp(0.002, g0, Math.sqrt(clamp((t - a) / (b - a), 0, 1)));
   S.gelA = t < T.gel0 ? 0 : t < T.lp0 ? up(T.gel0, T.gel1) : t < T.lc1 ? lerp(g0, g1, clamp((t - T.lp0) / 1200, 0, 1)) : W.drainZ(t);      // the head of the first pair
-  S.gel = t < T.hp0 ? g0 : t < T.s1a ? lerp(g0, g1, clamp((t - T.hp0) / (T.hp1 - T.hp0), 0, 1)) : lerp(g1, g0, W.advAt(t) / G.birth.adv_total);
+  S.gel = t < T.hp0 ? g0 : t < T.s1a ? lerp(g0, g1, clamp((t - T.hp0) / (T.hp1 - T.hp0), 0, 1)) : lerp(g1, g0, clamp((W.simAt(t).out - 0.1) / 0.9, 0, 1));
   S.gelN = t < T.fill0 ? 0 : lerp(0.002, g0, Math.sqrt(clamp((t - T.fill0) / (T.fill1 - T.fill0), 0, 1)));      // and in the new head at the end
   { let n = 0; while (n < T.LAY.length - 1 && t >= T.LAY[n + 1]) n++; S.print = { head: t < T.hp0 ? 0 : t >= T.hp1 ? 1 : (n + clamp((t - T.LAY[n]) / ((T.LAY[n + 1] || T.hp1) - T.LAY[n]), 0, 0.999)) / T.LAY.length, links: clamp((t - T.lp0) / (T.lp1 - T.lp0), 0, 1) }; }
   S.shelf = W.shelfAt(t); newborn(S, t);
@@ -358,13 +344,16 @@ W.trackAt = trackAt;
 function trackAt(p, t) { const K = W.BAKE.tracks && W.BAKE.tracks[p.id]; if (!K) return { f: "b0", d: [...(p.at0 || [0, 0, BN.tz - 0.002]), 0, 0, 0, 1] };
   let S = K[0]; for (const s of K) if (s.t[0] <= t) S = s; const X = S.t, D = S.d; if (t <= X[0]) return { f: S.f, d: D.slice(0, 7) }; const n = X.length; if (t >= X[n - 1]) return { f: S.f, d: D.slice(7 * (n - 1), 7 * n) };
   let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (X[m] <= t) lo = m; else hi = m; } const u = (t - X[lo]) / (X[hi] - X[lo]), a = D.slice(7 * lo, 7 * lo + 7), b = D.slice(7 * hi, 7 * hi + 7), sg = a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6] < 0 ? -1 : 1, d = a.map((v, i) => lerp(v, (i > 2 ? sg : 1) * b[i], u)), L = Math.hypot(d[3], d[4], d[5], d[6]); for (let i = 3; i < 7; i++) d[i] /= L; return { f: S.f, d }; }
+/* the simulated birth at a time: the place of the valve, the air, the pressure, the force, the share that is out */
+W.simT = (t) => { const K = T.simK; if (t <= K[0][0]) return 0; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) return lerp(K[i - 1][1], K[i][1], (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][1]; };
+W.simAt = (t) => { const S = W.SIM, v = clamp(W.simT(t) / S.dt, 0, S.frames - 1), i = Math.min(S.frames - 2, Math.floor(v)), u = v - i, m = (A) => lerp(A[i], A[i + 1], u); return { i, u, valve: [0, 1, 2].map((k) => lerp(S.valve[i][k], S.valve[i + 1][k], u)), V: m(S.V_L), p: m(S.p_Pa), F: m(S.F_N), out: m(S.out) }; };
 /* the one newborn: a pack in the gel, then the way out, then free */
 function newborn(S, t) {
   if (t < T.hp0) return; const F0 = G.growth2.f0, put = (f, pose, extra) => { S.nb.N = Object.assign({ form: "Feeler", key: "N", f, pose, s: W.nbScale(f) }, extra); };
   if (t < T.air0) { put(0, HOME, { mode: "pack", print: S.print ? S.print.head : 0 }); return; }
-  if (t < T.free) { const air = clamp((t - T.air0) / (T.s1a - T.air0), 0, 1), adv = W.advAt(t); put(0.06 * air + (F0 - 0.06) * adv / G.birth.adv_total, HOME, { mode: "exit", adv, air }); return; }
+  if (t < T.free) { const q = W.simAt(t); put(F0, HOME, { mode: "exit", sim: q, adv: q.out }); return; }
   const f = growF(t), n = newbornPose(t), sink = ease((t - T.fill0) / (T.fill1 - T.fill0)); n.pose = Object.assign({}, n.pose, { z: W.floatZ("Feeler", f) * (1 - sink) });
-  put(f, n.pose, { mode: "free", gap: n.gap, away: n.away, help: lerp(0.9, 0.2, clamp((f - F0) / (1 - F0), 0, 1)), docked: t >= T.nd1 ? "B" : null });
+  put(f, n.pose, { mode: "free", settle: 1 - ease((t - T.free) / 240), gap: n.gap, away: n.away, help: lerp(0.9, 0.2, clamp((f - F0) / (1 - F0), 0, 1)), docked: t >= T.nd1 ? "B" : null });
 }
 W.interp2 = interp2;
 function interp2(a, b, u) { let dy = b.yaw - a.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: 0, yaw: a.yaw + dy * u }; }

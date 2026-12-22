@@ -51,7 +51,7 @@ GP_H, GP_B, GP_W = 1.1, 2.3, 6.0                # (round 6) the slope g'(1) of t
 MAP_CROWN = lambda c_mm: 0.093 + c_mm / 1000 * (32 / 48)             # the variation rule of the study, mapped into the new range
 MAP_B = lambda b_mm: b_mm / 1000 + 0.024
 ML, MU, NX = 18, 32, 141; M = ML + MU; DN = 3; JH = 5
-RS = 0.61; TSK = 0.0010; SKINF = (RS / 0.90) ** 2 * TSK / 0.0015      # round 17: ONE tail prints the head. The skin is 1.0 mm and printed at 0.61 of the full size; the grown body is the same silicone, stretched
+RS = 0.44; TSK = 0.0013; SKINF = (RS / 0.90) ** 2 * TSK / 0.0015      # round 17: ONE tail prints the head. The skin is 1.3 mm and printed at 0.44 of the full size; the grown body is the same silicone, stretched
 P_ARC = 2.2; OPEN_W = 0.160; OPEN_C = 0.030; RIM = 0.012      # the work floor inside: z = 105 mm (x / a)^2.2 up to the lip; the opening: 320 mm across, its low edge 30 mm deep, 12 mm of rim
 def eye(x, xa, xb, c):      # round 16: the edge of a port is one smooth eye, round toward the lip, narrowing to the corner
     t = (abs(x) - xa) / (xb - xa); return c * t ** 0.25 * (1 - t) ** 0.78 if 0 < t < 1 else 0.0
@@ -223,7 +223,7 @@ _bp, _P, _PO, _hole, _xst = GR['parent']
 # MP rings across it take up the length. A flat pleat of overlap w stores 2 w of skin, so w1 = girth (1 - s) / (2 NP) and w2 = length (1 - s) / (2 MP) (COMPUTED from the form).
 # What one sees of a flat pleat is a soft step, three layers of wall thick: drawn 9 mm (along) and 7 mm (rings) while the overlap is over 20 mm, fading with the overlap; the page uses the same numbers.
 # (A first try with open, wave like pleats needs waves 90 mm deep on a body 224 mm wide for the same area: not a body. Flat pleats are the only form that stores it.)
-S0 = 0.50; F0 = 0.183; NP = 8; MP = 3; ST1 = 0.009; ST2 = 0.007; H_EXIT = 0.45; S_DOCK = 0.97
+S0 = 0.44; F0 = 0.183; NP = 8; MP = 3; ST1 = 0.009; ST2 = 0.007; H_EXIT = 0.45; S_DOCK = 0.97
 def hull_table(b):
     zs = np.linspace(-KEEL, HS, 34); xs = np.linspace(-X0, X0, 121); acc = np.zeros(len(zs))
     for x in xs:
@@ -507,7 +507,7 @@ if _best['height_ok']:
 # round 16: ONE crease pattern. The seams of the double wall run from corner to corner (32 at the middle); four of them are the creases that divide the ring into floor, side, roof, side. Folded flat on these four
 # the body is a strip of 4 panels, one on the other; three creases across fold the strip in four, the stern at the bottom, the bow on top: 16 panels. Printed in this folded state: skin 1.5 mm, 0.5 mm of gel, skin 1.5 mm, and 1.0 mm of gel to the next panel (ASSUMED),
 # so that only the seams and the folds touch. Printed at 0.90 of the full size: the air stretches the skin by the rest.
-PIT = 2 * TSK + 0.0005 + 0.0010; SKN = 2 * TSK + 0.0005; _len = _Ff['grow']['length_mm'] / 1000 * RS; _gir = _Ff['grow']['girth_mm'] / 1000 * RS; POD_T = 0.012; POD_LAYER = 7; NSEG = 5      # the second length is turned over by the first fold, so there the floor panel is the uppermost of the four
+PIT = 2 * TSK + 0.0005 + 0.0010; SKN = 2 * TSK + 0.0005; _len = _Ff['grow']['length_mm'] / 1000 * RS; _gir = _Ff['grow']['girth_mm'] / 1000 * RS; POD_T = 0.012; POD_LAYER = 7; NSEG = 4      # the second length is turned over by the first fold, so there the floor panel is the uppermost of the four
 # round 17: one arm lays every panel, so every panel lies in the reach of the one arm (data/one_arm_window.json: height, near edge, far edge, for half widths up to 125 mm) and on the bowl floor.
 _WN = np.array(json.load(open(os.path.join(HERE, 'data', 'one_arm_window.json')))); _win = lambda z: (float(np.interp(z, _WN[:, 0], _WN[:, 1])), float(np.interp(z, _WN[:, 0], _WN[:, 2])))
 _z = 0.012; _zs = []; _eg = []

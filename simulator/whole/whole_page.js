@@ -13,7 +13,7 @@ function buildTime() {
   // real seconds per display second: the smallest rate of the windows that cover a moment; 3400 elsewhere (an hour in a second)
   const T = W.T, base = 3400;
   const win = [[0, T.c1_cm1 + 10, 11], [T.c1_cm1 + 10, T.c1_se1 + 20, 40], [T.c1_se1 + 20, T.c1_cure1 - 20, 1900], [T.c1_cure1 - 20, T.pod_up, 7], [T.pod_up, T.b1, 170], [T.b1, T.b2, 34], [T.b2, T.pod_pressed + 30, 8], [T.pod_pressed + 30, T.lp0, 55], [T.lp0, T.lp1, 1500], [T.lp1, T.hp1, 2400],
-    [T.cure0, T.cure1 - 60, 9000], [T.cure1 - 60, T.air0, 14], [T.air0, T.free + 40, 11], [T.free + 40, T.P0 + 900, 60], [T.P0 + 900, T.lc1, 330], [T.lc1 - 60, T.dr1 + 60, 95], [T.dr1 + 60, T.park, 330], [T.park, T.nd0, 110], [T.nd0, T.nd1 + 40, 26], [T.nd1 + 40, T.end, 40]];
+    [T.cure0, T.cure1 - 60, 9000], [T.cure1 - 60, T.air0, 14], [T.air0, T.s1a, 17], [T.s1a, T.free + 40, 9], [T.free + 40, T.P0 + 900, 60], [T.P0 + 900, T.lc1, 330], [T.lc1 - 60, T.dr1 + 60, 95], [T.dr1 + 60, T.park, 330], [T.park, T.nd0, 110], [T.nd0, T.nd1 + 40, 26], [T.nd1 + 40, T.end, 40]];
   const edges = [...new Set([0, W.total, ...win.flatMap((w) => [w[0], w[1]])])].filter((x) => x >= 0 && x <= W.total).sort((a, b) => a - b);
   TL.knots = [[0, 0]]; let d = 0;
   for (let i = 1; i < edges.length; i++) { const a = edges[i - 1], b = edges[i], mid = (a + b) / 2; let r = base; for (const w of win) if (mid >= w[0] && mid < w[1]) r = Math.min(r, w[2]); d += (b - a) / r; TL.knots.push([d, b]); }
@@ -33,10 +33,10 @@ function r2d(r) { const K = TL.knots; if (r <= 0) return 0; for (let i = 1; i < 
 
 /* ------------------------------------------------------------------ the skins of this page: one clear material for every head, one milky material for every tail */
 const SKIN_GLSL = `uniform float uA0; uniform float uA1; uniform float uQ; uniform float uWr; uniform float uMilk; uniform float uBack; varying vec2 vQuv; varying float vLimp;
-/* the seams of the double wall: lines from corner to corner, 32 at the middle; toward the corners every second one ends, so no channel gets narrower than the bead can print. Four creases cross them: the folds of the pack. 0 on a seam */
+/* the seams of the double wall: lines from corner to corner, 32 at the middle; toward the corners every second one ends, so no channel gets narrower than the bead can print. Three creases cross them: the folds of the pack. 0 on a seam */
 float quiltS(float v, float p) { return sin(3.14159 * fract(v / p)); }
 float quiltH(vec2 u) { float k = sqrt(max(1.0 - pow(min(abs(u.x) / 0.4697, 1.0), 2.3), 0.0004)); float p = QP; float L = clamp(log2(0.021 / (p * k)), 0.0, 1.999); float n = floor(L); float a = p * exp2(n);
-  float h = mix(quiltS(u.y, a), quiltS(u.y, 2.0 * a), smoothstep(0.55, 1.0, L - n)); vec4 dr = abs(vec4(u.x) - QR); float d = min(min(dr.x, dr.w), min(dr.y, dr.z)); return h * mix(0.35, 1.0, smoothstep(0.0, 0.006, d)); }
+  float h = mix(quiltS(u.y, a), quiltS(u.y, 2.0 * a), smoothstep(0.55, 1.0, L - n)); vec4 dr = abs(vec4(-u.x) - QR); float d = min(min(dr.x, dr.w), min(dr.y, dr.z)); return h * mix(0.35, 1.0, smoothstep(0.0, 0.006, d)); }
 float quiltFade() { return 1.0 - smoothstep(0.18, 0.55, fwidth(vQuv.y) / 0.03); }
 `;
 function skinMat(a0, a1, o = {}) {
@@ -56,7 +56,7 @@ function skinMat(a0, a1, o = {}) {
       float kb = gl_FrontFacing ? 1.0 : uBack;                                     /* the far side of the same shell, seen through the near side: fainter, so one body reads as one shell */
       gl_FragColor = vec4(bodyS + totalSpecular + rimS, aS) * kb; }\n` });
     sh.vertexShader = "attribute float aLimp; varying vec2 vQuv; varying float vLimp;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvQuv = uv; vLimp = aLimp;");
-    sh.fragmentShader = "#define QP " + (G.growth2.half_girth / 16).toFixed(5) + "\n#define QR vec4(" + G.growth2.rings.map((r) => (r * 0.4697).toFixed(4)).join(",") + ")\n" + SKIN_GLSL + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+    sh.fragmentShader = "#define QP " + (G.growth2.half_girth / 16).toFixed(5) + "\n#define QR vec4(" + [...G.growth2.rings, 9, 9].slice(0, 4).map((r) => (r * 0.4697).toFixed(4)).join(",") + ")\n" + SKIN_GLSL + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
     { float hq = 0.0; float kq = 0.0;
       if (uQ > 0.0) { hq += quiltH(vQuv) * 0.0011 * uQ * quiltFade() * (1.0 - 0.6 * vLimp); }
       if (uWr > 0.0) { hq += (fbm(vQuv * vec2(7.0, 10.0)) + 0.4 * fbm(vQuv * vec2(15.0, 6.0) + 3.7)) * 0.0045 * uWr * vLimp; }     /* a limp skin lies in low, slow wrinkles */
@@ -158,8 +158,15 @@ function morph(base, f, out, ex) {
   for (let d = 0; d < N; d++) { const i = (d / nv) | 0, j = d - i * nv, jm = j < nv / 2 ? j : nv - j, dd = A * (GR.st1 * (1 - stp(GR.np * Math.abs(base.uv[2 * d + 1]) / (2 * GR.half_girth) + 0.5)) + ringFold(base.uv[2 * d] / 0.4697)), nxx = nrm[3 * d], ny = nrm[3 * d + 1], nz = nrm[3 * d + 2]; out.l[d] = Math.min(1, dd / 0.016) * 0.5;
     for (let q = 0; q < 2; q++) { const src = q ? base.outer : base.inner, dst = q ? out.o : out.i, k = 3 * d, x = src[k], y = src[k + 1], z = src[k + 2];
       if (!ex) { dst[k] = s * x - nxx * dd; dst[k + 1] = s * y - ny * dd; dst[k + 2] = s * z - nz * dd; continue; }
-      const q3 = W.exitPoint(ex, x, y, z, nxx, ny, nz, dd); dst[k] = q3[0]; dst[k + 1] = q3[1]; dst[k + 2] = q3[2]; } }
+      } }
 }
+/* the simulated birth on the grid of the page: the shell of soft.c has 49 stations and 64 points round the ring. Its bow (station 0) is the bow of the page (x = +), so the stations run the other way and the sides change with them */
+let BIRTH = null;
+function simMap(base) { const { nx, nv, N } = base, S = W.SIM, fi = S.fi, NU = S.nu, H = S.nv / 2, U = new Float32Array(N), Wv = new Float32Array(N), O = base.outer; for (let i = 0; i < nx; i++) { const ii = nx - 1 - i; let u = 0; while (u < NU - 2 && fi[u + 1] < ii) u++; const uu = clamp(u + (ii - fi[u]) / (fi[u + 1] - fi[u]), 0, NU - 1.0001); let mx = 1e-9; for (let j = 0; j < nv; j++) mx = Math.max(mx, Math.abs(base.uv[2 * (i * nv + j) + 1])); for (let j = 0; j < nv; j++) { const d = i * nv + j, a = Math.abs(base.uv[2 * d + 1]) / mx * H; U[d] = uu; Wv[d] = O[3 * d + 1] >= 0 ? (2 * H - a) % (2 * H) : a; } } return { U, Wv }; }
+function morphSim(base, sim, out) { const { nx, nv, N } = base, S = W.SIM, NU = S.nu, NV = S.nv, q = S.q * (1 - sim.u), r = S.q * sim.u, A = NU * NV * 3 * sim.i, B = A + NU * NV * 3, mp = base.simMap || (base.simMap = simMap(base)), mid = base.simMid || (base.simMid = new Float32Array(3 * N)), g = (u, w, c) => { const k = (u * NV + (w % NV)) * 3 + c; return BIRTH[A + k] * q + BIRTH[B + k] * r; };
+  for (let d = 0; d < N; d++) { const u = Math.floor(mp.U[d]), a = mp.U[d] - u, w = Math.floor(mp.Wv[d]), b = mp.Wv[d] - w; for (let c = 0; c < 3; c++) mid[3 * d + c] = (g(u, w, c) * (1 - a) + g(u + 1, w, c) * a) * (1 - b) + (g(u, w + 1, c) * (1 - a) + g(u + 1, w + 1, c) * a) * b; }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nv; j++) { const d = i * nv + j, i0 = Math.max(0, i - 2), i1 = Math.min(nx - 1, i + 2), j0 = (j + nv - 2) % nv, j1 = (j + 2) % nv, e = 3 * (i1 * nv + j), f = 3 * (i0 * nv + j), h = 3 * (i * nv + j1), k = 3 * (i * nv + j0), ax = mid[e] - mid[f], ay = mid[e + 1] - mid[f + 1], az = mid[e + 2] - mid[f + 2], bx = mid[h] - mid[k], by = mid[h + 1] - mid[k + 1], bz = mid[h + 2] - mid[k + 2]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.hypot(x, y, z) || 1, s = 0.0016 / l * base.simSign; for (let c = 0; c < 3; c++) { const v = (c ? c === 1 ? y : z : x) * s; out.o[3 * d + c] = mid[3 * d + c] + v; out.i[3 * d + c] = mid[3 * d + c] - v; } out.l[d] = 0.2; } }
+function simSign(base) { const { nx, nv } = base, O = base.outer, i = nx >> 1, j = 0, a = 3 * ((i + 2) * nv + j), b = 3 * ((i - 2) * nv + j), c = 3 * (i * nv + 2), d = 3 * (i * nv + nv - 2); const ax = O[a] - O[b], by = O[c + 1] - O[d + 1]; return ax * by < 0 ? 1 : -1; }      // the floor middle looks down
 function makeNewborn(form) {
   const base = bowlBase(form), grp = new THREE.Group(); grp.matrixAutoUpdate = false; const mats = bowlMats(); 
   const out = { i: new Float32Array(base.N * 3), o: new Float32Array(base.N * 3), l: new Float32Array(base.N) }, hole = holeOf(base), full = skinSet(base, base.outer, base.inner, (i, j) => !hole.is(i, j), mats, false); grp.add(full.g); R3.scene.add(grp);
@@ -172,9 +179,10 @@ function makeNewborn(form) {
     m.userData.d = best; m.userData.off = ft.kind === "flow" ? [0, 0, 0] : ft.kind === "light" ? [0, 0, 0.001] : [0, ft.side * 0.001, 0]; m.renderOrder = 7.5; grp.add(m); b.feats.push(m); }
   return b;
 }
-function updateNewborn(b, f, ex) {
-  const key = f.toFixed(4) + (ex ? ex.key : "");
-  if (key === b.lastKey) return; b.lastKey = key; morph(b.base, f, b.out, ex);
+function updateNewborn(b, f, ex, settle = 0) {
+  const key = f.toFixed(4) + (ex ? ex.key : "") + settle.toFixed(4); if (b.base.simSign === undefined) b.base.simSign = simSign(b.base);
+  if (key === b.lastKey) return; b.lastKey = key; if (ex) morphSim(b.base, ex.sim, b.out); else morph(b.base, f, b.out, null);
+  if (!ex && settle > 0.001) { const e = W.SIM.end, c = Math.cos(e[3]), s = Math.sin(e[3]), T2 = b.tmp || (b.tmp = { o: new Float32Array(b.base.N * 3), i: new Float32Array(b.base.N * 3), l: new Float32Array(b.base.N) }), z0 = W.floatZ("Feeler", f); morphSim(b.base, { i: W.SIM.frames - 2, u: 1 }, T2); for (const q of ["o", "i"]) for (let d = 0; d < b.base.N; d++) { const k = 3 * d, x = T2[q][k] - e[0], y = T2[q][k + 1] - e[1]; b.out[q][k] = lerp(b.out[q][k], c * x + s * y, settle); b.out[q][k + 1] = lerp(b.out[q][k + 1], -s * x + c * y, settle); b.out[q][k + 2] = lerp(b.out[q][k + 2], T2[q][k + 2] - z0, settle); } }      // out of the simulation into the rest form
   setGrid(b.full.og, b.out.o, b.base.nx, b.base.nv, b.out.l); setGrid(b.full.ig, b.out.i, b.base.nx, b.base.nv, b.out.l); setBand(b.full.bg, b.full.E, b.out.o, b.out.i);
   const s = W.nbScale(f); for (const m of [b.mats.outerM, b.mats.innerM]) m.userData.U.uWr.value = 0; b.mats.outerM.userData.U.uQ.value = W.ease((s - 0.8) / 0.2);      // the quilt shows as the skin comes taut
   for (const m of b.feats) { const d = m.userData.d, o = m.userData.off; m.visible = s > 0.9 && !ex; m.position.set(b.out.o[3 * d] + o[0], b.out.o[3 * d + 1] + o[1], b.out.o[3 * d + 2] + o[2]); }
@@ -325,7 +333,7 @@ function makePack(L, Wd, layers) { const sh = roundRect(L, Wd, 0.014), geo = new
   const pts = sh.getPoints(10), P = []; for (let k = 1; k <= layers; k++) for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; P.push(a.x, a.y, k / layers, b.x, b.y, k / layers); }
   const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); const ln = new THREE.LineSegments(lg, litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false }), 1.0)); ln.matrixAutoUpdate = false; ln.renderOrder = 6.45; ln.frustumCulled = false; R3.scene.add(ln);
   onL2(m); onL2(ln); return { m, ln, per: pts.length * 2, layers }; }
-/* the pack: 20 panels, each a double wall lying flat, cut to the outline of the body at that place, with gel between them */
+/* the pack: 16 panels, each a double wall lying flat, cut to the outline of the body at that place, with gel between them */
 function makeLens(list, t) { const V = [], Ln = []; for (const q of list) { const [xh, , z0, w, xc = 0] = q, z1 = z0 + t, n = w.length - 1, X = (i) => xc - xh + 2 * xh * i / n, tri = (...a) => V.push(...a.flat());
     for (let i = 0; i < n; i++) { const a = [X(i), -w[i]], b = [X(i + 1), -w[i + 1]], c = [X(i + 1), w[i + 1]], d = [X(i), w[i]], T1 = (p) => [p[0], p[1], z1], T0 = (p) => [p[0], p[1], z0];
       tri(T1(a), T1(b), T1(c), T1(a), T1(c), T1(d), T0(a), T0(c), T0(b), T0(a), T0(d), T0(c), T0(a), T0(b), T1(b), T0(a), T1(b), T1(a), T0(c), T0(d), T1(d), T0(c), T1(d), T1(c)); Ln.push(...T1(a), ...T1(b), ...T1(d), ...T1(c)); }
@@ -410,13 +418,13 @@ function applyState(S, now) {
   // newborns
   for (const k in OBJ.nb) { const b = OBJ.nb[k], n = S.nb[k]; b.grp.visible = !!n && !(near && fb); if (!n) continue;
     if (n.mode === "pack") { b.grp.visible = false; continue; }
-    if (n.mode === "exit") { updateNewborn(b, Math.max(n.f, 0.0001), Object.assign(W.exitForm(n.form, n.adv, n.air), { key: "x" + n.adv.toFixed(4) + n.air.toFixed(3) })); b.grp.matrix.copy(poseM(n.pose)); }
-    else { updateNewborn(b, n.f, null); b.grp.matrix.copy(poseM(n.pose)); const s = W.nbScale(n.f), w = waterline(b.base, s, (W.G.water_z - n.pose.z) / s); FP.push([n.pose.x, n.pose.y, w[0], w[1], n.pose.yaw]); }
+    if (n.mode === "exit") { updateNewborn(b, n.f, { sim: n.sim, key: "x" + n.sim.i + "_" + n.sim.u.toFixed(2) }); b.grp.matrix.copy(poseM(n.pose)); }
+    else { updateNewborn(b, n.f, null, n.settle); b.grp.matrix.copy(poseM(n.pose)); const s = W.nbScale(n.f), w = waterline(b.base, s, (W.G.water_z - n.pose.z) / s); FP.push([n.pose.x, n.pose.y, w[0], w[1], n.pose.yaw]); }
     b.grp.matrixWorldNeedsUpdate = true;
     if (S.gelN > 0.004) { if (!b.gel) b.gel = makeGel(b); b.gel.set(S.gelN); } else if (b.gel) b.gel.set(-1); }
   // the print: pack height, the layer being printed, the beads
   const n3 = S.nb.N, b3 = W.HOME;
-  SC3.pack.m.visible = SC3.pack.ln.visible = !!n3 && !(near && fb) && (n3.mode === "pack" || (n3.mode === "exit" && n3.air < 0.02)); if (SC3.pack.m.visible) setPack(SC3.pack, poseM(b3), n3.mode === "pack" ? n3.print : 1, W.PACK.Hh);
+  SC3.pack.m.visible = SC3.pack.ln.visible = !!n3 && !(near && fb) && (n3.mode === "pack" || (n3.mode === "exit" && S.t < T.air0 + 1)); if (SC3.pack.m.visible) setPack(SC3.pack, poseM(b3), n3.mode === "pack" ? n3.print : 1, W.PACK.Hh);
   beadLines(S);
   cordLine(S, n3);
   // the circuit: traces, seal
@@ -435,12 +443,11 @@ function applyState(S, now) {
   for (let i = 0; i < 16; i++) { const f = FP[i]; if (f) { WMASK.uFP.value[i].set(f[0], f[1], f[2], f[3]); WMASK.uFQ.value[i].set(Math.cos(f[4]), Math.sin(f[4])); } else WMASK.uFP.value[i].set(0, 0, 0, -1); }
 }
 /* the pod lies in the floor of the newborn and moves with that patch of the wall */
-function podIn(b, n) { const { nx, nv } = b.base, i = b.base.podI ?? (b.base.podI = (() => { let k = 0; while (k < nx - 1 && b.base.uv[2 * k * nv] < G.fold2.pod_at * 0.4697) k++; return k; })()), P = (ii) => { const d = 3 * ii * nv; return new THREE.Vector3((b.out.o[d] + b.out.i[d]) / 2, 0, (b.out.o[d + 2] + b.out.i[d + 2]) / 2); }, a = P(i - 5), c = P(i + 5), m = P(i);
+function podIn(b, n) { const { nx, nv } = b.base, i = b.base.podI ?? (b.base.podI = (() => { let k = 0; while (k < nx - 1 && b.base.uv[2 * k * nv] < -G.fold2.pod_at * 0.4697) k++; return k; })()), P = (ii) => { const d = 3 * ii * nv; return new THREE.Vector3((b.out.o[d] + b.out.i[d]) / 2, 0, (b.out.o[d + 2] + b.out.i[d + 2]) / 2); }, a = P(i - 5), c = P(i + 5), m = P(i);
   return poseM(n.pose).multiply(new THREE.Matrix4().makeTranslation(m.x, 0, m.z + 0.004)).multiply(new THREE.Matrix4().makeRotationY(-Math.atan2(c.z - a.z, c.x - a.x))); }
 /* the cord between the cup of arm A and the stern; once the stern is over the lip the cup lets go and the cord is drawn back into the stern */
-function cordLine(S, n) { const T = W.T, C = SC3.cord; if (!n || n.mode !== "exit" || S.t < T.pushEnd - 4 || S.t > T.cordOff + 40) { C.visible = false; return; }
-  const h = W.valveAt(T.pushEnd), s0 = W.sOfX(h[0]), s1 = W.sOfX(G.birth.stern0) + n.adv + 0.012, back = W.ease((S.t - T.cordOff) / 38), a = lerp(s0, s1 - 0.004, back), pts = []; if (s1 - a < 0.006) { C.visible = false; return; }
-  const grow = W.ease(clamp((s1 - a) / 0.05, 0, 1)); for (let i = 0; i <= 30; i++) { const u = i / 30, q = W.pathAt(lerp(a, s1, u)), up = 0.035 * grow; pts.push(W.toWorld(W.HOME, [q[0] + q[2] * up, 0, q[1] + q[3] * up])); } C.userData.set(pts); }
+function cordLine(S, n) { const T = W.T, C = SC3.cord; if (!n || n.mode !== "exit" || S.t < T.pushEnd || S.t > T.cordOff + 30) { C.visible = false; return; }
+  const b = T.cordBase, v = n.sim.valve, back = W.ease((S.t - T.cordOff) / 28), pts = []; const a = b.map((x, i) => lerp(x, v[i], back)); if (Math.hypot(v[0] - a[0], v[1] - a[1], v[2] - a[2]) < 0.008) { C.visible = false; return; } for (let i = 0; i <= 30; i++) pts.push(W.toWorld(W.HOME, [0, 1, 2].map((k) => lerp(a[k], v[k], i / 30)))); C.userData.set(pts); }
 const FEEDTAIL = "C";      // the Feed camera looks into tail C, the one that prints the head
 function feedState(o, k, S, now) {
   const F = o.feed, T = W.T, Fd = W.G.feed, pr = true, printing = S.t > T.hp0 && S.t < T.hp1;
@@ -541,7 +548,6 @@ function stageAt(d) { for (const s of TL.stages) if (d < s.d1) return s; return 
 /* ------------------------------------------------------------------ readouts and panels */
 const hm = (s) => { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h + " h " + String(m).padStart(2, "0") + " min"; };
 function lastEvent(t) { let e = null; for (const x of W.EVENTS) if (x.t <= t && (!e || x.t >= e.t)) e = x; return e; }
-function pushAt(x) { const C = G.birth.force.by_mu["0.3"].curve; let i = 0; while (i < C.length - 1 && C[i + 1][0] <= x) i++; return Math.max(0, C[i][1]); }
 function renderReadouts(S) {
   const T = W.T, t = S.t, rows = [], sec = (h) => rows.push((rows.length ? "</div>" : "") + `<div class="rg"><h4>${esc(h)}</h4>`), row = (k, v, u = "") => rows.push(`<div class="rr"><span>${esc(k)}</span><span>${v}${u ? `<em>${esc(u)}</em>` : ""}</span></div>`);
   sec("time"); row("Real time", hms(t)); row("Stage", esc(stageAt(TL.T).name));
@@ -551,13 +557,12 @@ function renderReadouts(S) {
     row("Bead, flow", "1.5 mm, " + G.feed.Q_mL_min, "mL/min"); row("Feed pressure", f2(ds.total_kPa / 100), "bar"); row("Mixer residence", f0(G.feed.residence_s), "s"); if (t > T.hp1) row("Cure", hm(T.cure1 - t) + " left"); }
   const n = S.nb.N;
   if (n && t >= T.air0) { sec("newborn"); row("Air", f0(n.f * 100), "%"); row("Size", f0(n.s * 100), "% of full");
-    if (n.mode === "exit") { const st = W.pathAt(W.sOfX(G.birth.stern0) + n.adv)[0]; row("Out over the lip", f0(100 * outShare(n)), "%"); row("Push needed (friction 0.3, estimate)", n.adv > 0 ? pushAt(st).toFixed(1) : "0", "N"); row("What pushes", t < T.s1a ? "the first air" : t < T.pushEnd ? "arm C, up to 4.9 N" : t < T.cordOff && pushAt(st) > 0 ? "the cord, " + G.birth.force.cord.push_N + " N" : "the weight outside"); }
+    if (n.mode === "exit") { const q = n.sim; row("Air inside", f1(q.V), "L"); row("Pressure", f0(q.p), "Pa"); row("Outside the port", f0(100 * q.out), "%"); row(t < T.pushEnd ? "Force of arm C" : "Force of the cord", t < T.cordOff ? f2(q.F) : "0", "N of 4.9"); row("Source", "soft body simulation"); }
     else { row("Pleats, overlap", n.s >= G.growth2.s_taut ? "none: the skin stretches, " + f0((n.s / G.growth2.s_taut - 1) * 100) + " percent" : f0(growDepth(G.forms.Feeler, n.s)) + " mm"); row("Swims", n.docked ? "docked to tail B" : t > T.fill0 ? "takes in gel" : n.gap === null ? (n.away > 0.5 ? "alone" : "on the way") : "beside the parent body, " + f0(n.gap * 1000) + " mm"); if (t < T.park) row("Help from drafting (Weihs 2004)", n.gap === null ? "0" : f0(n.help * 100), "%"); } }
   sec("water"); row("Depth", "95.5", "mm");
   sec("overlap test"); const pc = CHK && CHK.pen ? CHK.pen : null; row("Worst over the run", pc ? f1(pc.worst_mm) : "-", "mm");
   $("#ro").innerHTML = rows.join("") + "</div>";
 }
-function outShare(n) { const ex = W.exitForm(n.form, n.adv, n.air); let k = 0; for (let i = 0; i <= 50; i++) if (W.pathAt(ex.sAt(i / 50))[0] > G.forms.parent.lid.x0) k++; return k / 51; }
 function growDepth(F, s) { const g = F.grow; let i = 1; while (i < g.s.length - 1 && g.s[i] < s) i++; return lerp(g.overlap_along_mm[i - 1], g.overlap_along_mm[i], clamp((s - g.s[i - 1]) / (g.s[i] - g.s[i - 1]), 0, 1)); }
 function lessonName(n) { return n.docked ? "docked" : n.away > 0.5 ? "alone" : n.gap !== null ? "beside the parent body" : "swims"; }
 function renderOverlay(S) { const st = stageAt(TL.T), e = lastEvent(S.t); $("#ovStage").textContent = st.name; $("#ovStep").textContent = e ? e.text : st.text; $("#ovClock").innerHTML = hms(S.t) + " <span>real time</span>";
@@ -590,13 +595,14 @@ function renderProps() {
   else { const g = G.growth, R = G.growth2, F = G.forms.Feeler, X = R.exit, fa = F.float_ages, BF = G.birth.force;
     h += '<div class="ckh">Growth: a small pleated body unfolds</div>' + growthStrip(F) + [["Form", "at every age a complete body of the same form; the wall is one double wall throughout"],
       ["Scale", "s = " + R.s0 + " + " + f2(1 - R.s0) + " (air - " + R.f0 + ") / " + f2(1 - R.f0) + ": " + f0(R.s0 * 100) + " percent of full size at the mouth, full size at 100 percent air (prescribed)"],
-      ["One crease pattern", "the seams of the double wall, the folds of the pack and the pleats of the young body are the same lines. " + R.seams + " seams run from corner to corner; toward the corners every second one ends, so no channel is narrower than a bead can print. Four creases cross them"],
-      ["How the pack folds", "four of the seams divide the ring into floor, side, roof and side. Folded flat on these four, the body is a strip of 4 panels, " + G.fold2.panel_width_mm + " mm wide. Four creases across fold the strip in lengths of " + G.fold2.segments_mm.join(", ") + " mm: " + G.fold2.layers + " panels, " + G.fold2.bottom_mm + " to " + G.fold2.top_mm + " mm high, " + G.fold2.side_room_mm + " mm clear of the sides (computed)"],
-      ["How it prints", "by one arm, in the folded state, panel by panel; every panel lies in the reach of tail C (computed). Skin 1.0 mm, gel 0.5 mm, skin 1.0 mm, then 1.0 mm of gel to the next panel: only the seams and the folds touch, so nothing else fuses (gaps assumed). Printed at " + f0(G.fold2.printed_at * 100) + " percent of full size; the air stretches the skin by the rest. Opening a fold strains the skin about " + G.fold2.fold_strain_pct + " percent; Dragon Skin 30 breaks at 364 percent (data sheet)"],
-      ["While it is young", "at " + f0(R.s0 * 100) + " percent of full size the skin (" + f2(F.area_m2) + " m2) is " + R.area_ratio_at_start + " times too large. The surplus lies in " + R.np + " pleats on the seams, overlap " + R.pleat_overlap_at_start_mm[0] + " mm, and at the four creases, overlap " + R.pleat_overlap_at_start_mm[1] + " mm. They are open at " + f0(R.s_taut * 100) + " percent; from there on the air stretches the skin, " + R.stretch_full + " times in each direction at full size, where each skin is " + R.skin_full_mm + " mm thick. That needs about " + R.air_full_kPa + " kPa of air (estimate, neo Hooke with the 100 percent modulus of Dragon Skin 30)"],
-      ["The way out", "one side only: the second pair has one tail, so the other port is open. The cup of arm C sits on the valve at the stern and gives the air. Inside, the body lies gathered (" + f0(G.birth.wid_in * 2000) + " mm wide, at " + f0(G.birth.dens * 100) + " percent of the length, floating in the gel); each part fills to the full start size (" + X.width_mm + " mm) once it is over the lip and clear of the port (" + X.port_width_mm + " mm)"],
-      ["What pushes", "arm C follows the stern for " + f0(G.birth.adv_push * 1000) + " mm, to the end of its reach. Then the cord, a sleeve " + BF.cord.d_mm + " mm wide at the stern, fills with the same air (" + BF.cord.p_kPa + " kPa, assumed) and grows up to " + BF.cord.longest_mm + " mm: " + BF.cord.push_N + " N, by the rule of Hawkes et al. 2017 (about half of pressure times area). When " + f0(BF.by_mu["0.3"].out_then * 100) + " percent is outside, the weight there draws the rest over the lip. Nothing pulls from outside"],
-      ["Forces", "estimated with a limp chain on the way out (shape factor and friction assumed): arm C " + ["0.2", "0.3", "0.5"].map((m) => BF.by_mu[m].arm + " N at friction " + m).join(", ") + "; payload 4.9 N. The cord then needs " + ["0.2", "0.3", "0.5"].map((m) => BF.by_mu[m].cord).join(", ") + " N. Not a bench result"],
+      ["One crease pattern", "the seams of the double wall, the folds of the pack and the pleats of the young body are the same lines. " + R.seams + " seams run from corner to corner; toward the corners every second one ends, so no channel is narrower than a bead can print. Three creases cross them"],
+      ["How the pack folds", "four of the seams divide the ring into floor, side, roof and side. Folded flat on these four, the body is a strip of 4 panels, " + G.fold2.panel_width_mm + " mm wide. Three creases across fold the strip in lengths of " + G.fold2.segments_mm.join(", ") + " mm: " + G.fold2.layers + " panels, " + G.fold2.bottom_mm + " to " + G.fold2.top_mm + " mm high, " + G.fold2.side_room_mm + " mm clear of the sides (computed)"],
+      ["How it prints", "by one arm, in the folded state, panel by panel; every panel lies in the reach of tail C (computed). Skin 1.3 mm, gel 0.5 mm, skin 1.3 mm, then 1.0 mm of gel to the next panel: only the seams and the folds touch, so nothing else fuses (gaps assumed). Printed at " + f0(G.fold2.printed_at * 100) + " percent of full size; the air stretches the skin by the rest. Opening a fold strains the skin about " + G.fold2.fold_strain_pct + " percent; Dragon Skin 30 breaks at 364 percent (data sheet)"],
+      ["While it is young", "the body leaves at its printed size, " + f0(R.s0 * 100) + " percent. From there on the air stretches the skin, " + R.stretch_full + " times in each direction at full size, where each skin is " + R.skin_full_mm + " mm thick; Dragon Skin 30 breaks at 4.6 times (data sheet: 364 percent). That needs about " + R.air_full_kPa + " kPa of air (estimate, neo Hooke with the 100 percent modulus)"],
+      ["The ports of the newborn", "are printed closed with a thin skin, so the hollow holds the air; a tail opens the skin when it docks (open: not tested)"],
+      ["The way out", "simulated as a soft body: " + W.SIM.nu * W.SIM.nv + " points, stretch, bending, contact, friction, weight, and the pressure of the air inside and of the gel and the water outside. The air goes into the hollow of the body, not into the wall: with air in the wall alone the pack never opened. The pack opens, floats up on the gel, and the bow stands at the open port"],
+      ["What pushes", "arm C holds the valve at the tip of the stern and pushes to the end of its reach: at most " + W.SIM.result.arm_N + " N. Then the cord, a sleeve " + W.SIM.cord.d_mm + " mm wide filled by the same air (" + W.SIM.cord.p_kPa + " kPa, assumed), pushes on: at most " + W.SIM.result.cord_N + " N of " + W.SIM.cord.N + ". The stern folds inward, the belly slides over the lip, and outside the body springs back to its form. Nothing pulls from outside"],
+      ["Friction", "the body came out at friction " + Object.entries(W.SIM.by_mu).map(([m, r]) => m + " (cord " + r.cord_N + " N)").join(", ") + ". Larger prints, 0.50 to 0.61 of the full size, did not come out: the bow caught in the narrow corners of the port"],
       ["Afloat", fa.map((a) => f0(a.f * 100) + " percent air: lips " + f1(a.sill_over_water_mm) + " mm over the water, draft " + f1(a.draft_mm) + " mm").join("; ") + " (computed from the hull at each scale; the body floats as a boat from scale " + F.boat_from.s + ")"],
       ["Ports true", "from scale " + R.s_dock + ", " + f0(R.f_dock * 100) + " percent air: only then can the body dock"],
       ["Rule of the air", g.rule.principle], ["Episode", g.rule.episode], ["Time, away a third of each hour", "full size after " + g.time["with the parent, away alone a third of each hour"].closed + " min"],
@@ -686,8 +692,8 @@ function wireUI() {
   $("#sources").innerHTML = SOURCES.map(([a, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(a)}</a></li>`).join("");
 }
 async function loadAll() {
-  const [g, a, b, c] = await Promise.all(["whole_geom.json", "arm.json", "bake.json", "checks.json"].map((u) => fetch(u, { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null)));
-  if (!g || !a) throw new Error("data did not load"); G = g; ARMJ = a; CHK = c; W.init(g, b || {});
+  const [g, a, b, c, bj, bb] = await Promise.all(["whole_geom.json", "arm.json", "bake.json", "checks.json", "birth.json", "birth.bin"].map((u) => fetch(u, { cache: "no-cache" }).then((r) => r.ok ? (u.endsWith(".bin") ? r.arrayBuffer() : r.json()) : null).catch(() => null)));
+  if (!g || !a) throw new Error("data did not load"); G = g; ARMJ = a; CHK = c; BIRTH = new Int16Array(bb); W.init(g, b || {}, bj);
 }
 window.BNM = { go(k, f = 0.5) { const s = TL.stages.find((x) => x.k === k); if (s) { TL.T = s.d0 + (s.d1 - s.d0) * f; TL.playing = false; $("#play").textContent = "Play"; } }, at(hours) { TL.T = r2d(hours * 3600); TL.playing = false; $("#play").textContent = "Play"; },
   stages: () => TL.stages.map((s) => s.k), state: () => STATE, setAuto, setText, setCam, settle: () => { CAMSNAP = true; }, quality: () => CINE.q,
