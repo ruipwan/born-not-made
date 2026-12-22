@@ -36,7 +36,7 @@ ZM_F = 0.40                                        # the widest point stands at 
 # Round 9 (22 Dec), the eye. Side view: the upper lid is one parabola, HC over the middle, passing the corner (XK, ZK) and running on over the tails to their ends.
 # The lower lid of a head is one parabola from the keel at the middle up to the corner. Head = the spindle above the lower lid; tail = the spindle under it and beyond the corner.
 STUDY = os.environ.get('BNM_STUDY', '')
-CAND = os.environ.get('BNM_CAND', 'B')
+CAND = os.environ.get('BNM_CAND', 'A')
 PTOP = dict(A=2.6, B=3.4, C=4.5)[CAND]      # round 12: the upper lid is a slightly fuller arc than a parabola, so the working arm has room near the ends under a low crown
 HC0 = dict(A=0.295, B=0.282, C=0.267)[CAND]; XK = 0.462; ZK = 0.285                 # outer top over the middle = HC0 + crown (555 mm for the parent); the outer corner of the eye: 575 mm from the middle, 270 mm up
 ZLI = 0.285; PLID = 2.0; LH = 0.0598; LM = 0.33957; LR = 0.400; LK = 0.105 / 0.283 ** 2; X0 = 0.283      # round 13: the inner lower lid is one shallow parabolic arc z = LK x^2 through the bottom and the lip (105 mm at 283 mm), 262 mm at the corner
@@ -45,7 +45,8 @@ HS = LK * X0 * X0        # round 12: the lip is the point of the circle at X0 (1
 BD['simulator']['gel_z'] = [BD['simulator']['water_z'], round(HS - 0.002, 4)]      # round 14: the bath is topped up to 2 mm under the lip (a still bath), which carries more of the small body at the birth
 NPL = 2.3                                          # the plan of a head: half width B sqrt(1 - (x / xp)^NPL), xp the plan tip
 XCT = 0.30                                         # the tail's own plan line leaves the head's at 400 mm, tangent, and runs to the end
-LT = float(os.environ.get('BNM_LT', 0.42)); ZC = 0.075; W_END = 0.050               # the tail: 480 mm behind the lip line; its end closes round the point (0, ZC)
+LT = float(os.environ.get('BNM_LT', 0.54)); ZC = 0.062; W_END = 0.050               # the tail: 480 mm behind the lip line; its end closes round the point (0, ZC)
+TOP_END = float(os.environ.get('BNM_TE', 0.092)); LIFT = float(os.environ.get('BNM_LIFT', 0.026))      # round 15 (the green line): the top of a tail falls to a low end, the bottom line rises a little toward it
 GP_H, GP_B, GP_W = 1.1, 2.3, 6.0                # (round 6) the slope g'(1) of the bottom line of a tail end is GP_B
 MAP_CROWN = lambda c_mm: 0.093 + c_mm / 1000 * (32 / 48)             # the variation rule of the study, mapped into the new range
 MAP_B = lambda b_mm: b_mm / 1000 + 0.024
@@ -69,7 +70,7 @@ class Form:
         if u <= 1: return C_ + s.dC * s.bump(abs(x)) - (C_ - ZK) * u ** PTOP
         # over a tail the top line runs on from the corner with the same slope and eases to 165 mm at the end (one cubic)
         L_ = s.a + LT - XK; t = min((abs(x) - XK) / L_, 1.0); m0 = -PTOP * (C_ - ZK) / XK
-        return (2 * t ** 3 - 3 * t * t + 1) * ZK + (t ** 3 - 2 * t * t + t) * L_ * m0 + (-2 * t ** 3 + 3 * t * t) * 0.165
+        return (2 * t ** 3 - 3 * t * t + 1) * ZK + (t ** 3 - 2 * t * t + t) * L_ * m0 + (-2 * t ** 3 + 3 * t * t) * TOP_END + (t ** 3 - t * t) * L_ * -0.60
     def zl(s, x):
         """the inner lower lid of a head: one parabola from the keel to the corner"""
         return LK * x * x
@@ -106,7 +107,7 @@ class Form:
         else:
             h_ = 1e-5; Wc = s.wh(XCT); dWc = (s.wh(XCT + h_) - s.wh(XCT - h_)) / (2 * h_); L = s.xend - XCT; k_ = (Wc + dWc * L - W_END) / L ** 2; d = min(u, s.xend) - XCT
             W = (Wc + dWc * d - k_ * d * d) * math.sqrt(max(1 - (d / L) ** 8, 0.0))
-        return max(W, 1e-5), ZC + (H0 - ZC) * f, ZC * (1 - fb), ZC + (ZM_F * H0 - ZC) * f, max(f, 0.05)
+        t_ = min(max((u - s.a - 0.15) / (LT - 0.15), 0.0), 1.0); return max(W, 1e-5), ZC + (H0 - ZC) * f, LIFT * t_ * t_ + (ZC - LIFT * t_ * t_) * (1 - fb), ZC + (ZM_F * H0 - ZC) * f, max(f, 0.05)
     def sec(s, x, wall=True):
         """inner and outer half section at station x: M points each (y, z), floor center to roof center. wall: a head (the spindle above the lower lid; inside, the work floor and the level shelf beside the opening); without: the bare spindle (a tail)"""
         key = (round(x, 6), wall)
@@ -394,13 +395,13 @@ FEED['head_kg'] = head_kg; FEED['tail_shell_kg'] = round(tail_shell_kg, 3)
 # The feed of a tail (round of 21 Dec: first principles). Two soft pouches, component A and component B, lie in the stern of the tail. One motor turns one shaft with two equal
 # gear pump heads: the ratio is 1 to 1 by geometry. Two hoses run up the arm to the one static mixer at the tool. Nothing else.
 # Why no plunger: a plate that pushes two pistons needs the barrel and, behind it, the rods: twice the stroke in length. See plunger_alternative.
-MARGIN = 1.10; need = (head_mL + tail_shell_mL) / 2 / 2                                   # mL of one component in one tail for both jobs of the run
+MARGIN = 1.10; need = head_mL / 2 / 2                                   # mL of one component in one tail: one filling prints one head
 pouch_mL = math.ceil(need * MARGIN / 10) * 10
 DISP = 0.30                                                                              # mL per turn of one pump head (ASSUMED: a small external gear pump)
 qc = Qf * 6e7 / 2; dp = feed['DS30']['total_kPa'] * 1000; eta = 0.5                      # eta ASSUMED (viscous losses at 20 Pa s)
 torque = 2 * dp * DISP * 1e-6 / (2 * math.pi) / eta
-FEED['pouch'] = dict(count_per_tail=2, each_mL=pouch_mL, need_each_mL=round(need), margin=MARGIN, both_jobs=True, kg_full=round(2 * pouch_mL * SG30 / 1000, 2),
-                     refill='none during the run: the two pouches of a tail are filled once, before the run, for the head print and the tail shell print')
+FEED['pouch'] = dict(count_per_tail=2, each_mL=pouch_mL, need_each_mL=round(need), margin=MARGIN, both_jobs=False, kg_full=round(2 * pouch_mL * SG30 / 1000, 2),
+                     refill='none during the run: the two pouches of a tail are filled once, before the run, one filling prints one head')
 tail['mass_full_kg'] = round(tail['mass_empty_kg'] + FEED['pouch']['kg_full'], 2); tail['floor_load_full_N'] = round((tail['mass_full_kg'] - tail['buoyancy_kg']) * 9.81, 1)
 FEED['pump'] = dict(kind='two equal gear pump heads on one shaft, one motor (ratio 1 to 1 by geometry)', disp_mL_rev=DISP, each_mL_min=round(qc, 3), rpm=round(qc / DISP, 2),
                     dp_kPa=feed['DS30']['total_kPa'], efficiency=eta, torque_Nm=round(torque, 3), motor_Nm=0.4, torque_margin=round(0.4 / torque, 1), reduction='none (direct drive)',
@@ -444,7 +445,9 @@ _sx = np.array(BD['_path']['x']); _sz = np.array(BD['_path']['z']); _gelz = floa
 PATH_X = [round(float(x), 4) for x in np.linspace(-0.8, 1.7, 560)]
 _fa = forms['Feeler']['float_ages'][0]; KEEL_OUT = BD['simulator']['water_z'] - _fa['draft_mm'] / 1000          # where the keel of the small body floats outside
 _sm = lambda u: u * u * (3 - 2 * u)
-PATH_Z = [round(float(HS if x < -X0 else max(_gelz, _bp.zr(x)) if x <= X0 else HS + (KEEL_OUT - HS) * _sm(min(1.0, (x - X0) / 0.20))), 4) for x in PATH_X]
+WG = 0.095; DENS = 0.88; STERN0 = -0.155; TIP_END = 0.033      # round 15: the gathered body in the bowl: 200 mm wide, at 0.80 of the length; its stern begins at -155 mm and the arm can follow it to +33 mm
+ZFLOAT = round((HS - 0.002) - forms['Feeler']['mass_kg'] / (1000 * 0.75 * 2 * WG * DENS * S0 * forms['Feeler']['outer_length']), 4)      # the draft of the gathered body in the gel: weight over the plan (shape factor 0.75 ASSUMED)
+PATH_Z = [round(float(HS if x < -X0 else max(ZFLOAT, _bp.zr(x) + 0.003) if x <= X0 else HS + 0.003 + (KEEL_OUT - HS - 0.003) * _sm(min(1.0, (x - X0) / 0.26))), 4) for x in PATH_X]
 # the passage (round 9, computed from the forms; the body itself is prescribed): lying low, under the upper lid from the lip to the corner, its shoulders under the rims of the lower lid where the opening is narrower than the body
 WID_IN = 0.10; _pz = lambda x: float(np.interp(x, PATH_X, PATH_Z)); _wb = WID_IN; _ul = 9.0; _xs = np.linspace(X0 + 0.002, _bp.tipx - 0.002, 320)
 for x in _xs: _ul = min(_ul, float(_bp.sec(float(x))[0][-1, 1]) - _pz(x) - _ex_h)
@@ -452,12 +455,12 @@ _wide = float(np.sum([_bp.won(float(x)) >= _wb for x in _xs]) * (_xs[1] - _xs[0]
 GROWTH2['exit'].update(length_in_mm=420, under_lid_mm=round(_ul * 1000), width_in_mm=round(2 * WID_IN * 1000), clear_a_side_in_mm=round((_pt['width_mm'] - 2 * WID_IN * 1000) / 2), wide_length_mm=round(_wide * 1000), opening_over_190_mm=round(_open95 * 1000), slope_lid_deg=round(math.degrees(math.atan(_bp.dzl(_bp.tipx))), 1))
 LEN_IN = 0.21             # round 9: inside the bowl the small body is 500 mm long (it lies between the two arms); it comes to the full length of the start scale as it leaves
 _ps = np.concatenate([[0], np.cumsum(np.hypot(np.diff(PATH_X), np.diff(PATH_Z)))]); _sof = lambda x: float(np.interp(x, PATH_X, _ps)); STERN_OUT = _bp.tipx + 0.015 + 0.03
-ADV_TOTAL = round(_sof(STERN_OUT) - _sof(-LEN_IN), 3); EXIT_X = round(STERN_OUT + S0 * forms['Feeler']['outer_length'] / 2, 3)      # the stern ends 30 mm beyond the corner of the head
+ADV_TOTAL = round(_sof(STERN_OUT) - _sof(STERN0), 3); EXIT_X = round(STERN_OUT + S0 * forms['Feeler']['outer_length'] / 2, 3)      # the stern ends 30 mm beyond the corner of the head
 out = dict(
     about='Born, Not Made, Whole process page data (20 Dec 2026). Generated by gen_geom.py from the bowl study, quilt.json and arm.json; frame of a bowl: x fore and aft, z up, meters, z = 0 on the inner floor.',
     water_z=S['water_z'], tank_floor_z=S['tank_floor_z'], gel_z=S['gel_z'], ring=r4(BW.RING), ring_top=BW.RING_TOP, ring_sill_w=BW.RING_SILL_W,
     forms=forms, tail=tail, arm=arm, feed=FEED, epoxy_total_mL=round(epoxy_total),
-    birth=dict(path_x=PATH_X, path_z=PATH_Z, len_in=LEN_IN, wid_in=WID_IN, exit_x=EXIT_X, stern_out=round(STERN_OUT, 4), adv_total=ADV_TOTAL, adv_push=0.14, keel_out=round(KEEL_OUT, 4), x0=round(-0.2305, 4), draw_extra=round(_bp.a - 0.2055, 4), cross=BD['_cross_curve'], strokes=S['birth']['strokes'], push_tip_x=S['birth']['push_tip_x'], push_tip_z=S['birth']['push_tip_z'],
+    birth=dict(path_x=PATH_X, path_z=PATH_Z, len_in=LEN_IN, wid_in=WG, exit_x=EXIT_X, stern_out=round(STERN_OUT, 4), adv_total=ADV_TOTAL, adv_push=round(_sof(TIP_END) - _sof(STERN0), 3), stern0=STERN0, dens=DENS, tip_end=TIP_END, z_float=ZFLOAT, adv_lip=round(_sof(X0 + 0.02) - _sof(STERN0), 3), keel_out=round(KEEL_OUT, 4), x0=round(-0.2305, 4), draw_extra=round(_bp.a - 0.2055, 4), cross=BD['_cross_curve'], strokes=S['birth']['strokes'], push_tip_x=S['birth']['push_tip_x'], push_tip_z=S['birth']['push_tip_z'],
                raft=S['birth']['raft'], exit_fraction=S['birth']['exit_fraction'], push_max_N=3.75, pull_max_N=3.29, payload_N=4.91, push_distance_mm=264, inside_after_mm=177),
     stages=S['growth_stages'], growth=dict(rule=BD['growth']['rule'], time=BD['growth']['time_to_stage_min'], course=BD['_course'], milestones=BD['growth']['rule']['milestones'], growth_stages=BD['growth']['stages']),
     fold=BD['fold'], two_arms=dict(base_x=S['tail_A']['arm_base'][0], overlap=BD['two_arms']['overlap'], collision=BD['two_arms']['collision']),
@@ -468,34 +471,25 @@ out = dict(
 # ------------------------------------------------------------------ round 10: the forces of the birth, estimated (a chain model; the body itself is prescribed)
 # The gathered body is a limp chain of even weight along the path. In the gel it floats where the gel is deep enough; toward the lip the floor arc rises through the gel, the chain grounds,
 # and each grounded piece needs (weight - buoyancy)(sin slope + mu cos slope). Past the lip the pieces hang down into the water and pull forward until the water carries them.
-def birth_force(mu, kshape=0.75, gel=None):
-    gel = S['gel_z'][1] if gel is None else gel; Mb = forms['Feeler']['mass_kg']; g_ = 9.81; LOUT_ = S0 * forms['Feeler']['outer_length'] / 2; WOUT_ = S0 * forms['Feeler']['outer_half_width']
-    xs = np.linspace(-0.6, 1.7, 2301); zf_ = np.array([_bp.zr(x) if x <= X0 else PATH_Z[int(np.argmin(np.abs(np.array(PATH_X) - x)))] for x in xs]); ss = np.concatenate([[0], np.cumsum(np.hypot(np.diff(xs), np.diff(zf_)))])
-    sl = np.gradient(zf_, xs); best = dict(F=-9.0); alone = 0.0; shared = 0.0
-    for adv in np.linspace(0.0, ADV_TOTAL, 181):
-        e = adv / ADV_TOTAL; e = e * e * (3 - 2 * e); hl = LEN_IN + (LOUT_ - LEN_IN) * e; hw = WID_IN + (WOUT_ - WID_IN) * e; lam = Mb * g_ / (2 * hl); Tf = lam / (1000 * g_ * kshape * 2 * hw)
-        s0_ = float(np.interp(-LEN_IN, xs, ss)) + adv; m_ = (ss >= s0_) & (ss <= s0_ + 2 * hl); ds = np.gradient(ss); F = 0.0; Fin = 0.0; Fout = 0.0; Ngr = 0.0
-        for i in np.nonzero(m_)[0]:
-            x = xs[i]; th = math.atan(sl[i])
-            if x <= X0:
-                d = max(gel - zf_[i], 0.0); n = max(lam - 1000 * g_ * kshape * 2 * hw * min(d, Tf), 0.0); f_ = n * (math.sin(th) + mu * math.cos(th)) * ds[i]; Fin += f_; Ngr += n * ds[i]
-            else:
-                d = max(WLv - zf_[i], 0.0); wu = max(lam - 1000 * g_ * kshape * 2 * hw * min(d, Tf), 0.0); Fout += wu * math.sin(-th) * ds[i] if th < 0 else 0.0
-        F = Fin - Fout
-        bowx = float(np.interp(s0_ + 2 * hl, ss, xs))
-        if bowx < 0.298: alone = max(alone, F)
-        else: shared = max(shared, F)
-        if F > best['F']: best = dict(F=F, Fin=Fin, Fout=Fout, adv=float(adv), grounded_N=Ngr, lam=lam, Tf=Tf)
-    best['alone'] = alone; best['shared_total'] = shared; best['shared_each'] = shared / 2
-    return {k_: round(float(v), 3) for k_, v in best.items()}
-_bf = {str(mu): birth_force(mu) for mu in (0.2, 0.3, 0.5)}; _bf_lip = birth_force(0.3, gel=HS - 0.002)
-out['birth']['force'] = dict(model='limp chain of even weight on the path; shape factor 0.75 for the buoyancy of a section (ASSUMED); friction coefficient of wet silicone on wet silicone ASSUMED', by_mu=_bf, gel_to_the_lip_mu_0_3=_bf_lip, payload_N=4.905,
+CORD_D = 0.050; CORD_P = 3500.0      # the cord: 50 mm wide, 3.5 kPa (ASSUMED); a sleeve that grows from the stern pushes with about half of pressure times area (Hawkes et al. 2017)
+def gath(x): t = min(max((x - 0.28) / 0.20, 0.0), 1.0); return t * t * (3 - 2 * t)
+def birth_force(mu):
+    """push at the stern against the way of the stern: limp chain on the path, local width and length by gath(x)"""
+    xs = np.linspace(-0.5, 1.6, 2101); zf_ = np.interp(xs, PATH_X, PATH_Z); ss = np.concatenate([[0], np.cumsum(np.hypot(np.diff(xs), np.diff(zf_)))]); sl = np.gradient(zf_, xs); g_ = 9.81
+    Fe = forms['Feeler']; L_ = S0 * Fe['outer_length'] / 2; M_ = Fe['mass_kg']; u = np.linspace(-1, 1, 401); w = np.sqrt(np.clip(1 - np.abs(u) ** 2.3, 0, 1)) * 0.8 + 0.2; w /= np.trapezoid(w, u); du = u[1] - u[0]; W1 = S0 * Fe['outer_half_width']; out_ = []
+    for st in np.arange(STERN0, 0.33, 0.004):
+        s_ = float(np.interp(st, xs, ss)); F = 0.0; nl = 0.0; no = 0
+        for i in range(400):
+            x = float(np.interp(s_, ss, xs)); z = float(np.interp(x, xs, zf_)); th = math.atan(float(np.interp(x, xs, sl))); e = gath(x); d = du * L_ * (DENS + (1 - DENS) * e); no += x > X0
+            hw = (WG + (W1 - WG) * e) * min(1.0, w[i] / w.max() * 1.05); dep = max((HS - 0.002 if x < X0 else WLv) - z, 0.0); n = max(M_ * g_ * w[i] * du - 1000 * g_ * 0.75 * 2 * hw * dep * d, 0.0)
+            F += n * (math.sin(th) + (mu * math.cos(th) if x < 0.32 else 0.0)); s_ += d
+        out_.append((float(st), F, no / 400))
+    arm_ = max(f for x, f, o in out_ if x <= TIP_END); cord_ = max(f for x, f, o in out_ if x > TIP_END); free_ = next((x, o) for x, f, o in out_ if x > TIP_END and f <= 0)
+    return dict(arm=round(arm_, 2), cord=round(cord_, 2), self_from_x_mm=round(free_[0] * 1000), out_then=round(free_[1], 2), curve=[[round(x, 3), round(f, 2)] for x, f, o in out_[::3]])
+_bf = {str(mu): birth_force(mu) for mu in (0.2, 0.3, 0.5)}
+out['birth']['force'] = dict(model='limp chain on the path; shape factor 0.75 of the buoyancy and the friction of wet silicone on wet silicone ASSUMED', by_mu=_bf, payload_N=4.905, cord=dict(d_mm=50, p_kPa=3.5, push_N=round(0.5 * CORD_P * math.pi * CORD_D ** 2 / 4, 2), longest_mm=round((_sof(X0 + 0.02) - _sof(TIP_END)) * 1000)),
                              weight_N=round(forms['Feeler']['mass_kg'] * 9.81, 1), slope_at_lip_deg=round(math.degrees(math.atan(_bp.dzl(X0))), 1))
 print('birth force', json.dumps(out['birth']['force']))
-if os.environ.get('BNM_FT'):
-    for gl in (S['gel_z'][1], HS - 0.002):
-        for mu in (0.3, 0.5):
-            r = birth_force(mu, gel=gl); print('FT gel', round(gl * 1000), 'mu', mu, 'alone', r['alone'], 'shared each', r['shared_each'], 'peak', r['F'])
 # ------------------------------------------------------------------ round 10: the step between the skins (study only): what a solid keel would add
 _vf = 0.0; _xs2 = np.linspace(-_bp.tipx, _bp.tipx, 400); _gmax = 0.0
 for x in _xs2:
