@@ -6,7 +6,7 @@
 "use strict";
 
 const NS = "http://www.w3.org/2000/svg";
-const ALIAS = { trunk: "work", branches: "ideas", questions: "ideas", early: "prototypes", log: "process" };
+const ALIAS = { trunk: "exhibition", work: "exhibition", branches: "ideas", questions: "ideas", early: "prototypes", log: "process" };
 
 // u: where the phrase sits along the trunk, 0 left, 1 right
 const TRUNK = [
@@ -19,7 +19,7 @@ const TRUNK = [
 const BRANCHES = [
   { tab: "ideas", label: "Ideas", side: 1, u0: 0.0, u1: 0.46, a: 0.84, shape: "sin" },
   { tab: "culture", label: "Culture", side: -1, u0: 0.14, u1: 0.46, a: 0.5, shape: "cos" },
-  { tab: "prototypes", label: "Prototypes", side: 1, u0: 0.27, u1: 0.62, a: 0.52, shape: "cos" },
+  { tab: "prototypes", label: "Early versions", side: 1, u0: 0.27, u1: 0.62, a: 0.52, shape: "cos" },
   { tab: "build", label: "Build", side: -1, u0: 0.30, u1: 0.72, a: 0.88, shape: "sin" },
   { tab: "simulator", label: "Simulator", side: 1, u0: 0.47, u1: 0.8, a: 0.76, shape: "sin" },
   { tab: "society", label: "Society", side: -1, u0: 0.56, u1: 0.86, a: 0.52, shape: "cos" },
@@ -31,7 +31,7 @@ function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); i
 function cssVar(n, f) { try { return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || f; } catch (e) { return f; } }
 let mctx = null;
 function measure(text, font) { if (!mctx) mctx = document.createElement("canvas").getContext("2d"); mctx.font = font; return mctx.measureText(text).width; }
-function currentTab() { const h = location.hash.slice(1); return ALIAS[h] || h || "work"; }
+function currentTab() { const h = location.hash.slice(1); return ALIAS[h] || h || "exhibition"; }
 const cultureLive = () => !!document.getElementById("culture");
 
 function curvePath(b, x0, x1, yT, A) {
@@ -90,7 +90,7 @@ function draw(host, svg) {
     const t = el("text", { class: "bnm-phrase" + (p.main ? " bnm-main" : "") + (p.verb ? " bnm-verb" : ""), x: p.x.toFixed(1), y: yT, dy: "0.32em", "text-anchor": "middle", "font-size": p.size.toFixed(2) }, gT);
     t.textContent = p.text;
   }
-  gT.addEventListener("click", () => { location.hash = "work"; });
+  gT.addEventListener("click", () => { location.hash = "exhibition"; });
 }
 
 function setup(host) {
@@ -100,7 +100,7 @@ function setup(host) {
     "aria-label": "Map of the site. One line: a robot gives “birth” to another. Branches: " + BRANCHES.map((b) => b.label).join(", ") + "." }, host);
   const nav = document.createElement("nav"); nav.className = "bnm-sr"; nav.setAttribute("aria-label", "Tabs of the site");
   const ul = document.createElement("ul");
-  for (const [href, text] of [["#work", "The Prototype"], ...BRANCHES.map((b) => ["#" + b.tab, b.label])]) {
+  for (const [href, text] of [["#exhibition", "The Exhibition"], ...BRANCHES.map((b) => ["#" + b.tab, b.label])]) {
     const li = document.createElement("li"), a = document.createElement("a"); a.href = href; a.textContent = text; li.appendChild(a); ul.appendChild(li);
   }
   nav.appendChild(ul); host.appendChild(nav);
