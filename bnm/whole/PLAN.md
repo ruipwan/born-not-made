@@ -244,3 +244,10 @@ Limits that shaped it: cup at most 205 mm high, gel 103 mm deep, payload 4.9 N. 
 Found by the physics: shelf hits the folded arm A (A waits over it); the light turntable tips with one motor (two posts); a cup modelled with one contact point peels (ring of 8, lip 1 mm); 25 mm cup too small for the handle (31 mm); shaft needs a cone, slot needs a lead in.
 Robustness: 7 runs, linkage stands in all, shafts short by 2 and 8 mm in two.
 Open: getting the finished arm (1.1 kg) onto the base in a new tail; print in place joints; cables, gears, third motor.
+
+## Round 20 (22 Dec 2026): birth without the cord, NOT on the page yet
+User: push the flat pack to the opening and fill little by little, the volume comes out bit by bit; past half it slides by weight; no tube; pleated at birth; contact gives air plus own small pump (two check valves, no switch); no fish laps; no sliding shelf: all material on the tail's own platform.
+prep3.py: 3 lengths, bow on top and to the port, stern at the bottom. softn.c -nc 4: palm (plate, force controlled) and air that follows the way. Runs in soft/round20.
+Palm to 0.25 m: 70 to 73 percent out at friction 0.05 to 0.3, push under 4.9 N. Palm to 0.20 m (limit of the arm with a 160 mm crank): 57 to 61 percent. After that it hangs on the lip. Not enough: higher gel level (0.125), lower sill (0.084), lifting the rear (0.26), extra air, second pokes, friction 0.05. Enough: an outward pull of about 0.9 N at friction 0.05. The jet of the newborn is about 0.04 N.
+Too limp fails (stern goes through the body); 4 lengths with the bow at the bottom must fill inside first.
+Next: decide the last part; then palm tool, new fold in gen_geom, contact and pump growth, platform on the tail.
