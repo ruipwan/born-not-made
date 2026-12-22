@@ -251,3 +251,10 @@ prep3.py: 3 lengths, bow on top and to the port, stern at the bottom. softn.c -n
 Palm to 0.25 m: 70 to 73 percent out at friction 0.05 to 0.3, push under 4.9 N. Palm to 0.20 m (limit of the arm with a 160 mm crank): 57 to 61 percent. After that it hangs on the lip. Not enough: higher gel level (0.125), lower sill (0.084), lifting the rear (0.26), extra air, second pokes, friction 0.05. Enough: an outward pull of about 0.9 N at friction 0.05. The jet of the newborn is about 0.04 N.
 Too limp fails (stern goes through the body); 4 lengths with the bow at the bottom must fill inside first.
 Next: decide the last part; then palm tool, new fold in gen_geom, contact and pump growth, platform on the tail.
+
+## Round 21 (22 Dec 2026): the way out as on the Quilted page, contact gives air
+- soft/kin.py writes birth.bin and birth.json (path model, checked against the head SDF, worst 2.8 mm). a) two floor channels straighten the pack, b) arm C pushes with a hinged rod of 150 mm, air follows, c) end of the reach, d) the parent body backs 172 mm. The tube is gone.
+- After the birth: the newborn drifts 170 mm ahead, the parent body turns the flank; 5 contacts (12, 25, 45, 80, 140 min) of 25 s, 3.5 percent of the air each (assumed); own pump all the time. Both ways have their own one way valve. No laps any more.
+- Why not the arm for the contacts: the port's upper rim touches the newborn from scale 0.48 on. The flank is free on every grown body.
+- soft/near.py checks the real gap (poses from work/poses.mjs). HOME and BENCH moved to x = -0.60.
+- Next: pleats (3 lengths, herringbone, taut at 0.53), then no shelves.

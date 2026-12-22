@@ -1,0 +1,4 @@
+import {createRequire} from "module";import fs from "fs";const require=createRequire(import.meta.url);const D="/home/claude/born-not-made/simulator/whole/";const W=require(D+"whole_core.js"),G=JSON.parse(fs.readFileSync(D+"whole_geom.json"));W.init(G,{},JSON.parse(fs.readFileSync(D+"birth.json")));
+for(const z of [0.03,0.043,0.06,0.08,0.1,0.115,0.127,0.14,0.15]){let lo=9,hi=-9;for(let x=-0.1;x<0.4;x+=0.002)if(W.ikArm([x,0,z],0).q){lo=Math.min(lo,x);hi=Math.max(hi,x)}console.log(z,lo.toFixed(3),hi.toFixed(3))}
+const P=W.ARMS.C.prog,T=W.T;for(const k of P)if(k.p&&!W.ikArm(k.p,k.ext).q)console.log((k.t-T.free).toFixed(0),k.p.map(v=>v.toFixed(3)).join(),W.ikArm(k.p,k.ext).why);
+console.log("frames head: C tool at pushEnd",W.simAt(T.pushEnd).valve, "contacts",W.LPLAN().C.map(c=>{const v=W.valveAt(c.t0+45);return [v.x.toFixed(3),v.z.toFixed(3),W.nbScale(W.growF(c.t0+45)).toFixed(2)]}));

@@ -13,7 +13,7 @@ function buildTime() {
   // real seconds per display second: the smallest rate of the windows that cover a moment; 3400 elsewhere (an hour in a second)
   const T = W.T, base = 3400;
   const win = [[0, T.c1_cm1 + 10, 11], [T.c1_cm1 + 10, T.c1_se1 + 20, 40], [T.c1_se1 + 20, T.c1_cure1 - 20, 1900], [T.c1_cure1 - 20, T.pod_up, 7], [T.pod_up, T.b1, 170], [T.b1, T.b2, 34], [T.b2, T.pod_pressed + 30, 8], [T.pod_pressed + 30, T.lp0, 55], [T.lp0, T.lp1, 1500], [T.lp1, T.hp1, 2400],
-    [T.cure0, T.cure1 - 60, 9000], [T.cure1 - 60, T.air0, 14], [T.air0, T.s1a, 17], [T.s1a, T.free + 40, 9], [T.free + 40, T.P0 + 900, 60], [T.P0 + 900, T.lc1, 330], [T.lc1 - 60, T.dr1 + 20, 95], [T.dr1 + 20, T.as1 + 12, 8], [T.as1 + 12, T.park, 330], [T.park, T.nd0, 110], [T.nd0, T.nd1 + 40, 26], [T.nd1 + 40, T.end, 40]];
+    [T.cure0, T.cure1 - 60, 9000], [T.cure1 - 60, T.air0, 14], [T.air0, T.s1a, 9], [T.s1a, T.pushEnd, 8], [T.pushEnd, T.free + 30, 6], [T.free + 30, T.free + 500, 40], [T.free + 500, T.free + 5100, 110], ...W.LPLAN().C.map((c) => [c.t0 - 5, c.t1 + 5, 16]), [T.free + 5100, T.lc1, 330], [T.lc1 - 60, T.dr1 + 20, 95], [T.dr1 + 20, T.as1 + 12, 8], [T.as1 + 12, T.park, 330], [T.park, T.nd0, 110], [T.nd0, T.nd1 + 40, 26], [T.nd1 + 40, T.end, 40]];
   const edges = [...new Set([0, W.total, ...win.flatMap((w) => [w[0], w[1]])])].filter((x) => x >= 0 && x <= W.total).sort((a, b) => a - b);
   TL.knots = [[0, 0]]; let d = 0;
   for (let i = 1; i < edges.length; i++) { const a = edges[i - 1], b = edges[i], mid = (a + b) / 2; let r = base; for (const w of win) if (mid >= w[0] && mid < w[1]) r = Math.min(r, w[2]); d += (b - a) / r; TL.knots.push([d, b]); }
@@ -23,8 +23,8 @@ function buildTime() {
     ["pod", "Pod", T.c1_cure1 - 20, T.lp0, "Tail B carries the sealed circuit over and lays it into the wall that is being printed"],
     ["arm", "Arm parts", T.lp0, T.hp1, "The first pair prints a new arm in epoxy, in two pieces, while tail C finishes the head"],
     ["cure", "Cure", T.hp1, T.bi0 - 60, "The head cures for 16 hours in the gel, the arm parts for 24"],
-    ["birth", "Birth", T.bi0 - 60, T.free, "The newborn fills with air and comes out on the open side, little by little"],
-    ["growing", "Growing up", T.free, T.dr1 + 20, "The newborn grows beside the parent body, and stays alone for longer and longer"],
+    ["birth", "Birth", T.bi0 - 60, T.free, "The flat body is pushed out over the lip while the air follows: every part opens only when it is outside"],
+    ["growing", "Growing up", T.free, T.dr1 + 20, "Contact gives air, less and less often; between contacts the newborn fills with the own small pump"],
     ["assembly", "New arm", T.dr1 + 20, T.as1 + 12, "The two arms of the first pair put the new arm together: two motors, one linkage"],
     ["next", "Next", T.as1 + 12, T.end, "The grown head takes in gel, and tail B docks to it: a new body"]];
   TL.stages = st.map(([k, name, r0, r1, text], i) => ({ k, name, r0, r1, d0: r2d(r0), d1: r2d(r1), text, i }));
@@ -371,15 +371,18 @@ function buildScene() {
   // silver traces and the seal in cell 1
   const sm = new THREE.LineBasicMaterial({ color: 0xf2f6fa }); SC3.silver = new THREE.LineSegments(new THREE.BufferGeometry(), sm); SC3.silver.matrixAutoUpdate = false; SC3.silver.frustumCulled = false; R3.scene.add(onL2(SC3.silver));
   SC3.seal = new THREE.Mesh(new THREE.BoxGeometry(W.BN.dam[0], W.BN.dam[1], 0.0122).translate(0, 0, 0.0061), clayMat(0xeef0ec, { opacity: 0.45, sub: 0.5, line: 0, rough: 0.25 })); SC3.seal.matrixAutoUpdate = false; SC3.seal.renderOrder = 6.7; R3.scene.add(onL2(SC3.seal));
-  // the cord: a sleeve at the stern of the newborn, filled by the same air
-  SC3.cord = dynTube(30, 0.025, clayMat(0xf1f4f5, { opacity: 0.5, side: THREE.DoubleSide, sub: 0.5, sss: 0.5, rough: 0.25, line: 0 }), 18); SC3.cord.renderOrder = 6.6;
+  // the rod of arm C (hinged on the tool) and the soft strips on the flanks of a head
+  SC3.rod = dynTube(2, 0.0045, clayMat(0xf4f3f0, { sub: 0.2, rough: 0.35, line: 0 }), 14);
+  { const F = W.SIM.flank, ring = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 41 }, (_, i) => { const a = i / 40 * 2 * Math.PI; return new THREE.Vector3(0.011 * Math.cos(a), 0, 0.0425 * Math.sin(a)); })); for (const o of [OBJ.bowls.P, OBJ.bowls.Q]) for (const s of [1, -1]) { const m = new THREE.Line(ring, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 })); m.position.set(0, s * (F[3][1] + 0.002), 0.182); m.renderOrder = 8; o.grp.add(m); } }
   buildLabels();
 }
 /* the gel in a bowl: it fills the trough of the hull up to its level. Its sides are the inner skin below the level; its top is flat */
+/* plain lit material: no surface normals in it, so there is nothing that a phone could compute wrong */
+function gelMat(hex, op, gain, clip) { const m = litLine(new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).convertSRGBToLinear(), transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }), gain); if (clip) m.clippingPlanes = clip; return m; }
 function makeGel(b) { const base = b.base, { nx, nv, m, inner } = base, grp = new THREE.Group(); b.grp.add(grp);
-  const clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), side = new THREE.Mesh(b.full.ig, clayMat(0xcfe0ea, { line: 0, opacity: 0.13, side: THREE.DoubleSide, sub: 0, rough: 0.3, clip: [clip] })); side.renderOrder = 4; grp.add(side);
+  const clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), side = new THREE.Mesh(b.full.ig, gelMat(0xcfe0ea, 0.13, 1.0, [clip])); side.renderOrder = 4; grp.add(side);
   const P = new Float32Array(nx * 2 * 3), ix = []; for (let i = 0; i < nx - 1; i++) ix.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3);
-  const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.BufferAttribute(P, 3)); tg.setIndex(ix); const top = new THREE.Mesh(tg, clayMat(0xd9e8f0, { line: 0, opacity: 0.3, side: THREE.DoubleSide, sub: 0, rough: 0.12 })); top.renderOrder = 6; top.frustumCulled = false; grp.add(top);
+  const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.BufferAttribute(P, 3)); tg.setIndex(ix); const top = new THREE.Mesh(tg, gelMat(0xd9e8f0, 0.3, 1.0)); top.renderOrder = 6; top.frustumCulled = false; grp.add(top);
   const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(nx * 2 * 3 * 2), 3)); const ln = new THREE.LineSegments(lg, litLine(new THREE.LineBasicMaterial({ color: 0xdfeef6, transparent: true, opacity: 0.55, depthWrite: false }), 1.2)); ln.renderOrder = 6.1; ln.frustumCulled = false; grp.add(ln);
   const g = { grp, clip, z: -1 };
   g.set = (z) => { grp.visible = z > 0.005; if (!grp.visible || Math.abs(z - g.z) < 0.0004) return; g.z = z; clip.constant = z; const LP = lg.attributes.position.array; let nl = 0, prev = null;
@@ -436,7 +439,7 @@ function applyState(S, now) {
   const n3 = S.nb.N, b3 = W.HOME;
   SC3.pack.m.visible = SC3.pack.ln.visible = !!n3 && !(near && fb) && (n3.mode === "pack" || (n3.mode === "exit" && S.t < T.air0 + 1)); if (SC3.pack.m.visible) setPack(SC3.pack, poseM(b3), n3.mode === "pack" ? n3.print : 1, W.PACK.Hh);
   beadLines(S);
-  cordLine(S, n3);
+  rodLine(S, n3);
   // the circuit: traces, seal
   const b1 = poseM(W.BENCH);
   silverLines(S, b1);
@@ -456,9 +459,8 @@ function applyState(S, now) {
 /* the pod lies in the floor of the newborn and moves with that patch of the wall */
 function podIn(b, n) { const { nx, nv } = b.base, i = b.base.podI ?? (b.base.podI = (() => { let k = 0; while (k < nx - 1 && b.base.uv[2 * k * nv] < -G.fold2.pod_at * 0.4697) k++; return k; })()), P = (ii) => { const d = 3 * ii * nv; return new THREE.Vector3((b.out.o[d] + b.out.i[d]) / 2, 0, (b.out.o[d + 2] + b.out.i[d + 2]) / 2); }, a = P(i - 5), c = P(i + 5), m = P(i);
   return poseM(n.pose).multiply(new THREE.Matrix4().makeTranslation(m.x, 0, m.z + 0.004)).multiply(new THREE.Matrix4().makeRotationY(-Math.atan2(c.z - a.z, c.x - a.x))); }
-/* the cord between the cup of arm A and the stern; once the stern is over the lip the cup lets go and the cord is drawn back into the stern */
-function cordLine(S, n) { const T = W.T, C = SC3.cord; if (!n || n.mode !== "exit" || S.t < T.pushEnd || S.t > T.cordOff + 30) { C.visible = false; return; }
-  const b = T.cordBase, v = n.sim.valve, back = W.ease((S.t - T.cordOff) / 28), pts = []; const a = b.map((x, i) => lerp(x, v[i], back)); if (Math.hypot(v[0] - a[0], v[1] - a[1], v[2] - a[2]) < 0.008) { C.visible = false; return; } for (let i = 0; i <= 30; i++) pts.push(W.toWorld(W.HOME, [0, 1, 2].map((k) => lerp(a[k], v[k], i / 30)))); C.userData.set(pts); }
+/* the rod from the tool of arm C to the valve at the stern */
+function rodLine(S, n) { const R = SC3.rod, a = S.arms.C, tl = S.tails.C; if (!n || n.mode !== "exit" || !a || !tl || S.rod < 0.02) { R.visible = false; return; } const p = W.toWorld(tl, W.fkArm(a.q, a.ext).tip), v = W.toWorld(W.HOME, n.sim.valve), k = Math.min(1, S.rod * 1.02); R.userData.set([0, 0.5, 1].map((u) => [0, 1, 2].map((i) => lerp(p[i], v[i], u * k)))); }
 const FEEDTAIL = "C";      // the Feed camera looks into tail C, the one that prints the head
 function feedState(o, k, S, now) {
   const F = o.feed, T = W.T, Fd = W.G.feed, pr = true, printing = S.t > T.hp0 && S.t < T.hp1;
@@ -514,7 +516,6 @@ const FOLLOW = { x: 0.2, y: -0.98 };
 const CAMS = {
   overview: () => { const S = STATE; if (!S) return fitCam([0.1, -0.86, 0.5], workPts()); const pts = [...bodyPts(S.P, 0.47, 0.2, 0.41), ...bodyPts(W.BENCH, 0.47, 0.2, 0.41), ...tailPts(S.tails.A), ...tailPts(S.tails.B), ...tailPts(S.tails.C)], n = S.nb.N;
     if (n && n.mode === "free") pts.push(...bodyPts(n.pose, 0.47 * n.s, 0.2 * n.s, 0.4 * n.s)); if (n && n.mode === "exit") pts.push([W.HOME.x + 1.15, W.HOME.y, 0]);
-    if (n && n.mode === "free") for (const [x, y] of [[-1.15, 0], [1.25, 0], [0, -1.1], [0, 1.15]]) pts.push([x, y, 0]);      // the whole lap stays in the picture
     const up = n && n.mode === "free"; return fitCam(tall() ? [0.1, -0.6, 0.8] : up ? [0.08, -0.72, 0.69] : [0.1, -0.84, 0.5], pts, { fill: 0.93, fillV: 0.88, fov: tall() ? 30 : 20 }); },
   close: () => fitCam(tall() ? [0.2, -0.7, 0.75] : [0.16, -0.8, 0.62], STATE && STATE.t > W.T.dr1 && STATE.t < W.T.as1 + 12 ? boxPts(WK().x - 0.30, WK().x + 0.30, WK().y - 0.15, WK().y + 0.15, 0.02, 0.33) : boxPts(WK().x - 0.44, WK().x + 0.44, WK().y - 0.2, WK().y + 0.2, 0, 0.36), { fill: 0.98, fillV: 1.05 }),
   feed: () => { const tl = STATE ? STATE.tails.C : W.dockAt(W.HOME, "back"), pts = [...tailPts(tl), W.toWorld(tl, [0.24, 0.1, 0]), W.toWorld(tl, [0.24, -0.1, 0.32])]; return fitCam([0.3, -1, tall() ? 0.8 : 0.5], pts, tall() ? { fill: 0.9, fillV: 0.6, shift: [0, 0.3] } : { fill: 0.84, fillV: 0.76, shift: [0.1, 0.14] }); },
@@ -529,7 +530,7 @@ function setCut() { const T = W.T, t = STATE ? STATE.t : 0; CUT.bowl = (CAM === 
 function setText(v) { TEXTON = v; $("#vp").classList.toggle("notext", !v); const b = $("#txtBtn"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); if (!v) for (const L of LABS) L.d.style.display = "none"; }
 function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
 function autoCam(S) { const T = W.T, t = S.t; let want = "overview";
-  if (t < 36) want = "overview"; else if (t < T.c1_se1 + 50) want = "close"; else if (t < T.hp0 + 400) want = "overview"; else if (t < T.c1_cure1 - 3600) want = "feed"; else if (t < T.c1_cure1 - 60) want = "close"; else if (t < T.b1 + 20) want = "close"; else if (t < T.b2 - 20) want = "overview"; else if (t < T.b3 + 30) want = "close"; else if (t < T.lp0) want = "overview"; else if (t < T.lp0 + 0.78 * (T.lp1 - T.lp0)) want = "close"; else if (t < T.bi0 - 60) want = "overview"; else if (t < T.free + 60) want = "birth"; else if (t > T.lc1 && t < T.as1 + 10) want = "close"; else if (t < T.nd0 - 60) want = "overview"; else want = "overview";
+  if (t < 36) want = "overview"; else if (t < T.c1_se1 + 50) want = "close"; else if (t < T.hp0 + 400) want = "overview"; else if (t < T.c1_cure1 - 3600) want = "feed"; else if (t < T.c1_cure1 - 60) want = "close"; else if (t < T.b1 + 20) want = "close"; else if (t < T.b2 - 20) want = "overview"; else if (t < T.b3 + 30) want = "close"; else if (t < T.lp0) want = "overview"; else if (t < T.lp0 + 0.78 * (T.lp1 - T.lp0)) want = "close"; else if (t < T.bi0 - 60) want = "overview"; else if (t < T.lc1 - 30) want = "birth"; else if (t > T.lc1 && t < T.as1 + 10) want = "close"; else if (t < T.nd0 - 60) want = "overview"; else want = "overview";
   if (want !== CAM) setCam(want); }
 const CAMV = { p: new THREE.Vector3(), t: new THREE.Vector3(), gp: new THREE.Vector3(), gt: new THREE.Vector3() };
 function damp(cur, goal, vel, tau, dt) { for (const a of ["x", "y", "z"]) { const om = 2 / tau, x = om * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = cur[a] - goal[a], tmp = (vel[a] + om * ch) * dt; vel[a] = (vel[a] - om * tmp) * ex; cur[a] = goal[a] + (ch + tmp) * ex; } }
@@ -568,14 +569,14 @@ function renderReadouts(S) {
     row("Bead, flow", "1.5 mm, " + G.feed.Q_mL_min, "mL/min"); row("Feed pressure", f2(ds.total_kPa / 100), "bar"); row("Mixer residence", f0(G.feed.residence_s), "s"); if (t > T.hp1) row("Cure", hm(T.cure1 - t) + " left"); }
   const n = S.nb.N;
   if (n && t >= T.air0) { sec("newborn"); row("Air", f0(n.f * 100), "%"); row("Size", f0(n.s * 100), "% of full");
-    if (n.mode === "exit") { const q = n.sim; row("Air inside", f1(q.V), "L"); row("Pressure", f0(q.p), "Pa"); row("Outside the port", f0(100 * q.out), "%"); row(t < T.pushEnd ? "Force of arm C" : "Force of the cord", t < T.cordOff ? f2(q.F) : "0", "N of 4.9"); row("Source", "soft body simulation"); }
-    else { row("Pleats, overlap", n.s >= G.growth2.s_taut ? "none: the skin stretches, " + f0((n.s / G.growth2.s_taut - 1) * 100) + " percent" : f0(growDepth(G.forms.Feeler, n.s)) + " mm"); row("Swims", n.docked ? "docked to tail B" : t > T.fill0 ? "takes in gel" : n.gap === null ? (n.away > 0.5 ? "alone" : "on the way") : "beside the parent body, " + f0(n.gap * 1000) + " mm"); if (t < T.park) row("Help from drafting (Weihs 2004)", n.gap === null ? "0" : f0(n.help * 100), "%"); } }
+    if (n.mode === "exit") { const q = n.sim; row("Air inside", f1(q.V), "L"); row("Pressure", f0(q.p), "Pa"); row("Outside the port", f0(100 * q.out), "%"); row("Force of arm C (estimate)", t < T.pushEnd ? f2(q.F) : "0", "N of 4.9"); row("Parent body has backed", f0(q.back * 1000), "mm"); row("Source", "path, checked against the head"); }
+    else { row("Pleats, overlap", n.s >= G.growth2.s_taut ? "none: the skin stretches, " + f0((n.s / G.growth2.s_taut - 1) * 100) + " percent" : f0(growDepth(G.forms.Feeler, n.s)) + " mm"); row("Now", n.docked ? "docked to tail B" : t > T.fill0 ? "takes in gel" : n.touch ? "in contact: a breath of air" : "floats free"); if (t < T.park) row("Air comes from", n.touch ? "the parent body" : "the own pump"); } }
   sec("water"); row("Depth", "95.5", "mm");
   sec("overlap test"); const pc = CHK && CHK.pen ? CHK.pen : null; row("Worst over the run", pc ? f1(pc.worst_mm) : "-", "mm");
   $("#ro").innerHTML = rows.join("") + "</div>";
 }
 function growDepth(F, s) { const g = F.grow; let i = 1; while (i < g.s.length - 1 && g.s[i] < s) i++; return lerp(g.overlap_along_mm[i - 1], g.overlap_along_mm[i], clamp((s - g.s[i - 1]) / (g.s[i] - g.s[i - 1]), 0, 1)); }
-function lessonName(n) { return n.docked ? "docked" : n.away > 0.5 ? "alone" : n.gap !== null ? "beside the parent body" : "swims"; }
+function lessonName(n) { return n.docked ? "docked" : n.touch ? "contact" : n.mode === "exit" ? "on the way out" : "own pump"; }
 function renderOverlay(S) { const st = stageAt(TL.T), e = lastEvent(S.t); $("#ovStage").textContent = st.name; $("#ovStep").textContent = e ? e.text : st.text; $("#ovClock").innerHTML = hms(S.t) + " <span>real time</span>";
   $("#tlClock").textContent = hms(S.t) + " of " + hms(W.total);
   const cells = [["First pair", "body"], ["Second pair", "body2"], ["Open water", "ow"]].map(([n, k]) => { const a = W.LANES[k].filter((s) => s.t0 <= S.t && S.t < s.t1).map((s) => s.label); return `<div><b>${n}</b> · ${esc(a.join("; ") || "idle")}</div>`; });
@@ -611,13 +612,15 @@ function renderProps() {
       ["How it prints", "by one arm, in the folded state, panel by panel; every panel lies in the reach of tail C (computed). Skin 1.3 mm, gel 0.5 mm, skin 1.3 mm, then 1.0 mm of gel to the next panel: only the seams and the folds touch, so nothing else fuses (gaps assumed). Printed at " + f0(G.fold2.printed_at * 100) + " percent of full size; the air stretches the skin by the rest. Opening a fold strains the skin about " + G.fold2.fold_strain_pct + " percent; Dragon Skin 30 breaks at 364 percent (data sheet)"],
       ["While it is young", "the body leaves at its printed size, " + f0(R.s0 * 100) + " percent. From there on the air stretches the skin, " + R.stretch_full + " times in each direction at full size, where each skin is " + R.skin_full_mm + " mm thick; Dragon Skin 30 breaks at 4.6 times (data sheet: 364 percent). That needs about " + R.air_full_kPa + " kPa of air (estimate, neo Hooke with the 100 percent modulus)"],
       ["The ports of the newborn", "are printed closed with a thin skin, so the hollow holds the air; a tail opens the skin when it docks (open: not tested)"],
-      ["The way out", "simulated as a soft body: " + W.SIM.nu * W.SIM.nv + " points, stretch, bending, contact, friction, weight, and the pressure of the air inside and of the gel and the water outside. The air goes into the hollow of the body, not into the wall: with air in the wall alone the pack never opened. The pack opens, floats up on the gel, and the bow stands at the open port"],
-      ["What pushes", "arm C holds the valve at the tip of the stern and pushes to the end of its reach: at most " + W.SIM.result.arm_N + " N. Then the cord, a sleeve " + W.SIM.cord.d_mm + " mm wide filled by the same air (" + W.SIM.cord.p_kPa + " kPa, assumed), pushes on: at most " + W.SIM.result.cord_N + " N of " + W.SIM.cord.N + ". The stern folds inward, the belly slides over the lip, and outside the body springs back to its form. Nothing pulls from outside"],
-      ["Friction", "the body came out at friction " + Object.entries(W.SIM.by_mu).map(([m, r]) => m + " (cord " + r.cord_N + " N)").join(", ") + ". Larger prints, 0.50 to 0.61 of the full size, did not come out: the bow caught in the narrow corners of the port"],
+      ["The way out", "a movement along a path, checked frame by frame against the head, not a soft body simulation (deepest overlap " + W.SIM.pen_mm + " mm). Inside the head the body stays a flat strip, a little cupped to pass the port"],
+      ["One: straighten", "two narrow channels in the floor of the newborn fill first. The three lengths of the pack (" + W.SIM.fold_mm + " mm each) open into one strip, and the bow reaches over the lip"],
+      ["Two: push, and the air follows", "arm C holds the valve at the tip of the stern with a hinged rod of " + f0(W.SIM.rod_m * 1000) + " mm and pushes. Air is fed only as fast as the body comes out, so every part opens when it is outside. Force about " + f1(Math.max(...W.SIM.F_N)) + " N (estimate: weight times friction " + W.SIM.mu + "), limit 4.9 N"],
+      ["Three: let go", "at the end of the reach the parent body backs away " + f0(1000 * W.SIM.back[W.SIM.frames - 1]) + " mm, and the stern slips off the lip. The rod only sits in a soft one way valve (a duckbill): it draws out, and the valve closes by itself"],
+      ["Two ways to take in air", "each has its own one way valve, so nothing has to switch. Fast: contact. The valve at the stern meets a soft strip on the flank of any grown body, and " + f0(W.CT.on) + " s of air go over, " + f1(100 * W.CT.df) + " percent each time (assumed). Slow: the own small pump, all the time"],
+      ["Contact", W.LPLAN().C.length + " contacts, " + W.CT.at.join(", ") + " min after the birth: the pauses grow. The strip reaches 140 to 225 mm over the floor; a grown newborn carries the valve higher, so contact ends by itself"],
       ["Afloat", fa.map((a) => f0(a.f * 100) + " percent air: lips " + f1(a.sill_over_water_mm) + " mm over the water, draft " + f1(a.draft_mm) + " mm").join("; ") + " (computed from the hull at each scale; the body floats as a boat from scale " + F.boat_from.s + ")"],
       ["Ports true", "from scale " + R.s_dock + ", " + f0(R.f_dock * 100) + " percent air: only then can the body dock"],
-      ["Rule of the air", g.rule.principle], ["Episode", g.rule.episode], ["Time, away a third of each hour", "full size after " + g.time["with the parent, away alone a third of each hour"].closed + " min"],
-      ["Help from drafting", "Weihs 2004, J. Biol. 3:8: up to 90 percent of the thrust for a coasting neonate in echelon, about 20 percent for a grown calf; taken as the schedule here, not computed for these bodies (open)"]].map(([a, b]) => `<div class="ckrow"><span class="k pre">·</span><span><b>${esc(a)}</b>: ${esc(b)}</span></div>`).join(""); }
+      ["Time", "full size after " + f1((W.T.park - W.T.free) / 3600) + " h (schedule)"]].map(([a, b]) => `<div class="ckrow"><span class="k pre">·</span><span><b>${esc(a)}</b>: ${esc(b)}</span></div>`).join(""); }
   el.innerHTML = h;
 }
 const SOURCES = [

@@ -1,0 +1,3 @@
+import {createRequire} from "module";import fs from "fs";const require=createRequire(import.meta.url);const D="/home/claude/born-not-made/simulator/whole/";const W=require(D+"whole_core.js"),G=JSON.parse(fs.readFileSync(D+"whole_geom.json"));W.init(G,JSON.parse(fs.readFileSync(D+"bake.json")),JSON.parse(fs.readFileSync(D+"birth.json")));
+const T=W.T,o=[];const ts=[];for(let t=T.free;t<T.free+600;t+=5)ts.push(t);for(const c of W.LPLAN().C)for(let t=c.t0-20;t<c.t1+20;t+=5)ts.push(t);for(let t=T.free+600;t<T.fill1;t+=300)ts.push(t);ts.sort((a,b)=>a-b);
+for(const t of ts){const S=W.state(t),n=S.nb.N;o.push([t-T.free,S.P.x,S.P.y,S.P.yaw,n.pose.x,n.pose.y,n.pose.z,n.pose.yaw,n.s])}fs.writeFileSync("/tmp/poses.json",JSON.stringify(o));
