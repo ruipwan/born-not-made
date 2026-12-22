@@ -258,3 +258,8 @@ Next: decide the last part; then palm tool, new fold in gen_geom, contact and pu
 - Why not the arm for the contacts: the port's upper rim touches the newborn from scale 0.48 on. The flank is free on every grown body.
 - soft/near.py checks the real gap (poses from work/poses.mjs). HOME and BENCH moved to x = -0.60.
 - Next: pleats (3 lengths, herringbone, taut at 0.53), then no shelves.
+
+## Round 22: pleats
+- gen_geom.py: PLL 1.3 herringbone skin (0.77 mm, same silicone), 3 lengths instead of 4 (171, 138, 129 mm; stern below, bow on top), taut at 0.57, then stretch 1.75. Drawn in the skin shader (hbone). soft/prep3.py reads the pack from whole_geom.json. bake.json rerun (the layer times changed).
+## Round 23 (in work, copy in /home/claude/work/w23): no sliding shelves
+- A fixed platform at the mouth of every tail (local x -30..65 mm, 150 wide, top 110 mm). A second cup on a crank, 120 mm off the axis, 15 mm lower, turned by joint 4: back to reach the own platform, forward to place. Pod by arm B, motors by arm A.

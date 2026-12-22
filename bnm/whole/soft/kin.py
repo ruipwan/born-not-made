@@ -8,7 +8,7 @@ def sdf(P):      # P (...,3) in the frame of the head
 def grad(P,e=0.002): return np.stack([(sdf(P+np.eye(3)[k]*e)-sdf(P-np.eye(3)[k]*e))/(2*e) for k in range(3)],-1)
 ss=lambda x: np.clip(x,0,1)**2*(3-2*np.clip(x,0,1))
 rx=-rest[:,:,0].mean(1); rx=rx-rx.max()      # bow at 0, stern negative
-xr=-0.139; xf=X0[...,0].max(); Ls=xf-xr; s=np.linspace(0,3*Ls,NU); LEN=s[-1]; body=-rx.min()
+CUM=M['seg']; xf=M['bow']; Ls=CUM[1]; LEN=CUM[-1]; s=np.linspace(0,LEN,NU); body=-rx.min(); xr=float(X0[-1,:,0].mean()); ADV=xr+LEN-xf      # the strip is straight when the stern has not moved and the bow has gone ADV
 gir=np.array([np.linalg.norm(np.roll(rest[u],-1,0)-rest[u],axis=1).sum() for u in range(NU)])
 # line of the strip: the height of its middle over x (head frame): off the pack, up the bowl, over the lip, down to the water
 flo=np.array([ (lambda col: zs[np.where(col>0.0)[0][0]] if (col>0).any() else 0.2)(np.where(zs<0.14, D[np.clip(int((x-xs[0])/h),0,len(xs)-1),0,:], 1)[np.searchsorted(zs,-0.028):]) for x in xs]) if 0 else None
@@ -28,11 +28,11 @@ def frame(adv,back,fill,keel):
     mv=np.zeros(NU)
     for u in range(NU):
         a=s[u]
-        if a<=Ls: m=1.0
-        elif a<=2*Ls: m=ss((Ls+adv/2-a)/0.03+0.5)
-        else: m=ss((adv-(2*Ls))/0.02+0.5) if adv>2*Ls-0.02 else 0.0
+        if a<=CUM[1]: m=1.0
+        elif a<=CUM[2]: m=ss((CUM[1]+(CUM[2]-CUM[1])*min(1,adv/ADV)-a)/0.03+0.5) if adv<ADV*0.98 else 1.0
+        else: m=ss((adv-ADV*0.98)/(ADV*0.02)) if adv<ADV else 1.0
         mv[u]=m if adv>1e-6 else 0
-    ztop=np.interp(adv,[0,2*Ls,2*Ls+0.1],[zt+0.004,0.036,0.036])
+    ztop=np.interp(adv,[0,ADV,ADV+0.1],[zt+0.004,0.036,0.036])
     xs_=xf-s*(1-0)+adv                      # along the strand
     xlip=LIPX-back
     xo=xs_.copy()
@@ -60,7 +60,7 @@ def clear(P,back,n=14,d=0.0028):
     return P
 # schedule: a keel opens the folds, b push while the air follows, c crank, d the parent body backs away
 XARM=0.027; CR=0.12; XE=XARM+CR        # the needle of the crank reaches this far (head frame)
-adv_a=2*Ls                              # straight: the stern at the rear, the bow over the lip
+adv_a=ADV                              # straight: the stern at the rear, the bow over the lip
 def stern(adv): return xf-LEN+adv
 adv_c=XE-(xf-LEN); need=LIPX+0.045-(xf-LEN); BACK=need-adv_c+0.02; print('after the folds the bow at',xf+adv_a,'push to',adv_c,'back',BACK)
 F=[]; meta=[]
@@ -79,7 +79,7 @@ np.round(A/2e-5).astype(np.int16).tofile('birth.bin'); g2=json.load(open('birth_
 bk=[m[2] for m in meta]; val=[[float(A[i][-1,:,k].mean()) for k in range(3)] for i in range(len(A))]
 Xc=float(A[-1][0,:,0].mean()+rest[0,:,0].mean()); MASS=0.775; mu=0.3
 F_=[ (0 if m[0]!=1 else round(float(mu*MASS*9.81*(0.35+0.65*np.clip(m[3]*1.4,0,1))),2)) for m in meta]
-json.dump(dict(kind='path',nu=NU,nv=NV,frames=len(A),dt=1.0,q=2e-5,fi=M['fi'],phase=[m[0] for m in meta],back=[round(float(b),4) for b in bk],valve=[[round(q,4) for q in v] for v in val],out=[round(m[3],3) for m in meta],F_N=F_,V_L=[round(float(7.2*(m[4]*gir).sum()/gir.sum()),2) for m in meta],p_Pa=[200]*len(A),pen_mm=round(1000*max(pen),1),end=[round(Xc,4),0.0,round(ZF-keelz,4),0.0],mu=mu,mass_kg=MASS,rod_m=CR,reach_m=XE,lip=[round(float(LIPX),3),round(float(LIPZ),3)],fold_mm=round(1000*Ls)),open('birth.json','w'))
+json.dump(dict(kind='path',nu=NU,nv=NV,frames=len(A),dt=1.0,q=2e-5,fi=M['fi'],phase=[m[0] for m in meta],back=[round(float(b),4) for b in bk],valve=[[round(q,4) for q in v] for v in val],out=[round(m[3],3) for m in meta],F_N=F_,V_L=[round(float(7.2*(m[4]*gir).sum()/gir.sum()),2) for m in meta],p_Pa=[200]*len(A),pen_mm=round(1000*max(pen),1),end=[round(Xc,4),0.0,round(ZF-keelz,4),0.0],mu=mu,mass_kg=MASS,rod_m=CR,reach_m=XE,lip=[round(float(LIPX),3),round(float(LIPZ),3)],fold_mm=[round(1000*(CUM[k+1]-CUM[k])) for k in range(3)]),open('birth.json','w'))
 print('F max',max(F_),'end',Xc,ZF-keelz)
 # contact: the stern of a newborn of scale c reaches the rod; free room to the head
 for c in (0.44,0.55,0.7,0.85,1.0):
