@@ -24,10 +24,10 @@ mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 void main() { vec3 p = position, n = normal; vA = iA; vO = position; float sc = 1.0;
 #ifdef HEAD
   float u = clamp(1.0 - p.x * p.x / 0.2205, 0.0, 1.0); sc = iA.x; p.y *= 1.0 + iA.z * 0.16 * u; p.z += iA.z * -0.05 * u * smoothstep(0.2, 0.4, p.z);      /* every body has a little of an own form; the ports stay the same */
-  float a = atan(p.y, p.z - 0.18); float pl = 0.55 * sin(a * 9.0) + 0.45 * sin(p.x * 34.0 + 1.6 * sin(a * 2.0)); p -= n * iA.y * (0.018 + 0.018 * pl) * (0.3 + 0.7 * u); p.z = mix(p.z, p.z * 0.80, iA.y);
+  float a = atan(p.y, p.z - 0.18); float pl = 0.82 * sin(a * 10.0 + 1.3 * sin(p.x * 9.0)) + 0.18 * sin(p.x * 21.0 + 1.6 * sin(a * 2.0)); p -= n * iA.y * (0.016 + 0.015 * pl) * (0.3 + 0.7 * u); p.z = mix(p.z, p.z * 0.80, iA.y);
 #endif
 #ifdef ARM
-  { vec2 q = p.xy - vec2(BASEX, 0.0); q = mix(q, rot(iA.x) * q, e); p.xy = q + vec2(BASEX, 0.0); n.xy = mix(n.xy, rot(iA.x) * n.xy, e); p.z += iA.y * e * smoothstep(0.0, 0.2, p.x - BASEX); }
+  { vec2 q = p.xy - vec2(BASEX, 0.0); q.x *= 1.0 - 0.70 * iA.z * e; q = mix(q, rot(iA.x) * q, e); p.xy = q + vec2(BASEX, 0.0); n.xy = mix(n.xy, rot(iA.x) * n.xy, e); p.z += iA.y * e * smoothstep(0.0, 0.2, p.x - BASEX); }
 #endif
 #ifdef PACK
   p *= iA.xyz; n = normalize(n / max(iA.xyz, vec3(1e-3)));
@@ -53,7 +53,7 @@ void main() { vec3 V = normalize(cameraPosition - vW); vec3 N = dot(vN, vN) > 1e
 #endif
 #ifdef HEAD
   /* clear when taut; a pleated skin scatters and is milky. vA: size, pleats, form, chosen */
-  float a = atan(vO.y, vO.z - 0.18); float ph = a * 9.0, qh = vO.x * 34.0 + 1.6 * sin(a * 2.0); float cr = 0.5 * cos(ph) + 0.5 * cos(qh); float valley = smoothstep(0.35, 1.0, 0.55 * -sin(ph) + 0.45 * -sin(qh) + 0.25);
+  float a = atan(vO.y, vO.z - 0.18); float ph = a * 10.0 + 1.3 * sin(vO.x * 9.0), qh = vO.x * 21.0 + 1.6 * sin(a * 2.0); float cr = 0.8 * cos(ph) + 0.2 * cos(qh); float valley = smoothstep(0.35, 1.0, 0.82 * sin(ph) + 0.18 * sin(qh) + 0.15);
   float milk = clamp(vA.y * 1.15, 0.0, 1.0); float nl2 = nl + vA.y * 0.32 * cr;
   float al = clamp(0.035 + 0.50 * fr + 0.04 * (1.0 - milk), 0.0, 1.0); al = mix(al, 0.72 + 0.25 * fr, milk); if (back) al *= 0.45;
   vec3 c = vec3(0.90, 0.93, 0.94) * E * al * mix(0.42, 0.24 + 0.55 * clamp(nl2 * 0.8 + 0.2, 0.0, 1.0), milk) * (1.0 - 0.38 * milk * valley);
@@ -154,10 +154,10 @@ function drawAll() {
   for (const b of order) { const d = D.get(b.id), hi = d.q <= lim && d.q < near2 ? 0 : 1, cs = Math.cos(d.yaw), sn = Math.sin(d.yaw), sel = b.id === SEL ? 1 : 0, form = (b.mix - 0.5) * 2; const pl = b.kind === "newborn" ? clamp((1 - d.s) / (1 - PAR.size_exit[0]), 0, 1) : clamp((1 - d.s) * 2, 0, 1);
     LY.head[hi].add(d.x, d.y, d.z, d.yaw, d.s, pl, form, sel); LY.shade.add(d.x, d.y, d.yaw, 0.52 * d.s, 0.26 * d.s, 0.55);
     const st = b.job ? b.job.steps[b.job.i] : null, on = st && WORK[st[0]] && b.home && d.mov < 0.05, ph = b.id * 1.7, sw = on ? 0.34 * Math.sin(U.uTime.value * 1.1 + ph) + 0.12 * Math.sin(U.uTime.value * 2.7 + ph) : 0;
-    for (let i = 0; i < b.tails; i++) { const sg = i ? 1 : -1, off = a + (1 - d.tl[i]) * 0.5, x = d.x + sg * off * cs, y = d.y + sg * off * sn, yw = d.yaw + (i ? Math.PI : 0); LY.tail[hi].add(x, y, 0, yw, 0, 0, 0, 0); LY.arm[hi].add(x, y, 0, yw, sw, on ? 0 : 0.03, 0, 0); LY.shade.add(x - sg * -0.22 * cs, y - sg * -0.22 * sn, d.yaw, 0.40, 0.21, 0.55); }
+    for (let i = 0; i < b.tails; i++) { const sg = i ? 1 : -1, off = a + (1 - d.tl[i]) * 0.5, x = d.x + sg * off * cs, y = d.y + sg * off * sn, yw = d.yaw + (i ? Math.PI : 0); LY.tail[hi].add(x, y, 0, yw, 0, 0, 0, 0); LY.arm[hi].add(x, y, 0, yw, sw, on ? 0 : 0.03, clamp((1 - d.tl[i]) * 8, 0, 1), 0); LY.shade.add(x - sg * -0.22 * cs, y - sg * -0.22 * sn, d.yaw, 0.40, 0.21, 0.55); }
     if (b.job) { const k = b.job.k, i = b.job.i, u = st ? clamp(b.job.u / st[1], 0, 1) : 1, n = st ? st[0] : ""; if (k === "head" && i >= 1 && i <= 2) { const v = i === 1 ? u : 1; LY.pack.add(d.x - 0.065 * cs, d.y - 0.065 * sn, 0.012, d.yaw, 0.148, 0.152, 0.0735 * Math.max(0.06, v), 1); }
       if (k === "circuit") LY.pack.add(d.x, d.y, 0.008, d.yaw, 0.104, 0.074, 0.012, 1); if (k === "arm" && i >= 1) LY.pack.add(d.x, d.y, 0.010, d.yaw, 0.12, 0.20, 0.078 * (n === "arm print" ? Math.max(0.06, u) : 1), 0.9); if (k === "shell" && i >= 1) LY.pack.add(d.x, d.y, 0.012, d.yaw, 0.15, 0.24, 0.085 * (n === "tail print" ? Math.max(0.06, u) : 1), 1); } }
-  for (const q of SIM.tails) { const d = DT.get(q.id); if (!d) continue; const hi = (d.x - c.x) ** 2 + (d.y - c.y) ** 2 + c.z * c.z < Math.min(near2, 60) ? 0 : 1; LY.tail[hi].add(d.x, d.y, 0, d.yaw, 0, 0, 0, 0); LY.arm[hi].add(d.x, d.y, 0, d.yaw, 0, 0.03, 0, 0); LY.shade.add(d.x - 0.22 * Math.cos(d.yaw), d.y - 0.22 * Math.sin(d.yaw), d.yaw, 0.40, 0.21, 0.55); }
+  for (const q of SIM.tails) { const d = DT.get(q.id); if (!d) continue; const hi = (d.x - c.x) ** 2 + (d.y - c.y) ** 2 + c.z * c.z < Math.min(near2, 60) ? 0 : 1; LY.tail[hi].add(d.x, d.y, 0, d.yaw, 0, 0, 0, 0); LY.arm[hi].add(d.x, d.y, 0, d.yaw, 0, 0, 1, 0); LY.shade.add(d.x - 0.22 * Math.cos(d.yaw), d.y - 0.22 * Math.sin(d.yaw), d.yaw, 0.40, 0.21, 0.55); }
   for (const k of ["tail", "arm", "head"]) for (const l of LY[k]) l.end(); LY.pack.end(); LY.shade.end();
   for (const [i, s] of SIM.stations.entries()) { const cap = Math.max(2, SIM.o.supply / 8), k = clamp(s.M / cap, 0, 1), m = LY.st[i].userData.u.uK; m.value += (k - m.value) * 0.1; U.uLamp.value[i].w = 0.62 + 0.38 * m.value; }
   // lines of descent
