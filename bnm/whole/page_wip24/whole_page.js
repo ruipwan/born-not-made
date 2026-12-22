@@ -1,0 +1,761 @@
+/* Born, Not Made, Whole process page: the scene, the drawing of the state of whole_core.js, the timeline, the panels. */
+"use strict";
+const W = WC, M = WC.M;
+let G = null, CHK = null, ARMJ = null;
+const OBJ = { bowls: {}, tails: {}, arms: {}, parts: {}, nb: {}, feed: {}, drawers: {}, mags: {} };
+const TLCLIP = {};
+const mat4 = (a) => new THREE.Matrix4().fromArray(a);
+const poseM = (p) => mat4(M.pose(p));
+
+/* ------------------------------------------------------------------ time: display seconds <-> real seconds, slow where something changes hands */
+const TL = { T: 0, total: 0, playing: true, speed: 1, knots: [], stages: [], lastStage: -1 };
+function buildTime() {
+  // real seconds per display second: the smallest rate of the windows that cover a moment; 3400 elsewhere (an hour in a second)
+  const T = W.T, base = 3400;
+  const win = [[0, T.c1_cm1 + 10, 11], [T.c1_cm1 + 10, T.c1_se1 + 20, 40], [T.c1_se1 + 20, T.c1_cure1 - 20, 1900], [T.c1_cure1 - 20, T.pod_up, 7], [T.pod_up, T.b1, 170], [T.b1, T.b2, 34], [T.b2, T.pod_pressed + 30, 8], [T.pod_pressed + 30, T.lp0, 55], [T.lp0, T.lp1, 1500], [T.lp1, T.hp1, 2400],
+    [T.cure0, T.cure1 - 60, 9000], [T.cure1 - 60, T.air0, 14], [T.air0, T.s1a, 9], [T.s1a, T.pushEnd, 8], [T.pushEnd, T.free + 30, 6], [T.free + 30, T.free + 500, 40], [T.free + 500, T.rest + 60, 55], [T.rest + 60, T.pod2_in - 60, 300], [T.pod2_in - 60, T.pod2_pressed + 40, 8], [T.pod2_pressed + 40, T.tp1, 1500], [T.tp1, T.d_air0 - 60, 6500], [T.lc1 - 60, T.dr1 + 20, 95], [T.dr1 + 20, T.as1 + 12, 8],
+    [T.d_air0 - 60, T.d_air0, 14], [T.d_air0, T.d_s1a, 9], [T.d_s1a, T.d_pushEnd, 8], [T.d_pushEnd, T.d_free + 30, 6], [T.d_free + 30, T.d_free + 260, 40], [T.d_free + 260, T.fl0, 1400], [T.fl0, T.fl1 + 30, 170], [T.fl1 + 30, T.dm0, 80], [T.dm0, T.dm1, 50], [T.dm1, T.cl1 + 12, 6], [T.cl1 + 12, T.dl0, 60], [T.dl0, T.nd1 + 40, 34], [T.nd1 + 40, T.end, 38]];
+  const edges = [...new Set([0, W.total, ...win.flatMap((w) => [w[0], w[1]])])].filter((x) => x >= 0 && x <= W.total).sort((a, b) => a - b);
+  TL.knots = [[0, 0]]; let d = 0;
+  for (let i = 1; i < edges.length; i++) { const a = edges[i - 1], b = edges[i], mid = (a + b) / 2; let r = base; for (const w of win) if (mid >= w[0] && mid < w[1]) r = Math.min(r, w[2]); d += (b - a) / r; TL.knots.push([d, b]); }
+  TL.total = d;
+  const st = [["circuit", "Circuit", 0, T.c1_se1 + 60, "The first pair, one head and two tails: the two arms make the circuit of the newborn on the bench"],
+    ["print", "Print", T.c1_se1 + 60, T.c1_cure1 - 20, "The second pair, one head and one tail: tail C alone prints the next head, folded flat in the gel"],
+    ["pod", "Pod", T.c1_cure1 - 20, T.lp0, "Tail B carries the sealed circuit over and lays it into the wall that is being printed"],
+    ["arm", "Arm parts", T.lp0, T.hp1, "The first pair prints a new arm in epoxy, in two pieces, while tail C finishes the head"],
+    ["cure", "Cure", T.hp1, T.bi0 - 60, "The head cures for 16 hours in the gel, the arm parts for 24"],
+    ["birth", "Birth", T.bi0 - 60, T.free, "The flat body is pushed out over the lip while the air follows: every part opens only when it is outside"],
+    ["growing", "Growing up", T.free, T.tp0, "The new head fills with the own small pump; the parent body swims one lap alongside, then both rest"],
+    ["tail", "Tail print", T.tp0, T.tp1, "Tail C prints the shell of the new tail in the same gel, folded, with a pod in the wall"],
+    ["cure2", "Cure", T.tp1, T.dr1 + 20, "The tail cures for 16 hours; the parts of the arm finish their 24"],
+    ["assembly", "New arm", T.dr1 + 20, T.as1 + 12, "The two arms of the first pair put the new arm together: two motors, one linkage"],
+    ["cure3", "Cure", T.as1 + 12, T.d_air0 - 60, "The new arm stands and waits; the tail cures; the new head is full grown"],
+    ["birth2", "Tail birth", T.d_air0 - 60, T.d_free, "The tail leaves the head the same way: flat over the lip, opening only outside"],
+    ["grow2", "Tail grows", T.d_free, T.fl0, "The new tail fills with the own small pump"],
+    ["movein", "Arm moves in", T.fl0, T.dl0, "The floor of the first head rises, the new tail docks, and the new arm pushes itself backward into the tail"],
+    ["next", "New robot", T.dl0, T.end, "The new tail docks to the new head: a complete robot, and the new arm begins the next head"]];
+  TL.stages = st.map(([k, name, r0, r1, text], i) => ({ k, name, r0, r1, d0: r2d(r0), d1: r2d(r1), text, i }));
+}
+function d2r(d) { const K = TL.knots; if (d <= 0) return 0; for (let i = 1; i < K.length; i++) if (d <= K[i][0]) return lerp(K[i - 1][1], K[i][1], (d - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][1]; }
+function r2d(r) { const K = TL.knots; if (r <= 0) return 0; for (let i = 1; i < K.length; i++) if (r <= K[i][1]) return lerp(K[i - 1][0], K[i][0], (r - K[i - 1][1]) / (K[i][1] - K[i - 1][1])); return TL.total; }
+
+/* ------------------------------------------------------------------ the skins of this page: one clear material for every head, one milky material for every tail */
+const SKIN_GLSL = `uniform float uA0; uniform float uA1; uniform float uQ; uniform float uWr; uniform float uMilk; uniform float uBack; varying vec2 vQuv; varying float vLimp;
+/* the seams of the double wall: lines from corner to corner, 32 at the middle; toward the corners every second one ends, so no channel gets narrower than the bead can print. Three creases cross them: the folds of the pack. 0 on a seam */
+float quiltS(float v, float p) { return sin(3.14159 * fract(v / p)); }
+float quiltH(vec2 u) { float k = sqrt(max(1.0 - pow(min(abs(u.x) / 0.4697, 1.0), 2.3), 0.0004)); float p = QP; float L = clamp(log2(0.021 / (p * k)), 0.0, 1.999); float n = floor(L); float a = p * exp2(n);
+  float h = mix(quiltS(u.y, a), quiltS(u.y, 2.0 * a), smoothstep(0.55, 1.0, L - n)); vec4 dr = abs(vec4(-u.x) - QR); float d = min(min(dr.x, dr.w), min(dr.y, dr.z)); return h * mix(0.35, 1.0, smoothstep(0.0, 0.006, d)); }
+float hbone(vec2 p) { float z = abs(fract(p.x / 0.13) - 0.5) * 2.0; float w = fract(p.y / 0.04306 + 0.55 * z); return 1.0 - abs(2.0 * w - 1.0); }      /* the herringbone fold of the printed skin: 32 waves round the body, on the seams of the wall */
+float hbFade() { return 1.0 - smoothstep(0.25, 0.7, fwidth(vQuv.y) / 0.0215); }
+float quiltFade() { return 1.0 - smoothstep(0.18, 0.55, fwidth(vQuv.y) / 0.03); }
+`;
+function skinMat(a0, a1, o = {}) {
+  const m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(o.hex ?? 0xe6ecee).convertSRGBToLinear(), roughness: o.rough ?? 0.13, metalness: 0, transparent: true, depthWrite: false, side: o.side ?? THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  if (o.clip) m.clippingPlanes = o.clip;
+  const U = { uA0: { value: a0 }, uA1: { value: a1 }, uQ: { value: o.quilt ?? 0 }, uWr: { value: 0 }, uMilk: { value: o.milk ?? 0 }, uBack: { value: o.back ?? 1 } }; m.userData.U = U;
+  m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
+    addWater(sh, { line: o.line ?? 1.0, sub: 0.5, sss: o.sss ?? 0.3, sssi: 0.0, grain: 0, pre: `{ vec3 Vn = normalize(vViewPosition); float fr = pow(1.0 - abs(dot(normal, Vn)), 2.6);
+      vec3 nW = inverseTransformDirection(normal, viewMatrix); vec3 vW = inverseTransformDirection(Vn, viewMatrix); vec3 Rw = reflect(-vW, nW);
+      float box = smoothstep(0.6, 0.97, Rw.z);                                     /* a soft box overhead, seen in the skin */
+      float litS = spotK(vWPw) * uLI; float seam = uQ * quiltFade() * (1.0 - smoothstep(0.0, 0.16, quiltH(vQuv))) + uWr * 0.55 * hbFade() * (1.0 - smoothstep(0.0, 0.18, 1.0 - hbone(vQuv)));
+      float aG = clamp(uA0 * 0.55 + uA1 * 0.75 * fr + 0.07 * seam, 0.0, 1.0); float aM = clamp(uA0 + uA1 * fr, 0.0, 1.0); float aS = mix(aG, aM, uMilk);
+      float lm = 0.9 * vLimp; float aL = clamp(0.5 + 0.42 * fr, 0.0, 1.0);                      /* a wall without air: two skins lie on each other and scatter, milky; filled, it is clear */
+      vec3 bodyS = totalDiffuse * mix(mix(0.04 + 0.4 * aS, aS, uMilk), aL, lm); aS = mix(aS, aL, lm);
+      vec3 rimS = vec3(0.92, 0.96, 1.0) * litS * (0.021 * fr + 0.027 * box * (0.12 + 0.88 * fr) * (1.0 - 0.45 * uMilk) + 0.005 * seam);
+      float kb = gl_FrontFacing ? 1.0 : uBack;                                     /* the far side of the same shell, seen through the near side: fainter, so one body reads as one shell */
+      gl_FragColor = vec4(bodyS + totalSpecular + rimS, aS) * kb; }\n` });
+    sh.vertexShader = "attribute float aLimp; varying vec2 vQuv; varying float vLimp;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvQuv = uv; vLimp = aLimp;");
+    sh.fragmentShader = "#define QP " + (G.growth2.half_girth / 16).toFixed(5) + "\n#define QR vec4(" + [...G.growth2.rings, 9, 9].slice(0, 4).map((r) => (r * 0.4697).toFixed(4)).join(",") + ")\n" + SKIN_GLSL + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+    { float hq = 0.0; float kq = 0.0;
+      if (uQ > 0.0) { hq += quiltH(vQuv) * 0.0011 * uQ * quiltFade() * (1.0 - 0.6 * vLimp); }
+      if (uWr > 0.0) { hq += hbone(vQuv) * 0.0046 * uWr * hbFade(); }
+      if (uQ > 0.0 || uWr > 0.0) { vec3 sx = dFdx(-vViewPosition); vec3 sy = dFdy(-vViewPosition); vec3 R1 = cross(sy, normal); vec3 R2 = cross(normal, sx); float det = dot(sx, R1);
+        vec3 gq = sign(det) * (dFdx(hq) * R1 + dFdy(hq) * R2); normal = normalize(abs(det) * normal - gq); } }\n`); };
+  m.customProgramCacheKey = () => "skin" + (o.line ?? 1) + (o.clip ? o.clip.length : 0); return m;
+}
+
+/* ------------------------------------------------------------------ geometry */
+function tailGeo() { const t = G.tail, b = atob(t.v), u8 = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u8[i] = b.charCodeAt(i); const q = new Int16Array(u8.buffer), pos = new Float32Array(q.length); for (let i = 0; i < q.length; i++) pos[i] = q[i] * t.scale;
+  const bi = atob(t.t), ui = new Uint8Array(bi.length); for (let i = 0; i < bi.length; i++) ui[i] = bi.charCodeAt(i); const idx = new Uint16Array(ui.buffer);
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); return g; }
+/* where the tail mesh meets its middle plane: the line drawn on the cut when the near half of a tail is taken away */
+function tailSection() { const p = TAILG.attributes.position.array, ix = TAILG.index.array, out = [];
+  for (let k = 0; k < ix.length; k += 3) { const q = []; for (let e = 0; e < 3; e++) { const a = ix[k + e] * 3, b = ix[k + (e + 1) % 3] * 3, ya = p[a + 1], yb = p[b + 1]; if ((ya > 0) !== (yb > 0)) { const u = ya / (ya - yb); q.push(lerp(p[a], p[b], u), 0, lerp(p[a + 2], p[b + 2], u)); } } if (q.length === 6) out.push(...q); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(out, 3)); return g; }
+/* the bowl: the grid of whole_geom.json is the inner face (half section, floor center to roof center). The section is resampled with a Catmull Rom curve to twice the points, so no band of the grid shows in the light; mirrored to a full ring; the outer skin is the inner one offset by the wall along the normal of the section */
+const SJ = 2;
+function bowlBase(form) {
+  const F = G.forms[form], nx = F.nx, m0 = F.m, m = (m0 - 1) * SJ + 1, nv = 2 * m - 2, N = nx * nv;
+  const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  const resample = (P) => { const get = (i, j, c) => { const jj = j < 0 ? -j : j > m0 - 1 ? 2 * (m0 - 1) - j : j, v = P[(i * m0 + jj) * 3 + c]; return c === 1 && jj !== j ? -v : v; }, H = new Float32Array(nx * m * 3);
+    for (let i = 0; i < nx; i++) for (let jj = 0; jj < m; jj++) { const j0 = Math.min(m0 - 2, Math.floor(jj / SJ)), t = jj / SJ - j0, k = (i * m + jj) * 3; for (let c = 0; c < 3; c++) H[k + c] = cr(get(i, j0 - 1, c), get(i, j0, c), get(i, j0 + 1, c), get(i, j0 + 2, c), t); if (jj === 0 || jj === m - 1) H[k + 1] = 0; if (H[k + 1] < 0) H[k + 1] = 0; }
+    return H; };
+  // the inner skin and the outer skin of the one double wall (whole_geom.json P and PO: parallel everywhere, 15 mm apart)
+  const H = resample(F.P), HO = resample(F.PO), arc = new Float32Array(nx * m);
+  for (let i = 0; i < nx; i++) for (let jj = 1; jj < m; jj++) { const k = (i * m + jj) * 3; arc[i * m + jj] = arc[i * m + jj - 1] + Math.hypot(H[k + 1] - H[k - 2], H[k + 2] - H[k - 1]); }
+  const inner = new Float32Array(N * 3), outer = new Float32Array(N * 3), zone = new Uint8Array(N), gs = new Float32Array(N), xs = new Float32Array(N), uv = new Float32Array(N * 2), mid = Math.floor(nx / 2);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nv; j++) { const jj = j < m ? j : nv - j, k = (i * m + jj) * 3, d = i * nv + j, sg = j < m ? 1 : -1;
+    inner[3 * d] = H[k]; inner[3 * d + 1] = sg * H[k + 1]; inner[3 * d + 2] = H[k + 2]; outer[3 * d] = HO[k]; outer[3 * d + 1] = sg * HO[k + 1]; outer[3 * d + 2] = HO[k + 2];
+    zone[d] = F.Z[i * m0 + Math.min(m0 - 1, Math.round(jj / SJ))]; gs[d] = jj / (m - 1); xs[d] = i / (nx - 1); uv[2 * d] = F.PO[(i * m0 + m0 - 1) * 3]; uv[2 * d + 1] = sg * arc[mid * m + jj]; }
+  // unit normals of the smooth outer skin, outward: the pleats of a young body are set along them
+  const nrm = new Float32Array(N * 3); { let cx = 0, cy = 0, cz = 0; for (let d = 0; d < N; d++) { cx += outer[3 * d] / N; cy += outer[3 * d + 1] / N; cz += outer[3 * d + 2] / N; }
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nv; j++) { const d = i * nv + j, a = (Math.max(0, i - 1) * nv + j) * 3, b = (Math.min(nx - 1, i + 1) * nv + j) * 3, c = (i * nv + (j + nv - 1) % nv) * 3, e = (i * nv + (j + 1) % nv) * 3;
+      const ux = outer[b] - outer[a], uy = outer[b + 1] - outer[a + 1], uz = outer[b + 2] - outer[a + 2], vx = outer[e] - outer[c], vy = outer[e + 1] - outer[c + 1], vz = outer[e + 2] - outer[c + 2];
+      let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const L = Math.hypot(x, y, z) || 1; x /= L; y /= L; z /= L; nrm[3 * d] = x; nrm[3 * d + 1] = y; nrm[3 * d + 2] = z; }
+    let sg = 0; for (let d = 0; d < N; d++) sg += nrm[3 * d] * (outer[3 * d] - cx) + nrm[3 * d + 1] * (outer[3 * d + 1] - cy) + nrm[3 * d + 2] * (outer[3 * d + 2] - cz); if (sg < 0) for (let k = 0; k < 3 * N; k++) nrm[k] = -nrm[k]; }      // one sign for the whole skin
+  return { form, F, nx, nv, m, N, inner, outer, nrm, zone, gs, xs, uv, jl: F.ml * SJ };
+}
+/* a skin over the grid: every quad, or the quads a cut keeps */
+function gridGeo(base, pos, keep) {
+  const { nx, nv, uv } = base, n1 = nv + 1, P = new Float32Array(nx * n1 * 3), UV = new Float32Array(nx * n1 * 2), idx = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j <= nv; j++) { const s = i * nv + (j % nv), d = i * n1 + j; P[3 * d] = pos[3 * s]; P[3 * d + 1] = pos[3 * s + 1]; P[3 * d + 2] = pos[3 * s + 2]; UV[2 * d] = uv[2 * s]; UV[2 * d + 1] = j === nv ? uv[1] : uv[2 * s + 1]; }
+  for (let i = 0; i < nx - 1; i++) for (let j = 0; j < nv; j++) { if (keep && !keep(i, j)) continue; const a = i * n1 + j, b = a + 1, c = a + n1, e = c + 1; idx.push(a, c, b, b, c, e); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.BufferAttribute(UV, 2)); g.setAttribute("aLimp", new THREE.BufferAttribute(new Float32Array(nx * n1), 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function setGrid(g, pos, nx, nv, limp) { const P = g.attributes.position.array, LA = g.attributes.aLimp.array, n1 = nv + 1; for (let i = 0; i < nx; i++) for (let j = 0; j <= nv; j++) { const s = (i * nv + (j % nv)) * 3, d = i * n1 + j; P[3 * d] = pos[s]; P[3 * d + 1] = pos[s + 1]; P[3 * d + 2] = pos[s + 2]; if (limp) LA[d] = limp[s / 3]; } g.attributes.position.needsUpdate = true; g.attributes.aLimp.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); }
+/* the edge of a skin: the two ports of a whole bowl, or the line of a cut. Each edge is a pair of grid points */
+function skinEdges(base, keep) { const { nx, nv } = base, E = [], K = (i, j) => i >= 0 && i < nx - 1 && (!keep || keep(i, (j + nv) % nv)), id = (i, j) => i * nv + ((j + nv) % nv);
+  for (let i = 0; i < nx - 1; i++) for (let j = 0; j < nv; j++) { if (!K(i, j)) continue; if (!K(i - 1, j)) E.push(id(i, j), id(i, j + 1)); if (!K(i + 1, j)) E.push(id(i + 1, j), id(i + 1, j + 1)); if (!K(i, j - 1)) E.push(id(i, j), id(i + 1, j)); if (!K(i, j + 1)) E.push(id(i, j + 1), id(i + 1, j + 1)); }
+  return E; }
+/* the wall seen on its edge: a band from the inner skin to the outer one along every edge (the solid of a section drawing) */
+function edgeBand(E, O, I) { const n = E.length / 2, P = new Float32Array(n * 12), ix = []; for (let e = 0; e < n; e++) ix.push(4 * e, 4 * e + 1, 4 * e + 2, 4 * e + 1, 4 * e + 3, 4 * e + 2);
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setIndex(ix); setBand(g, E, O, I); return g; }
+function setBand(g, E, O, I) { const P = g.attributes.position.array, n = E.length / 2; for (let e = 0; e < n; e++) { const a = 3 * E[2 * e], b = 3 * E[2 * e + 1]; P.set([O[a], O[a + 1], O[a + 2], O[b], O[b + 1], O[b + 2], I[a], I[a + 1], I[a + 2], I[b], I[b + 1], I[b + 2]], 12 * e); } g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); }
+function edgeLineGeo(E, O, I) { const n = E.length / 2, P = new Float32Array(n * 12); for (let e = 0; e < n; e++) { const a = 3 * E[2 * e], b = 3 * E[2 * e + 1]; P.set([O[a], O[a + 1], O[a + 2], O[b], O[b + 1], O[b + 2], I[a], I[a + 1], I[a + 2], I[b], I[b + 1], I[b + 2]], 12 * e); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); return g; }
+/* one drawn skin set: outer and inner skin and the band on the edge */
+function skinSet(base, O, I, keep, mats, cutLine) {
+  const g = new THREE.Group(), og = gridGeo(base, O, keep), ig = gridGeo(base, I, keep), E = skinEdges(base, keep);
+  const o = new THREE.Mesh(og, mats.outerM), i = new THREE.Mesh(ig, mats.innerM); o.renderOrder = 7.2; i.renderOrder = 7.0; o.layers.enable(1); g.add(i, o);
+  const bg = edgeBand(E, O, I), band = new THREE.Mesh(bg, cutLine ? mats.cutM : mats.bandM); band.renderOrder = 7.3; g.add(band);
+  let line = null; if (cutLine) { line = new THREE.LineSegments(edgeLineGeo(E, O, I), litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), 1.6)); line.renderOrder = 7.4; g.add(line); }
+  return { g, og, ig, bg, E, o, i, band, line };
+}
+/* the edge of a port: one fine lip, 2.6 mm, on the outer skin all the way round (the seam line when a tail sits there) */
+function holeOf(base) { const F = base.F, nx = base.nx, nv = base.nv, m = base.m, JHs = F.jh * SJ, H = F.hole; return { JHs, is: (i, j) => { if (!(H[i] && H[i + 1])) return false; const jj = j < m ? j : nv - j, j2 = (j + 1) <= m - 1 ? j + 1 : nv - (j + 1); return Math.max(jj, j2) <= JHs; } }; }
+/* the fine lip round an opening: along the edge of the hole, on the outer skin; end: +1 or -1 */
+function lipLoop(base, O, end, half = 0) { const F = base.F, nx = base.nx, nv = base.nv, JHs = F.jh * SJ, idx = []; for (let i = 0; i < nx; i++) if (F.hole[i] && (end > 0 ? i > nx / 2 : i < nx / 2)) idx.push(i);
+  if (!idx.length) return []; const a = [], b = [], i0 = idx[0] - 1, i1 = idx[idx.length - 1] + 1, pt = (i, j) => new THREE.Vector3(O[3 * (i * nv + j)], O[3 * (i * nv + j) + 1], O[3 * (i * nv + j) + 2]);
+  for (const i of idx) { a.push(pt(i, JHs)); b.push(pt(i, nv - JHs)); }
+  // one end of the opening is the lip (the middle of the floor at the station before it); the other is the tip of the head, where the roof closes the ring
+  const lipI = end > 0 ? i0 : i1, tipI = end > 0 ? Math.min(nx - 1, i1) : Math.max(0, i0), pL = pt(lipI, 0); if (end < 0) { a.reverse(); b.reverse(); } const pT = a[a.length - 1].clone().add(b[b.length - 1]).multiplyScalar(0.5);
+  return half > 0 ? [pL, ...a, pT] : half < 0 ? [pL, ...b, pT] : [pL, ...a, pT, ...b.slice().reverse()]; }
+function lipTube(base, O, end, mat, half = 0) { let raw = lipLoop(base, O, end, half); for (let q = 0; q < 5; q++) raw = raw.map((p, i) => { const c = !half, A = raw[c ? (i + raw.length - 1) % raw.length : Math.max(0, i - 1)], B = raw[c ? (i + 1) % raw.length : Math.min(raw.length - 1, i + 1)]; return !half || (i > 0 && i < raw.length - 1) ? p.clone().multiplyScalar(2).add(A).add(B).multiplyScalar(0.25) : p; });      // the corners of the edge are rounded
+  const pts = raw.filter((p, i) => i === 0 || p.distanceTo(raw[i - 1]) > 0.002); if (!half && pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.002) pts.pop(); const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, !half, "catmullrom", 0.5), pts.length * 3, 0.0014, 6, !half), mat); m.renderOrder = 7.35; return m; }
+function bowlMats() { return { outerM: skinMat(0.11, 0.7, { quilt: 1, back: 0.4, line: 0 }), innerM: skinMat(0.0, 0.16, { quilt: 0, line: 0, back: 0.5 }), bandM: skinMat(0.1, 0.5, { line: 0 }), cutM: clayMat(0xeef1f2, { opacity: 0.82, side: THREE.DoubleSide, sub: 0.3, rough: 0.35, line: 0 }) }; }      // the wall on its edge at a port: clear like the skin; on a cut: white, the solid of a section drawing
+/* a bowl of a cell or of the parent body. cutSide: +1 or -1 takes away that side (local y) and the roof over it for a camera that looks into the cell; the floor stays */
+function makeBowl(form, cutSide = 0) {
+  const base = bowlBase(form), grp = new THREE.Group(); grp.matrixAutoUpdate = false; const mats = bowlMats();
+  const hole = holeOf(base), full = skinSet(base, base.outer, base.inner, (i, j) => !hole.is(i, j), mats, false); grp.add(full.g);
+  const rimM = clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0 }); const lips = { front: [lipTube(base, base.outer, 1, rimM)], back: [lipTube(base, base.outer, -1, rimM)] }; full.g.add(lips.front[0], lips.back[0]);
+  let cut = null;
+  if (cutSide) { const { nv, m, jl } = base;      // the near side goes, up from the top of the trough; the trough (the floor, the humps, the fairing under them) stays whole
+    const keep = (i, j) => { if (hole.is(i, j)) return false; const near = cutSide > 0 ? j < m - 1 : j >= m - 1; if (!near) return true; const jj = j < m ? j : nv - j, j2 = (j + 1) < m ? j + 1 : nv - (j + 1); return Math.max(jj, j2) <= jl - 8; };
+    cut = skinSet(base, base.outer, base.inner, keep, mats, true); cut.g.visible = false; grp.add(cut.g);
+    lips.front.push(lipTube(base, base.outer, 1, rimM, -cutSide)); lips.back.push(lipTube(base, base.outer, -1, rimM, -cutSide)); cut.g.add(lips.front[1], lips.back[1]); }
+  R3.scene.add(grp); const b = { grp, base, full, cut, mats, isCut: false, lips };
+  b.setCut = (v) => { v = !!v && !!cut; if (v === b.isCut) return; b.isCut = v; full.g.visible = !v; cut.g.visible = v; };
+  return b;
+}
+/* growth (whole_geom.json growth2, the same formula as gen_geom.py): a newborn is a complete small body of its form at scale s(air); the printed skin, whose area never changes, is stored in pleats:
+   folds along the body and rings across it, set inward along the normal; the depth for each scale is solved in gen_geom.py from the constant area. Both skins move together: one wall at every age.
+   ex (in the bowl and through the mouth): the body lies along the path of the keel; Sx, Sy scale the plan, hOf(x) gives the height factor of a section at bowl x (low inside, standing where the roof of the port allows) */
+function growAmp(F, s) { const g = F.grow; if (s >= 1) return 0; let i = 1; while (i < g.s.length - 1 && g.s[i] < s) i++; return lerp(g.A[i - 1], g.A[i], clamp((s - g.s[i - 1]) / (g.s[i] - g.s[i - 1]), 0, 1)); }
+/* the three creases across the body, where the strip was folded: a flat pleat at each, a tenth of the length wide */
+function ringFold(x) { const R = G.growth2.rings; let d = 9; for (const r of R) d = Math.min(d, Math.abs(x - r)); const u = clamp(1 - d / 0.17, 0, 1); return G.growth2.st2 * u * u * (3 - 2 * u); }
+function morph(base, f, out, ex) {
+  const F = base.F, GR = G.growth2, { nx, nv, N, nrm } = base, s = W.nbScale(f), A = 0, Lh = F.outer_length / 2, stp = (u) => { u -= Math.floor(u); const r = u < 0.78 ? u / 0.78 : (1 - u) / 0.22; return r * r * (3 - 2 * r); };      // a flat pleat: the skin rises slowly to the fold and drops over the edge
+  for (let d = 0; d < N; d++) { const i = (d / nv) | 0, j = d - i * nv, jm = j < nv / 2 ? j : nv - j, dd = A * (GR.st1 * (1 - stp(GR.np * Math.abs(base.uv[2 * d + 1]) / (2 * GR.half_girth) + 0.5)) + ringFold(base.uv[2 * d] / 0.4697)), nxx = nrm[3 * d], ny = nrm[3 * d + 1], nz = nrm[3 * d + 2]; out.l[d] = Math.min(1, dd / 0.016) * 0.5;
+    for (let q = 0; q < 2; q++) { const src = q ? base.outer : base.inner, dst = q ? out.o : out.i, k = 3 * d, x = src[k], y = src[k + 1], z = src[k + 2];
+      if (!ex) { dst[k] = s * x - nxx * dd; dst[k + 1] = s * y - ny * dd; dst[k + 2] = s * z - nz * dd; continue; }
+      } }
+}
+/* the simulated birth on the grid of the page: the shell of soft.c has 49 stations and 64 points round the ring. Its bow (station 0) is the bow of the page (x = +), so the stations run the other way and the sides change with them */
+let BIRTH = null;
+function simMap(base) { const { nx, nv, N } = base, S = W.SIM, fi = S.fi, NU = S.nu, H = S.nv / 2, U = new Float32Array(N), Wv = new Float32Array(N), O = base.outer; for (let i = 0; i < nx; i++) { const ii = nx - 1 - i; let u = 0; while (u < NU - 2 && fi[u + 1] < ii) u++; const uu = clamp(u + (ii - fi[u]) / (fi[u + 1] - fi[u]), 0, NU - 1.0001); let mx = 1e-9; for (let j = 0; j < nv; j++) mx = Math.max(mx, Math.abs(base.uv[2 * (i * nv + j) + 1])); for (let j = 0; j < nv; j++) { const d = i * nv + j, a = Math.abs(base.uv[2 * d + 1]) / mx * H; U[d] = uu; Wv[d] = O[3 * d + 1] >= 0 ? (2 * H - a) % (2 * H) : a; } } return { U, Wv }; }
+function morphSim(base, sim, out) { const { nx, nv, N } = base, S = W.SIM, NU = S.nu, NV = S.nv, q = S.q * (1 - sim.u), r = S.q * sim.u, A = NU * NV * 3 * sim.i, B = A + NU * NV * 3, mp = base.simMap || (base.simMap = simMap(base)), mid = base.simMid || (base.simMid = new Float32Array(3 * N)), g = (u, w, c) => { const k = (u * NV + (w % NV)) * 3 + c; return BIRTH[A + k] * q + BIRTH[B + k] * r; };
+  for (let d = 0; d < N; d++) { const u = Math.floor(mp.U[d]), a = mp.U[d] - u, w = Math.floor(mp.Wv[d]), b = mp.Wv[d] - w; for (let c = 0; c < 3; c++) mid[3 * d + c] = (g(u, w, c) * (1 - a) + g(u + 1, w, c) * a) * (1 - b) + (g(u, w + 1, c) * (1 - a) + g(u + 1, w + 1, c) * a) * b; }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nv; j++) { const d = i * nv + j, i0 = Math.max(0, i - 2), i1 = Math.min(nx - 1, i + 2), j0 = (j + nv - 2) % nv, j1 = (j + 2) % nv, e = 3 * (i1 * nv + j), f = 3 * (i0 * nv + j), h = 3 * (i * nv + j1), k = 3 * (i * nv + j0), ax = mid[e] - mid[f], ay = mid[e + 1] - mid[f + 1], az = mid[e + 2] - mid[f + 2], bx = mid[h] - mid[k], by = mid[h + 1] - mid[k + 1], bz = mid[h + 2] - mid[k + 2]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.hypot(x, y, z) || 1, s = 0.0016 / l * base.simSign; for (let c = 0; c < 3; c++) { const v = (c ? c === 1 ? y : z : x) * s; out.o[3 * d + c] = mid[3 * d + c] + v; out.i[3 * d + c] = mid[3 * d + c] - v; } out.l[d] = 0.2; } }
+function simSign(base) { const { nx, nv } = base, O = base.outer, i = nx >> 1, j = 0, a = 3 * ((i + 2) * nv + j), b = 3 * ((i - 2) * nv + j), c = 3 * (i * nv + 2), d = 3 * (i * nv + nv - 2); const ax = O[a] - O[b], by = O[c + 1] - O[d + 1]; return ax * by < 0 ? 1 : -1; }      // the floor middle looks down
+function makeNewborn(form) {
+  const base = bowlBase(form), grp = new THREE.Group(); grp.matrixAutoUpdate = false; const mats = bowlMats(); 
+  const out = { i: new Float32Array(base.N * 3), o: new Float32Array(base.N * 3), l: new Float32Array(base.N) }, hole = holeOf(base), full = skinSet(base, base.outer, base.inner, (i, j) => !hole.is(i, j), mats, false); grp.add(full.g); R3.scene.add(grp);
+  const b = { grp, base, full, mats, out, lastKey: "", feats: [] }; grp.visible = false;
+  // its sensors leave their marks: windows, membranes and bumps (bowl_design variation features). Each sits on a point of the outer skin and moves with it
+  for (const ft of base.F.features) { const s = ft.kind === "flow" ? 0.02 : ft.kind === "camera" ? 0.015 : ft.kind === "light" ? 0.012 : 0.01;
+    const g = ft.kind === "flow" ? new THREE.SphereGeometry(s, 20, 14) : new THREE.CircleGeometry(s, 28); const m = new THREE.Mesh(g, clayMat(ft.kind === "camera" || ft.kind === "light" ? 0x9aa3aa : 0xf2f2ee, { opacity: ft.kind === "flow" ? 0.7 : 0.85, side: THREE.DoubleSide, sub: 0.3, line: 0 }));
+    let best = 0, bd = 1e9; const O = base.outer, zt = ft.kind === "light" ? 9 : ft.z_mm / 1000; for (let d = 0; d < base.N; d++) { const y = O[3 * d + 1]; if (ft.side && y * ft.side <= 0) continue; const e = ft.kind === "light" ? Math.hypot(O[3 * d] - ft.x_mm / 1000, y) - O[3 * d + 2] : Math.hypot(O[3 * d] - ft.x_mm / 1000, O[3 * d + 2] - zt); if (e < bd) { bd = e; best = d; } }
+    if (ft.kind === "flow") m.scale.set(1, 0.6, 0.6); else if (ft.kind !== "light") m.rotation.x = ft.side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    m.userData.d = best; m.userData.off = ft.kind === "flow" ? [0, 0, 0] : ft.kind === "light" ? [0, 0, 0.001] : [0, ft.side * 0.001, 0]; m.renderOrder = 7.5; grp.add(m); b.feats.push(m); }
+  return b;
+}
+function updateNewborn(b, f, ex, settle = 0) {
+  const key = f.toFixed(4) + (ex ? ex.key : "") + settle.toFixed(4); if (b.base.simSign === undefined) b.base.simSign = simSign(b.base);
+  if (key === b.lastKey) return; b.lastKey = key; if (ex) morphSim(b.base, ex.sim, b.out); else morph(b.base, f, b.out, null);
+  if (!ex && settle > 0.001) { const e = W.SIM.end, c = Math.cos(e[3]), s = Math.sin(e[3]), T2 = b.tmp || (b.tmp = { o: new Float32Array(b.base.N * 3), i: new Float32Array(b.base.N * 3), l: new Float32Array(b.base.N) }), z0 = W.floatZ("Feeler", f); morphSim(b.base, { i: W.SIM.frames - 2, u: 1 }, T2); for (const q of ["o", "i"]) for (let d = 0; d < b.base.N; d++) { const k = 3 * d, x = T2[q][k] - e[0], y = T2[q][k + 1] - e[1]; b.out[q][k] = lerp(b.out[q][k], c * x + s * y, settle); b.out[q][k + 1] = lerp(b.out[q][k + 1], -s * x + c * y, settle); b.out[q][k + 2] = lerp(b.out[q][k + 2], T2[q][k + 2] - z0, settle); } }      // out of the simulation into the rest form
+  setGrid(b.full.og, b.out.o, b.base.nx, b.base.nv, b.out.l); setGrid(b.full.ig, b.out.i, b.base.nx, b.base.nv, b.out.l); setBand(b.full.bg, b.full.E, b.out.o, b.out.i);
+  const s = W.nbScale(f); { const r = G.growth2.s_taut / s, r0 = G.growth2.pleat_len, w = Math.sqrt(clamp((r - 1) / (r0 - 1), 0, 1)); b.mats.outerM.userData.U.uWr.value = w; b.mats.innerM.userData.U.uWr.value = 0; } b.mats.outerM.userData.U.uQ.value = W.ease((s - 0.8) / 0.2);      // the quilt shows as the skin comes taut
+  for (const m of b.feats) { const d = m.userData.d, o = m.userData.off; m.visible = s > 0.9 && !ex; m.position.set(b.out.o[3 * d] + o[0], b.out.o[3 * d + 1] + o[1], b.out.o[3 * d + 2] + o[2]); }
+}
+/* ------------------------------------------------------------------ the tail: a white skin, the arm, the feed, the drawer */
+let TAILG = null, TAILSEC = null, ARMGEO = {};
+function makeTail(k) {
+  const grp = new THREE.Group(); grp.matrixAutoUpdate = false; R3.scene.add(grp);
+  const clip = [TLCLIP[k] = new THREE.Plane(new THREE.Vector3(0, -1, 0), 100)];
+  // a white body: milky, glossy, nearly opaque; what is inside shows only as a faint shadow. The skin writes depth and is drawn before the clear heads
+  const skin = new THREE.Mesh(TAILG, skinMat(0.86, 0.14, { milk: 1, hex: 0xf7f6f2, rough: 0.2, side: THREE.DoubleSide, clip, line: 0, sss: 0.7 })); skin.material.depthWrite = true; skin.renderOrder = 6.8; skin.layers.enable(1); grp.add(skin);
+  const sec = new THREE.LineSegments(TAILSEC, litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), 1.6)); sec.renderOrder = 6.9; sec.visible = false; grp.add(sec);
+  // the one edge at the joint: the rolled rim of the opening in the tail
+  const T = G.tail, loop = T.lip.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+  const lip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true, "centripetal", 0.5), 3 * loop.length, 0.0022, 8, true), clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0, clip })); lip.renderOrder = 6.85; grp.add(lip);
+  const o = { lipM: lip, grp, skin, sec, clip, k, isCut: false };
+  o.feed = makeFeed(grp); o.drawer = makeDrawer(grp);
+  o.arm = makeArm(grp, true); return o;
+}
+const onL2 = (o) => { o.traverse((x) => x.layers.enable(2)); return o; };     // layer 2: what the macro inset draws (the work piece and the tool tips, nothing else)
+function makeArm(parent, mixer) {
+  const grp = new THREE.Group(); parent.add(grp); const mat = clayMat(0xeef2f4, { opacity: 0.16, side: THREE.DoubleSide, sub: 0.3, rough: 0.18, line: 0 }), links = {};
+  for (const n in ARMGEO) { const m = new THREE.Mesh(ARMGEO[n], mat); m.matrixAutoUpdate = false; m.renderOrder = 6.5; grp.add(m); links[n] = m; edgeLines(m, 38, 0.26, 0xdfe3ea); }
+  // the motors stay opaque (three, as drawn on the Quilted page; the real count is not verified)
+  const dark = clayMat(0x7d828a, { rough: 0.32, sss: 0.1, line: 0 }), steel = clayMat(0xc4c8cc, { rough: 0.25, line: 0 }), org = { base: new THREE.Group(), yaw: new THREE.Group() }; for (const g of [org.base, org.yaw]) { g.matrixAutoUpdate = false; grp.add(g); }
+  const add = (g, geo, mt, x, y, z) => { const m = new THREE.Mesh(geo, mt); m.position.set(x, y, z); g.add(m); edgeLines(m, 30, 0.5); return m; };
+  const S = G.arm.S; add(org.base, new THREE.BoxGeometry(0.042, 0.042, 0.04), dark, 0, -0.004, 0.036);
+  for (const sg of [-1, 1]) { add(org.yaw, new THREE.BoxGeometry(0.038, 0.042, 0.042), dark, sg * 0.062, S[1], S[2]); add(org.yaw, new THREE.CylinderGeometry(0.024, 0.024, 0.014, 24).rotateZ(Math.PI / 2), steel, sg * 0.034, S[1], S[2]); }
+  // the one head: nozzle on its stem, soft cup beside it
+  const head = new THREE.Group(); grp.add(head); const cl = clayMat(0xeef2f4, { opacity: 0.3, side: THREE.DoubleSide, sub: 0.3, line: 0 }), soft = clayMat(0xe6e4dd, { opacity: 0.8, sub: 0.5, line: 0 });
+  const hb = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.052).translate(0, 0, 0.026), cl); head.add(hb); edgeLines(hb, 30, 0.35);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 16).rotateX(Math.PI / 2).translate(0, 0, -0.5), cl); head.add(stem);
+  const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.0013, 0.0008, 0.012, 12).rotateX(Math.PI / 2), steel); head.add(noz);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.0075, 0.012, 20, 1, true).rotateX(Math.PI / 2), soft); head.add(cup); const nip = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0015, 0.012, 14).rotateX(Math.PI / 2), soft); head.add(nip);
+  const a = { grp, links, org, head, stem, noz, cup, nip, mix: null };
+  if (mixer) { a.mix = makeMixer(); head.add(a.mix.g); }
+  onL2(head); return a;
+}
+function poseArmObj(a, base, q, ext) {
+  const L = W.linkMats(base, q); for (const n in a.links) a.links[n].matrix.copy(mat4(L[n])); a.org.base.matrix.copy(mat4(base)); a.org.yaw.matrix.copy(mat4(L._yaw));
+  const f = W.fkArm(q, ext); return f;
+}
+function setHead(a, f, q, ext, printing, wide) { a.cup.visible = !!wide; a.nip.visible = !wide && ext < 0.1; a.nip.position.set(0, 0, -Math.min(G.arm.tools.cup, G.arm.tools.cup + (G.arm.tools.needle - G.arm.tools.cup) * ext) + 0.006); a.head.position.set(...f.H); a.head.rotation.set(0, 0, q[0]); const Ls = G.arm.tools.cup + (G.arm.tools.needle - G.arm.tools.cup) * ext;
+  a.stem.scale.set(1, 1, Math.max(0.001, Ls - 0.006)); a.noz.position.set(0, 0, -Ls + 0.012 * (1 - ext)); a.cup.position.set(0, 0, -Math.min(G.arm.tools.cup, Ls) + 0.006);      // the cup sits round the nozzle: one head, a valve decides between silicone and suction
+  if (a.mix) { const on = ext > 0.9; a.mix.g.visible = on; a.stem.visible = a.noz.visible = !on; a.mix.g.position.set(0, 0, -Ls); a.mix.bead.visible = on && !!printing; } }
+/* the mixer on the head (feed numbers of gen_geom.py: the two components come up two hoses and meet here): 16 helical elements in a 3.2 mm bore, each a ribbon turned half a turn, each set a quarter turn against the last and of the other hand; then the taper and the 1 mm outlet. The two tones fold into one: the number of layers doubles with every element */
+const MIXG = { z0: 0.015, el: 0.00375, n: 16, r: 0.0016 };
+function mixTexture() { const w = 64, h = 1024, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"), im = g.createImageData(w, h), A = [246, 243, 232], B = [70, 92, 114];      // across: round the bore; down: from the inlet to the outlet
+  for (let y = 0; y < h; y++) { const e = y / h * MIXG.n, i = Math.floor(e), bands = Math.pow(2, Math.min(i, 9)), con = clamp(1 - (i - 1.5) / 4.5, 0, 1); for (let x = 0; x < w; x++) { const v = x / w, ph = (v + 0.5 * (e - i) * (i % 2 ? -1 : 1) + 0.25 * i) * bands; const s = Math.sin(2 * Math.PI * ph), t = 0.5 + 0.5 * con * clamp(s * (w / bands / 3), -1, 1), k = 4 * (y * w + x); for (let q = 0; q < 3; q++) im.data[k + q] = B[q] + (A[q] - B[q]) * t; im.data[k + 3] = 255; } }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
+let MIXTEX = null;
+function makeMixer() {
+  const g = new THREE.Group(), Mx = MIXG, L = Mx.n * Mx.el, tone = (hex, o = {}) => clayMat(hex, Object.assign({ line: 0, sub: 0.3, rough: 0.35 }, o)), TA = 0xf6f3e8, TB = 0x5d7389, TM = 0x98a1a7;
+  MIXTEX = MIXTEX || mixTexture();
+  const fl = new THREE.Mesh(new THREE.CylinderGeometry(Mx.r * 0.86, Mx.r * 0.86, L, 28, 1, true).rotateX(Math.PI / 2).translate(0, 0, Mx.z0 + L / 2), new THREE.MeshStandardMaterial({ map: MIXTEX, roughness: 0.4 })); g.add(fl);
+  // the ribbons
+  const P = [], ix = [], ns = 10; for (let i = 0; i < Mx.n; i++) { const hand = i % 2 ? -1 : 1, a0 = i * Math.PI / 2, v0 = P.length / 3; for (let s = 0; s <= ns; s++) { const t = s / ns, a = a0 + hand * Math.PI * t, z = Mx.z0 + L - (i + t) * Mx.el, c = Math.cos(a) * Mx.r, sn = Math.sin(a) * Mx.r; P.push(c, sn, z, -c, -sn, z); if (s) { const b = v0 + 2 * s; ix.push(b - 2, b - 1, b, b - 1, b + 1, b); } } }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); rg.setIndex(ix); rg.computeVertexNormals(); g.add(new THREE.Mesh(rg, tone(0x3f4449, { side: THREE.DoubleSide, rough: 0.3 })));
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.0026, 0.0026, L + 0.004, 28, 1, true).rotateX(Math.PI / 2).translate(0, 0, Mx.z0 + L / 2), tone(0xeef2f4, { opacity: 0.22, side: THREE.DoubleSide })); wall.renderOrder = 6.9; g.add(wall);
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0026, 0.001, 0.01, 24).rotateX(Math.PI / 2).translate(0, 0, 0.01), tone(TM, { opacity: 0.9 })));           // the taper
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.001, 0.00085, 0.005, 16).rotateX(Math.PI / 2).translate(0, 0, 0.0025), tone(0xc4c8cc, { rough: 0.25 })));   // the outlet, 1 mm bore
+  const top = Mx.z0 + L; g.add(new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.014, 0.007).translate(0, 0, top + 0.0035), tone(0xf4f4f0, { opacity: 0.85 })));     // the inlet block: two ports
+  for (const sg of [-1, 1]) g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.008, 14).rotateX(Math.PI / 2).translate(0, sg * 0.004, top + 0.011), tone(sg > 0 ? TA : TB)));
+  const bead = new THREE.Mesh(new THREE.SphereGeometry(0.00085, 14, 10).translate(0, 0, -0.0002), tone(TM)); g.add(bead);
+  return { g, bead, top: top + 0.015 };
+}
+/* a tube that follows moving points (hoses, the bead being laid) */
+function dynTube(n, rad, mat, nr = 6) { const P = new Float32Array((n + 1) * nr * 3), ix = []; for (let i = 0; i < n; i++) for (let j = 0; j < nr; j++) { const a = i * nr + j, b = i * nr + (j + 1) % nr, c = a + nr, e = b + nr; ix.push(a, c, b, b, c, e); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setIndex(ix); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.visible = false; R3.scene.add(m);
+  const t = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1), ax = new THREE.Vector3(1, 0, 0);
+  m.userData.set = (pts, cnt) => { cnt = Math.min(cnt ?? pts.length, n + 1); if (cnt < 2) { m.visible = false; return; } for (let i = 0; i <= n; i++) { const q = Math.min(i, cnt - 1), a = pts[Math.max(0, q - 1)], b = pts[Math.min(cnt - 1, q + 1)], p = pts[q]; t.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (t.lengthSq() < 1e-14) t.set(1, 0, 0); t.normalize(); u.crossVectors(t, Math.abs(t.z) > 0.9 ? ax : up).normalize(); v.crossVectors(t, u);
+      for (let j = 0; j < nr; j++) { const an = j / nr * 2 * Math.PI, c = Math.cos(an) * rad, s = Math.sin(an) * rad; P.set([p[0] + u.x * c + v.x * s, p[1] + u.y * c + v.y * s, p[2] + u.z * c + v.z * s], (i * nr + j) * 3); } }
+    g.attributes.position.needsUpdate = true; g.computeVertexNormals(); m.visible = true; };
+  return m; }
+/* the feed of a tail (whole_geom.json feed): two soft pouches in the stern, component A and component B; one motor on one shaft with two equal gear pump heads, on the floor beside the arm base; two hoses to the one mixer at the tool. Nothing else */
+const TONE_A = 0xf6f3e8, TONE_B = 0x5d7389, PUMP = [-0.225, 0, 0.012];      // the pump: the middle of its motor, on the floor behind the arm base, under the front of the pouches (frame of the tail)
+function makeFeed(parent) {
+  const g = new THREE.Group(); parent.add(g); const Pc = G.feed.pouch, n = Pc.n, nr = Pc.nr, R = Pc.rings, pouch = [];
+  for (const sg of [1, -1]) { const P = new Float32Array(n * nr * 3), ix = []; for (let i = 0; i < n * nr; i++) { P[3 * i] = R[3 * i]; P[3 * i + 1] = sg * R[3 * i + 1]; P[3 * i + 2] = R[3 * i + 2]; }
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < nr; j++) { const a = i * nr + j, b = i * nr + (j + 1) % nr, c = a + nr, e = b + nr; if (sg > 0) ix.push(a, c, b, b, c, e); else ix.push(a, b, c, b, e, c); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(P, 3)); geo.setIndex(ix); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, clayMat(sg > 0 ? TONE_A : TONE_B, { sub: 0.4, rough: 0.5, line: 0 })); g.add(m); pouch.push(m); }
+  let z1 = -9; for (let i = 2; i < R.length; i += 3) z1 = Math.max(z1, R[i]);
+  const dark = clayMat(0x7d828a, { rough: 0.32, line: 0 }), steel = clayMat(0xc4c8cc, { rough: 0.25, line: 0 }), hx = (h) => PUMP[0] - 0.03 - h * 0.018;
+  const motor = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.042, 0.042), dark); motor.position.set(PUMP[0], PUMP[1], PUMP[2] + 0.021); g.add(motor); edgeLines(motor, 30, 0.4);
+  [0, 1].forEach((h) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.034, 0.034), steel); m.position.set(hx(h), PUMP[1], PUMP[2] + 0.021); g.add(m); edgeLines(m, 30, 0.4); });
+  // two short suction hoses, each from the low front of its pouch to its pump head
+  [1, -1].forEach((sg, h) => { const a = new THREE.Vector3(-0.275, sg * 0.03, 0.075), b = new THREE.Vector3(hx(h), sg * 0.017, PUMP[2] + 0.03), c = new THREE.CatmullRomCurve3([a, new THREE.Vector3(hx(h), sg * 0.034, 0.055), b]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 14, 0.004, 6), clayMat(sg > 0 ? TONE_A : TONE_B, { sub: 0.4, rough: 0.35, line: 0 }))); });
+  onL2(g); const out = [0, 1].map((h) => [hx(h), (h ? -1 : 1) * 0.017, PUMP[2] + 0.012]);       // where the two delivery hoses leave, in the frame of the tail
+  return { g, pouch, z1, out };
+}
+/* the new tail: the same mesh as every tail, moved. On the way out it follows the path of soft/tail (birth_tail.bin, 49 stations by 64 ring points); afloat it is the same form, smaller, and grows */
+let BIRTHT = null;
+function growingTail(o) {
+  const g = TAILG.clone(), P0 = TAILG.attributes.position.array, mt = G.tail.mt, n = P0.length / 3, nr = n / (2 * mt), S = W.SIMT, fi = S.fi, NU = S.nu, H = S.nv / 2, U = new Float32Array(n), V = new Float32Array(n), uv = new Float32Array(2 * n);
+  for (let i = 0; i < nr; i++) { const ri = nr - 1 - i; let u = 0; while (u < NU - 2 && fi[u + 1] < ri) u++; const uu = clamp(u + (ri - fi[u]) / (fi[u + 1] - fi[u]), 0, NU - 1.0001), L = [0]; const at = (j) => 3 * (i * 2 * mt + j); for (let j = 1; j < mt; j++) { const a = at(j - 1), b = at(j); L.push(L[j - 1] + Math.hypot(P0[a] - P0[b], P0[a + 1] - P0[b + 1], P0[a + 2] - P0[b + 2])); } const T = L[mt - 1] || 1;
+    for (let sg = 0; sg < 2; sg++) for (let j = 0; j < mt; j++) { const d = i * 2 * mt + sg * mt + j, v = L[j] / T * H; U[d] = uu; V[d] = sg ? (2 * H - v) % (2 * H) : v; uv[2 * d] = P0[3 * d] + 0.22; uv[2 * d + 1] = (sg ? -1 : 1) * L[j]; } }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("aLimp", new THREE.BufferAttribute(new Float32Array(n), 1)); o.skin.geometry = g; o.gr = { g, P0, U, V, mt, nr, n, key: "", tmp: new Float32Array(3 * n) }; o.skin.frustumCulled = false;
+  for (const c of o.feed.g.children) if (!o.feed.pouch.includes(c)) c.visible = false;      // pump and motor are not made here (see Checks)
+}
+function tailSim(R, sim, out) { const S = W.SIMT, NU = S.nu, NV = S.nv, q = S.q * (1 - sim.u), r = S.q * sim.u, A = NU * NV * 3 * sim.i, B = A + NU * NV * 3, g = (u, w, c) => { const k = (u * NV + (w % NV)) * 3 + c; return BIRTHT[A + k] * q + BIRTHT[B + k] * r; };
+  for (let d = 0; d < R.n; d++) { const u = Math.floor(R.U[d]), a = R.U[d] - u, w = Math.floor(R.V[d]), b = R.V[d] - w; for (let c = 0; c < 3; c++) out[3 * d + c] = (g(u, w, c) * (1 - a) + g(u + 1, w, c) * a) * (1 - b) + (g(u, w + 1, c) * (1 - a) + g(u + 1, w + 1, c) * a) * b; } }
+function poseGrowing(o, S) { const n = S.nt, R = o.gr; if (!n || n.mode === "pack") return; const P = R.g.attributes.position.array, inn = [o.feed.g, o.drawer.g, o.arm.grp], key = n.mode + (n.sim ? n.sim.i + n.sim.u.toFixed(2) : n.s.toFixed(4) + n.settle.toFixed(3)), near = CAM === "close" || CAM === "birth" || CAM === "section" || CAM === "feed", U = o.skin.material.userData.U;
+  if (n.mode === "exit") { o.grp.visible = !(near && focusBench(S.t)); o.grp.matrix.copy(poseM(n.pose)); o.grp.matrixWorldNeedsUpdate = true; o.clip[0].constant = 100; for (const g of inn) g.visible = false; o.lipM.visible = false; if (key !== R.key) tailSim(R, n.sim, P); if (U) { U.uWr.value = 0.9; U.uQ.value = 0; } }
+  else { const s = n.s; for (const g of inn) g.visible = s > 0.5 || g === o.drawer.g; o.lipM.visible = true; o.lipM.scale.setScalar(s); o.feed.g.scale.setScalar(s); o.drawer.g.scale.setScalar(s);
+    if (key !== R.key) { for (let i = 0; i < P.length; i++) P[i] = s * R.P0[i]; if (n.settle > 0.001) { tailSim(R, { i: W.SIMT.frames - 2, u: 1 }, R.tmp); const e = W.SIMT.end, T = R.tmp; for (let d = 0; d < R.n; d++) { const k = 3 * d; P[k] = lerp(P[k], -(T[k] - e[0]), n.settle); P[k + 1] = lerp(P[k + 1], -T[k + 1], n.settle); P[k + 2] = lerp(P[k + 2], T[k + 2] - e[2], n.settle); } } }
+    if (U) { const r = G.growth2.s_taut / s; U.uWr.value = Math.sqrt(clamp((r - 1) / (G.growth2.pleat_len - 1), 0, 1)); U.uQ.value = 0; }
+    if (!S.arms.D) { const b = W.tailArmBase(), M = new THREE.Matrix4().makeScale(s, s, s).multiply(mat4(b)); for (const q in o.arm.links) o.arm.links[q].visible = q === "B_Fix"; o.arm.head.visible = o.arm.org.yaw.visible = false; o.arm.org.base.visible = false; o.arm.links.B_Fix.matrix.copy(M); o.arm.grp.matrixAutoUpdate = false; o.arm.grp.matrix.identity(); o.arm.grp.matrixWorldNeedsUpdate = true; }
+    else { for (const q in o.arm.links) o.arm.links[q].visible = true; o.arm.head.visible = o.arm.org.yaw.visible = true; o.arm.org.base.visible = false; } }
+  if (key !== R.key) { R.key = key; R.g.attributes.position.needsUpdate = true; R.g.computeVertexNormals(); } }
+/* the new arm on its way into the seat; the base plate is part of the tail and stays */
+function shiftArm(o, sh) { const g = o.arm.grp, B = G.arm.base_tail; if (!sh) { g.matrix.identity(); g.matrixWorldNeedsUpdate = true; return; } const M = new THREE.Matrix4().makeTranslation(B[0] + sh[0], 0, B[2] + 0.093 + sh[1]).multiply(new THREE.Matrix4().makeRotationY(-sh[2])).multiply(new THREE.Matrix4().makeTranslation(-B[0], 0, -B[2] - 0.093)); g.matrix.copy(M); g.matrixWorldNeedsUpdate = true; o.arm.links.B_Fix.matrix.copy(M.clone().invert().multiply(mat4(W.tailArmBase()))); }
+function podInTail(n) { const R = OBJ.tails.D.gr, P = R.g.attributes.position.array, at = (i) => { const k = 3 * i * 2 * R.mt; return new THREE.Vector3(P[k], 0, P[k + 2]); }; let i = 0; const u0 = 0.8 * (W.SIMT.nu - 1); while (i < R.nr - 6 && R.U[i * 2 * R.mt] > u0) i++; const a = at(Math.max(0, i - 6)), c = at(i + 6), m = at(i), f = a.x > c.x ? [c, a] : [a, c]; return poseM(n.pose).multiply(new THREE.Matrix4().makeTranslation(m.x, 0, m.z + 0.009)).multiply(new THREE.Matrix4().makeRotationY(-Math.atan2(f[1].z - f[0].z, f[1].x - f[0].x))); }
+/* the floor of the first head, a double wall: filled with gel its inner skin rises to a flat bed, level with the platform of a tail */
+function makeFloor() { const F = G.forms.parent, X0 = -0.300, X1 = 0.174, Y = 0.165, nx = 80, ny = 48, zb = new Float32Array((nx + 1) * (ny + 1)), P = new Float32Array(3 * zb.length), UV = new Float32Array(2 * zb.length), ix = [];
+  const sec = (x, y) => { let i = 0; while (i < F.nx - 2 && F.P[(i + 1) * F.m * 3] < x) i++; const u = clamp((x - F.P[i * F.m * 3]) / (F.P[(i + 1) * F.m * 3] - F.P[i * F.m * 3]), 0, 1), z = (i) => { for (let j = 0; j < F.m - 1; j++) { const a = (i * F.m + j) * 3, c = a + 3; if (F.P[c + 1] < F.P[a + 1]) return 1; if (y <= F.P[c + 1]) return lerp(F.P[a + 2], F.P[c + 2], (y - F.P[a + 1]) / (F.P[c + 1] - F.P[a + 1] || 1)); } return 1; }; return lerp(z(i), z(i + 1), u); };
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const k = i * (ny + 1) + j, x = lerp(X0, X1, i / nx), y = lerp(-Y, Y, j / ny); P[3 * k] = x; P[3 * k + 1] = y; zb[k] = sec(x, Math.abs(y)); UV[2 * k] = x; UV[2 * k + 1] = y; if (i < nx && j < ny) ix.push(k, k + ny + 1, k + 1, k + 1, k + ny + 1, k + ny + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.BufferAttribute(UV, 2)); g.setIndex(ix); const m = new THREE.Mesh(g, clayMat(0xeceeed, { opacity: 0.86, side: THREE.DoubleSide, sub: 0.4, rough: 0.55, line: 0 })); m.matrixAutoUpdate = false; m.matrix.copy(poseM(W.BENCH)); m.renderOrder = 6.3; m.frustumCulled = false; m.visible = false; R3.scene.add(m); let last = -1;
+  return { set(lift, on) { m.visible = on && lift > 0.002; if (!m.visible || Math.abs(lift - last) < 2e-4) return; last = lift; const lv = lift + W.ASM.zt - 0.0006; for (let k = 0; k < zb.length; k++) { const x = P[3 * k], y = P[3 * k + 1], e = W.ease((X1 - x) / 0.012), tray = Math.abs(x) < 0.066 && Math.abs(y) < 0.106 ? 0.021 : 0, q = 0.0016 * Math.abs(Math.sin(Math.PI * x / 0.03)) * W.ease((lv - zb[k]) / 0.02); P[3 * k + 2] = zb[k] + 0.001 + Math.max(0, lv - 0.0016 + q - tray - zb[k]) * e; } g.attributes.position.needsUpdate = true; g.computeVertexNormals(); } }; }
+/* the platform at the mouth of a tail: a fixed plate, level with the lip */
+function makeDrawer(parent) { const g = new THREE.Group(); parent.add(g); const m = clayMat(0xd9dcdb, { side: THREE.DoubleSide, sub: 0.2, rough: 0.5, line: 0 }), BN = W.BN, w = BN.deckX[1] - BN.deckX[0], b = BN.deckW / 2, r = 0.022;
+  const sh = new THREE.Shape(); sh.moveTo(-w / 2, -b); sh.lineTo(w / 2 - r, -b); sh.quadraticCurveTo(w / 2, -b, w / 2, -b + r); sh.lineTo(w / 2, b - r); sh.quadraticCurveTo(w / 2, b, w / 2 - r, b); sh.lineTo(-w / 2, b); sh.closePath();
+  const tray = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.003, bevelEnabled: false, curveSegments: 8 }), m); tray.position.set((BN.deckX[0] + BN.deckX[1]) / 2, 0, BN.deckZ - 0.003); g.add(tray); edgeLines(tray, 30, 0.7); return { g }; }
+/* the crank of an arm: a bar on the tool, 120 mm, with a second cup at the end; folded it lies up along the tool */
+function crankLine(S, k) { const R = SC3.cranks[k], a = S.arms[k], tl = S.tails[k], c = S.crank[k]; if (!a || !tl || !c || c.w < 0.02 || !OBJ.tails[k].grp.visible) { R.bar.visible = R.cup.visible = false; return; }
+  const p = W.fkArm(a.q, 0).tip, L = W.BN.crank, h = L * Math.sin(c.w * Math.PI / 2), up = L * Math.cos(c.w * Math.PI / 2), z = p[2] + 0.014, e = [p[0] + h * Math.cos(c.an), p[1] + h * Math.sin(c.an), z + up], tip = [e[0], e[1], e[2] - c.w * (0.014 + W.BN.drop)];
+  R.bar.userData.set([[p[0], p[1], z], e, tip].map((v) => W.toWorld(tl, v))); const t = W.toWorld(tl, tip); R.cup.visible = c.w > 0.9; R.cup.position.set(t[0], t[1], t[2] + 0.006); }
+
+/* ------------------------------------------------------------------ parts */
+/* the pieces of the new arm: the turntable (the real part without its two motor covers, with a ledge for each motor), the linkage (the six real links in the printed pose), the handle, the motors */
+function asmGeo(p) { const X = W.ASM, P = [], tri = (g, M, keep) => { const v = g.attributes.position.array, ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const q = [0, 1, 2].map((k) => [v[3 * ix[i + k]], v[3 * ix[i + k] + 1], v[3 * ix[i + k] + 2]]); if (keep && !keep(q)) continue; for (const a of q) { const b = M ? [0, 1, 2].map((r) => M[r] * a[0] + M[4 + r] * a[1] + M[8 + r] * a[2] + M[12 + r]) : a; P.push(b); } } }, bx = (w, d, h, x, y, z) => { const v = new THREE.BoxGeometry(w, d, h).toNonIndexed().attributes.position.array; for (let i = 0; i < v.length; i += 3) P.push([v[i] + x, v[i + 1] + y, v[i + 2] + z]); }, S = G.arm.S, Q = X.mot; let c = [0, 0, 0];
+  if (p.id === "as_turn") { c = X.cT; tri(ARMGEO.B_Rot, null, (q) => q.every((a) => Math.abs(a[0]) < 0.0526)); for (const g of [-1, 1]) bx(0.040, 0.042, 0.0085, g * 0.070, S[1], 0.10175); bx(0.036, 0.03, 0.002, 0, S[1], 0.1100); }
+  else if (p.id === "as_link") { c = X.piv; const L = W.linkMats([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], X.q); for (const n of X.links) tri(ARMGEO[n], L[n]); for (const y of X.legs) bx(0.004, 0.014, 0.004, X.piv[0], y > 0 ? y - 0.006 : y + 0.006, X.piv[2]); }
+  else if (p.id === "as_hang") { const o = X.off, h = X.hh, a = Math.atan2(h - 0.006, o - 0.012), L = Math.hypot(h - 0.006, o - 0.012); for (const y of X.legs) { const g = new THREE.BoxGeometry(0.003, L + 0.004, 0.005).rotateX(a).toNonIndexed().attributes.position.array; for (let i = 0; i < g.length; i += 3) P.push([g[i] + y - X.piv[1], g[i + 1] + (o - 0.012) / 2, g[i + 2] + (h - 0.006) / 2]); } bx(X.legs[1] - X.legs[0] + 0.003, 0.005, 0.005, (X.legs[0] + X.legs[1]) / 2 - X.piv[1], o - 0.012, h - 0.006); bx(0.032, 0.032, 0.004, 0, o, h - 0.002); }
+  else { bx(Q.L, Q.W, Q.W, 0, 0, 0); bx(Q.sh - 0.006, 0.010, 0.010, Q.L / 2 + (Q.sh - 0.006) / 2, 0, 0); { const v = new THREE.CylinderGeometry(0.0032 * Math.SQRT2, 0.005 * Math.SQRT2, 0.006, 4).rotateY(Math.PI / 4).rotateZ(-Math.PI / 2).toNonIndexed().attributes.position.array; for (let i = 0; i < v.length; i += 3) P.push([v[i] + Q.L / 2 + Q.sh - 0.003, v[i + 1], v[i + 2]]); } }
+  const F = new Float32Array(3 * P.length); P.forEach((a, i) => { F[3 * i] = a[0] - c[0]; F[3 * i + 1] = a[1] - c[1]; F[3 * i + 2] = a[2] - c[2]; }); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(F, 3)); g.computeVertexNormals(); return g; }
+/* what stays behind of the print: two bars under the linkage and two posts under the ledges */
+function makeProps(parent) { const X = W.ASM, g = new THREE.Group(); parent.add(g); const clip = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 9)], m = clayMat(0xf4f1e6, { opacity: 0.8, side: THREE.DoubleSide, sub: 0.4, line: 0, clip }); const bx = (w, d, z0, z1, x, y) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, d, z1 - z0), m); q.position.set(x, y, (z0 + z1) / 2); g.add(q); edgeLines(q, 30, 0.3); };
+  for (const y of X.bars) { bx(0.095, 0.008, X.barZ - 0.006, X.barZ, -0.1025, y); bx(0.006, 0.008, 0.012, X.barZ - 0.006, -0.062, y); bx(0.006, 0.008, 0.028, X.barZ - 0.006, -0.144, y); } for (const q of [-1, 1]) bx(0.020, 0.010, W.BN.tz, X.postZ, -X.sx, q * 0.084); g.visible = false; g.matrixAutoUpdate = false; return { g, clip: clip[0] }; }
+function makePart(p) {
+  let mesh;
+  if (p.asm) { const mot = /mot/.test(p.id), clip = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 9)]; mesh = new THREE.Mesh(asmGeo(p), mot ? clayMat(0x7d828a, { rough: 0.32, sss: 0.1, line: 0 }) : clayMat(0xf4f1e6, { opacity: 0.9, side: THREE.DoubleSide, sub: 0.4, rough: 0.3, line: 0, clip })); if (!mot) { mesh.userData.clip = clip[0]; mesh.userData.pre = new THREE.Matrix4(); } edgeLines(mesh, 38, 0.35, 0xdfe3ea); mesh.matrixAutoUpdate = false; mesh.renderOrder = 6.6; mesh.visible = false; R3.scene.add(mesh); onL2(mesh); return mesh; }
+  { const s = p.size; let hex = 0xe9ebe8, op = 0.9;
+    if (/^pod/.test(p.kind)) { hex = 0xe9edea; op = 0.5; } else if (/polyimide/.test(p.kind)) { hex = 0xd8a85e; op = 0.75; } else if (/socket/.test(p.kind)) hex = 0x6a6e73; else if (/tile/.test(p.kind)) hex = 0x2e3135; else if (/Compute Module/.test(p.kind)) hex = 0x5f7a6c; else if (/Flex-RV/.test(p.kind)) hex = 0xb8935a;
+    else if (/pod/.test(p.kind)) { hex = 0xe4e9e6; op = 0.55; } else if (/motor/.test(p.kind)) hex = 0x7d828a; else if (/board/.test(p.kind)) hex = 0x5f7a6c; else if (/bearing/.test(p.kind)) hex = 0xc4c8cc;
+    const BN = W.BN, bx = (w, d, h, x, y, z) => new THREE.BoxGeometry(w, d, h).toNonIndexed().translate(x, y, z), join = (L) => { const n = L.reduce((a, g) => a + g.attributes.position.count, 0), P = new Float32Array(3 * n), g = new THREE.BufferGeometry(); let o = 0; for (const q of L) { P.set(q.attributes.position.array, o); o += q.attributes.position.array.length; } g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.computeVertexNormals(); return g; };
+    let geo = new THREE.BoxGeometry(s[0], s[1], s[2]);
+    if (p.hollow) { const pl = BN.plate, w = BN.wall, h = s[2] - pl, zc = s[2] / 2 - h / 2; geo = join([bx(s[0], s[1], pl, 0, 0, -s[2] / 2 + pl / 2), ...[-1, 1].flatMap((q) => [bx(w, s[1], h, q * (s[0] / 2 - w / 2), 0, zc), bx(s[0] - 2 * w, w, h, 0, q * (s[1] / 2 - w / 2), zc)])]); }
+    if (p.id === "tray") { const D = BN.dam, F = [bx(BN.tray[0], BN.tray[1], 0.0025, 0, 0, -0.00125)]; for (const q of [-1, 1]) { F.push(bx(D[0] + 2 * D[3], D[3], D[2], 0, q * (D[1] / 2 + D[3] / 2), D[2] / 2), bx(D[3], D[1], D[2], q * (D[0] / 2 + D[3] / 2), 0, D[2] / 2)); for (const y of [-1, 0, 1]) F.push(bx(0.004, 0.004, y ? 0.001 : 0.002, q * (BN.tray[0] / 2 - 0.006), y * (BN.tray[1] / 2 - 0.006), y ? -0.003 : -0.0035)); } geo = join(F); hex = 0xb9c0c4; op = 0.6; }      // the tray stands on feet cut to the curve of the floor
+    mesh = new THREE.Mesh(geo, clayMat(hex, { opacity: op, sub: 0.3, rough: 0.4 })); edgeLines(mesh, 30, 0.35, 0xdfe3ea);
+    if (/^pod/.test(p.kind)) {      // the pod: the board seen through its silicone (sheet, module, core, tiles)
+      const add = (w, d, h, x, y, hx) => { const c = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), clayMat(hx, { sub: 0, rough: 0.45, line: 0 })); c.position.set(x, y, -s[2] / 2 + 0.002 + h / 2); mesh.add(c); };
+      add(0.1, 0.07, 0.0013, 0, 0, 0xd8a85e); for (const q of W.PARTS) if (q.goal) add(q.size[0], q.size[1], q.size[2], q.goal[0], q.goal[1], /Compute/.test(q.kind) ? 0x5f7a6c : /Flex/.test(q.kind) ? 0xb8935a : 0x2e3135); } }
+  mesh.matrixAutoUpdate = false; mesh.renderOrder = 6.6; mesh.visible = false; R3.scene.add(mesh); onL2(mesh); return mesh;
+}
+/* the board's insides drawn on the pod: the pod contains the sheet, the sockets, the tiles and the module, seen through the silicone */
+
+/* ------------------------------------------------------------------ scene */
+const SC3 = {}, LAMPS = [];
+/* the light: a pool on each cell (two lamps along its length), one on the open water, and a weak fill; the rest falls off to black. The same lamps light the standard materials (spot lights) and the shaders of the room (spotK) */
+const LAMP0 = [];
+function buildLamps() {
+  const L = [[0, -0.7, 3.0, 0.1, 0.95, 0.8]];
+  for (const dx of [-0.42, 0.42]) L.push([W.HOME.x + dx, W.HOME.y - 0.25, 2.1, 1.15, 0.42, 0.85]);      // two over the working body
+  L.push([0.3, 0.0, 2.7, 2.1, 0.72, 0.7]);                                                                // one that follows what moves
+  L.forEach(([x, y, z, w, ang, pen], i) => { CU.uLs.value[i].set(x, y, z, w); CU.uLCs.value[i].set(Math.cos(ang), Math.cos(ang * (1 - pen))); LAMP0.push([x, y, z, w]);
+    const s = i === 0 ? R3.spot : new THREE.SpotLight(0xfff2e0, 1, 0, ang, pen, 2); s.intensity = CU.uLI.value * w; s.angle = ang; s.penumbra = pen; s.position.set(x, y, z); s.target.position.set(x, y, 0); if (i) R3.scene.add(s, s.target); LAMPS.push(s); });
+  R3.spot.castShadow = false; R3.renderer.shadowMap.enabled = false;
+  // the key of the macro inset: off in the room, on while the inset is drawn (so the count of lights never changes)
+  SC3.key = new THREE.DirectionalLight(0xffffff, 0); R3.scene.add(SC3.key, SC3.key.target);
+  for (const l of [...LAMPS, R3.bounce, SC3.key]) l.layers.enable(2);
+}
+/* the light goes where the camera looks: in a cell view the other cells sink into the dark; the lamp over the open water follows the parent and the newborn */
+function stepLamps(S, dt, snap) {
+  const T = W.T, k = snap ? 1 : 1 - Math.exp(-dt * 2.2), n = S.nb.N, free = n && n.mode === "free", work = S.t < T.free || tailOut(S.t) || (CAM === "close" && focusBench(S.t)), close = CAM === "close" || CAM === "feed" || CAM === "section";
+  const wp = free ? [(S.P.x + n.pose.x) / 2, (S.P.y + n.pose.y) / 2] : S.t > T.bi0 ? [HP(S.t).x + 0.75, W.HOME.y] : [0.3, 0.0], wk = [work ? 0.4 : 0.9, work ? 1 : 0.12, work ? 1 : 0.12, S.t > T.bi0 && !(close && focusBench(S.t)) ? 1 : close ? 0.05 : 0.35];
+  { const h = WK(); const two = !close && CAM !== "birth" && S.t < T.P0; [1, 2].forEach((i) => { const b = two ? (i === 1 ? W.BENCH : W.HOME) : h, u = CU.uLs.value[i], gx = b.x + (two ? 0 : i === 1 ? -0.42 : 0.42), gy = b.y - 0.25; u.x += (gx - u.x) * k; u.y += (gy - u.y) * k; LAMPS[i].position.set(u.x, u.y, u.z); LAMPS[i].target.position.set(u.x, u.y, 0); }); }
+  for (let i = 0; i < 4; i++) { const u = CU.uLs.value[i], w = LAMP0[i][3] * wk[i]; u.w += (w - u.w) * k; if (i === 3) { u.x += (wp[0] - u.x) * k; u.y += (wp[1] - u.y) * k; LAMPS[i].position.set(u.x, u.y, u.z); LAMPS[i].target.position.set(u.x, u.y, 0); } LAMPS[i].intensity = CU.uLI.value * u.w; }
+  const bn = close ? 0.1 : 0.3; R3.bounce.intensity += (bn - R3.bounce.intensity) * k;
+  // the glass walls between the camera and the tank are not drawn (like the near side of a bowl in a cell view)
+  const cp = R3.camera.position, K = TANK; for (const m of GAL.walls) { const o = m.position; m.visible = !(Math.abs(o.x - K.x0) < 0.1 ? cp.x < K.x0 : Math.abs(o.x - K.x1) < 0.1 ? cp.x > K.x1 : o.y < (K.y0 + K.y1) / 2 ? cp.y < K.y0 : cp.y > K.y1); }
+}
+function roundRect(L, Wd, r) { const s = new THREE.Shape(), x = L / 2, y = Wd / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, 1.5 * Math.PI); return s; }
+/* a folded pack in the gel: the head (or the tail shell) as it is printed, layer on layer; the outline of every finished layer is drawn */
+function makePack(L, Wd, layers) { const sh = roundRect(L, Wd, 0.014), geo = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 10 });
+  const m = new THREE.Mesh(geo, clayMat(0xf3f4f1, { opacity: 0.78, sub: 0.5, sss: 0.4, rough: 0.45, line: 0 })); m.matrixAutoUpdate = false; m.renderOrder = 6.4; R3.scene.add(m);
+  const pts = sh.getPoints(10), P = []; for (let k = 1; k <= layers; k++) for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; P.push(a.x, a.y, k / layers, b.x, b.y, k / layers); }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); const ln = new THREE.LineSegments(lg, litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false }), 1.0)); ln.matrixAutoUpdate = false; ln.renderOrder = 6.45; ln.frustumCulled = false; R3.scene.add(ln);
+  onL2(m); onL2(ln); return { m, ln, per: pts.length * 2, layers }; }
+/* the pack: 16 panels, each a double wall lying flat, cut to the outline of the body at that place, with gel between them */
+function makeLens(list, t) { const V = [], Ln = []; for (const q of list) { const [xh, , z0, w, xc = 0] = q, z1 = z0 + t, n = w.length - 1, X = (i) => xc - xh + 2 * xh * i / n, tri = (...a) => V.push(...a.flat());
+    for (let i = 0; i < n; i++) { const a = [X(i), -w[i]], b = [X(i + 1), -w[i + 1]], c = [X(i + 1), w[i + 1]], d = [X(i), w[i]], T1 = (p) => [p[0], p[1], z1], T0 = (p) => [p[0], p[1], z0];
+      tri(T1(a), T1(b), T1(c), T1(a), T1(c), T1(d), T0(a), T0(c), T0(b), T0(a), T0(d), T0(c), T0(a), T0(b), T1(b), T0(a), T1(b), T1(a), T0(c), T0(d), T1(d), T0(c), T1(d), T1(c)); Ln.push(...T1(a), ...T1(b), ...T1(d), ...T1(c)); }
+    const e = (i) => tri([X(i), -w[i], z0], [X(i), w[i], z0], [X(i), w[i], z1], [X(i), -w[i], z0], [X(i), w[i], z1], [X(i), -w[i], z1]); e(0); e(n); Ln.push(X(0), -w[0], z1, X(0), w[0], z1, X(n), -w[n], z1, X(n), w[n], z1); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(V, 3)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, clayMat(0xf3f4f1, { opacity: 0.78, sub: 0.5, sss: 0.4, rough: 0.45, line: 0 })); m.matrixAutoUpdate = false; m.renderOrder = 6.4; m.frustumCulled = false; R3.scene.add(m);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(Ln, 3)); const ln = new THREE.LineSegments(lg, litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false }), 1.0)); ln.matrixAutoUpdate = false; ln.renderOrder = 6.45; ln.frustumCulled = false; R3.scene.add(ln);
+  onL2(m); onL2(ln); return { m, ln, lens: true, layers: list.length, vN: V.length / 3 / list.length, lN: Ln.length / 3 / list.length }; }
+function setPack(p, mat, frac, Hh) { if (p.lens) { const k = Math.floor(frac * p.layers + 1e-6); p.m.matrix.copy(mat); p.m.matrixWorldNeedsUpdate = true; p.ln.matrix.copy(mat); p.ln.matrixWorldNeedsUpdate = true; p.m.geometry.setDrawRange(0, p.vN * k); p.ln.geometry.setDrawRange(0, p.lN * k); return; } const h = Math.max(0.0005, frac * Hh); p.m.matrix.copy(mat).multiply(new THREE.Matrix4().makeScale(1, 1, h)); p.m.matrixWorldNeedsUpdate = true; p.ln.matrix.copy(mat).multiply(new THREE.Matrix4().makeScale(1.001, 1.001, Hh)); p.ln.matrixWorldNeedsUpdate = true; p.ln.geometry.setDrawRange(0, p.per * Math.floor(frac * p.layers + 1e-6)); }
+function buildScene() {
+  buildGallery(); buildWater(); buildLamps(); CINE.haze.uniforms.uAir.value = 0.007; CINE.haze.uniforms.uWat.value = 0.006;
+  for (const n in ARMJ.parts) { const p = ARMJ.parts[n], g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(b64f32(p.p), 3)); g.setIndex(new THREE.BufferAttribute(b64u32(p.i), 1)); g.computeVertexNormals(); ARMGEO[n] = g; }
+  TAILG = tailGeo(); TAILSEC = tailSection();
+  OBJ.bowls.P = makeBowl("parent", 1); OBJ.bowls.P.gel = makeGel(OBJ.bowls.P); OBJ.bowls.Q = makeBowl("parent", 1); OBJ.bowls.Q.gel = makeGel(OBJ.bowls.Q);
+  for (const k of ["A", "B", "C", "D"]) OBJ.tails[k] = makeTail(k); growingTail(OBJ.tails.D); SC3.floor = makeFloor(); SC3.pack2 = makeLens(W.SIMT.ply, W.PACK.t);
+  OBJ.nb.N = makeNewborn("Feeler");
+  for (const p of W.PARTS) OBJ.parts[p.id] = makePart(p);
+  // the print: the folded pack grows layer by layer; the bead of the current layer is drawn from the arm programs
+  SC3.pack = W.PACK.list ? makeLens(W.PACK.list, W.PACK.t) : makePack(W.PACK.L, W.PACK.W, W.PACK.layers);
+  const lm = litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }), 1.4);
+  SC3.layerLines = []; SC3.beads = []; SC3.hoses = []; const beadM = clayMat(0xdfe3e2, { sub: 0.5, rough: 0.3, line: 0 });
+  for (let i = 0; i < 4; i++) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3 * 400), 3)); const l = new THREE.Line(g, lm); l.frustumCulled = false; l.renderOrder = 6.5; R3.scene.add(l); SC3.layerLines.push(onL2(l));
+    SC3.beads.push(onL2(dynTube(48, 0.00075, beadM, 6)));
+    SC3.hoses.push([onL2(dynTube(28, 0.0026, clayMat(0xf6f3e8, { sub: 0.4, rough: 0.35, line: 0 }), 6)), onL2(dynTube(28, 0.0026, clayMat(0x5d7389, { sub: 0.4, rough: 0.35, line: 0 }), 6))]); }
+  // silver traces and the seal in cell 1
+  const sm = new THREE.LineBasicMaterial({ color: 0xf2f6fa }); SC3.silver = new THREE.LineSegments(new THREE.BufferGeometry(), sm); SC3.silver.matrixAutoUpdate = false; SC3.silver.frustumCulled = false; R3.scene.add(onL2(SC3.silver));
+  SC3.seal = new THREE.Mesh(new THREE.BoxGeometry(W.BN.dam[0], W.BN.dam[1], 0.0122).translate(0, 0, 0.0061), clayMat(0xeef0ec, { opacity: 0.45, sub: 0.5, line: 0, rough: 0.25 })); SC3.seal.matrixAutoUpdate = false; SC3.seal.renderOrder = 6.7; R3.scene.add(onL2(SC3.seal));
+  // the rod of arm C (hinged on the tool)
+  SC3.rod = dynTube(2, 0.0045, clayMat(0xf4f3f0, { sub: 0.2, rough: 0.35, line: 0 }), 14);
+  SC3.cranks = {}; for (const k of ["A", "B", "C"]) SC3.cranks[k] = { bar: dynTube(2, 0.0045, clayMat(0xf4f3f0, { sub: 0.2, rough: 0.35, line: 0 }), 14), cup: (() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.0100, 0.012, 20, 1, true).rotateX(Math.PI / 2), clayMat(0xf4f3f0, { sub: 0.3, rough: 0.5, line: 0, side: THREE.DoubleSide })); m.visible = false; R3.scene.add(m); return m; })() };
+  buildLabels();
+}
+/* the gel in a bowl: it fills the trough of the hull up to its level. Its sides are the inner skin below the level; its top is flat */
+/* plain lit material: no surface normals in it, so there is nothing that a phone could compute wrong */
+function gelMat(hex, op, gain, clip) { const m = litLine(new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).convertSRGBToLinear(), transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }), gain); if (clip) m.clippingPlanes = clip; return m; }
+function makeGel(b) { const base = b.base, { nx, nv, m, inner } = base, grp = new THREE.Group(); b.grp.add(grp);
+  const clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), side = new THREE.Mesh(b.full.ig, gelMat(0xcfe0ea, 0.13, 1.0, [clip])); side.renderOrder = 4; grp.add(side);
+  const P = new Float32Array(nx * 2 * 3), ix = []; for (let i = 0; i < nx - 1; i++) ix.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3);
+  const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.BufferAttribute(P, 3)); tg.setIndex(ix); const top = new THREE.Mesh(tg, gelMat(0xd9e8f0, 0.3, 1.0)); top.renderOrder = 6; top.frustumCulled = false; grp.add(top);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(nx * 2 * 3 * 2), 3)); const ln = new THREE.LineSegments(lg, litLine(new THREE.LineBasicMaterial({ color: 0xdfeef6, transparent: true, opacity: 0.55, depthWrite: false }), 1.2)); ln.renderOrder = 6.1; ln.frustumCulled = false; grp.add(ln);
+  const g = { grp, clip, z: -1 };
+  g.set = (z) => { grp.visible = z > 0.005; if (!grp.visible || Math.abs(z - g.z) < 0.0004) return; g.z = z; clip.constant = z; const LP = lg.attributes.position.array; let nl = 0, prev = null;
+    for (let i = 0; i < nx; i++) { let w = 0; for (let j = 0; j < m - 1; j++) { const a = (i * nv + j) * 3, c = a + 3; if (inner[a + 2] <= z && inner[c + 2] > z) { w = lerp(inner[a + 1], inner[c + 1], (z - inner[a + 2]) / (inner[c + 2] - inner[a + 2])); break; } }
+      const x = inner[i * nv * 3], on = w > 0 && inner[i * nv * 3 + 2] < z; if (!on) w = 0; P.set([x, -w, z, x, w, z], 6 * i);
+      if (prev && (prev[1] > 0 || w > 0)) { LP.set([prev[0], -prev[1], z, x, -w, z, prev[0], prev[1], z, x, w, z], 12 * nl); nl++; } prev = [x, w]; }
+    tg.attributes.position.needsUpdate = true; lg.attributes.position.needsUpdate = true; lg.setDrawRange(0, nl * 4); };
+  return g; }
+
+/* ------------------------------------------------------------------ labels */
+const LABS = [];
+function buildLabels() { const vp = $("#vp");
+  const add = (txt, fn, cls = "") => { const d = document.createElement("div"); d.className = "lab " + cls; d.textContent = txt; vp.appendChild(d); LABS.push({ d, fn }); };
+  for (const k of ["A", "B", "C", "D"]) add("tail " + k, (S) => S.tails[k] ? W.toWorld(S.tails[k], [-0.25, 0, 0.33]) : null);
+  add("second pair: prints the head", (S) => S.t < W.T.air0 ? [S.P.x, S.P.y, 0.44] : null, "w"); add("parent body", (S) => S.t >= W.T.air0 ? [S.P.x, S.P.y, 0.44] : null, "w"); add("first pair: circuit and arm", () => [W.BENCH.x, W.BENCH.y, 0.44], "w"); add("newborn", (S) => S.nb.N && S.nb.N.mode === "free" ? [S.nb.N.pose.x, S.nb.N.pose.y, S.nb.N.pose.z + 0.42 * S.nb.N.s] : null, "k");
+}
+const _v = new THREE.Vector3();
+/* the title block: no label may lie on it */
+function ovRect() { const o = $(".ov"), r = o.getBoundingClientRect(), hr = R3.host.getBoundingClientRect(), R = { x0: r.left - hr.left - 8, y0: r.top - hr.top - 8, x1: r.right - hr.left + 8, y1: r.bottom - hr.top + 8 }; R.hit = (x, y, hw, up) => x + hw > R.x0 && x - hw < R.x1 && y > R.y0 && y - up < R.y1; return R; }
+function updateLabels(S) { if (!TEXTON) return; const w = R3.host.clientWidth, h = R3.host.clientHeight, ov = ovRect(), lesson = S.nb.N && S.nb.N.mode === "free";
+  for (const L of LABS) { const p = L.fn(S); if (!p || (lesson && L.d.textContent === "newborn")) { L.d.style.display = "none"; continue; } _v.set(...p).project(R3.camera); const x = (_v.x + 1) / 2 * w, y = (1 - _v.y) / 2 * h;
+    if (_v.z > 1 || x < 46 || x > w - 46 || y < 30 || y > h - 4 || ov.hit(x, y, 50, 28)) { L.d.style.display = "none"; continue; }
+    L.d.style.display = ""; L.d.style.left = x + "px"; L.d.style.top = y + "px"; } }
+
+/* ------------------------------------------------------------------ apply a state */
+const FP = [];      // water footprints: [x, y, halfL, halfW, yaw]
+const CUT = { bowl: null, tails: [] };      // what the current camera takes away: one bowl (its near side and roof), one tail (its near half)
+/* half length and half width of a head where the water stands (z in the frame of the unscaled form) */
+function waterline(base, s, z) { const O = base.outer; let L = 0.02, B = 0.02; for (let d = 0; d < base.N; d += 1) if (O[3 * d + 2] <= z) { L = Math.max(L, Math.abs(O[3 * d])); B = Math.max(B, O[3 * d + 1]); } return [s * L, s * B]; }
+function applyState(S, now) {
+  const T = W.T; FP.length = 0;
+  const near = CAM === "close" || CAM === "feed" || CAM === "section" || CAM === "birth", fb = focusBench(S.t); OBJ.bowls.P.setCut(CUT.bowl && !fb); OBJ.bowls.Q.setCut(CUT.bowl && fb);      // a near view shows one pair only
+  // tails and their arms
+  for (const k in OBJ.tails) { const o = OBJ.tails[k], p = S.tails[k]; if (k === "D") poseGrowing(o, S); if (!p) { if (!(k === "D" && S.nt && S.nt.mode === "exit")) o.grp.visible = false; continue; } o.grp.visible = !near || (Math.abs(p.y - (fb ? W.BENCH.y : S.P.y)) < 0.5);
+    o.grp.matrix.copy(poseM(p)); o.grp.matrixWorldNeedsUpdate = true; { const s = k === "D" ? S.nt.s : 1; FP.push([p.x, p.y, -s * (G.tail.length - 0.004), s * 0.158, p.yaw]); } if (k === "D" && !S.arms.D) { feedState(o, k, S, now); continue; }
+    const a = S.arms[k], printing = !!(a && a.draw && a.key && a.key.layer !== undefined); if (a) { const f = poseArmObj(o.arm, W.tailArmBase(), a.q, a.ext); if (k === "D") shiftArm(o, a.shift); setHead(o.arm, f, a.q, a.ext, printing, (k === "C" && S.t < T.tp0) || (k === "D" && S.t < T.dl0) || (k === "B" && S.t > T.c1_cure1 - 60 && S.t < T.b4)); o.arm.grp.visible = true; } else { const f = poseArmObj(o.arm, W.tailArmBase(), W.FOLD, 0); setHead(o.arm, f, W.FOLD, 0, false); }
+    feedState(o, k, S, now);
+    // the near half of the skin taken away while the Feed camera looks into this tail: the plane through the middle, the far half stays
+    const cut = CUT.tails.includes(k); o.sec.visible = cut; if (cut) { const n = W.rot(p.yaw, [0, 1, 0]); o.clip[0].normal.set(n[0], n[1], 0); o.clip[0].constant = -(n[0] * p.x + n[1] * p.y); } else o.clip[0].constant = 100;
+  }
+  // the head of the body
+  { const b = OBJ.bowls.P; b.grp.visible = !(near && fb); b.grp.matrix.copy(poseM(S.P)); b.grp.matrixWorldNeedsUpdate = true; { const w = waterline(b.base, 1, W.G.water_z); FP.push([S.P.x, S.P.y, w[0], w[1], S.P.yaw]); } b.gel.set(S.gel);
+    for (const l of b.lips.back) l.visible = false; for (const l of b.lips.front) l.visible = !(S.t > T.b2 - 2 && S.t < T.b3 + 2);
+    const c = OBJ.bowls.Q; c.grp.visible = !(near && !fb); c.grp.matrix.copy(poseM(W.BENCH)); c.grp.matrixWorldNeedsUpdate = true; { const w = waterline(c.base, 1, W.G.water_z); FP.push([W.BENCH.x, W.BENCH.y, w[0], w[1], 0]); } c.gel.set(S.gelA); for (const l of c.lips.back) l.visible = false; for (const l of c.lips.front) l.visible = (S.t > T.b1 + 2 && S.t < T.b4 - 2) || (S.t > T.ub0 + 2 && S.t < T.dm1 - 2) || (S.t > T.dl0 + 2 && S.t < T.ub3 - 2); }      // a port with a tail in it shows one edge only, the edge of the tail
+  // newborns
+  for (const k in OBJ.nb) { const b = OBJ.nb[k], n = S.nb[k]; b.grp.visible = !!n && !(near && (fb || S.t > T.tp0)); if (!n) continue;
+    if (n.mode === "pack") { b.grp.visible = false; continue; }
+    if (n.mode === "exit") { updateNewborn(b, n.f, { sim: n.sim, key: "x" + n.sim.i + "_" + n.sim.u.toFixed(2) }); b.grp.matrix.copy(poseM(n.pose)); }
+    else { if (!b.grp.visible) continue; updateNewborn(b, n.f, null, n.settle); b.grp.matrix.copy(poseM(n.pose)); const s = W.nbScale(n.f), w = waterline(b.base, s, (W.G.water_z - n.pose.z) / s); FP.push([n.pose.x, n.pose.y, w[0], w[1], n.pose.yaw]); }
+    b.grp.matrixWorldNeedsUpdate = true;
+    if (S.gelN > 0.004) { if (!b.gel) b.gel = makeGel(b); b.gel.set(S.gelN); } else if (b.gel) b.gel.set(-1); }
+  // the print: pack height, the layer being printed, the beads
+  const n3 = S.nb.N, b3 = W.HOME;
+  SC3.pack.m.visible = SC3.pack.ln.visible = !!n3 && !(near && fb) && (n3.mode === "pack" || (n3.mode === "exit" && S.t < T.air0 + 1)); if (SC3.pack.m.visible) setPack(SC3.pack, poseM(b3), n3.mode === "pack" ? n3.print : 1, W.PACK.Hh);
+  beadLines(S);
+  rodLine(S, n3); crankLine(S, "A"); crankLine(S, "B"); crankLine(S, "C"); if (S.t > T.tp0) { const o = SC3.pack2, on = S.nt && S.nt.mode === "pack" && !(near && fb); o.m.visible = o.ln.visible = !!on; if (on) setPack(o, poseM(S.nt.pose), S.nt.print, 0); } else SC3.pack2.m.visible = SC3.pack2.ln.visible = false; SC3.floor.set(S.lift, !(near && !fb));
+  // the circuit: traces, seal
+  const b1 = poseM(W.BENCH);
+  silverLines(S, b1);
+  SC3.seal.visible = S.t > T.c1_se0 && S.t < T.c1_se1 && !(near && !fb); if (SC3.seal.visible) { SC3.seal.matrix.copy(b1).multiply(new THREE.Matrix4().makeTranslation(0, 0, W.BN.tz)).multiply(new THREE.Matrix4().makeScale(1, 1, clamp((S.t - T.c1_se0) / (T.c1_se1 - T.c1_se0), 0.02, 1))); SC3.seal.matrixWorldNeedsUpdate = true; }
+  // parts
+  if (!SC3.props) SC3.props = makeProps(R3.scene); { const Q = SC3.props; Q.g.visible = S.t > T.lp0 && !(near && !fb); Q.g.matrix.copy(b1).multiply(new THREE.Matrix4().makeTranslation(0, 0, S.lift)); Q.g.matrixWorldNeedsUpdate = true; Q.clip.constant = S.t < T.lp1 ? 0.009 + 0.080 * S.print.links : 9; }
+  for (const p of W.PARTS) OBJ.parts[p.id].visible = false;
+  for (const q of S.parts) { const mesh = OBJ.parts[q.p.id]; mesh.visible = true; let m;
+    m = new THREE.Matrix4().makeTranslation(...q.w).multiply(new THREE.Matrix4().makeRotationZ(q.yawW)); if (q.rot3) m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(...q.rot3)));
+    if (q.p.id === "pod2") { if (S.nt && S.nt.mode !== "pack") m = podInTail(S.nt); } else if (q.seg.inwall && n3 && n3.mode !== "pack") m = podIn(OBJ.nb.N, n3);
+    if (mesh.userData.pre) { m.multiply(mesh.userData.pre); mesh.userData.clip.constant = S.t < T.lp1 ? 0.009 + 0.080 * S.print.links : 9; }
+    if (near && (q.seg.frame === "b0" || q.seg.frame === "tB" && S.t < T.b1 + 200) !== fb) mesh.visible = false; if (near && q.p.id === "pod" && S.t > T.tp0 || near && q.p.id === "pod2" && fb) mesh.visible = false;
+    mesh.matrix.copy(m); mesh.matrixWorldNeedsUpdate = true; }
+  // water footprints
+  for (let i = 0; i < 16; i++) { const f = FP[i]; if (f) { WMASK.uFP.value[i].set(f[0], f[1], f[2], f[3]); WMASK.uFQ.value[i].set(Math.cos(f[4]), Math.sin(f[4])); } else WMASK.uFP.value[i].set(0, 0, 0, -1); }
+}
+/* the pod lies in the floor of the newborn and moves with that patch of the wall */
+function podIn(b, n) { const { nx, nv } = b.base, i = b.base.podI ?? (b.base.podI = (() => { let k = 0; while (k < nx - 1 && b.base.uv[2 * k * nv] < G.fold2.pod_at * 0.4697) k++; return k; })()), P = (ii) => { const d = 3 * ii * nv; return new THREE.Vector3((b.out.o[d] + b.out.i[d]) / 2, 0, (b.out.o[d + 2] + b.out.i[d + 2]) / 2); }, a = P(i - 5), c = P(i + 5), m = P(i);
+  return poseM(n.pose).multiply(new THREE.Matrix4().makeTranslation(m.x, 0, m.z + 0.004)).multiply(new THREE.Matrix4().makeRotationY(-Math.atan2(c.z - a.z, c.x - a.x))); }
+/* the rod from the tool of arm C to the valve at the stern */
+function rodLine(S, n) { const R = SC3.rod, a = S.arms.C, tl = S.tails.C; if (S.nt && S.nt.mode === "exit") n = S.nt; if (!n || n.mode !== "exit" || !a || !tl || S.rod < 0.02) { R.visible = false; return; } const p = W.toWorld(tl, W.fkArm(a.q, a.ext).tip), v = W.toWorld(HP(S.t), n.sim.valve), k = Math.min(1, S.rod * 1.02); R.userData.set([0, 0.5, 1].map((u) => [0, 1, 2].map((i) => lerp(p[i], v[i], u * k)))); }
+const FEEDTAIL = "C";      // the Feed camera looks into tail C, the one that prints the head
+function feedState(o, k, S, now) {
+  const F = o.feed, T = W.T, Fd = W.G.feed, pr = true, printing = S.t > T.hp0 && S.t < T.hp1 || S.t > T.tp0 && S.t < T.tp1;
+  // what one pouch still holds: filled once, drawn down by the head print (whole_geom.json feed)
+  const used = k === "D" ? Fd.pouch.each_mL * (1 - clamp((S.t - T.d_park) / (T.d_sink - T.d_park), 0.02, 1)) : k === "C" && S.t > T.tp0 - 600 ? W.SIMT.mL / 2 * clamp((S.t - T.tp0) / (T.tp1 - T.tp0), 0, 1) : k === "C" ? Fd.head.per_component_mL * clamp((S.t - T.hp0) / (T.hp1 - T.hp0), 0, 1) : W.ASM.mL / 4 * clamp((S.t - T.lp0) / (T.lp1 - T.lp0), 0, 1);
+  const left = Fd.pouch.each_mL - used, frac = left / Fd.pouch.each_mL; o.feedInfo = { left, frac, printing, pr };
+  for (const m of F.pouch) { const sz = 0.12 + 0.88 * frac; m.scale.z = sz; m.position.z = (PUMP[2] + 0.05) * (1 - sz); }      // a pouch that empties goes flat on its shelf
+}
+const _lp = new THREE.Vector3();
+function beadLines(S) {
+  const T = W.T; let i = 0;
+  for (const k of ["A", "B", "C", "D"]) { const l = SC3.layerLines[i], bd = SC3.beads[i], hs = SC3.hoses[i]; i++; const a = W.ARMS[k], tl = S.tails[k], arr = l.geometry.attributes.position.array; let n = 0;
+    const st = S.arms[k]; const cur = st && st.key && st.key.layer < 1000 && st.draw ? st.key.layer : -1;
+    if (cur >= 0 && tl) { for (const kk of a.prog) { if (kk.t > S.t) break; if (kk.layer === cur && kk.draw && n < 398) { const w = W.toWorld(tl, kk.p); arr.set([w[0], w[1], w[2] + 0.001], 3 * n); n++; } } if (n) { arr.set(st.tipW, 3 * n); n++; } }
+    l.geometry.setDrawRange(0, n); l.geometry.attributes.position.needsUpdate = true; l.visible = n > 1;
+    // the last stretch of the bead as a round bead, 1.5 mm (the macro inset shows it at its size)
+    if (n > 1) { const pts = [], n0 = Math.max(0, n - 48); for (let q = n0; q < n; q++) pts.push([arr[3 * q], arr[3 * q + 1], arr[3 * q + 2] - 0.00025]); bd.userData.set(pts); } else bd.visible = false;
+    // the two hoses from the manifold in the tail to the mixer on the head, one for each component
+    const mx = OBJ.tails[k].arm.mix; if (tl && st && mx && mx.g.visible && OBJ.tails[k].grp.visible) { const fk = st.fk, top = [st.tip[0], st.tip[1], st.tip[2] + mx.top], yawH = st.q[0];
+      for (let h = 0; h < 2; h++) { const sg = h ? -1 : 1, off = W.rot(yawH, [0, sg * 0.004, 0]), P0 = OBJ.tails[k].feed.out[h], c = new THREE.CatmullRomCurve3([P0, [P0[0] + 0.05, sg * 0.05, 0.02], [fk.B ? fk.B[0] : -0.147, sg * 0.062, 0.03], [fk.S[0] - 0.01, fk.S[1] + sg * 0.012 - 0.03, fk.S[2] + 0.06], [fk.E[0], fk.E[1] + sg * 0.01, fk.E[2] + 0.035], [fk.W[0], fk.W[1] + sg * 0.008, fk.W[2] + 0.04], [top[0] + off[0], top[1] + off[1], top[2] + 0.02], [top[0] + off[0], top[1] + off[1], top[2] - 0.004]].map((p) => new THREE.Vector3(...W.toWorld(tl, p))), false, "centripetal");
+        const pts = []; for (let j = 0; j <= 28; j++) { c.getPoint(j / 28, _lp); pts.push([_lp.x, _lp.y, _lp.z]); } hs[h].userData.set(pts); } } else { hs[0].visible = hs[1].visible = false; } }
+}
+function silverLines(S, b1) { const T = W.T; if (S.t < T.c1_tr0 || S.t > T.c1_se1 || (CAM !== "overview" && CAM !== "follow" && !focusBench(S.t))) { SC3.silver.visible = false; return; }
+  const pts = [], zt = W.BN.tz + W.BN.board[2] + 0.0003, a = W.G.forms.parent.a; for (const k of ["A", "B"]) { const sg = k === "A" ? 1 : -1, loc = (p) => [sg * (p[0] - a), sg * p[1], zt]; let prev = null; for (const kk of W.ARMS[k].prog) { if (kk.t > S.t) break; if (kk.draw === "silver") { const p = loc(kk.p); if (prev) pts.push(...prev, ...p); prev = p; } else prev = kk.p ? loc(kk.p) : null; }
+    const st = S.arms[k]; if (st && st.draw === "silver" && prev) pts.push(...prev, ...loc(st.tip)); }
+  SC3.silver.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)); SC3.silver.matrix.copy(b1); SC3.silver.matrixWorldNeedsUpdate = true; SC3.silver.visible = pts.length > 0; }
+/* which pair the near cameras look at: the bench while it works on something new, else the head that is being printed and born */
+function focusBench(t) { const T = W.T; return t < T.c1_se1 + 60 || (t > T.c1_cure1 - 60 && t < T.b1 + 60) || (t > T.lp0 - 40 && t < T.lp0 + 0.8 * (T.lp1 - T.lp0)) || (t > T.lc1 - 60 && t < T.as1 + 12) || (t > T.fl0 - 60 && t < T.dl0 + 20); }
+
+/* ------------------------------------------------------------------ cameras: every view is taken from outside the bodies and framed on what it shows */
+let CAM = "overview", AUTO = true, CAMSNAP = true, CAMMOVE = false, camGoal = null, TEXTON = false;
+const _f = { d: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), c: new THREE.Vector3(), q: new THREE.Vector3(), up: new THREE.Vector3(0, 0, 1) };
+/* the camera stands in the direction dir from the points and as near as keeps them all inside the given share of the picture; shift moves the subject in the picture (in half pictures, to the right and up) */
+function fitCam(dir, pts, o = {}) {
+  const F = _f, cam = R3.camera, fov = o.fov ?? (tall() ? 40 : 30), tv = Math.tan(fov * D2R / 2), th = tv * cam.aspect, fw = o.fill ?? 0.8, fh = o.fillV ?? 0.78, sh = o.shift || [0, 0];
+  F.d.set(...dir).normalize(); F.r.crossVectors(F.up, F.d).normalize(); F.u.crossVectors(F.d, F.r);
+  F.c.set(0, 0, 0); for (const p of pts) { F.c.x += p[0] / pts.length; F.c.y += p[1] / pts.length; F.c.z += p[2] / pts.length; }
+  let D = 1;
+  for (let it = 0; it < 6; it++) { D = 0; for (const p of pts) { F.q.set(p[0], p[1], p[2]).sub(F.c); const a = F.q.dot(F.r), b = F.q.dot(F.u), z = F.q.dot(F.d); D = Math.max(D, z + Math.abs(a) / (th * fw), z + Math.abs(b) / (tv * fh)); }
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pts) { F.q.set(p[0], p[1], p[2]).sub(F.c); const z = D - F.q.dot(F.d), a = F.q.dot(F.r) / z, b = F.q.dot(F.u) / z; x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); }
+    F.c.addScaledVector(F.r, (x0 + x1) / 2 * D).addScaledVector(F.u, (y0 + y1) / 2 * D); }
+  F.c.addScaledVector(F.r, -sh[0] * th * D).addScaledVector(F.u, -sh[1] * tv * D);
+  return { p: [F.c.x + F.d.x * D, F.c.y + F.d.y * D, F.c.z + F.d.z * D], t: [F.c.x, F.c.y, F.c.z], fov };
+}
+const boxPts = (x0, x1, y0, y1, z0, z1) => { const P = []; for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) P.push([x, y, z]); return P; };
+const bodyPts = (p, hl, hw, zt = 0.36) => { const P = []; for (const a of [-hl, hl]) for (const b of [-hw, hw]) for (const z of [0, zt]) P.push(W.toWorld(p, [a, b, z])); return P; };
+const HP = (t) => t > W.T.rest ? W.PREST : W.HOME, HM = () => W.HOME;
+const WK = () => STATE && !focusBench(STATE.t) ? HP(STATE.t) : W.BENCH, climbing = (t) => t > W.T.dm1 - 60 && t < W.T.dl0 + 20, tailOut = (t) => t > W.T.tp0 && t < W.T.d_free + 60;
+const workPts = () => { const h = WK(); return boxPts(h.x - 0.66, h.x + 0.66, h.y - 0.2, h.y + 0.2, 0, 0.42); };
+const tailPts = (p) => [W.toWorld(p, [0, 0.15, 0.28]), W.toWorld(p, [0, -0.15, 0]), W.toWorld(p, [-0.54, 0.05, 0]), W.toWorld(p, [-0.54, -0.05, 0.1])];
+const tall = () => R3.camera.aspect < 1.1;
+const FOLLOW = { x: 0.2, y: -0.98 };
+const CAMS = {
+  overview: () => { const S = STATE; if (!S) return fitCam([0.1, -0.86, 0.5], workPts()); const pts = [...bodyPts(S.P, 0.47, 0.2, 0.41), ...bodyPts(W.BENCH, 0.47, 0.2, 0.41), ...tailPts(S.tails.A), ...tailPts(S.tails.B), ...tailPts(S.tails.C), ...(S.tails.D ? tailPts(S.tails.D) : [])], n = S.nb.N; if (S.nt && S.nt.mode === "exit") pts.push([S.nt.pose.x + 0.6, S.nt.pose.y, 0]);
+    if (n && n.mode === "free") pts.push(...bodyPts(n.pose, 0.47 * n.s, 0.2 * n.s, 0.4 * n.s)); if (n && n.mode === "exit") pts.push([W.HOME.x + 1.15, W.HOME.y, 0]);
+    const up = n && n.mode === "free"; return fitCam(tall() ? [0.1, -0.6, 0.8] : up ? [0.08, -0.72, 0.69] : [0.1, -0.84, 0.5], pts, { fill: 0.93, fillV: 0.88, fov: tall() ? 30 : 20 }); },
+  close: () => fitCam(tall() ? [0.2, -0.7, 0.75] : [0.16, -0.8, 0.62], STATE && climbing(STATE.t) ? boxPts(WK().x - 0.36, WK().x + 0.80, WK().y - 0.15, WK().y + 0.15, 0.0, 0.36) : STATE && STATE.t > W.T.dr1 && STATE.t < W.T.as1 + 12 ? boxPts(WK().x - 0.30, WK().x + 0.30, WK().y - 0.15, WK().y + 0.15, 0.02, 0.33) : boxPts(WK().x - 0.44, WK().x + 0.44, WK().y - 0.2, WK().y + 0.2, 0, 0.36), { fill: 0.98, fillV: 1.05 }),
+  feed: () => { const tl = STATE ? STATE.tails.C : W.dockAt(W.HOME, "back"), pts = [...tailPts(tl), W.toWorld(tl, [0.24, 0.1, 0]), W.toWorld(tl, [0.24, -0.1, 0.32])]; return fitCam([0.3, -1, tall() ? 0.8 : 0.5], pts, tall() ? { fill: 0.9, fillV: 0.6, shift: [0, 0.3] } : { fill: 0.84, fillV: 0.76, shift: [0.1, 0.14] }); },
+  birth: () => { const h = HP(STATE ? STATE.t : 0); return fitCam(tall() ? [0.35, -0.8, 0.5] : [0.3, -0.92, 0.34], boxPts(h.x - 0.62, h.x + 1.12, h.y - 0.2, h.y + 0.2, 0, 0.4), { fill: 0.94, fillV: 0.8 }); },
+  follow: () => { const S = STATE; if (!S) return fitCam([-0.3, -0.74, 0.6], workPts()); if (S.t > W.T.nd0 + 200) return fitCam([0.3, -0.85, tall() ? 0.75 : 0.42], [...bodyPts(S.nb.N.pose, 0.45, 0.19, 0.39), ...tailPts(S.tails.D)], { fill: 0.8, fillV: 0.7 }); const n = S.nb.N && S.nb.N.mode === "free" ? S.nb.N : null, pts = [...bodyPts(S.P, 0.45, 0.19, 0.39), ...tailPts(S.tails.C)];
+    if (n) pts.push(...bodyPts(n.pose, 0.45 * n.s, 0.19 * n.s, 0.39 * n.s)); if (S.tails.D) pts.push(...tailPts(S.tails.D));
+    return fitCam([0.12, -0.8, tall() ? 0.9 : 0.62], pts, { fill: 0.8, fillV: 0.72 }); },
+  section: () => { const S = STATE, h = S && !focusBench(S.t) ? S.P : W.BENCH, d = W.rot(h.yaw, [0.02, -1, 0.0]), out = S && S.nb.N && S.nb.N.mode === "exit" ? 0.5 : 0; return fitCam([d[0], d[1], 0.09], boxPts(-0.76, 0.76 + out, -0.05, 0.05, 0, 0.42).map((q) => W.toWorld(h, q)), { fill: 0.92, fillV: 0.8 }); },
+};
+function setCam(name, snap = false) { if (!CAMS[name]) return; CAM = name; camGoal = CAMS[name](); document.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === name)); if (snap) CAMSNAP = true; CAMMOVE = true; setCut(); $("#vp").classList.toggle("ovlow", name === "overview"); }
+function setCut() { const T = W.T, t = STATE ? STATE.t : 0; CUT.bowl = (CAM === "close" || CAM === "section" || CAM === "feed" || CAM === "birth") && (t < T.P0 || focusBench(t) || tailOut(t)); CUT.tails = CAM === "feed" ? [FEEDTAIL] : CAM === "close" && climbing(t) ? ["D"] : []; }
+function setText(v) { TEXTON = v; $("#vp").classList.toggle("notext", !v); const b = $("#txtBtn"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); if (!v) for (const L of LABS) L.d.style.display = "none"; }
+function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
+function autoCam(S) { const T = W.T, t = S.t; let want = "overview";
+  if (t < 36) want = "overview"; else if (t < T.c1_se1 + 50) want = "close"; else if (t < T.hp0 + 400) want = "overview"; else if (t < T.c1_cure1 - 3600) want = "feed"; else if (t < T.c1_cure1 - 60) want = "close"; else if (t < T.b1 + 20) want = "close"; else if (t < T.b2 - 20) want = "overview"; else if (t < T.b3 + 30) want = "close"; else if (t < T.lp0) want = "overview"; else if (t < T.lp0 + 0.78 * (T.lp1 - T.lp0)) want = "close"; else if (t < T.bi0 - 60) want = "overview"; else if (t < T.free + 60) want = "birth"; else if (t < T.tp0) want = "overview"; else if (t < T.pod2_in - 60) want = "close"; else if (t < T.pod2_pressed + 1800) want = "close"; else if (t < T.lc1) want = "overview"; else if (t < T.as1 + 10) want = "close"; else if (t < T.d_air0 - 60) want = "overview"; else if (t < T.d_free + 40) want = "birth"; else if (t < T.fl0) want = "overview"; else if (t < T.fl1 + 20) want = "close"; else if (t < T.dm1 - 60) want = "overview"; else if (t < T.dl0 + 20) want = "close"; else if (t < T.nd0 + 260) want = "overview"; else want = "follow";
+  if (want !== CAM) setCam(want); }
+const CAMV = { p: new THREE.Vector3(), t: new THREE.Vector3(), gp: new THREE.Vector3(), gt: new THREE.Vector3() };
+function damp(cur, goal, vel, tau, dt) { for (const a of ["x", "y", "z"]) { const om = 2 / tau, x = om * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = cur[a] - goal[a], tmp = (vel[a] + om * ch) * dt; vel[a] = (vel[a] - om * tmp) * ex; cur[a] = goal[a] + (ch + tmp) * ex; } }
+function stepCam(dt) { if (!camGoal) return; if (!(AUTO || CAMMOVE || CAMSNAP)) return; const c = R3.camera, tg = R3.controls.target, V = CAMV; camGoal = CAMS[CAM](); setCut();
+  V.gt.set(...camGoal.t); V.gp.set(...camGoal.p); if (camGoal.fov && Math.abs(c.fov - camGoal.fov) > 0.01) { c.fov = CAMSNAP ? camGoal.fov : c.fov + (camGoal.fov - c.fov) * Math.min(1, dt * 3); c.updateProjectionMatrix(); }
+  if (CAMSNAP) { c.position.copy(V.gp); tg.copy(V.gt); V.p.set(0, 0, 0); V.t.set(0, 0, 0); CAMSNAP = false; return; }
+  damp(c.position, V.gp, V.p, 1.2, dt); damp(tg, V.gt, V.t, 1.0, dt); if (CAMMOVE && !AUTO && c.position.distanceTo(V.gp) < 0.003) CAMMOVE = false; }
+
+/* ------------------------------------------------------------------ timeline, lanes */
+function renderTrack() {
+  const tr = $("#track"); tr.innerHTML = '<div class="stg2" id="stg2"></div><div class="ph" id="ph"></div>';
+  const s2 = $("#stg2"); for (const s of TL.stages) { const d = document.createElement("div"); d.className = "seg"; d.style.flex = String(s.d1 - s.d0); d.textContent = s.name; d.title = s.text; d.onclick = (e) => { e.stopPropagation(); TL.T = s.d0 + 0.02; }; s2.appendChild(d); }
+  const ln = $("#lanes"); ln.innerHTML = ""; const names = { body: "first pair", body2: "second pair", ow: "open water" };
+  for (const k of ["body", "body2", "ow"]) { const n = document.createElement("div"); n.className = "ln"; n.textContent = names[k]; ln.appendChild(n);
+    const lt = document.createElement("div"); lt.className = "lt"; lt.dataset.lane = k; ln.appendChild(lt);
+    for (const s of W.LANES[k]) { const a = r2d(s.t0) / TL.total, b = r2d(Math.min(s.t1, W.total)) / TL.total; if (b - a <= 0) continue; const i = document.createElement("i"); i.className = s.kind; i.style.left = (a * 100) + "%"; i.style.width = Math.max(0.15, (b - a) * 100) + "%"; i.textContent = s.label; i.title = s.label + " · " + hms(s.t0) + " to " + hms(s.t1); lt.appendChild(i); }
+    const cur = document.createElement("b"); lt.appendChild(cur);
+    lt.addEventListener("pointerdown", (e) => { const r = lt.getBoundingClientRect(); TL.T = clamp((e.clientX - r.left) / r.width, 0, 1) * TL.total; }); }
+  const ph = $("#ph"); Object.assign(ph.style, { position: "absolute", top: 0, bottom: 0, width: "2px", background: "#fff", left: "0" }); tr.style.position = "relative";
+  let drag = false; const at = (e) => { const r = tr.getBoundingClientRect(); TL.T = clamp((e.clientX - r.left) / r.width, 0, 1) * TL.total; };
+  tr.addEventListener("pointerdown", (e) => { drag = true; tr.setPointerCapture(e.pointerId); at(e); }); tr.addEventListener("pointermove", (e) => { if (drag) at(e); }); tr.addEventListener("pointerup", () => { drag = false; });
+}
+function updateTrack() { const f = TL.T / TL.total; $("#ph").style.left = (f * 100) + "%"; document.querySelectorAll(".lanes .lt b").forEach((b) => b.style.left = (f * 100) + "%"); $("#track").setAttribute("aria-valuenow", (f * 100).toFixed(1));
+  document.querySelectorAll("#stg2 .seg").forEach((d, i) => d.classList.toggle("on", TL.stages[i].d0 <= TL.T && TL.T < TL.stages[i].d1)); }
+function stageAt(d) { for (const s of TL.stages) if (d < s.d1) return s; return TL.stages[TL.stages.length - 1]; }
+
+/* ------------------------------------------------------------------ readouts and panels */
+const hm = (s) => { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h + " h " + String(m).padStart(2, "0") + " min"; };
+function lastEvent(t) { let e = null; for (const x of W.EVENTS) if (x.t <= t && (!e || x.t >= e.t)) e = x; return e; }
+function renderReadouts(S) {
+  const T = W.T, t = S.t, rows = [], sec = (h) => rows.push((rows.length ? "</div>" : "") + `<div class="rg"><h4>${esc(h)}</h4>`), row = (k, v, u = "") => rows.push(`<div class="rr"><span>${esc(k)}</span><span>${v}${u ? `<em>${esc(u)}</em>` : ""}</span></div>`);
+  sec("time"); row("Real time", hms(t)); row("Stage", esc(stageAt(TL.T).name));
+  sec("the two pairs"); row("First pair", t > T.b1 && t < T.b4 || t > T.ub0 && t < T.dm1 || t > T.dl0 && t < T.ub3 ? "1 head, 1 tail" : "1 head, 2 tails"); row("Second pair", "1 head, 1 tail"); row("Gel, first pair", S.gelA > 0.003 ? f0(S.gelA * 1000) : "none: dry", S.gelA > 0.003 ? "mm" : ""); row("Gel, second pair", f0(S.gel * 1000), "mm");
+  if (t < T.c1_cure1 + 100) { sec("circuit"); const placed = W.PARTS.filter((q) => q.placed && t >= q.placed).length, PS = W.BAKE.stats || {}; row("Parts in place", placed, "of " + W.PARTS.filter((q) => q.placed).length); const g = W.GRIPS.find((q) => t >= q.t0 && t < q.t1); row("Vacuum", g ? "on, arm " + g.arm + ": " + (g.wide ? "10.6" : "up to 0.42") + " N" : "off"); if (g) { const p = W.PARTS.find((q) => q.id === g.part); row("Weight on the cup", (p.mass * 9.81 < 0.1 ? f1(p.mass * 9810) + " mN" : f2(p.mass * 9.81) + " N")); } if (PS.circuit) row("Largest shoulder torque (simulated)", f2(PS.circuit.tau[1]), "N m"); row("Pod", t < T.c1_se0 ? "not yet" : t < T.c1_cure1 ? "seal cures, " + hm(T.c1_cure1 - t) + " left" : "goes to the platform of tail B"); }
+  if (t >= T.hp0 && t < T.bi0) { const fi = OBJ.tails.C.feedInfo || {}, NL = W.PACK.layers, ds = G.feed.materials.DS30; sec("print"); row("Head print", f0(S.print.head * 100), "%"); row("Layer", S.print.head < 1 ? Math.min(NL, 1 + Math.floor(S.print.head * NL)) + " of " + NL : "done"); row("Pod", t < T.c1_cure1 ? "on the bench" : t < T.pod_pressed ? "with tail B" : "in the wall"); row("Left in each pouch", f0(fi.left ?? G.feed.pouch.each_mL), "of " + G.feed.pouch.each_mL + " mL");
+    row("Bead, flow", "1.5 mm, " + G.feed.Q_mL_min, "mL/min"); row("Feed pressure", f2(ds.total_kPa / 100), "bar"); row("Mixer residence", f0(G.feed.residence_s), "s"); if (t > T.hp1) row("Cure", hm(T.cure1 - t) + " left"); }
+  const n = S.nb.N;
+  if (n && t >= T.air0) { sec("newborn"); row("Air", f0(n.f * 100), "%"); row("Size", f0(n.s * 100), "% of full");
+    if (n.mode === "exit") { const q = n.sim; row("Air inside", f1(q.V), "L"); row("Pressure", f0(q.p), "Pa"); row("Outside the port", f0(100 * q.out), "%"); row("Force of arm C (estimate)", t < T.pushEnd ? f2(q.F) : "0", "N of 4.9"); row("Parent body has backed", f0(q.back * 1000), "mm"); row("Source", "path, checked against the head"); }
+    else { row("Pleats", n.s >= G.growth2.s_taut ? "open: the skin stretches, " + f0((n.s / G.growth2.s_taut - 1) * 100) + " percent" : "still folded: " + f0((G.growth2.s_taut / n.s - 1) * 100) + " percent of length in store"); row("Now", n.docked ? "docked to the new tail" : t > T.fill0 ? "takes in gel" : t < T.P0 ? "floats free" : t < T.rest ? "swims beside the parent body" : "rests beside the parent body"); if (t < T.park) row("Air comes from", "the own small pump"); } }
+  if (S.nt) { const q = S.nt; sec("new tail"); if (q.mode === "pack") { row("Shell print", f0(q.print * 100), "%"); row("Silicone", W.SIMT.mL, "mL"); if (t > T.tp1) row("Cure", hm(T.tcure1 - t) + " left"); } else if (q.mode === "exit") { row("Outside the port", f0(100 * q.sim.out), "%"); row("Force of arm C (estimate)", t < T.d_pushEnd ? f2(q.sim.F) : "0", "N of 4.9"); } else { row("Size", f0(q.s * 100), "% of full"); row("Now", t < T.d_park ? "grows with the own pump" : t < T.d_sink ? "takes in water and settles" : t < T.dm1 ? "on the way to the arm" : t < T.cl0 ? "docked at the first head" : t < T.cl1 ? "the arm moves in" : t < T.nd1 ? "on the way to the new head" : "docked: complete"); } }
+  if (t > T.fl0 && t < T.dl0 + 60) row("Floor of the first head", f0(S.lift * 1000), "mm up");
+  sec("water"); row("Depth", "95.5", "mm");
+  sec("overlap test"); const pc = CHK && CHK.pen ? CHK.pen : null; row("Worst over the run", pc ? f1(pc.worst_mm) : "-", "mm");
+  $("#ro").innerHTML = rows.join("") + "</div>";
+}
+function growDepth(F, s) { const g = F.grow; let i = 1; while (i < g.s.length - 1 && g.s[i] < s) i++; return lerp(g.overlap_along_mm[i - 1], g.overlap_along_mm[i], clamp((s - g.s[i - 1]) / (g.s[i] - g.s[i - 1]), 0, 1)); }
+function lessonName(n) { return n.docked ? "docked" : n.mode === "exit" ? "on the way out" : "own pump"; }
+function renderOverlay(S) { const st = stageAt(TL.T), e = lastEvent(S.t); $("#ovStage").textContent = st.name; $("#ovStep").textContent = e ? e.text : st.text; $("#ovClock").innerHTML = hms(S.t) + " <span>real time</span>";
+  $("#tlClock").textContent = hms(S.t) + " of " + hms(W.total);
+  const cells = [["First pair", "body"], ["Second pair", "body2"], ["Open water", "ow"]].map(([n, k]) => { const a = W.LANES[k].filter((s) => s.t0 <= S.t && S.t < s.t1).map((s) => s.label); return `<div><b>${n}</b> · ${esc(a.join("; ") || "idle")}</div>`; });
+  $("#code").innerHTML = cells.join(""); }
+/* five side views of the newborn at one scale: the same form, smaller and pleated, then larger and smooth */
+function growthStrip(F) { const R = G.growth2, nx = F.nx, m = F.m, PO = F.PO, ages = [R.f0, 0.3, 0.5, 0.75, 1], W0 = 300, pad = 4, cell = (W0 - pad * 6) / 5, k = cell / F.outer_length, H0 = (F.outer_top + 0.0145) * k + 16; let out = "";
+  ages.forEach((f, a) => { const s = W.nbScale(f), A = growAmp(F, s), x0 = pad + a * (cell + pad) + cell / 2, zb = H0 - 12, top = [], bot = [];
+    for (let i = 0; i < nx; i++) { const rip = A * 2 * ringFold(PO[(i * m + m - 1) * 3] / 0.4697), t = (i * m + m - 1) * 3, b = i * m * 3; top.push([x0 + s * PO[t] * k, zb - (s * (PO[t + 2] + 0.0145) - rip) * k]); bot.push([x0 + s * PO[b] * k, zb - (s * (PO[b + 2] + 0.0145) + rip * 0.4) * k]); }
+    out += `<path d="M${top.concat(bot.reverse()).map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L")}Z" fill="none" stroke="#e8e8e4" stroke-width="1"/><text x="${x0}" y="${H0 - 1}" text-anchor="middle" font-size="8" fill="#8e8d87" font-family="monospace">${f0(f * 100)} %</text>`; });
+  return `<svg viewBox="0 0 ${W0} ${H0.toFixed(0)}" width="100%" role="img" aria-label="The newborn at five ages, one scale" style="display:block;margin:2px 0 8px">${out}</svg>`; }
+let TAB = "checks";
+function renderProps() {
+  const el = $("#props"); let h = "";
+  if (TAB === "checks") { if (!CHK) h = '<p class="empty">checks.json did not load</p>'; else { for (const g of CHK.groups) { h += `<div class="ckh">${esc(g.name)}</div>`; for (const c of g.items) h += `<div class="ckrow"><span class="k ${c.k}">${esc({ ok: "ok", no: "no", open: "open", pre: "pres." }[c.k] || c.k)}</span><span>${esc(c.text)}</span></div>`; } } }
+  else if (TAB === "parts") { h += '<div class="ckh">Every part: source and destination</div>'; const seen = new Set(); for (const p of W.PARTS) { const key = p.kind.replace(/\d+$/, ""); if (seen.has(key)) continue; seen.add(key); h += `<div class="ckrow"><span class="k pre">${p.elec ? (p.sealed ? "pod" : "elec") : "part"}</span><span>${esc(p.kind)}: from ${esc(p.src || "-")} to ${esc(p.dst || "-")}</span></div>`; } }
+  else if (TAB === "feed") { const F = G.feed, d = F.materials.DS30, Pc = F.pouch, Pm = F.pump, Al = F.plunger_alternative, lay = f0(F.head.total_h * 60 / W.PACK.layers);
+    h += '<div class="ckh">Feed of the silicone (Dragon Skin 30)</div>' + [["What a tail carries", "two soft pouches (A and B), one motor with two equal gear pump heads on one shaft, two hoses, one mixer at the tool"],
+      ["Ratio", "1 to 1 by geometry: the two heads turn together and move the same volume per turn"],
+      ["Pouch", Pc.each_mL + " mL each; one tail needs " + Pc.need_each_mL + " mL of each component for one head; margin " + f0((Pc.margin - 1) * 100) + " percent; " + Pc.kg_full + " kg of silicone in a full tail"],
+      ["Refill", "one filling prints one head"],
+      ["Bead", "1.5 mm at 17 mm/s: " + F.Q_mL_min + " mL/min, " + Pm.each_mL_min + " mL/min of each component"],
+      ["Pump", Pm.disp_mL_rev + " mL per turn and head: " + Pm.rpm + " rpm; shaft torque " + Pm.torque_Nm + " N m at " + Pm.dp_kPa + " kPa; a motor of " + Pm.motor_Nm + " N m drives the shaft direct, margin " + Pm.torque_margin + " times; " + Pm.power_mW + " mW into the silicone (displacement, efficiency " + Pm.efficiency + " and motor ASSUMED)"],
+      ["Pressure, mixer", d.sections_kPa.mixer + " kPa (K = 6 times the empty tube, ASSUMED)"], ["Pressure, two hoses 4 mm, 0.5 m", d.sections_kPa.hose + " kPa (ASSUMED layout)"], ["Pressure, taper and 1 mm outlet", (d.sections_kPa.taper + d.sections_kPa.outlet).toFixed(1) + " kPa (outlet " + f0(d.outlet_share * 100) + " percent of the total)"], ["Total", d.total_kPa + " kPa"],
+      ["Mixer", F.mixer], ["Residence in the mixer", F.residence_s + " s; a layer takes " + lay + " min; neighbor lines follow each other within minutes; pot life " + F.pot_life_min + " min"],
+      ["Pause", "a pause longer than the pot life costs one mixer (0.59 mL). The mixer is the one consumable: one per job, changed by hand between jobs (open)"],
+      ["Head", F.head_kg + " kg: " + F.head.silicone_mL + " mL, " + F.head.total_h + " h with one arm"],
+      ["Why no plunger", "two barrels of " + Al.for_both_jobs.bore_mm + " mm bore (piston " + Al.for_both_jobs.piston_area_mm2 + " mm2 each) under one plate need a stroke of " + Al.for_both_jobs.stroke_mm + " mm, and the rods need that length again: " + Al.for_both_jobs.overall_length_mm + " mm in a tail of 442 mm. Force on the plate " + Al.for_both_jobs.force_on_plate_N + " N; a 2 mm lead screw on the same motor gives " + Al.for_both_jobs.screw_force_direct_N + " N, so a reduction of " + Al.for_both_jobs.reduction + " to 1; plate travel " + Al.for_both_jobs.plate_travel_mm_h + " mm per hour. For the head print alone still " + Al.for_the_head_only.overall_length_mm + " mm. Thin barrels of " + Al.thin.bore_mm + " mm need " + Al.thin.force_on_plate_N + " N and " + Al.thin.overall_length_mm + " mm (screw efficiency 0.3 ASSUMED)"]].map(([a, b]) => `<div class="ckrow"><span class="k pre">·</span><span><b>${esc(a)}</b>: ${esc(b)}</span></div>`).join(""); }
+  else { const g = G.growth, R = G.growth2, F = G.forms.Feeler, X = R.exit, fa = F.float_ages, BF = G.birth.force;
+    h += '<div class="ckh">Growth: a small pleated body unfolds</div>' + growthStrip(F) + [["Form", "at every age a complete body of the same form; the wall is one double wall throughout"],
+      ["Scale", "s = " + R.s0 + " + " + f2(1 - R.s0) + " (air - " + R.f0 + ") / " + f2(1 - R.f0) + ": " + f0(R.s0 * 100) + " percent of full size at the mouth, full size at 100 percent air (prescribed)"],
+      ["One crease pattern", "the seams of the double wall, the folds of the pack and the pleats of the young body are the same lines. " + R.seams + " seams run from corner to corner; toward the corners every second one ends, so no channel is narrower than a bead can print. Two creases cross them"],
+      ["Pleats", "the skin is printed as a fine herringbone fold on the " + R.seams + " seams. Such a fold opens in both directions at once, and folded layers nest in one another. The skin is " + R.pleat_len + " times longer and wider than the newborn: first the pleats open, from " + f0(R.s0 * 100) + " to " + f0(R.s_taut * 100) + " percent of full size, with almost no pressure; only then the skin stretches (the pleat is drawn, not simulated)"],
+      ["How the pack folds", "four of the seams divide the ring into floor, side, roof and side. Folded flat on these four, the body is a strip of 4 panels, " + G.fold2.panel_width_mm + " mm wide. Two creases across fold the strip in three lengths of " + G.fold2.segments_mm.join(", ") + " mm: " + G.fold2.layers + " panels, " + G.fold2.bottom_mm + " to " + G.fold2.top_mm + " mm high, " + G.fold2.side_room_mm + " mm clear of the sides (computed)"],
+      ["How it prints", "by one arm, in the folded state, panel by panel; every panel lies in the reach of tail C (computed). Skin " + G.fold2.skin_mm.toFixed(1) + " mm, gel 0.5 mm, the second skin, then 1.0 mm of gel to the next panel: only the seams and the folds touch, so nothing else fuses (gaps assumed). Printed at " + f0(G.fold2.printed_at * 100) + " percent of full size. Opening a fold strains the skin about " + G.fold2.fold_strain_pct + " percent; Dragon Skin 30 breaks at 364 percent (data sheet)"],
+      ["After the pleats", "from " + f0(R.s_taut * 100) + " percent on the air stretches the skin, " + R.stretch_full + " times in each direction at full size, where each skin is " + R.skin_full_mm + " mm thick; Dragon Skin 30 breaks at 4.6 times (data sheet: 364 percent). That needs about " + R.air_full_kPa + " kPa of air (estimate, neo Hooke with the 100 percent modulus)"],
+      ["The ports of the newborn", "are printed closed with a thin skin, so the hollow holds the air; a tail opens the skin when it docks (open: not tested)"],
+      ["The way out", "a movement along a path, checked frame by frame against the head, not a soft body simulation (deepest overlap " + W.SIM.pen_mm + " mm). Inside the head the body stays a flat strip, a little cupped to pass the port"],
+      ["One: straighten", "two narrow channels in the floor of the newborn fill first. The three lengths of the pack (" + W.SIM.fold_mm.join(", ") + " mm) open into one strip, and the bow reaches over the lip"],
+      ["Two: push, and the air follows", "arm C holds the valve at the tip of the stern with a hinged rod of " + f0(W.SIM.rod_m * 1000) + " mm and pushes. Air is fed only as fast as the body comes out, so every part opens when it is outside. Force about " + f1(Math.max(...W.SIM.F_N)) + " N (estimate: weight times friction " + W.SIM.mu + "), limit 4.9 N"],
+      ["Three: let go", "at the end of the reach the parent body backs away " + f0(1000 * W.SIM.back[W.SIM.frames - 1]) + " mm, and the stern slips off the lip. The rod only sits in a soft one way valve (a duckbill): it draws out, and the valve closes by itself"],
+      ["Air", "the newborn fills with the own small pump, all the time; nothing is added to the parent body"],
+      ["Company", "the parent body swims one lap with the newborn alongside, " + f0((W.T.rest - W.T.P0) / 60) + " min at " + "2 mm a second, then both rest side by side"],
+      ["Afloat", fa.map((a) => f0(a.f * 100) + " percent air: lips " + f1(a.sill_over_water_mm) + " mm over the water, draft " + f1(a.draft_mm) + " mm").join("; ") + " (computed from the hull at each scale; the body floats as a boat from scale " + F.boat_from.s + ")"],
+      ["Ports true", "from scale " + R.s_dock + ", " + f0(R.f_dock * 100) + " percent air: only then can the body dock"],
+      ["Time", "full size after " + f1((W.T.park - W.T.free) / 3600) + " h (schedule)"]].map(([a, b]) => `<div class="ckrow"><span class="k pre">·</span><span><b>${esc(a)}</b>: ${esc(b)}</span></div>`).join(""); }
+  el.innerHTML = h;
+}
+const SOURCES = [
+  ["Langford, Ghassaei, Gershenfeld 2016, Automated assembly of electronic digital materials, ASME MSEC", "https://cba.mit.edu/docs/papers/16.07.msec.stapler.pdf"],
+  ["Fredin et al. 2020, Discrete Integrated Circuit Electronics (DICE), IEEE HPEC", "https://cba.mit.edu/docs/papers/20.09.DICE.pdf"],
+  ["Nisser et al. 2021, LaserFactory, CHI", "https://par.nsf.gov/servlets/purl/10283479"],
+  ["Ozer et al. 2024, Bendable non-silicon RISC-V microprocessor (Flex-RV), Nature", "https://par.nsf.gov/servlets/purl/10572433"],
+  ["Raspberry Pi, Compute Module 5 product page", "https://www.raspberrypi.com/products/compute-module-5/"],
+  ["Bergsonne Tiles", "https://bergsonne.io/tiles"],
+  ["VanWyk, MIT 863.15 CBA section, laser PCB (fiber laser: 0.18 mm trace and space)", "https://fab.cba.mit.edu/classes/863.15/section.CBA/people/VanWyk/Week5LaserPCB.html"],
+  ["Hajash et al. 2017, Large-Scale Rapid Liquid Printing, 3D Printing and Additive Manufacturing", "https://dspace.mit.edu/handle/1721.1/122801"],
+  ["medmix, MIXPAC Systems for Adhesives brochure 2021 (MBH 03-16S: 16 elements, 3.2 mm, 0.59 mL)", "https://www.ellsworth.com/globalassets/literature-library/manufacturer/medmix/medmix-brochure-mixpac-systems-for-adhesives.pdf"],
+  ["Chen 1973, In-line, continuous mixing, J. Soc. Cosmetic Chemists (laminar K of a helical mixer)", "https://library.scconline.org/v024n10/38"],
+  ["Smooth-On, Dragon Skin 30 product page", "https://www.smooth-on.com/products/dragon-skin-30/"],
+  ["Smooth-On, Ecoflex 00-30 product page", "https://www.smooth-on.com/products/ecoflex-00-30/"],
+  ["Rotrics DexArm product page", "https://www.rotrics.com/products/dexarm"],
+  ["Weihs 2004, The hydrodynamics of dolphin drafting, Journal of Biology", "https://pmc.ncbi.nlm.nih.gov/articles/PMC416558"],
+  ["Hawkes et al. 2017, A soft robot that navigates its environment through growth, Science Robotics", "https://escholarship.org/content/qt3nx45751/qt3nx45751.pdf"],
+  ["Brodbeck, Hauser, Iida 2015, Morphological evolution of physical robots, PLoS ONE", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4474803/"],
+  ["MuJoCo, Google DeepMind: the physics engine of the bench, in its WebAssembly build", "https://github.com/google-deepmind/mujoco"]];
+
+/* ------------------------------------------------------------------ the macro inset: a second small view of the work piece and the tool tips alone (layer 2), on a plain dark ground under one soft key, with a scale bar */
+const INSET = { cam: new THREE.PerspectiveCamera(24, 1.4, 0.001, 6), bg: new THREE.Color(0x0d0d0e), roll: new THREE.Quaternion() };
+INSET.cam.up.set(0, 0, 1); INSET.cam.layers.set(2);
+function insetTarget(S) {
+  const T = W.T, t = S.t, arm = (k) => S.arms[k] && S.tails[k] ? S.arms[k].tipW : null, side = [0.2, -0.75, 0.5];
+  if (CAM === "close" && t < T.c1_se1 + 10) { const busy = (q) => { const f = W.FOLD, c = S.arms[q].q; return Math.hypot(c[0] - f[0], c[1] - f[1], c[2] - f[2]); }, k = busy("B") > busy("A") ? "B" : "A", big = t > T.c1_cm0 && t < T.c1_cm1; return { t: arm(k), w: big ? 0.09 : 0.034, bar: big ? 0.02 : 0.005, side, dim: W.PARTS.filter((p) => /polyimide|tray/.test(p.kind)).map((p) => OBJ.parts[p.id].material), text: t < T.c1_tr1 ? "nozzle writing a silver trace, 0.75 mm" : t < T.c1_so1 ? "socket, held by the vacuum alone" : t < T.c1_ti1 ? "tile 4 mm, dropped into its socket" : t < T.c1_cm1 ? "bought module, held by the vacuum alone" : "silicone over the board: the pod" }; }
+  if (CAM === "feed" && t < T.hp1) { const tl = S.tails[FEEDTAIL], a = S.arms[FEEDTAIL], mx = OBJ.tails[FEEDTAIL].arm.mix; if (!mx.g.visible) return null; const sd = W.rot(tl.yaw + a.q[0], [0.12, 1, 0.1]);
+    return { t: [a.tipW[0], a.tipW[1], a.tipW[2] + 0.043], w: 0.1, bar: 0.01, side: sd, roll: 1, wide: 1, hide: [SC3.pack.m, SC3.pack.ln, ...SC3.layerLines, ...SC3.beads], depth: 0.02, text: "mixer on the head, turned on one side: 16 elements fold the two components into one; outlet 1 mm, bead 1.5 mm" }; }
+  if ((CAM === "close" || CAM === "section") && t > T.hp0 && t < T.hp1) { const pod = t > T.pod_pressed - 200 && t < T.pod_pressed + 30; if (pod) { const a = arm("B"); return { t: [a[0], a[1], a[2] - 0.004], w: 0.19, bar: 0.05, dim: [SC3.pack.m.material], side, text: "the pod pressed into the wet bed" }; }
+    if (focusBench(t)) return null; const a = arm("C"); return { t: [a[0], a[1], a[2] + 0.006], w: 0.05, bar: 0.01, dim: [SC3.pack.m.material], side, text: "1.5 mm bead laid on the layer below" }; }
+  return null;
+}
+function renderInset(S) {
+  const el = $("#inset"), tg = insetTarget(S); if (!tg || !tg.t) { el.style.display = "none"; return; } el.style.display = ""; el.classList.toggle("wide", !!tg.wide);
+  const r = R3.renderer, hr = R3.host.getBoundingClientRect(), er = el.getBoundingClientRect(), w = er.width - 2, h = er.height - 2, x = er.left - hr.left + 1, y = hr.bottom - er.bottom + 1;
+  const c = INSET.cam; c.aspect = w / h; c.updateProjectionMatrix(); const dist = tg.w / (2 * Math.tan(12 * D2R) * c.aspect), dir = tg.side ? new THREE.Vector3(...tg.side) : new THREE.Vector3(0.55, -0.55, 0.62); dir.normalize();
+  c.near = Math.max(0.002, dist - (tg.depth ?? tg.w * 1.6)); c.far = dist + (tg.depth ?? tg.w * 1.6); c.updateProjectionMatrix(); c.position.set(tg.t[0] + dir.x * dist, tg.t[1] + dir.y * dist, tg.t[2] + dir.z * dist); c.up.set(0, 0, 1); c.lookAt(tg.t[0], tg.t[1], tg.t[2]); if (tg.roll) c.rotateZ(Math.PI / 2);
+  // one soft key from the upper left of the inset camera; the lamps of the room turned low
+  const k = SC3.key; k.position.copy(c.position).addScaledVector(new THREE.Vector3(-0.6, 0.75, 0.3).applyQuaternion(c.quaternion), dist); k.target.position.set(tg.t[0], tg.t[1], tg.t[2]); k.target.updateMatrixWorld(); k.intensity = 2.6;
+  const dimmed = (tg.dim || []).map((m) => { const c0 = m.color.clone(); m.color.multiplyScalar(0.3); return [m, c0]; }), hidden = (tg.hide || []).filter((o) => o.visible); hidden.forEach((o) => o.visible = false);
+  const sc = R3.scene, keepBg = sc.background, lamp = LAMPS.map((l) => l.intensity), uli = CU.uLI.value, bnc = R3.bounce.intensity; LAMPS.forEach((l) => l.intensity *= 0.12); CU.uLI.value = uli * 0.12; R3.bounce.intensity = 0.5; sc.background = INSET.bg;
+  const keep = [r.toneMapping, r.outputEncoding, r.toneMappingExposure]; r.setRenderTarget(null); r.setScissorTest(true); r.setViewport(x, y, w, h); r.setScissor(x, y, w, h);
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.8; r.outputEncoding = THREE.sRGBEncoding; r.render(sc, c);
+  r.toneMapping = keep[0]; r.outputEncoding = keep[1]; r.toneMappingExposure = keep[2]; r.setScissorTest(false); r.setViewport(0, 0, R3.host.clientWidth, R3.host.clientHeight);
+  dimmed.forEach(([m, c0]) => m.color.copy(c0)); hidden.forEach((o) => o.visible = true); sc.background = keepBg; LAMPS.forEach((l, i) => l.intensity = lamp[i]); CU.uLI.value = uli; R3.bounce.intensity = bnc; k.intensity = 0;
+  const pxPerM = w / tg.w; $("#insetBar").style.width = Math.max(8, tg.bar * pxPerM) + "px"; $("#insetBarL").textContent = (tg.bar * 1000) + " mm"; $("#insetTxt").textContent = tg.text;
+}
+/* the lesson label and the echelon line (Text on only) */
+let ECH = null;
+function updateLesson(S) {
+  if (!ECH) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)); ECH = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 })); ECH.frustumCulled = false; R3.scene.add(ECH); }
+  const n = S.nb.N, el = $("#lessonLab"); const on = TEXTON && n && n.mode === "free";
+  ECH.visible = on && n.gap !== null && n.gap !== undefined;
+  if (ECH.visible) { const P = S.P, side = W.toLocal(P, [n.pose.x, n.pose.y, 0])[1] > 0 ? 1 : -1, a = W.toWorld(P, [-0.12, side * (W.G.forms.parent.B + 0.015), 0.09]), b = W.toWorld(n.pose, [0, -side * W.halfWidth("Feeler", n.f) * Math.sign(Math.cos(n.pose.yaw - P.yaw) || 1), 0.09 - n.pose.z]);
+    ECH.geometry.attributes.position.array.set([...a, b[0], b[1], 0.09]); ECH.geometry.attributes.position.needsUpdate = true; }
+  if (!on) { el.style.display = "none"; return; }
+  { const cp = R3.camera.position, dx = cp.x - n.pose.x, dy = cp.y - n.pose.y, L = Math.hypot(dx, dy) || 1; _v.set(n.pose.x + dx / L * 0.34, n.pose.y + dy / L * 0.34, 0).project(R3.camera); }      // on the floor in front of the newborn, clear of both bodies
+  const w = R3.host.clientWidth, h = R3.host.clientHeight; if (_v.z > 1) { el.style.display = "none"; return; }
+  el.textContent = lessonName(n) + (n.gap !== null && n.gap !== undefined ? " · gap " + f0(n.gap * 1000) + " mm" : "") + " · air " + f0(n.f * 100) + " %";
+  el.style.display = ""; const half = el.offsetWidth / 2 + 6, ov = ovRect(); let x = clamp((_v.x + 1) / 2 * w, half, w - half), y = clamp((1 - _v.y) / 2 * h, 34, h - 6); if (ov.hit(x, y + 16, half, 16)) y = ov.y0 > 60 ? ov.y0 - 20 : ov.y1 + 4; el.style.left = x + "px"; el.style.top = y + "px";
+}
+
+/* ------------------------------------------------------------------ loop */
+let lastNow = performance.now() / 1000, lastRO = 0, STEPPED = false;
+function frame() { if (!STEPPED) requestAnimationFrame(frame); tick(); }
+function tick(dtOverride) {
+  const now = performance.now() / 1000, dt = dtOverride ?? Math.min(0.1, now - lastNow); lastNow = now;
+  if (TL.playing) { TL.T += dt * TL.speed; if (TL.T >= TL.total) TL.T = 0; }
+  const t = d2r(TL.T), S = W.state(t); STATE = S; CLOCK = t; UW.uTime.value = now;
+  const st = stageAt(TL.T); if (st.i !== TL.lastStage) { TL.lastStage = st.i; log("stage " + (st.i + 1) + ": " + st.name, "a"); }
+  const e = lastEvent(t); if (e && e !== TL.lastEv) { TL.lastEv = e; log(e.text); }
+  applyState(S, now); if (AUTO) autoCam(S); const snapL = CAMSNAP; stepCam(dt); stepLamps(S, dt, snapL || dtOverride !== undefined);
+  R3.controls.update(); cineRender(now, dt); renderInset(S); updateLabels(S); updateLesson(S);
+  if (now - lastRO > 0.15 || dtOverride !== undefined) { lastRO = now; renderReadouts(S); renderOverlay(S); updateTrack(); }
+}
+function wireUI() {
+  document.querySelectorAll("[data-cam]").forEach((b) => b.addEventListener("click", () => { setAuto(false); setCam(b.dataset.cam); }));
+  $("#autoCam").onclick = () => setAuto(!AUTO); $("#txtBtn").onclick = () => setText(!TEXTON);
+  $("#play").onclick = () => { TL.playing = !TL.playing; $("#play").textContent = TL.playing ? "Pause" : "Play"; $("#play").setAttribute("aria-pressed", String(TL.playing)); };
+  document.querySelectorAll("[data-speed]").forEach((b) => b.onclick = () => { TL.speed = +b.dataset.speed; document.querySelectorAll("[data-speed]").forEach((x) => x.classList.toggle("on", x === b)); });
+  document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { TAB = b.dataset.tab; document.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b))); renderProps(); });
+  $("#sources").innerHTML = SOURCES.map(([a, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(a)}</a></li>`).join("");
+}
+async function loadAll() {
+  const [g, a, b, c, bj, bb, tj, tb] = await Promise.all(["whole_geom.json", "arm.json", "bake.json", "checks.json", "birth.json", "birth.bin", "birth_tail.json", "birth_tail.bin"].map((u) => fetch(u, { cache: "no-cache" }).then((r) => r.ok ? (u.endsWith(".bin") ? r.arrayBuffer() : r.json()) : null).catch(() => null)));
+  if (!g || !a) throw new Error("data did not load"); G = g; ARMJ = a; CHK = c; BIRTH = new Int16Array(bb); BIRTHT = new Int16Array(tb); W.init(g, b || {}, bj, tj);
+}
+window.BNM = { go(k, f = 0.5) { const s = TL.stages.find((x) => x.k === k); if (s) { TL.T = s.d0 + (s.d1 - s.d0) * f; TL.playing = false; $("#play").textContent = "Play"; } }, at(hours) { TL.T = r2d(hours * 3600); TL.playing = false; $("#play").textContent = "Play"; },
+  stages: () => TL.stages.map((s) => s.k), state: () => STATE, setAuto, setText, setCam, settle: () => { CAMSNAP = true; }, quality: () => CINE.q,
+  step(n = 1, dt = 0.05) { STEPPED = true; for (let i = 0; i < n; i++) tick(dt); }, total: () => W.total };
+(async function main() {
+  try { initThree(); await loadAll(); buildTime(); buildScene(); wireUI(); renderTrack(); renderProps(); setCam("overview", true); setText(false); if (/[?&]step=1/.test(location.search)) { STEPPED = true; tick(0); } else requestAnimationFrame(frame); }
+  catch (e) { console.error(e); $("#ovStage").textContent = "The simulator did not start"; $("#ovStep").textContent = String(e.message || e); }
+})();
+

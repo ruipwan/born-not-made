@@ -1,0 +1,6 @@
+import {createRequire} from "module";import fs from "fs";const require=createRequire(import.meta.url);const D="/home/claude/born-not-made/simulator/whole/",J=f=>JSON.parse(fs.readFileSync(D+f));const W=require(D+"whole_core.js"),G=J("whole_geom.json");W.init(G,J("bake.json"),J("birth.json"),J("birth_tail.json"));const T=W.T;
+console.log(Object.entries(T).filter(([k,v])=>typeof v==="number"&&v>T.rest-1).sort((a,b)=>a[1]-b[1]).map(([k,v])=>k+" "+(v/3600).toFixed(2)).join(", "));
+for(const k in W.ARMS){const P=W.ARMS[k].prog;let bad=0,mono=0;for(let i=0;i<P.length;i++){if(i&&P[i].t<P[i-1].t-1e-6){if(mono++<2)console.log(k,"mono",P[i-1].t/3600,P[i].t/3600)}if(P[i].p&&!W.ikArm(P[i].p,P[i].ext).q){if(bad++<6)console.log(k,"unreachable",(P[i].t/3600).toFixed(3),P[i].p.map(v=>v.toFixed(3)).join(),P[i].ext,P[i].draw,W.ikArm(P[i].p,P[i].ext).why)}}console.log(k,P.length,"bad",bad,"mono",mono)}
+let e=0;for(let t=0;t<=T.end;t+=61){try{const S=W.state(t);for(const k in S.tails)if(!isFinite(S.tails[k].x))throw k}catch(x){if(e++<3)console.log(t,x)}}console.log("errors",e);
+for(let t=T.cl0;t<T.cl1+5;t+=6){const S=W.state(t),a=S.arms.D;console.log((t-T.cl0).toFixed(0),a.shift&&a.shift.map(v=>v.toFixed(3)).join(),"cup",a.tipW.map(v=>v.toFixed(3)).join(),a.why)}
+console.log(W.state(T.end).tails, W.state(T.end).nb.N.pose);
