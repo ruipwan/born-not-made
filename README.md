@@ -8,6 +8,7 @@ MAS thesis, Ruipeng Wang, MIT Media Lab, 2026.
 | Tab | Path | What it is |
 |---|---|---|
 | [The Exhibition](https://bornnotmade.ai/#exhibition) | `exhibition/` | A tour through the room and a performance in five chapters |
+| [Video](https://bornnotmade.ai/#video) | `video/` | The social media film, 57 s |
 | Branches | `index.html#branches` | Side readings: matrix, cyberfeminism, artificial womb, labour |
 | Build | `build/` | Parametric teardown: every part, spec, tolerance and source |
 | [Chips](https://ruipwan.github.io/born-not-made/#electronics) | [`electronics/`](electronics/) | Laser fabrication, modular assembly and tail sensing. Includes the archived gate study. |
