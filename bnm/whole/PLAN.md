@@ -237,3 +237,10 @@ soft/prep.py, soft.c, export.py -> birth.bin, birth.json. 3136 points, 119 frame
 Air in the double wall alone does not open the pack; air in the hollow does. Prints at 0.61, 0.52, 0.50 wedge at the port; 0.44 passes at friction 0.2, 0.3, 0.5. RS 0.44, 16 panels, skin 1.3 mm. Arm 0.86 N, cord 3.64 N.
 Assumed: 200 Pa during the push, cord 5 kPa, faster than life, ports closed by a thin skin. Adult stretch 2.27 is an open risk.
 Next: assembly of the arm in physics.
+
+## Round 19 (22 Dec 2026): the new arm put together in physics
+Files before: old_pass18/. asmPlan(), assemble() in whole_core.js; asmXml() in physics.mjs; ONLY=asm KEEP=bake.json node bake_mj.mjs. rob.mjs: robustness runs.
+Limits that shaped it: cup at most 205 mm high, gel 103 mm deep, payload 4.9 N. The base plate of the arm belongs to the tail floor, not made here. Two printed pieces: turntable (B_Rot without motor covers, with ledges) and linkage (six links, one mechanism, lying at J1 0, J2 85). Handle with a pivot 20 mm over the centre of mass: gravity turns the linkage upright. Shafts of the two motors are the shoulder pins.
+Found by the physics: shelf hits the folded arm A (A waits over it); the light turntable tips with one motor (two posts); a cup modelled with one contact point peels (ring of 8, lip 1 mm); 25 mm cup too small for the handle (31 mm); shaft needs a cone, slot needs a lead in.
+Robustness: 7 runs, linkage stands in all, shafts short by 2 and 8 mm in two.
+Open: getting the finished arm (1.1 kg) onto the base in a new tail; print in place joints; cables, gears, third motor.

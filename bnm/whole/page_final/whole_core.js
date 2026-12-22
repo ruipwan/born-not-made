@@ -96,7 +96,7 @@ W.frame = function (S, f) {
 };
 
 /* ------------------------------------------------------------------ the build of the whole run */
-W.init = function (geom, bake) {
+W.init = function (geom, bake, birth) { W.SIM = birth || W.SIM || null;
   G = geom; AR = G.arm; if (typeof process !== 'undefined' && process.env && process.env.BNM_J1MIN) W.J1MIN = +process.env.BNM_J1MIN; if (typeof process !== 'undefined' && process.env && process.env.BNM_BSHIFT) AR.base_tail = [AR.base_tail[0] + +process.env.BNM_BSHIFT, AR.base_tail[1], AR.base_tail[2]]; BOWL = G.forms.parent; W.G = G; W.BAKE = bake || {}; DRX = AR.base_tail[0] + 0.252 + ((typeof process !== 'undefined' && process.env && +process.env.BNM_DRX) || 0); W.DRX = DRX;
   W.buildPath(); build();
   TAILS.A.away = []; TAILS.C.away = []; TAILS.B.away = [[T.b1, T.b2], [T.b3, T.b4], [T.nd0, T.nd1]];
@@ -105,7 +105,7 @@ W.init = function (geom, bake) {
 };
 
 /* the bench: one flat tray on the floor of the head of the first pair. The board lies in the middle inside a low dam; every part lies beside it, so nothing has to be handed over and no shelf hangs in the air */
-const BN = W.BN = { tz: 0.008, tray: [0.120, 0.200], board: [0.100, 0.070, 0.0013], dam: [0.106, 0.076, 0.0125, 0.0016], plate: 0.0007, sockH: 0.0022, wall: 0.0006, slack: 0.0004, tileH: 0.0015, cupN: 0.0015, cupW: 0.0075, gripX: 0.035, shelfX: 0.165, shelfZ: 0.121, vac: 60000 };
+const BN = W.BN = { tz: 0.008, tray: [0.120, 0.200], board: [0.100, 0.070, 0.0013], dam: [0.106, 0.076, 0.0125, 0.0016], plate: 0.0007, sockH: 0.0022, wall: 0.0006, slack: 0.0004, tileH: 0.0015, cupN: 0.0015, cupW: 0.0075, gripX: 0.041, shelfX: 0.165, shelfZ: 0.121, vac: 60000 };
 const GRIPS = W.GRIPS = [];      // {arm, part, t0, t1, wide}: the vacuum is on
 function build() {
   for (const k in LANES) LANES[k].length = 0; PARTS.length = 0; EVENTS.length = 0; GRIPS.length = 0;
@@ -181,45 +181,45 @@ function build() {
   /* ================================================= tail B goes home; the two arms of the first pair print the links of an arm in the gel */
   T.b3 = B.t + 40; T.b4 = T.b3 + 330; tp("B", T.b3, F2); tp("B", T.b3 + 80, { x: F2.x + offX, y: F2.y, yaw: Math.PI }); tp("B", T.b3 + 260, { x: F1.x + offX, y: F1.y, yaw: Math.PI }); tp("B", T.b4, F1);
   lane("ow", T.b3, T.b4, "tail B goes back", "transit"); ev(T.b3, "Tail B goes back to the first pair");
-  const LK = W.LINKLAY = { B_Fix: [0, 0, 0.0085, 0], B_Rot: [0, 0.120, 0.022, 0], In_1: [0, -0.100, 0.012, 1], Out_1: [0, -0.142, 0.022, 1], In_2: [-0.086, 0, 0.011, 0], Out_2: [0.084, 0, 0.011, 0], EE: [-0.122, 0, 0.018, 0], Join: [0.122, 0, 0.018, 0] };      // middle x, y, underside z in the gel, lying on its long side
+  // a new arm in two printed pieces: the turntable, printed where it will stand, and the linkage, all six links in one print, lying on its side, with a film of gel in every joint. The base plate of an arm is part of the floor of a tail and is printed with the tail
+  const X = W.ASM = asmPlan();
   const EXT = (0.070 - AR.tools.cup) / (AR.tools.needle - AR.tools.cup);      // the epoxy mixer is 20 mm shorter, so the two arms meet in the middle at every height
-  T.lp0 = T.b4 + 60; T.lp1 = T.lp0 + G.epoxy_total_mL / 2 / 1.8 * 60; const zTop = 0.103, nz = 24;
-  for (const l of AR.links) { const sz = asmSize(l.name), Lk = LK[l.name], lie = Lk[3], S3 = lie ? [sz[2], sz[1], sz[0]] : sz; part("lk_" + l.name, "printed link " + l.name, S3, l.epoxy_g / 1000, { mesh: l.name, lie, phys: 2, at0: [Lk[0], Lk[1], Lk[2] + S3[2] / 2], from: T.lp0, src: "printed in the gel of the first pair", dst: "the next arm (its assembly is the next step of this work)" }); }
+  T.lp0 = T.b4 + 60; T.lp1 = T.lp0 + X.mL / 2 / 1.8 * 60; const zTop = 0.088, nz = 24;
+  for (const o of X.parts) part(o.id, o.kind, o.size, o.mass, Object.assign({ phys: 3, asm: 1 }, o));
   // each arm prints its own half of every link. The order and the direction of arm B are searched layer by layer, so that the two heads stay as far apart as they can
-  const secs = (z, sg) => { const R = []; for (const l of AR.links) { const Lk = LK[l.name], p = PARTS.find((q) => q.id === "lk_" + l.name); if (z < Lk[2] || z > Lk[2] + p.size[2]) continue; const x0 = Math.max(sg < 0 ? -9 : 0.004, Lk[0] - p.size[0] / 2 + 0.004), x1 = Math.min(sg < 0 ? -0.004 : 9, Lk[0] + p.size[0] / 2 - 0.004); if (x1 - x0 < 0.004) continue; R.push([x0, x1, Math.max(-0.154, Lk[1] - p.size[1] / 2 + 0.004), Math.min(0.154, Lk[1] + p.size[1] / 2 - 0.004)]); } return R; };
+  const secs = (z, sg) => { const R = []; for (const b of X.boxes) { if (z < b[4] || z > b[5]) continue; const x0 = Math.max(sg < 0 ? -9 : 0.004, b[0] + 0.004), x1 = Math.min(sg < 0 ? -0.004 : 9, b[1] - 0.004); if (x1 - x0 < 0.004) continue; R.push([x0, x1, Math.max(-0.154, b[2] + 0.004), Math.min(0.154, b[3] - 0.004)]); } return R; };
   const loops = (R, rt, ph, dir) => R.map((_, j) => { const r = R[(j + rt) % R.length], c = [[r[0], r[2]], [r[1], r[2]], [r[1], r[3]], [r[0], r[3]]], o = []; for (let m = 0; m <= 4; m++) o.push(c[(((ph + dir * m) % 4) + 4) % 4]); return o; });
   const at = (P, u) => { const n = P.length, v = Math.min(n - 1e-6, u * n), j = Math.floor(v), w = (v - j) * 4, m = Math.min(3, Math.floor(w)), a0 = P[j][m], b0 = P[j][m + 1]; return [lerp(a0[0], b0[0], w - m), lerp(a0[1], b0[1], w - m)]; };
   A.t = B.t = T.lp0 - 20; for (const q of [A, B]) key(q, q.t, null, 0, { q: FOLD.slice() }); const dt = (T.lp1 - T.lp0) / nz; T.epoxyApart = 9;
-  for (let i = 0; i < nz; i++) { const z = 0.010 + (zTop - 0.010) * i / nz, tz = T.lp0 + dt * i, RA = secs(z, -1), RB = secs(z, 1); if (!RA.length || !RB.length) continue; const PA = loops(RA, 0, 0, 1); let best = -1, PB = null;
-    for (let rt = 0; rt < RB.length; rt++) for (let ph = 0; ph < 4; ph++) for (const dir of [1, -1]) { const Q = loops(RB, rt, ph, dir); let m = 9; for (let q = 0; q <= 120 && m > best; q++) { const p1 = at(PA, q / 120); for (const e of [-0.012, 0, 0.012]) { const p2 = at(Q, clamp(q / 120 + e, 0, 1)); m = Math.min(m, Math.max(Math.abs(p1[0] - p2[0]) - 0.030, Math.abs(p1[1] - p2[1]) - 0.040)); } } if (m > best) { best = m; PB = Q; } }
-    T.epoxyApart = Math.min(T.epoxyApart, best);
-    for (const [arm, k, P] of [[A, "A", PA], [B, "B", PB]]) P.forEach((loop, j) => { const u0 = tz + dt * j / P.length, u1 = tz + dt * (j + 1) / P.length, dn = i % 1; void dn; moveTo(arm, conv[k]([loop[0][0], loop[0][1], z + 0.004]), EXT); arm.t = Math.max(arm.t, u0 + 2); loop.forEach((q, m) => key(arm, Math.max(arm.t + 1, lerp(u0 + 6, u1 - 4, m / 4)), conv[k]([q[0], q[1], z]), EXT, m ? { draw: "epoxy", layer: 1000 + i } : {})); }); }
+  for (let i = 0; i < nz; i++) { const z = 0.010 + (zTop - 0.010) * i / nz, tz = T.lp0 + dt * i, RA = secs(z, -1), RB = secs(z, 1); if (!RA.length && !RB.length) continue; const PA = loops(RA, 0, 0, 1); let best = -1, PB = []; if (!RA.length || !RB.length) { PB = RB.length ? loops(RB, 0, 0, 1) : []; best = 9; }
+    if (best < 0) for (let rt = 0; rt < RB.length; rt++) for (let ph = 0; ph < 4; ph++) for (const dir of [1, -1]) { const Q = loops(RB, rt, ph, dir); let m = 9; for (let q = 0; q <= 120 && m > best; q++) { const p1 = at(PA, q / 120); for (const e of [-0.012, 0, 0.012]) { const p2 = at(Q, clamp(q / 120 + e, 0, 1)); m = Math.min(m, Math.max(Math.abs(p1[0] - p2[0]) - 0.030, Math.abs(p1[1] - p2[1]) - 0.040)); } } if (m > best) { best = m; PB = Q; } }
+    // where the two heads would come closer than 25 mm, the arms print this layer one after the other; the one that waits stands back over its own side
+    const turn = best < 0.025; if (!turn) T.epoxyApart = Math.min(T.epoxyApart, best); const back = (arm, k) => moveTo(arm, conv[k]([k === "A" ? -0.125 : 0.125, 0, z + 0.020]), EXT);
+    for (const [arm, k, P] of [[A, "A", PA], [B, "B", PB]]) { if (!P.length) { arm.t = Math.max(arm.t, tz); back(arm, k); continue; } const s0 = !turn ? 0 : k === "A" ? 0 : 0.52, s1 = !turn ? 1 : k === "A" ? 0.46 : 0.98; if (turn && k === "B") { arm.t = Math.max(arm.t, tz); back(arm, k); }
+      P.forEach((loop, j) => { const u0 = tz + dt * (s0 + (s1 - s0) * j / P.length), u1 = tz + dt * (s0 + (s1 - s0) * (j + 1) / P.length); arm.t = Math.max(arm.t, u0); moveTo(arm, conv[k]([loop[0][0], loop[0][1], z + 0.004]), EXT); arm.t = Math.max(arm.t, u0 + 2); loop.forEach((q, m) => key(arm, Math.max(arm.t + 1, lerp(u0 + 6, u1 - 4, m / 4)), conv[k]([q[0], q[1], z]), EXT, m ? { draw: "epoxy", layer: 1000 + i } : {})); }); if (turn && k === "A") back(arm, k); } }
   foldArm(A, 12); foldArm(B, 12);
   T.lp1 = Math.max(A.t, B.t); T.lc1 = T.lp1 + 24 * H; T.dr1 = T.lc1 + G.forms.parent.gel_L[0] / 0.5 * 60;
-  lane("body", T.lp0, T.lp1, "links of an arm, epoxy, " + Math.round(G.epoxy_total_mL) + " mL"); lane("body", T.lp1, T.lc1, "epoxy cures, 24 h", "cure"); lane("body", T.lc1, T.dr1, "gel drains"); ev(T.lp0, "The two arms print the links of a new arm in epoxy: the gel holds every link where it is printed"); ev(T.lc1, "The gel drains and the links sink to the floor");
+  lane("body", T.lp0, T.lp1, "parts of an arm, epoxy, " + Math.round(X.mL) + " mL"); lane("body", T.lp1, T.lc1, "epoxy cures, 24 h", "cure"); lane("body", T.lc1, T.dr1, "gel drains"); ev(T.lp0, "The two arms print a new arm in epoxy, in two pieces: the turntable, and all six links in one print, with gel in every joint"); ev(T.lc1, "The gel drains");
+  assemble(A, B, X, conv);
   T.cure0 = T.hp1; T.cure1 = T.cure0 + 16 * H; lane("body2", T.cure0, T.cure1, "cure, 16 h (Dragon Skin 30)", "cure");
-  // ================================================= the "birth" from one side (22 Dec): tail B lets go and leaves the port open. The cup of arm A sits on the valve at the stern of the folded newborn and gives
-  // the air. The body fills from the bow: the part that has come over the lip swells to full width outside, the rest waits gathered inside. Arm A follows the stern to the end of its reach (+33 mm);
-  // from there the cord (a sleeve at the stern, filled by the same air) grows and keeps pushing until the weight outside draws the last part over the lip. Nothing pulls from outside.
-  const BI = G.birth;
-  T.bi0 = T.cure1; T.bU = T.b3; T.air0 = T.bi0 + 60; T.s1a = T.air0 + 60; T.draw1 = T.s1a + BI.adv_total / 0.0014; T.free = T.draw1 + 20;
-  const advAt = W.advAt = (t) => { const u = clamp((t - T.s1a) / (T.draw1 - T.s1a), 0, 1); return BI.adv_total * u * u * u * (10 - 15 * u + 6 * u * u); };
-  const when = (adv) => { let lo = T.s1a, hi = T.draw1; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (advAt(m) < adv) lo = m; else hi = m; } return hi; };
-  T.pushEnd = when(BI.adv_push); T.cordOff = when(BI.adv_lip);
-  const valve = W.valveAt = (t) => { const st = W.pathAt(W.sOfX(BI.stern0) + advAt(t)), up = ease((t - T.air0) / (T.s1a - T.air0)); return [st[0] - 0.006, 0, st[1] + 0.035 - (BI.z_float - 0.006) * (1 - up) * (advAt(t) > 0 ? 0 : 1)]; };
-  C.t = T.air0 - 40; key(C, C.t, null, 0, { q: FOLD.slice() }); { const v0 = valve(T.air0); moveTo(C, fromBack([v0[0], 0, v0[2] + 0.05])); moveTo(C, fromBack(v0)); key(C, T.air0, fromBack(v0), 0); }
-  for (let k = 1; k <= 4; k++) { const t = lerp(T.air0, T.s1a, k / 4); key(C, t, fromBack(valve(t)), 0, { push: "air" }); }
-  for (let k = 1; k <= 14; k++) { const t = lerp(T.s1a, T.pushEnd, k / 14); key(C, t, fromBack(valve(t)), 0, { push: "push" }); }
-  { const h = valve(T.pushEnd); key(C, T.cordOff, fromBack(h), 0, { push: "cord" }); moveTo(C, fromBack([h[0] - 0.03, 0, h[2] + 0.05])); foldArm(C, 10); }
+  // ================================================= the "birth", as the soft body simulation gave it (soft.c, birth.json, birth.bin): the air goes into the hollow of the body, the pack opens and floats up; the cup of arm C holds the valve at
+  // the tip of the stern, pushes it to the end of its reach, and from there the cord, filled by the same air, grows and pushes the body over the lip. The simulation runs faster than life (every force stays static); here it is stretched to real time.
+  const SM = W.SIM; T.bi0 = T.cure1; T.bU = T.b3; T.air0 = T.bi0 + 60; const iC = SM.phase.findIndex((p) => p === 1), sPush = iC * SM.dt, sCord = SM.result.cord_from_s, sFree = SM.result.free_s, sEnd = (SM.frames - 1) * SM.dt;
+  T.s1a = T.air0 + 360; T.pushEnd = T.s1a + 55; T.cordOff = T.pushEnd + 170; T.free = T.cordOff + 45; T.simK = [[T.air0, 0], [T.s1a, sPush], [T.pushEnd, sCord], [T.cordOff, sFree], [T.free, sEnd]];
+  const valve = (t) => W.simAt(t).valve;
+  C.t = T.air0 - 40; key(C, C.t, null, 0, { q: FOLD.slice() }); { const v0 = valve(T.air0); moveTo(C, fromBack([v0[0], v0[1], v0[2] + 0.04])); moveTo(C, fromBack(v0)); key(C, T.air0, fromBack(v0), 0); }
+  const cupAt = (p) => { const c = [Math.max(p[0], -0.120), p[1], Math.min(p[2], 0.148)]; return fromBack(c); };
+  for (let k = 1; k <= 40; k++) { const t = lerp(T.air0, T.s1a, k / 40); key(C, t, cupAt(valve(t)), 0, { push: "air" }); }
+  for (let k = 1; k <= 12; k++) { const t = lerp(T.s1a, T.pushEnd, k / 12); key(C, t, cupAt(valve(t)), 0, { push: "push" }); }
+  T.cordBase = valve(T.pushEnd).slice(); key(C, T.cordOff, cupAt(T.cordBase), 0, { push: "cord" }); moveTo(C, fromBack([T.cordBase[0] - 0.03, 0, 0.16])); foldArm(C, 10);
   lane("body2", T.bi0, T.free, "birth, from the open side");
-  ev(T.air0, "The cup of arm C sits on the valve at the stern: the first air, and the folded head rises in the gel");
-  ev(T.s1a, "The newborn comes out on the open side, little by little: each part fills once it is over the lip"); ev(T.pushEnd, "Arm C is at the end of its reach; the cord at the stern fills and goes on pushing"); ev(T.cordOff, "The stern is over the lip: the cup lets go of the cord");
+  ev(T.air0, "The cup of arm C sits on the valve at the stern and gives the air: the pack opens and the body floats up on the gel"); ev(T.s1a, "Arm C pushes the stern: the bow comes out on the open side"); ev(T.pushEnd, "Arm C is at the end of its reach; the cord at the stern fills and goes on pushing"); ev(T.cordOff, "The body is over the lip and swims free");
 
   /* ================================================= growing up beside the parent body; then tail B docks to the grown newborn */
   growPlan();
   lane("body2", T.free, T.P0, "rests", "wait"); lane("body2", T.P0, T.park, "swims its laps", "comp"); lane("body2", T.park, T.end, "stands beside the new body", "wait");
   lane("ow", T.free, T.park, "the newborn grows: beside the parent body, then alone for longer and longer", "comp"); lane("ow", T.fill0, T.fill1, "takes in gel and settles"); lane("ow", T.nd0, T.nd1, "tail B docks", "transit"); lane("ow", T.nd1, T.end, "a second body", "comp");
-T.nd0 = Math.max(T.nd0, T.dr1 + 60); T.nd1 = T.nd0 + 420; T.end = T.nd1 + 420; tp("B", T.nd0, F1); { const e = echelon(T.park), dk = dockAt({ x: e.x, y: e.y, z: 0, yaw: Math.PI }, "back", G.forms.Feeler.a), f = W.rot(dk.yaw, [-0.5, 0, 0]); T.preD = { x: dk.x + f[0], y: dk.y + f[1], yaw: dk.yaw }; const far = Math.max(F1.x + offX, T.preD.x + 0.15); tp("B", T.nd0 + 140, { x: far, y: F1.y, yaw: Math.PI }); tp("B", T.nd0 + 260, { x: far, y: T.preD.y, yaw: T.preD.yaw }); tp("B", T.nd0 + 300, T.preD); tp("B", T.nd1, dk); }
+T.nd0 = Math.max(T.nd0, T.as1 + 60); T.nd1 = T.nd0 + 420; T.end = T.nd1 + 420; tp("B", T.nd0, F1); { const e = echelon(T.park), dk = dockAt({ x: e.x, y: e.y, z: 0, yaw: Math.PI }, "back", G.forms.Feeler.a), f = W.rot(dk.yaw, [-0.5, 0, 0]); T.preD = { x: dk.x + f[0], y: dk.y + f[1], yaw: dk.yaw }; const far = Math.max(F1.x + offX, T.preD.x + 0.15); tp("B", T.nd0 + 140, { x: far, y: F1.y, yaw: Math.PI }); tp("B", T.nd0 + 260, { x: far, y: T.preD.y, yaw: T.preD.yaw }); tp("B", T.nd0 + 300, T.preD); tp("B", T.nd1, dk); }
   ev(T.free, "The newborn floats free, small and pleated"); ev(T.P0, "The parent body swims off with one tail; the newborn falls in beside it"); LP.EXC.forEach((e, i) => { ev(e.t0, "The newborn stays alone for " + ["", "one lap", "two laps", "three laps"][e.laps]); if (!i) ev(e.t1, "The parent body comes by again and the newborn falls in beside it"); });
   ev(T.fill0, "Full grown, the skin is taut. The new head takes in gel and settles on the floor, level with a tail"); ev(T.nd0, "Tail B comes to the new head"); ev(T.nd1 + 40, "Three heads, three tails");
   W.total = T.end;
@@ -283,8 +283,9 @@ const gapOf = (f) => lerp(0.03, 0.08, clamp((f - 0.183) / 0.817, 0, 1)), echOff 
 function echelon(t) { const fP = parentPose(t), f = growF(t), b = toWorld(fP, [-0.12, -echOff(f), 0]); return { x: b[0], y: b[1], z: 0, yaw: fP.yaw }; }      // on the outside of the lap
 W.AWAY = { x: 0.0, y: -0.98, z: 0, yaw: 0 };      // where the newborn stays alone while the parent body swims whole laps
 function newbornPose(t) {
-  const out = { x: HOME.x + G.birth.exit_x, y: HOME.y, z: 0, yaw: 0 }, side = { x: out.x + 0.06, y: HOME.y - echOff(growF(LP.join)) - 0.01, z: 0, yaw: 0 };
-  if (t < LP.join) return { pose: interp2(out, side, ease((t - T.free - 30) / 280)), gap: null, away: 0 };
+  const e0 = W.SIM.end, out = { x: HOME.x + e0[0], y: HOME.y + e0[1], z: 0, yaw: HOME.yaw + e0[3] }, side = { x: HOME.x + G.birth.exit_x + 0.06, y: HOME.y - echOff(growF(LP.join)) - 0.01, z: 0, yaw: 0 };
+  const clear = { x: HOME.x + G.birth.exit_x + 0.10, y: out.y, z: 0, yaw: out.yaw * 0.5 };      // first straight out from under the tip of the head, then to the side
+  if (t < LP.join) return { pose: t < T.free + 90 ? interp2(out, clear, ease((t - T.free) / 90)) : interp2(clear, side, ease((t - T.free - 90) / 230)), gap: null, away: 0 };
   const e = echelon(Math.min(t, T.park)); if (t < LP.join + 90) return { pose: interp2(side, e, ease((t - LP.join) / 90)), gap: null, away: 0 };
   for (const x of LP.EXC) if (t >= x.t0 && t < x.t1 + 300) { const back = t >= x.t1, ep = back ? e : echelon(x.t0), w = back ? 1 - ease((t - x.t1) / 300) : ease((t - x.t0) / 300), aw = Object.assign({}, W.AWAY, { yaw: Math.round(ep.yaw / (2 * Math.PI)) * 2 * Math.PI });
     const q = interp2(ep, aw, w); return { pose: { x: q.x + 0.04 * Math.sin((t - x.t0) / 400) * w, y: q.y, z: 0, yaw: q.yaw + 0.08 * Math.sin((t - x.t0) / 700) * w }, gap: null, away: w }; }
@@ -301,17 +302,6 @@ const bis = (A, v) => { let lo = 0, hi = A.length - 1; while (hi - lo > 1) { con
 W.sOfX = (v) => { const P = PATH, i = bis(P.x, v); return lerp(P.s[i], P.s[i + 1], clamp((v - P.x[i]) / (P.x[i + 1] - P.x[i]), 0, 1)); };
 W.pathAt = (v) => { const P = PATH, i = bis(P.s, v), u = clamp((v - P.s[i]) / (P.s[i + 1] - P.s[i]), 0, 1); return [lerp(P.x[i], P.x[i + 1], u), lerp(P.z[i], P.z[i + 1], u), lerp(P.nx[i], P.nx[i + 1], u), lerp(P.nz[i], P.nz[i + 1], u)]; };
 const tab = (X, Y, x) => { const i = clamp(bis(X, x), 0, X.length - 2); return lerp(Y[i], Y[i + 1], clamp((x - X[i]) / (X[i + 1] - X[i]), 0, 1)); };
-/* the body at an advance: inside gathered (narrow, low, at 0.80 of the length), outside at the full size of the start scale. air: 0 the folded pack, 1 risen */
-W.exitForm = function (form, adv, air) {
-  const F = G.forms[form], BI = G.birth, s0 = G.growth2.s0, Fp = G.forms.parent, pt = Fp.port, pk = G.fold.pack_mm, Lh = F.outer_length / 2, Hf = F.outer_top + 0.0145, u = ease(air);
-  const gL = (x) => ease((x - 0.28) / 0.20), gW = (x) => ease((x - 0.35) / 0.23), dIn = lerp(pk[0] / 2000 / (s0 * Lh), BI.dens, u), wIn = lerp(pk[1] / 2000, BI.wid_in, u) / F.outer_half_width, hIn = lerp(pk[2] / 1000 / (s0 * Hf), G.growth2.h_exit, u);
-  const N = 80, tabS = [W.sOfX(BI.stern0) + adv]; for (let k = 0; k < N; k++) { const x = W.pathAt(tabS[k])[0]; tabS.push(tabS[k] + 2 / N * s0 * Lh * lerp(dIn, 1, gL(x))); }
-  const hOf = (x) => lerp(hIn, 1, ease((x - 0.29) / 0.33));      // it stands up in one slow curve, always under the upper lid (tested in check.mjs)
-  return { u, s0, Lh, sAt: (q) => { const v = clamp(q, 0, 1) * N, i = Math.min(N - 1, Math.floor(v)); return lerp(tabS[i], tabS[i + 1], v - i); }, sy: (x) => lerp(wIn, s0, gW(x)), hOf, zoff: (x) => -(BI.z_float - 0.006) * (1 - u) * (x < 0.2 ? 1 : 0), amp: 0.55 + 0.45 * u }; };
-/* a point of the body (x, y, z of the full form; n its normal, dd the depth of the pleat there) in the frame of the head */
-W.exitPoint = function (ex, x, y, z, nx, ny, nz, dd) { const P = W.pathAt(ex.sAt((x / ex.Lh + 1) / 2)); P[2] *= 0.45; { const l = Math.hypot(P[2], P[3]); P[2] /= l; P[3] /= l; }      /* a soft body sags over the lip: its sections stay near upright */
-  const h = ex.hOf(P[0]), up = ex.s0 * h * (z + 0.0145) - nz * dd * h, al = -nx * dd; return [P[0] + P[2] * up + P[3] * al, ex.sy(P[0]) * y - ny * dd, P[1] + P[3] * up - P[2] * al + ex.zoff(P[0])]; };
-
 /* ------------------------------------------------------------------ evaluation */
 function interpPath(path, t) { if (!path.length) return null; if (t <= path[0].t) return path[0].pose; for (let i = 1; i < path.length; i++) if (t < path[i].t) { const a = path[i - 1], b = path[i], u = ease((t - a.t) / Math.max(1e-6, b.t - a.t)); let dy = b.pose.yaw - a.pose.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; return { x: lerp(a.pose.x, b.pose.x, u), y: lerp(a.pose.y, b.pose.y, u), z: 0, yaw: a.pose.yaw + dy * u }; } return path[path.length - 1].pose; }
 W.interpPath = interpPath;
@@ -330,6 +320,48 @@ function solve(k) { if (solveCache.has(k)) return solveCache.get(k); const s = i
 W.armAt = armAt;
 
 
+/* the new arm: where its pieces lie, their weights, and the frames of the bodies. d: the head turned half a turn (tail A at +x); R turns it back */
+function asmPlan() {
+  const m = Object.fromEntries(AR.links.map((l) => [l.name, l.epoxy_g / 1000])), S = AR.S, x0 = -0.010, zt = BN.tz + BN.dam[2] + 0.0005, az = zt - 0.093, R = (p) => [-p[0], -p[1], p[2]];
+  const links = ["In_1", "Out_1", "In_2", "Out_2", "Join", "EE"], q = [0, 0, 85 * D2R], sum = links.reduce((a, n) => a + m[n], 0);
+  const up = (p) => [x0 - p[1], p[0], p[2] + az];      // a point of the arm frame, standing, in d
+  const cT = [0, -0.010, 0.126], piv = [-0.0021, -0.035, 0.217];      // the origins of the two bodies in the arm frame; the pivot of the handle lies 20 mm over the centre of mass
+  const lx = 0.066, lz = 0.0565, lie = (p) => [lx - p[1], p[2] - piv[2], lz - (p[0] - piv[0])];      // the linkage lying on its side, in d
+  const qUp = [0, 0, -Math.SQRT1_2, Math.SQRT1_2], qLie = [0.5, 0.5, -0.5, 0.5];
+  const mot = { L: 0.042, W: 0.042, sh: 0.042, m: 0.28, y1: 0.070, out: 0.0155, y0: 0.115, cup: 0.0085 }, off = 0.041, hh = 0.0235;
+  const o = { x0, zt, az, R, up, lie, cT, piv, q, links, mot, off, hh, legs: [-0.072, 0.018], lx, lz, bars: [-0.060, 0.060], barZ: lz - 0.0193, sx: x0 - S[1], sz: S[2] + az, shelfRel: -0.036, shelfC: 0.0185, sum };
+  o.postZ = zt + 0.0044;      // two posts on the tray under the ledges: with one motor on its side the light turntable would tip over
+  o.pad0 = [lx - piv[1], -off, lz + hh]; o.pad1 = [x0 - piv[1], -off, piv[2] + az + hh]; o.turn_kg = m.B_Rot * 0.631 + 0.012; o.hang_kg = 0.010; o.mL = (o.turn_kg + sum + o.hang_kg + 0.008) / 1.15 * 1000;
+  const tw = R(up(cT)), lw = R(lie(piv)), mz = BN.shelfZ + mot.W / 2;
+  o.parts = [{ id: "as_turn", kind: "turntable of the new arm, printed", size: [0.100, 0.093, 0.066], mass: o.turn_kg, at0: tw, q0: qUp, from: 0, src: "printed in the gel, where it stands", dst: "the new arm" },
+    { id: "as_link", kind: "linkage of the new arm: six links printed as one mechanism", size: [0.198, 0.110, 0.038], mass: sum, at0: lw, q0: qLie, src: "printed in the gel, lying on its side", dst: "the slot of the turntable" },
+    { id: "as_hang", kind: "handle that turns, printed with the linkage", size: [0.032, 0.032, 0.004], mass: o.hang_kg, at0: lw, q0: [0, 0, 1, 0], src: "printed with the linkage", dst: "stays on the arm" }];
+  for (const p of o.parts) p.from = T.lp0;
+  for (const [n, sg] of [["1", 1], ["2", -1]]) o.parts.push({ id: "as_mot" + n, kind: "motor " + n + " with its gears, 42 x 42 x 42 mm (bought), 0.28 kg, its shaft is the pin of the shoulder", size: [mot.L, mot.W, mot.W], mass: mot.m, elec: true, tail: "A", at0: [-(o.shelfC + o.shelfRel), -sg * 0.0225, mz], q0: [0, 0, 1, 0], sg, rel: [0.036, -sg * 0.0225, mz], from: 0, src: "the shelf of tail A, dry", dst: "the side of the turntable" });
+  const B3 = (x, X, y, Y, z, Z) => { const a = R([x, y, z]), b = R([X, Y, Z]); return [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), z, Z]; };
+  o.boxes = [B3(x0 - 0.036, x0 + 0.056, -0.050, 0.050, zt, zt + 0.0165), B3(x0 - 0.036, x0 + 0.056, 0.0205, 0.050, zt + 0.0165, zt + 0.066), B3(x0 - 0.036, x0 + 0.056, -0.050, -0.0205, zt + 0.0165, zt + 0.066), B3(o.sx - 0.021, o.sx + 0.021, 0.050, 0.092, zt + 0.004, zt + 0.013), B3(o.sx - 0.021, o.sx + 0.021, -0.092, -0.050, zt + 0.004, zt + 0.013),
+    B3(lx - 0.013, lx + 0.052, 0.047, 0.098, lz - 0.0193, lz + 0.0193), B3(lx + 0.006, lx + 0.039, -0.106, 0.047, lz - 0.0193, lz + 0.0193), B3(lx - 0.013, lx, -0.071, 0.047, lz - 0.0193, lz + 0.0193), B3(lx + 0.040, lx + 0.070, -0.070, 0.047, lz - 0.0193, lz + 0.0193), B3(lx + 0.070, lx + 0.097, -0.106, -0.054, lz - 0.0193, lz + 0.0193),
+    B3(o.pad0[0] - 0.016, o.pad0[0] + 0.016, -off - 0.016, -off + 0.016, o.pad0[2] - 0.004, o.pad0[2]), ...[-1, 1].map((q) => B3(o.sx - 0.010, o.sx + 0.010, q * 0.084 - 0.005, q * 0.084 + 0.005, 0.010, o.postZ)), ...o.bars.map((y) => B3(0.055, 0.150, y - 0.004, y + 0.004, 0.012, o.barZ))];
+  return o;
+}
+/* the assembly: tail A slides its shelf in with the two motors; arm B hangs them on the two sides of the turntable, the shafts half way in; arm A lifts the linkage by its handle, the weight turns it upright, and brings it into the slot from the front; arm B pushes the two shafts through the hub */
+function assemble(A, B, X, conv) {
+  const c = X.R, L = (p) => conv.A(c(p)), M = (p) => conv.B(c(p)), Q = X.mot, t0 = T.as0 = T.dr1 + 30, rot = W.TOOLROT = [], mz = BN.shelfZ + Q.W, big = (arm, part, a, b) => GRIPS.push({ arm, part, t0: a, t1: b, big: 1 }), topZ = X.sz + Q.W / 2;
+  A.t = t0; key(A, t0, null, 0, { q: FOLD.slice() }); B.t = t0; key(B, t0, null, 0, { q: FOLD.slice() }); moveTo(A, L([0.060, 0, 0.180]));      /* over the shelf: folded, its head would stand in the way of the motors */ T.shA0 = A.t + 1; B.t = T.shA0 + 6;
+  for (const [id, sg] of [["as_mot1", 1], ["as_mot2", -1]]) { const px = X.shelfC + X.shelfRel, py = sg * 0.0225, wy = Q.y0 * sg;
+    moveTo(B, M([-0.090, py, mz + 0.007])); moveTo(B, M([px, py, mz + 0.005])); moveTo(B, M([px, py, mz - 0.0012]), 0, { slow: 2 }); const g0 = B.t; wait(B, 1.5); moveTo(B, M([px, py, mz + 0.004]), 0, { slow: 3 }); moveTo(B, M([-0.070, sg * 0.045, mz + 0.010]), 0, { slow: 2 }); const r0 = B.t; moveTo(B, M([-0.085, wy, mz + 0.007]), 0, { slow: 3 }); rot.push({ arm: "B", t0: r0, t1: B.t, a: 0, b: -sg * Math.PI / 2 }); if (id === "as_mot2") T.shA1 = r0;
+    moveTo(B, M([-0.085, wy, 0.103]), 0, { slow: 1.5 }); moveTo(B, M([X.sx, wy, 0.099]), 0, { slow: 2 }); moveTo(B, M([X.sx, wy, topZ + 0.0018]), 0, { slow: 2 }); wait(B, 1); moveTo(B, M([X.sx, sg * (Q.y1 + Q.out), topZ + 0.0018]), 0, { slow: 4 }); moveTo(B, M([X.sx, sg * (Q.y1 + Q.out), topZ - 0.0008]), 0, { slow: 2 }); wait(B, 1); const g1 = B.t; big("B", id, g0, g1); wait(B, 1); moveTo(B, M([X.sx, sg * (Q.y1 + Q.out), topZ + 0.02])); moveTo(B, M([-0.080, wy, 0.112])); const r1 = B.t; moveTo(B, M([-0.080, sg * 0.05, 0.150])); rot.push({ arm: "B", t0: r1, t1: B.t, a: -sg * Math.PI / 2, b: 0 }); }
+  foldArm(B, 8); T.as_m = B.t;
+  A.t = Math.max(T.shA1 + 11, T.as_m - 6); T.as_wait = A.t; const p0 = X.pad0, p1 = X.pad1, at = (p, z, o) => moveTo(A, L([p[0], p[1], z]), 0, o); T.as_l0 = A.t;
+  at(p0, p0[2] + 0.03); at(p0, p0[2] + 0.004); at(p0, p0[2] - 0.0012, { slow: 2 }); const h0 = A.t; T.as_grip = h0; wait(A, 1.5); at(p0, p1[2] + 0.006, { slow: 6 }); T.as_up = A.t; wait(A, 5); moveTo(A, L([p1[0], p1[1], p1[2] + 0.004]), 0, { slow: 6 }); wait(A, 3); at(p1, p1[2] - 0.0004, { slow: 6 }); wait(A, 2); T.as_seat = A.t;
+  B.t = A.t; for (const [id, sg] of [["as_mot1", 1], ["as_mot2", -1]]) { const y0 = sg * (Q.y1 + Q.out + Q.cup), y1 = sg * (Q.y1 + Q.cup), wy = Q.y0 * sg; const r0 = B.t; moveTo(B, M([-0.080, wy, 0.112])); rot.push({ arm: "B", t0: r0, t1: B.t, a: 0, b: -sg * Math.PI / 2 }); moveTo(B, M([X.sx, y0, topZ + 0.02])); moveTo(B, M([X.sx, y0, topZ + 0.004])); moveTo(B, M([X.sx, y0, topZ - 0.0008]), 0, { slow: 2 }); const g0 = B.t; wait(B, 1.5); key(B, B.t + 9, M([X.sx, y1, topZ - 0.0002]), 0); wait(B, 1.5); big("B", id, g0, B.t); wait(B, 1); moveTo(B, M([X.sx, y1, topZ + 0.02])); moveTo(B, M([-0.080, wy, 0.112])); const r1 = B.t; moveTo(B, M([-0.080, sg * 0.05, 0.150])); rot.push({ arm: "B", t0: r1, t1: B.t, a: -sg * Math.PI / 2, b: 0 }); }
+  foldArm(B, 8); A.t = B.t; wait(A, 2); big("A", "as_hang", h0, A.t); wait(A, 1); moveTo(A, L([p1[0], p1[1], p1[2] + 0.004])); moveTo(A, L([p1[0] + 0.05, p1[1], p1[2] + 0.004])); foldArm(A, 8); T.as1 = A.t + 5;
+  lane("body", T.as0, T.as1, "the new arm is put together"); ev(T.as0, "Arm B takes the two motors from the shelf of tail A and hangs them on the turntable"); ev(T.as_l0, "Arm A lifts the linkage by its handle: the weight turns it upright"); ev(T.as_seat, "Arm B pushes the two motors in: their shafts are the pins of the shoulder");
+}
+W.toolRot = (k, t) => { let v = 0; for (const r of W.TOOLROT || []) if (r.arm === k && t >= r.t0) v = lerp(r.a, r.b, ease((t - r.t0) / Math.max(0.1, r.t1 - r.t0))); return v; };
+/* the shelf of tail A, for the motors: metres out of its place in the tail */
+W.shelfA = (t) => { const w = ease((t - T.shA0) / 8) * (1 - ease((t - T.shA1) / 10)); return (BOWL.a - W.ASM.shelfC) * w; };
+
 W.state = function (t) {
   const S = { t, tails: {}, arms: {}, parts: [], nb: {}, cells: {} };
   S.P = parentPose(t); S.tails.A = dockAt(BENCH, "back"); S.tails.C = dockAt(S.P, "back"); S.tails.B = interpPath(TAILS.B.path, t);
@@ -344,10 +376,10 @@ W.state = function (t) {
   // the gel in the head: none while the circuit is made; it rises as the silicone goes in and falls again as the newborn leaves (the newborn weighs what the difference holds)
   const g0 = G.gel_z[0], g1 = G.gel_z[1], up = (a, b) => lerp(0.002, g0, Math.sqrt(clamp((t - a) / (b - a), 0, 1)));
   S.gelA = t < T.gel0 ? 0 : t < T.lp0 ? up(T.gel0, T.gel1) : t < T.lc1 ? lerp(g0, g1, clamp((t - T.lp0) / 1200, 0, 1)) : W.drainZ(t);      // the head of the first pair
-  S.gel = t < T.hp0 ? g0 : t < T.s1a ? lerp(g0, g1, clamp((t - T.hp0) / (T.hp1 - T.hp0), 0, 1)) : lerp(g1, g0, W.advAt(t) / G.birth.adv_total);
+  S.gel = t < T.hp0 ? g0 : t < T.s1a ? lerp(g0, g1, clamp((t - T.hp0) / (T.hp1 - T.hp0), 0, 1)) : lerp(g1, g0, clamp((W.simAt(t).out - 0.1) / 0.9, 0, 1));
   S.gelN = t < T.fill0 ? 0 : lerp(0.002, g0, Math.sqrt(clamp((t - T.fill0) / (T.fill1 - T.fill0), 0, 1)));      // and in the new head at the end
   { let n = 0; while (n < T.LAY.length - 1 && t >= T.LAY[n + 1]) n++; S.print = { head: t < T.hp0 ? 0 : t >= T.hp1 ? 1 : (n + clamp((t - T.LAY[n]) / ((T.LAY[n + 1] || T.hp1) - T.LAY[n]), 0, 0.999)) / T.LAY.length, links: clamp((t - T.lp0) / (T.lp1 - T.lp0), 0, 1) }; }
-  S.shelf = W.shelfAt(t); newborn(S, t);
+  S.shelf = W.shelfAt(t); S.shelfA = W.shelfA(t); newborn(S, t);
   return S;
 };
 W.drainZ = (t) => lerp(0.002, G.gel_z[1], Math.sqrt(clamp(1 - (t - T.lc1) / (T.dr1 - T.lc1), 0, 1)));
@@ -355,16 +387,19 @@ W.drainZ = (t) => lerp(0.002, G.gel_z[1], Math.sqrt(clamp(1 - (t - T.lc1) / (T.d
 W.shelfAt = (t) => { const w = (a, b) => ease((t - a) / 8) * (1 - ease((t - b) / 10)); return Math.max(w(T.shOut, T.shIn), w(T.shOut2, T.shIn2)); };
 W.SHELF_IN = 0.185;
 W.trackAt = trackAt;
-function trackAt(p, t) { const K = W.BAKE.tracks && W.BAKE.tracks[p.id]; if (!K) return { f: "b0", d: [...(p.at0 || [0, 0, BN.tz - 0.002]), 0, 0, 0, 1] };
+function trackAt(p, t) { const K = W.BAKE.tracks && W.BAKE.tracks[p.id]; if (p.tail && t < T.as0) return { f: "t" + p.tail, d: [...p.rel, 0, 0, 1, 0] }; if (!K) return { f: "b0", d: [...(p.at0 || [0, 0, BN.tz - 0.002]), ...(p.q0 || [0, 0, 0, 1])] };
   let S = K[0]; for (const s of K) if (s.t[0] <= t) S = s; const X = S.t, D = S.d; if (t <= X[0]) return { f: S.f, d: D.slice(0, 7) }; const n = X.length; if (t >= X[n - 1]) return { f: S.f, d: D.slice(7 * (n - 1), 7 * n) };
   let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (X[m] <= t) lo = m; else hi = m; } const u = (t - X[lo]) / (X[hi] - X[lo]), a = D.slice(7 * lo, 7 * lo + 7), b = D.slice(7 * hi, 7 * hi + 7), sg = a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6] < 0 ? -1 : 1, d = a.map((v, i) => lerp(v, (i > 2 ? sg : 1) * b[i], u)), L = Math.hypot(d[3], d[4], d[5], d[6]); for (let i = 3; i < 7; i++) d[i] /= L; return { f: S.f, d }; }
+/* the simulated birth at a time: the place of the valve, the air, the pressure, the force, the share that is out */
+W.simT = (t) => { const K = T.simK; if (t <= K[0][0]) return 0; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) return lerp(K[i - 1][1], K[i][1], (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][1]; };
+W.simAt = (t) => { const S = W.SIM, v = clamp(W.simT(t) / S.dt, 0, S.frames - 1), i = Math.min(S.frames - 2, Math.floor(v)), u = v - i, m = (A) => lerp(A[i], A[i + 1], u); return { i, u, valve: [0, 1, 2].map((k) => lerp(S.valve[i][k], S.valve[i + 1][k], u)), V: m(S.V_L), p: m(S.p_Pa), F: m(S.F_N), out: m(S.out) }; };
 /* the one newborn: a pack in the gel, then the way out, then free */
 function newborn(S, t) {
   if (t < T.hp0) return; const F0 = G.growth2.f0, put = (f, pose, extra) => { S.nb.N = Object.assign({ form: "Feeler", key: "N", f, pose, s: W.nbScale(f) }, extra); };
   if (t < T.air0) { put(0, HOME, { mode: "pack", print: S.print ? S.print.head : 0 }); return; }
-  if (t < T.free) { const air = clamp((t - T.air0) / (T.s1a - T.air0), 0, 1), adv = W.advAt(t); put(0.06 * air + (F0 - 0.06) * adv / G.birth.adv_total, HOME, { mode: "exit", adv, air }); return; }
+  if (t < T.free) { const q = W.simAt(t); put(F0, HOME, { mode: "exit", sim: q, adv: q.out }); return; }
   const f = growF(t), n = newbornPose(t), sink = ease((t - T.fill0) / (T.fill1 - T.fill0)); n.pose = Object.assign({}, n.pose, { z: W.floatZ("Feeler", f) * (1 - sink) });
-  put(f, n.pose, { mode: "free", gap: n.gap, away: n.away, help: lerp(0.9, 0.2, clamp((f - F0) / (1 - F0), 0, 1)), docked: t >= T.nd1 ? "B" : null });
+  put(f, n.pose, { mode: "free", settle: 1 - ease((t - T.free) / 240), gap: n.gap, away: n.away, help: lerp(0.9, 0.2, clamp((f - F0) / (1 - F0), 0, 1)), docked: t >= T.nd1 ? "B" : null });
 }
 W.interp2 = interp2;
 function interp2(a, b, u) { let dy = b.yaw - a.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: 0, yaw: a.yaw + dy * u }; }
