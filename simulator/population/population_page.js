@@ -3,7 +3,7 @@
 "use strict";
 const $ = (s) => document.querySelector(s), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const WL = 0.0805, FLOOR = -0.015, TAU = 2 * Math.PI, wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
-const get = (u) => fetch(u + "?v=3", { cache: "no-cache" }).then((r) => r.json());
+const get = (u) => fetch(u + "?v=4", { cache: "no-cache" }).then((r) => r.json());
 let PAR, FIELD, GEO, SIM, R3 = null, SEL = 0, LINES = false, TEXT = false, PLAY = true, SPEED = 4, FRAC = 0, AUTO = true;
 const OPT = { share: 0.3, supply: 300, contact: "any", pass: "distill", aside: false, seed: 1 };
 const U = { uTime: { value: 0 }, uLamp: { value: [] }, uFieldHalf: { value: new THREE.Vector2(25, 19) }, uExp: { value: 0.72 } };
