@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Population Simulator</title>
+<meta name="description" content="Born, Not Made, population: hundreds of bodies with one or two tails take in energy and material, print, give birth and grow by contact">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../whole/style_base.css">
+<style>
+.app { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 40px minmax(420px, calc(100vh - 190px)) auto; grid-template-areas: "top top" "view side" "ctl ctl"; }
+.side { display: flex; flex-direction: column; gap: 14px; overflow: visible; padding: 4px 12px; }
+#vp { touch-action: none; } #vp, #vp canvas { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: default; }
+#day { font: 400 34px/1 var(--serif); margin: 0; } .hint { color: var(--muted); margin: 0; font-size: 12.5px; }
+#who { min-height: 150px; } #who .big { font: 500 21px/1.1 var(--serif); margin: 0 0 2px; } #who .does { color: var(--muted); margin: 0 0 8px; }
+.lk { background: none; border: 0; padding: 0; color: #fff; font: inherit; text-decoration: underline; cursor: pointer; }
+.ctl2 { grid-area: ctl; display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; padding: 10px 6px 12px; }
+.ctl2 .f { display: flex; flex-direction: column; gap: 5px; min-width: 0; } .ctl2 .f > span, .ctl2 label > span { color: var(--muted); font-size: 11.5px; } .ctl2 label { display: flex; flex-direction: column; gap: 5px; } .ctl2 b { font: 500 11.5px var(--mono); color: #fff; margin-left: 6px; }
+.ctl2 input[type=range] { width: 172px; accent-color: #fff; height: 22px; margin: 0; } .ctl2 input[type=number] { width: 66px; background: #111; color: #fff; border: 1px solid #333; font: 500 12px var(--mono); padding: 4px 6px; } .grp { display: flex; gap: 2px; margin-left: -8px; } .grp .btn { padding: 4px 8px; }
+#tag { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font: 500 9.5px/1 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: rgb(255 255 255 / 85%); text-shadow: 0 0 5px #000, 0 0 2px #000; padding-bottom: 12px; white-space: nowrap; display: none; } #tag::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 1px; height: 9px; background: rgb(255 255 255 / 45%); }
+#load { position: absolute; left: 14px; top: 12px; color: var(--muted); }
+#live svg { width: 100%; height: auto; display: block; } #live path { fill: none; stroke-width: 1.6; } .s1 { stroke: #fff; } .s2 { stroke: #8a8a8a; } .ax line { stroke: #2b2b2b; } .ax text { fill: #999; font: 10px var(--sans); } .key { display: flex; gap: 16px; color: var(--muted); font-size: 11.5px; } .key i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; } .k1 { background: #fff; } .k2 { background: #8a8a8a; }
+.doc { max-width: 1120px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 44px; margin: 14px 0 22px; } .two > div { min-width: 0; } .ch { position: relative; } .ch svg { max-width: 100%; height: auto; display: block; touch-action: pan-y; } .ch .ax text { font-size: 11.5px; } .ch h4, .two h4 { margin: 0 0 4px; } .cap { color: var(--muted); font-size: 12.5px; margin: 0 0 8px; }
+.ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .c1 { stroke: #fff; } .c2 { stroke: #a8a8a8; stroke-dasharray: 7 5; } .c3 { stroke: #7c7c7c; stroke-dasharray: 1.5 5; } circle.c1 { fill: #fff; } circle.c2 { fill: #a8a8a8; } circle.c3 { fill: #7c7c7c; } circle { stroke: #000 !important; stroke-width: 2; stroke-dasharray: none !important; } .bd { fill: #fff; fill-opacity: .1; } .nt { fill: #e8e8e8; font: 500 11.5px var(--sans); paint-order: stroke; stroke: #000; stroke-width: 4px; } .cr { stroke: #666; }
+.lg { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12.5px; color: var(--muted); margin: 4px 0 0; } .lg svg { width: 26px; height: 6px; margin-right: 7px; vertical-align: middle; display: inline; }
+.tip { position: absolute; top: 14px; display: none; background: #000; border: 1px solid #444; padding: 7px 10px; font-size: 12px; pointer-events: none; min-width: 190px; z-index: 3; } .tip div { display: flex; gap: 7px; align-items: center; color: #bbb; } .tip span { margin-left: auto; color: #fff; padding-left: 12px; white-space: nowrap; } .tip i { width: 7px; height: 7px; border-radius: 50%; } .tip i.c1 { background: #fff; } .tip i.c2 { background: #a8a8a8; } .tip i.c3 { background: #7c7c7c; }
+.tw { overflow-x: auto; } .doc table { border-collapse: collapse; font-size: 12.5px; width: 100%; } .doc td, .doc th { text-align: left; padding: 4px 14px 4px 0; border-bottom: 1px solid #222; vertical-align: top; font-weight: 400; } .doc th { color: var(--muted); } .doc td:nth-child(2) { white-space: nowrap; } .doc td:nth-child(n+2) { font-variant-numeric: tabular-nums; } .doc details { margin: 8px 0 18px; } .doc summary { cursor: pointer; color: var(--muted); }
+.find { font: 400 24px/1.3 var(--serif); max-width: 900px; margin: 6px 0 12px; }
+html.bnm-embed .app { grid-template-rows: 40px clamp(480px, 58vw, 720px) auto; grid-template-areas: "top top" "view side" "ctl ctl"; }
+html.bnm-embed .side { overflow: visible; }
+@media (max-width: 980px) { .app, html.bnm-embed .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40px 62vh auto auto; grid-template-areas: "top" "view" "ctl" "side"; } html.bnm-embed .app { grid-template-rows: 40px clamp(420px, 120vw, 560px) auto auto; } .two { grid-template-columns: minmax(0, 1fr); } .ctl2 { gap: 14px 22px; } .ctl2 input[type=range] { width: min(300px, 78vw); } .top .sub { display: none; } #who { min-height: 0; } .btn { padding: 7px 10px; } }
+</style>
+<link rel="stylesheet" href="../../assets/css/monochrome.css">
+</head><body>
+<div class="app">
+  <header class="area top"><span class="file">Population</span><span class="sub">Born, Not Made · from ten bodies to several hundred</span><span class="sp"></span><a class="home" href="../whole/">Whole process</a><a class="home" href="../../">Home</a></header>
+  <section class="area view" aria-label="3D view"><div class="ahead"><b>Shallow water, 50 by 38 m</b><span class="sp"></span><button class="btn on" id="linesB" aria-pressed="true" title="Lines from every body to the parent body">Lineage</button><button class="btn on" id="auto" aria-pressed="true" title="The camera draws back as the field fills">Auto view</button></div>
+    <div id="vp"><span id="load">Loading</span><div id="tag"></div></div></section>
+  <aside class="side"><p id="day">Day 0.0</p><div id="counts"></div><div id="live"></div><div id="who" aria-live="off"></div></aside>
+  <section class="ctl2" aria-label="Controls">
+    <div class="f"><span>Time</span><div class="grp"><button class="btn" id="play" aria-pressed="true">Pause</button><button class="btn" data-speed="0.25" aria-pressed="false">15 min/s</button><button class="btn" data-speed="1" aria-pressed="false">1 h/s</button><button class="btn on" data-speed="4" aria-pressed="true">4 h/s</button><button class="btn" data-speed="24" aria-pressed="false">1 day/s</button></div></div>
+    <label><span>Mix <b id="shareL"></b></span><input type="range" id="share" min="0" max="100" step="10" value="30" aria-label="Share of double tail bodies"></label>
+    <label><span>Supply <b id="supL"></b></span><input type="range" id="sup" min="0" max="8" step="1" value="7" aria-label="Supply"></label>
+    <div class="f"><span>Breath by contact</span><div class="grp"><button class="btn on" data-contact="any" aria-pressed="true">any adult</button><button class="btn" data-contact="own" aria-pressed="false">parent body</button><button class="btn" data-contact="none" aria-pressed="false">none</button></div></div>
+    <div class="f"><span>Parts of new tails cure</span><div class="grp"><button class="btn on" data-aside="0" aria-pressed="true">in the head</button><button class="btn" data-aside="1" aria-pressed="false">beside the body</button></div></div>
+    <div class="f"><span>Seed</span><div class="grp" style="margin:0"><input type="number" id="seed" min="1" max="9999" value="1" aria-label="Seed"><button class="btn" id="again">Start again</button></div></div>
+  </section>
+</div>
+<section class="doc" id="how">
+  <h2>Which mix works best</h2>
+  <p class="find">With the process of today, single tail bodies are not the best main form. The field grows fastest with 80 percent double tail bodies. One change lets single tail bodies be the main form at little cost: the parts of new tails cure beside the body, not in the head.</p>
+  <div class="two">
+    <div><h4>Days to grow from 10 to 200 bodies</h4><p class="cap">Middle of 8 runs with different seeds. The gray band runs from the fastest to the slowest run. Lower is better.</p><div class="ch" id="ch1"></div>
+      <div class="lg"><span><svg viewBox="0 0 26 6"><path class="ln c1" d="M1 3H25"/></svg>parts cure in the head</span><span><svg viewBox="0 0 26 6"><path class="ln c2" d="M1 3H25"/></svg>parts of new tails cure beside the body</span><span><svg viewBox="0 0 26 6"><path class="ln c3" d="M2 3H25"/></svg>short supply, 30 kg a day, parts cure in the head</span></div>
+      <details><summary>Table</summary><div class="tw"><table id="tb1"></table></div></details></div>
+    <div><h4>Air in a newborn</h4><p class="cap">Mean of all newborns in 4 runs, percent of the full air.</p><div class="ch" id="ch2"></div>
+      <div class="lg"><span><svg viewBox="0 0 26 6"><path class="ln c1" d="M1 3H25"/></svg>breaths from any adult</span><span><svg viewBox="0 0 26 6"><path class="ln c2" d="M1 3H25"/></svg>only from the own parent body</span><span><svg viewBox="0 0 26 6"><path class="ln c3" d="M2 3H25"/></svg>no contact</span></div></div>
+  </div>
+  <h4>Why so many double tail bodies</h4>
+  <p>A single tail body needs about 23 hours for one new head. A double tail body needs about 55 hours for one circuit and one tail. Less than 10 of these hours are work of the arms. The rest is mostly curing, and the head is blocked while the parts cure. So tails are always missing, and grown heads wait. With 30 percent double tail bodies the field needs 41 days to reach 200 bodies, with 80 percent 23 days.</p>
+  <h4>How single tail bodies can be the main form</h4>
+  <p>A folded newborn must stay in the head until “birth”. The parts of a tail need not. If these parts cure in a small tray beside the body, a double tail body can start the next tail at once. Then half and half is as good as any mix, with 12 days. With 70 percent single tail bodies the field needs 15 days. That is close to the best, and much faster than any mix today. Try “beside the body” in the controls. The tray is an idea of this page and is not designed yet.</p>
+  <h4>When supply is short</h4>
+  <p>With 30 kg of material a day the mix matters less. Any share of double tail bodies from 40 to 80 percent gives 42 to 47 days. A double tail body also costs more material: 5.2 kg, against 3.0 kg for a single tail body. With short supply and parts that cure beside the body, 70 percent single tail bodies need 40 days, and the best mix needs 38.</p>
+  <h4>The two ends do not work</h4>
+  <p>With no double tail body nobody makes circuits and tails, so no new body is ever finished. With only double tail bodies both ports of every head are closed, so no newborn can come out.</p>
+  <h4>What contact does</h4>
+  <p>A newborn is full grown after 3.9 hours when any adult gives breaths, after 8.4 hours when only the own parent body gives breaths, and after 22 hours alone. So contact makes growing up almost six times faster. For the size of the field contact matters little. With 80 percent double tail bodies contact saves one day of 24. With 30 percent contact saves nothing, because grown heads wait for tails anyway. The largest gain found is 2 days of 14, with parts that cure beside the body and 60 percent double tail bodies.</p>
+  <h2>The rules</h2>
+  <p>A single tail body fetches a circuit from a double tail body, prints one head, lets the silicone cure, and gives “birth” through the open port. The body waits when two of the own newborns still have no tail.</p>
+  <p>A double tail body keeps two circuits ready and then makes tails, one after the other. The body waits when a finished tail has no head yet.</p>
+  <p>Every body has two stores, energy and material. When a store is too low for the next job, the body swims to a supply place, like a meal. The bright ring on a supply place shows the material left. New supply comes at a steady rate, so a short supply slows everything. For each kilogram of material comes 0.4 kWh.</p>
+  <p>A newborn has two one way valves. Through one an adult gives a big breath, one tenth of the full air, and some pleats unfold. Through the other the own small pump brings air, slowly. One adult gives at most one breath an hour, so the work goes on. A grown head becomes a body when a tail docks. The mix decides whether a head gets one tail or two.</p>
+  <h2>The numbers</h2>
+  <div class="two"><div><h4>From the Whole process page</h4><div class="tw"><table><tbody id="src"></tbody></table></div></div><div><h4>Assumed here</h4><div class="tw"><table><tbody id="ass"></tbody></table></div></div></div>
+  <p>The growth time with the own pump comes from the Whole process page, but that page assumes the rate too.</p>
+  <h2>Limits</h2>
+  <p>The best mix was tested with half the curing times, five times the swimming speed, half the speed at the supply places and less power for the arms. The days change, and the best mix stays at 80 percent. The place where parts cure is the one thing found that changes the answer. Motors, steel, sensors and chips are taken as given and are not counted. Gel is made from the water and is not counted. The energy of the small pump of a newborn is not counted. Nobody wears out or stops for good. The field has room for 545 bodies, and then “births” stop. How a finished tail leaves a head with two closed ports is not solved; the page only shows the new tail beside the body. The arms in the picture only show that work goes on. In the picture bodies push each other aside. The model itself counts only the straight way.</p>
+  <h4>Tests of the model</h4><ul id="tests"></ul>
+  <h4>Files</h4>
+  <p><a href="population_core.js">population_core.js</a> (the model) · <a href="population_page.js">population_page.js</a> · <a href="params.json">params.json</a> and <a href="gen_params.mjs">gen_params.mjs</a> · <a href="field.json">field.json</a> and <a href="gen_field.mjs">gen_field.mjs</a> · <a href="geom.json">geom.json</a> and <a href="gen_geom.mjs">gen_geom.mjs</a> · <a href="check.mjs">check.mjs</a> · <a href="sweep.json">sweep.json</a> and <a href="sweep.mjs">sweep.mjs</a></p>
+  <h4>AI disclosure</h4>
+  <p>The page, the scripts and the model were written with Claude.</p>
+</section>
+<script src="../../assets/vendor/three-r147/three.min.js"></script>
+<script src="../../assets/vendor/three-r147/OrbitControls.js"></script>
+<script src="population_core.js?v=1"></script>
+<script src="population_page.js?v=1"></script>
+</body></html>
