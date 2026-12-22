@@ -1,0 +1,6 @@
+import fs from "fs";import { createRequire } from "module"; const require=createRequire("/home/claude/bnm-society/simulator/population/");
+const {create}=require("./population_core.js"),L=require("./population_learn.js"),P=require("./params.json"),F=require("./field.json"),mean=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
+if(process.argv[2]==="a"){for(const pass of ["distill","copy","alone"]){const G={};for(const seed of [31,32,33]){const S=create(P,F,{share:.3,pass,seed});while(S.t<960)S.step();for(const b of S.all)if(!b.gen||b.grownE!==undefined)(G[b.gen]=G[b.gen]||[]).push(b.gen?b.grownE:b.emp);
+if(seed===31&&pass==="distill"){fs.writeFileSync("/tmp/nets.json",JSON.stringify(S.all.slice(0,120).map(b=>({H:b.mind.net.H,w:Array.from(b.mind.net.w),me:b.mix,js:L.empathy(b.mind.net,b.mix)}))));}}
+console.log(pass,Object.keys(G).slice(0,6).map(g=>g+":"+mean(G[g]).toFixed(3)).join(" "))}}
+else for(const [share,aside] of [[.3,false],[.7,false],[.8,false],[.3,true],[.5,true]]){const r=[true,false].map(learn=>mean([1,2,3].map(seed=>{const S=create(P,F,{share,aside,learn,seed,past:5});while(S.t<60*24){S.step();if(S.tick%24===0&&S.count().bodies>=200)break}return S.t/24})).toFixed(1));console.log(share,aside,"with visits",r[0],"without",r[1])}

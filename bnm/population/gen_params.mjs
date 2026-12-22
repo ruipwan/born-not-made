@@ -25,13 +25,15 @@ const P = {
   pouch_kg: [G.feed.pouch.kg_full, "feed.pouch.kg_full, whole_geom.json"],
   air_exit: [G.growth2.f0, "growth2.f0, whole_geom.json"],
   air_L: [G.air_total_L, "air_total_L, whole_geom.json"],
-  alone_h: [r(G.growth.time["alone all the time"].closed / 60), "growth.time, alone, closed, whole_geom.json (itself an assumed rate)"],
+  alone_h: [r((T.park - T.free) / H), "park - free, whole_core.js (itself an assumed rate)"],
   size_exit: [G.growth2.s0, "growth2.s0, whole_geom.json"],
   // assumed here
   store_kg: [0.90, "assumed: 0.78 kg in the file is 0.05 kg short of half a tail shell"],
   store_Wh: [300, "assumed"], arm_W: [30, "assumed, one working arm"], idle_W: [2, "assumed, one body at rest"], swim_W: [5, "assumed"], reserve_Wh: [30, "assumed"], first_Wh: [30, "assumed, first charge of a new tail"],
   charge_W: [250, "assumed, one tail"], feed_kgph: [1, "assumed, one body"],
-  breath: [0.10, "assumed, share of the full air in one breath"], breath_gap_h: [1, "assumed, one adult gives at most one breath in this time"], reach_m: [8, "assumed, how far a newborn goes for a touch"],
+  lap_h: [0.6, "assumed, one lap of the parent body beside the newborn"], contact_h: [0.2, 0.4, 1.5, 3, 4.5, "assumed, hours after birth of the contacts with an adult, the first two in the lap"],
+  reach_m: [8, "assumed, how far a newborn goes for a touch"],
+  visit_h: [2, "assumed, time between two visits of one body"], visit_m: [6, "assumed, how far a visit goes"], bond_gain: [0.35, "assumed, growth of a bond in one well guessed contact"], bond_h: [72, "assumed, time in which a bond without contact falls to 37 percent"],
   jitter: [0.1, "assumed, spread of every work time"],
 };
 fs.writeFileSync(path.join(here, "params.json"), JSON.stringify(P, null, 1)); console.log(P);
