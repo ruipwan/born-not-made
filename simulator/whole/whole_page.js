@@ -31,9 +31,11 @@ function r2d(r) { const K = TL.knots; if (r <= 0) return 0; for (let i = 1; i < 
 
 /* ------------------------------------------------------------------ the skins of this page: one clear material for every head, one milky material for every tail */
 const SKIN_GLSL = `uniform float uA0; uniform float uA1; uniform float uQ; uniform float uWr; uniform float uMilk; uniform float uBack; varying vec2 vQuv; varying float vLimp;
-/* the quilt: rows of channels 24 mm wide along the body, their cross seams staggered; the height of the puff, 0 on a seam */
-float quiltH(vec2 u) { float row = u.y / 0.024; float r = floor(row); float cx = u.x / 0.085 + 0.5 * mod(r, 2.0); float fx = fract(cx); return sin(3.14159 * fract(row)) * smoothstep(0.0, 0.05, fx) * smoothstep(1.0, 0.95, fx); }
-float quiltFade() { return 1.0 - smoothstep(0.18, 0.55, fwidth(vQuv.y) / 0.024); }
+/* the seams of the double wall: lines from corner to corner, 32 at the middle; toward the corners every second one ends, so no channel gets narrower than the bead can print. Three creases cross them: the folds of the pack. 0 on a seam */
+float quiltS(float v, float p) { return sin(3.14159 * fract(v / p)); }
+float quiltH(vec2 u) { float k = sqrt(max(1.0 - pow(min(abs(u.x) / 0.4697, 1.0), 2.3), 0.0004)); float p = QP; float L = clamp(log2(0.021 / (p * k)), 0.0, 1.999); float n = floor(L); float a = p * exp2(n);
+  float h = mix(quiltS(u.y, a), quiltS(u.y, 2.0 * a), smoothstep(0.55, 1.0, L - n)); vec3 dr = abs(vec3(u.x) - QR); float d = min(dr.x, min(dr.y, dr.z)); return h * mix(0.35, 1.0, smoothstep(0.0, 0.006, d)); }
+float quiltFade() { return 1.0 - smoothstep(0.18, 0.55, fwidth(vQuv.y) / 0.03); }
 `;
 function skinMat(a0, a1, o = {}) {
   const m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(o.hex ?? 0xe6ecee).convertSRGBToLinear(), roughness: o.rough ?? 0.13, metalness: 0, transparent: true, depthWrite: false, side: o.side ?? THREE.DoubleSide,
@@ -52,7 +54,7 @@ function skinMat(a0, a1, o = {}) {
       float kb = gl_FrontFacing ? 1.0 : uBack;                                     /* the far side of the same shell, seen through the near side: fainter, so one body reads as one shell */
       gl_FragColor = vec4(bodyS + totalSpecular + rimS, aS) * kb; }\n` });
     sh.vertexShader = "attribute float aLimp; varying vec2 vQuv; varying float vLimp;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvQuv = uv; vLimp = aLimp;");
-    sh.fragmentShader = SKIN_GLSL + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+    sh.fragmentShader = "#define QP " + (G.growth2.half_girth / 16).toFixed(5) + "\n#define QR vec3(" + G.growth2.rings.map((r) => (r * 0.4697).toFixed(4)).join(",") + ")\n" + SKIN_GLSL + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
     { float hq = 0.0; float kq = 0.0;
       if (uQ > 0.0) { hq += quiltH(vQuv) * 0.0011 * uQ * quiltFade() * (1.0 - 0.6 * vLimp); }
       if (uWr > 0.0) { hq += (fbm(vQuv * vec2(7.0, 10.0)) + 0.4 * fbm(vQuv * vec2(15.0, 6.0) + 3.7)) * 0.0045 * uWr * vLimp; }     /* a limp skin lies in low, slow wrinkles */
@@ -88,7 +90,8 @@ function bowlBase(form) {
   const nrm = new Float32Array(N * 3); { let cx = 0, cy = 0, cz = 0; for (let d = 0; d < N; d++) { cx += outer[3 * d] / N; cy += outer[3 * d + 1] / N; cz += outer[3 * d + 2] / N; }
     for (let i = 0; i < nx; i++) for (let j = 0; j < nv; j++) { const d = i * nv + j, a = (Math.max(0, i - 1) * nv + j) * 3, b = (Math.min(nx - 1, i + 1) * nv + j) * 3, c = (i * nv + (j + nv - 1) % nv) * 3, e = (i * nv + (j + 1) % nv) * 3;
       const ux = outer[b] - outer[a], uy = outer[b + 1] - outer[a + 1], uz = outer[b + 2] - outer[a + 2], vx = outer[e] - outer[c], vy = outer[e + 1] - outer[c + 1], vz = outer[e + 2] - outer[c + 2];
-      let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const L = Math.hypot(x, y, z) || 1; x /= L; y /= L; z /= L; if (x * (outer[3 * d] - cx) + y * (outer[3 * d + 1] - cy) + z * (outer[3 * d + 2] - cz) < 0) { x = -x; y = -y; z = -z; } nrm[3 * d] = x; nrm[3 * d + 1] = y; nrm[3 * d + 2] = z; } }
+      let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const L = Math.hypot(x, y, z) || 1; x /= L; y /= L; z /= L; nrm[3 * d] = x; nrm[3 * d + 1] = y; nrm[3 * d + 2] = z; }
+    let sg = 0; for (let d = 0; d < N; d++) sg += nrm[3 * d] * (outer[3 * d] - cx) + nrm[3 * d + 1] * (outer[3 * d + 1] - cy) + nrm[3 * d + 2] * (outer[3 * d + 2] - cz); if (sg < 0) for (let k = 0; k < 3 * N; k++) nrm[k] = -nrm[k]; }      // one sign for the whole skin
   return { form, F, nx, nv, m, N, inner, outer, nrm, zone, gs, xs, uv, jl: F.ml * SJ };
 }
 /* a skin over the grid: every quad, or the quads a cut keeps */
@@ -123,21 +126,22 @@ function lipLoop(base, O, end, half = 0) { const F = base.F, nx = base.nx, nv = 
   if (!idx.length) return []; const a = [], b = [], i0 = idx[0] - 1, i1 = idx[idx.length - 1] + 1, pt = (i, j) => new THREE.Vector3(O[3 * (i * nv + j)], O[3 * (i * nv + j) + 1], O[3 * (i * nv + j) + 2]);
   for (const i of idx) { a.push(pt(i, JHs)); b.push(pt(i, nv - JHs)); }
   // one end of the opening is the lip (the middle of the floor at the station before it); the other is the tip of the head, where the roof closes the ring
-  const lipI = end > 0 ? i0 : i1, tipI = end > 0 ? Math.min(nx - 1, i1) : Math.max(0, i0), pL = pt(lipI, 0), pT = pt(tipI, base.m - 1); if (end < 0) { a.reverse(); b.reverse(); }
+  const lipI = end > 0 ? i0 : i1, tipI = end > 0 ? Math.min(nx - 1, i1) : Math.max(0, i0), pL = pt(lipI, 0); if (end < 0) { a.reverse(); b.reverse(); } const pT = a[a.length - 1].clone().add(b[b.length - 1]).multiplyScalar(0.5);
   return half > 0 ? [pL, ...a, pT] : half < 0 ? [pL, ...b, pT] : [pL, ...a, pT, ...b.slice().reverse()]; }
-function lipTube(base, O, end, mat, half = 0) { const raw = lipLoop(base, O, end, half), pts = raw.filter((p, i) => i === 0 || p.distanceTo(raw[i - 1]) > 0.002); if (!half && pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.002) pts.pop(); const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, !half, "catmullrom", 0.5), pts.length * 3, 0.0014, 6, !half), mat); m.renderOrder = 7.35; return m; }
-function bowlMats() { return { outerM: skinMat(0.11, 0.7, { quilt: 1, back: 0.4 }), innerM: skinMat(0.0, 0.16, { quilt: 0, line: 0, back: 0.5 }), bandM: skinMat(0.1, 0.5, { line: 0 }), cutM: clayMat(0xeef1f2, { opacity: 0.82, side: THREE.DoubleSide, sub: 0.3, rough: 0.35, line: 0 }) }; }      // the wall on its edge at a port: clear like the skin; on a cut: white, the solid of a section drawing
+function lipTube(base, O, end, mat, half = 0) { let raw = lipLoop(base, O, end, half); for (let q = 0; q < 5; q++) raw = raw.map((p, i) => { const c = !half, A = raw[c ? (i + raw.length - 1) % raw.length : Math.max(0, i - 1)], B = raw[c ? (i + 1) % raw.length : Math.min(raw.length - 1, i + 1)]; return !half || (i > 0 && i < raw.length - 1) ? p.clone().multiplyScalar(2).add(A).add(B).multiplyScalar(0.25) : p; });      // the corners of the edge are rounded
+  const pts = raw.filter((p, i) => i === 0 || p.distanceTo(raw[i - 1]) > 0.002); if (!half && pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.002) pts.pop(); const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, !half, "catmullrom", 0.5), pts.length * 3, 0.0014, 6, !half), mat); m.renderOrder = 7.35; return m; }
+function bowlMats() { return { outerM: skinMat(0.11, 0.7, { quilt: 1, back: 0.4, line: 0 }), innerM: skinMat(0.0, 0.16, { quilt: 0, line: 0, back: 0.5 }), bandM: skinMat(0.1, 0.5, { line: 0 }), cutM: clayMat(0xeef1f2, { opacity: 0.82, side: THREE.DoubleSide, sub: 0.3, rough: 0.35, line: 0 }) }; }      // the wall on its edge at a port: clear like the skin; on a cut: white, the solid of a section drawing
 /* a bowl of a cell or of the parent body. cutSide: +1 or -1 takes away that side (local y) and the roof over it for a camera that looks into the cell; the floor stays */
 function makeBowl(form, cutSide = 0) {
   const base = bowlBase(form), grp = new THREE.Group(); grp.matrixAutoUpdate = false; const mats = bowlMats();
   const hole = holeOf(base), full = skinSet(base, base.outer, base.inner, (i, j) => !hole.is(i, j), mats, false); grp.add(full.g);
-  const rimM = clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0 }); full.g.add(lipTube(base, base.outer, 1, rimM), lipTube(base, base.outer, -1, rimM));
+  const rimM = clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0 }); const lips = { front: [lipTube(base, base.outer, 1, rimM)], back: [lipTube(base, base.outer, -1, rimM)] }; full.g.add(lips.front[0], lips.back[0]);
   let cut = null;
   if (cutSide) { const { nv, m, jl } = base;      // the near side goes, up from the top of the trough; the trough (the floor, the humps, the fairing under them) stays whole
     const keep = (i, j) => { if (hole.is(i, j)) return false; const near = cutSide > 0 ? j < m - 1 : j >= m - 1; if (!near) return true; const jj = j < m ? j : nv - j, j2 = (j + 1) < m ? j + 1 : nv - (j + 1); return Math.max(jj, j2) <= jl - 8; };
     cut = skinSet(base, base.outer, base.inner, keep, mats, true); cut.g.visible = false; grp.add(cut.g);
-    cut.g.add(lipTube(base, base.outer, 1, rimM, -cutSide), lipTube(base, base.outer, -1, rimM, -cutSide)); }
-  R3.scene.add(grp); const b = { grp, base, full, cut, mats, isCut: false };
+    lips.front.push(lipTube(base, base.outer, 1, rimM, -cutSide)); lips.back.push(lipTube(base, base.outer, -1, rimM, -cutSide)); cut.g.add(lips.front[1], lips.back[1]); }
+  R3.scene.add(grp); const b = { grp, base, full, cut, mats, isCut: false, lips };
   b.setCut = (v) => { v = !!v && !!cut; if (v === b.isCut) return; b.isCut = v; full.g.visible = !v; cut.g.visible = v; };
   return b;
 }
@@ -145,9 +149,11 @@ function makeBowl(form, cutSide = 0) {
    folds along the body and rings across it, set inward along the normal; the depth for each scale is solved in gen_geom.py from the constant area. Both skins move together: one wall at every age.
    ex (in the bowl and through the mouth): the body lies along the path of the keel; Sx, Sy scale the plan, hOf(x) gives the height factor of a section at bowl x (low inside, standing where the roof of the port allows) */
 function growAmp(F, s) { const g = F.grow; if (s >= 1) return 0; let i = 1; while (i < g.s.length - 1 && g.s[i] < s) i++; return lerp(g.A[i - 1], g.A[i], clamp((s - g.s[i - 1]) / (g.s[i] - g.s[i - 1]), 0, 1)); }
+/* the three creases across the body, where the strip was folded: a flat pleat at each, a tenth of the length wide */
+function ringFold(x) { const R = G.growth2.rings; let d = 9; for (const r of R) d = Math.min(d, Math.abs(x - r)); const u = clamp(1 - d / 0.17, 0, 1); return G.growth2.st2 * u * u * (3 - 2 * u); }
 function morph(base, f, out, ex) {
   const F = base.F, GR = G.growth2, { nx, nv, N, nrm } = base, s = W.nbScale(f), A = growAmp(F, s) * (ex ? ex.amp : 1), Lh = F.outer_length / 2, stp = (u) => { u -= Math.floor(u); const r = u < 0.78 ? u / 0.78 : (1 - u) / 0.22; return r * r * (3 - 2 * r); };      // a flat pleat: the skin rises slowly to the fold and drops over the edge
-  for (let d = 0; d < N; d++) { const i = (d / nv) | 0, j = d - i * nv, jm = j < nv / 2 ? j : nv - j, dd = A * (GR.st1 * (1 - stp(GR.np * jm / nv + 0.5)) + GR.st2 * (1 - stp(GR.mp * Math.abs(i - (nx - 1) / 2) / (nx - 1) + 0.5))), nxx = nrm[3 * d], ny = nrm[3 * d + 1], nz = nrm[3 * d + 2]; out.l[d] = Math.min(1, dd / 0.016) * 0.5;
+  for (let d = 0; d < N; d++) { const i = (d / nv) | 0, j = d - i * nv, jm = j < nv / 2 ? j : nv - j, dd = A * (GR.st1 * (1 - stp(GR.np * Math.abs(base.uv[2 * d + 1]) / (2 * GR.half_girth) + 0.5)) + ringFold(base.uv[2 * d] / 0.4697)), nxx = nrm[3 * d], ny = nrm[3 * d + 1], nz = nrm[3 * d + 2]; out.l[d] = Math.min(1, dd / 0.016) * 0.5;
     for (let q = 0; q < 2; q++) { const src = q ? base.outer : base.inner, dst = q ? out.o : out.i, k = 3 * d, x = src[k], y = src[k + 1], z = src[k + 2];
       if (!ex) { dst[k] = s * x - nxx * dd; dst[k + 1] = s * y - ny * dd; dst[k + 2] = s * z - nz * dd; continue; }
       const q3 = W.exitPoint(ex, x, y, z, nxx, ny, nz, dd); dst[k] = q3[0]; dst[k + 1] = q3[1]; dst[k + 2] = q3[2]; } }
@@ -179,11 +185,9 @@ function makeTail(k) {
   // a white body: milky, glossy, nearly opaque; what is inside shows only as a faint shadow. The skin writes depth and is drawn before the clear heads
   const skin = new THREE.Mesh(TAILG, skinMat(0.86, 0.14, { milk: 1, hex: 0xf7f6f2, rough: 0.2, side: THREE.DoubleSide, clip, line: 0, sss: 0.7 })); skin.material.depthWrite = true; skin.renderOrder = 6.8; skin.layers.enable(1); grp.add(skin);
   const sec = new THREE.LineSegments(TAILSEC, litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), 1.6)); sec.renderOrder = 6.9; sec.visible = false; grp.add(sec);
-  // the seam: one fine lip round the edge of the face (it lies in the rebate of the lip of the port; docked, the two read as one line)
-  const T = G.tail, loop = T.lip.map((p) => new THREE.Vector3(p[0], p[1], p[2] + 0.001));
-  const lip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true, "centripetal", 0.5), 3 * loop.length, 0.0012, 6, true), clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0, clip })); lip.renderOrder = 6.85; grp.add(lip);
-  // the nine steel disks in the wall of the face
-  for (const mg of T.magnets) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.002, 16).rotateZ(Math.PI / 2), clayMat(0x8a9097, { rough: 0.3, line: 0 })); d.position.set(mg[0], mg[1], mg[2] + 0.001); d.rotation.y = Math.PI / 2 - 0.85; grp.add(d); }
+  // the one edge at the joint: the rolled rim of the opening in the tail
+  const T = G.tail, loop = T.lip.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+  const lip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true, "centripetal", 0.5), 3 * loop.length, 0.0022, 8, true), clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0, clip })); lip.renderOrder = 6.85; grp.add(lip);
   const o = { grp, skin, sec, clip, k, isCut: false };
   o.feed = makeFeed(grp); o.drawer = makeDrawer(grp);
   o.arm = makeArm(grp, true); return o;
@@ -312,15 +316,16 @@ function makePack(L, Wd, layers) { const sh = roundRect(L, Wd, 0.014), geo = new
   const pts = sh.getPoints(10), P = []; for (let k = 1; k <= layers; k++) for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; P.push(a.x, a.y, k / layers, b.x, b.y, k / layers); }
   const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); const ln = new THREE.LineSegments(lg, litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false }), 1.0)); ln.matrixAutoUpdate = false; ln.renderOrder = 6.45; ln.frustumCulled = false; R3.scene.add(ln);
   onL2(m); onL2(ln); return { m, ln, per: pts.length * 2, layers }; }
-/* round 14: the pack as a lens: one slab for each layer, as long as the round floor allows at that height */
-function makeLens(list, t) { const V = [], Ln = []; for (const [xh, yh, zb] of list) { const z0 = zb, z1 = zb + t, c = [[-xh, -yh], [xh, -yh], [xh, yh], [-xh, yh]];
-    const q = (a, b, c2, d) => V.push(...a, ...b, ...c2, ...a, ...c2, ...d); q([c[0][0], c[0][1], z1], [c[1][0], c[1][1], z1], [c[2][0], c[2][1], z1], [c[3][0], c[3][1], z1]); q([c[0][0], c[0][1], z0], [c[3][0], c[3][1], z0], [c[2][0], c[2][1], z0], [c[1][0], c[1][1], z0]);
-    for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; q([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]); Ln.push(a[0], a[1], z1, b[0], b[1], z1); } }
+/* the pack: 16 panels, each a double wall lying flat, cut to the outline of the body at that place, with gel between them */
+function makeLens(list, t) { const V = [], Ln = []; for (const q of list) { const [xh, , z0, w] = q, z1 = z0 + t, n = w.length - 1, X = (i) => -xh + 2 * xh * i / n, tri = (...a) => V.push(...a.flat());
+    for (let i = 0; i < n; i++) { const a = [X(i), -w[i]], b = [X(i + 1), -w[i + 1]], c = [X(i + 1), w[i + 1]], d = [X(i), w[i]], T1 = (p) => [p[0], p[1], z1], T0 = (p) => [p[0], p[1], z0];
+      tri(T1(a), T1(b), T1(c), T1(a), T1(c), T1(d), T0(a), T0(c), T0(b), T0(a), T0(d), T0(c), T0(a), T0(b), T1(b), T0(a), T1(b), T1(a), T0(c), T0(d), T1(d), T0(c), T1(d), T1(c)); Ln.push(...T1(a), ...T1(b), ...T1(d), ...T1(c)); }
+    const e = (i) => tri([X(i), -w[i], z0], [X(i), w[i], z0], [X(i), w[i], z1], [X(i), -w[i], z0], [X(i), w[i], z1], [X(i), -w[i], z1]); e(0); e(n); Ln.push(X(0), -w[0], z1, X(0), w[0], z1, X(n), -w[n], z1, X(n), w[n], z1); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(V, 3)); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, clayMat(0xf3f4f1, { opacity: 0.78, sub: 0.5, sss: 0.4, rough: 0.45, line: 0 })); m.matrixAutoUpdate = false; m.renderOrder = 6.4; m.frustumCulled = false; R3.scene.add(m);
   const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(Ln, 3)); const ln = new THREE.LineSegments(lg, litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false }), 1.0)); ln.matrixAutoUpdate = false; ln.renderOrder = 6.45; ln.frustumCulled = false; R3.scene.add(ln);
-  onL2(m); onL2(ln); return { m, ln, lens: true, layers: list.length }; }
-function setPack(p, mat, frac, Hh) { if (p.lens) { const k = Math.floor(frac * p.layers + 1e-6); p.m.matrix.copy(mat); p.m.matrixWorldNeedsUpdate = true; p.ln.matrix.copy(mat); p.ln.matrixWorldNeedsUpdate = true; p.m.geometry.setDrawRange(0, 36 * k); p.ln.geometry.setDrawRange(0, 8 * k); return; } const h = Math.max(0.0005, frac * Hh); p.m.matrix.copy(mat).multiply(new THREE.Matrix4().makeScale(1, 1, h)); p.m.matrixWorldNeedsUpdate = true; p.ln.matrix.copy(mat).multiply(new THREE.Matrix4().makeScale(1.001, 1.001, Hh)); p.ln.matrixWorldNeedsUpdate = true; p.ln.geometry.setDrawRange(0, p.per * Math.floor(frac * p.layers + 1e-6)); }
+  onL2(m); onL2(ln); return { m, ln, lens: true, layers: list.length, vN: V.length / 3 / list.length, lN: Ln.length / 3 / list.length }; }
+function setPack(p, mat, frac, Hh) { if (p.lens) { const k = Math.floor(frac * p.layers + 1e-6); p.m.matrix.copy(mat); p.m.matrixWorldNeedsUpdate = true; p.ln.matrix.copy(mat); p.ln.matrixWorldNeedsUpdate = true; p.m.geometry.setDrawRange(0, p.vN * k); p.ln.geometry.setDrawRange(0, p.lN * k); return; } const h = Math.max(0.0005, frac * Hh); p.m.matrix.copy(mat).multiply(new THREE.Matrix4().makeScale(1, 1, h)); p.m.matrixWorldNeedsUpdate = true; p.ln.matrix.copy(mat).multiply(new THREE.Matrix4().makeScale(1.001, 1.001, Hh)); p.ln.matrixWorldNeedsUpdate = true; p.ln.geometry.setDrawRange(0, p.per * Math.floor(frac * p.layers + 1e-6)); }
 function buildScene() {
   buildGallery(); buildWater(); buildLamps(); CINE.haze.uniforms.uAir.value = 0.007; CINE.haze.uniforms.uWat.value = 0.006;
   for (const n in ARMJ.parts) { const p = ARMJ.parts[n], g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(b64f32(p.p), 3)); g.setIndex(new THREE.BufferAttribute(b64u32(p.i), 1)); g.computeVertexNormals(); ARMGEO[n] = g; }
@@ -392,7 +397,8 @@ function applyState(S, now) {
     const cut = CUT.tails.includes(k); o.sec.visible = cut; if (cut) { const n = W.rot(p.yaw, [0, 1, 0]); o.clip[0].normal.set(n[0], n[1], 0); o.clip[0].constant = -(n[0] * p.x + n[1] * p.y); } else o.clip[0].constant = 100;
   }
   // the head of the body
-  { const b = OBJ.bowls.P; b.grp.visible = true; b.grp.matrix.copy(poseM(S.P)); b.grp.matrixWorldNeedsUpdate = true; { const w = waterline(b.base, 1, W.G.water_z); FP.push([S.P.x, S.P.y, w[0], w[1], S.P.yaw]); } b.gel.set(S.gel); }
+  { const b = OBJ.bowls.P; b.grp.visible = true; b.grp.matrix.copy(poseM(S.P)); b.grp.matrixWorldNeedsUpdate = true; { const w = waterline(b.base, 1, W.G.water_z); FP.push([S.P.x, S.P.y, w[0], w[1], S.P.yaw]); } b.gel.set(S.gel);
+    for (const l of b.lips.back) l.visible = false; for (const l of b.lips.front) l.visible = S.t >= T.bU + 1; }      // a port with a tail in it shows one edge only, the edge of the tail
   // newborns
   for (const k in OBJ.nb) { const b = OBJ.nb[k], n = S.nb[k]; b.grp.visible = !!n; if (!n) continue;
     if (n.mode === "pack") { b.grp.visible = false; continue; }
@@ -419,7 +425,7 @@ function applyState(S, now) {
   for (let i = 0; i < 16; i++) { const f = FP[i]; if (f) { WMASK.uFP.value[i].set(f[0], f[1], f[2], f[3]); WMASK.uFQ.value[i].set(Math.cos(f[4]), Math.sin(f[4])); } else WMASK.uFP.value[i].set(0, 0, 0, -1); }
 }
 /* the pod lies in the floor of the newborn and moves with that patch of the wall */
-function podIn(b, n) { const { nx, nv } = b.base, i = Math.round(0.5 * (nx - 1)), P = (ii) => { const d = 3 * ii * nv; return new THREE.Vector3((b.out.o[d] + b.out.i[d]) / 2, 0, (b.out.o[d + 2] + b.out.i[d + 2]) / 2); }, a = P(i - 5), c = P(i + 5), m = P(i);
+function podIn(b, n) { const { nx, nv } = b.base, i = b.base.podI ?? (b.base.podI = (() => { let k = 0; while (k < nx - 1 && b.base.uv[2 * k * nv] < G.fold2.pod_at * 0.4697) k++; return k; })()), P = (ii) => { const d = 3 * ii * nv; return new THREE.Vector3((b.out.o[d] + b.out.i[d]) / 2, 0, (b.out.o[d + 2] + b.out.i[d + 2]) / 2); }, a = P(i - 5), c = P(i + 5), m = P(i);
   return poseM(n.pose).multiply(new THREE.Matrix4().makeTranslation(m.x, 0, m.z + 0.004)).multiply(new THREE.Matrix4().makeRotationY(-Math.atan2(c.z - a.z, c.x - a.x))); }
 /* the cord between the cup of arm A and the stern; once the stern is over the lip the cup lets go and the cord is drawn back into the stern */
 function cordLine(S, n) { const T = W.T, C = SC3.cord; if (!n || n.mode !== "exit" || S.t < T.pushEnd - 4 || S.t > T.cordOff + 40) { C.visible = false; return; }
@@ -548,7 +554,7 @@ function renderOverlay(S) { const st = stageAt(TL.T), e = lastEvent(S.t); $("#ov
 /* five side views of the newborn at one scale: the same form, smaller and pleated, then larger and smooth */
 function growthStrip(F) { const R = G.growth2, nx = F.nx, m = F.m, PO = F.PO, ages = [R.f0, 0.3, 0.5, 0.75, 1], W0 = 300, pad = 4, cell = (W0 - pad * 6) / 5, k = cell / F.outer_length, H0 = (F.outer_top + 0.0145) * k + 16; let out = "";
   ages.forEach((f, a) => { const s = W.nbScale(f), A = growAmp(F, s), x0 = pad + a * (cell + pad) + cell / 2, zb = H0 - 12, top = [], bot = [];
-    for (let i = 0; i < nx; i++) { const uu = R.mp * Math.abs(i - (nx - 1) / 2) / (nx - 1) + 0.5, fr = uu - Math.floor(uu), rr = fr < 0.78 ? fr / 0.78 : (1 - fr) / 0.22, rip = A * R.st2 * 2 * (1 - rr * rr * (3 - 2 * rr)), t = (i * m + m - 1) * 3, b = i * m * 3; top.push([x0 + s * PO[t] * k, zb - (s * (PO[t + 2] + 0.0145) - rip) * k]); bot.push([x0 + s * PO[b] * k, zb - (s * (PO[b + 2] + 0.0145) + rip * 0.4) * k]); }
+    for (let i = 0; i < nx; i++) { const rip = A * 2 * ringFold(PO[(i * m + m - 1) * 3] / 0.4697), t = (i * m + m - 1) * 3, b = i * m * 3; top.push([x0 + s * PO[t] * k, zb - (s * (PO[t + 2] + 0.0145) - rip) * k]); bot.push([x0 + s * PO[b] * k, zb - (s * (PO[b + 2] + 0.0145) + rip * 0.4) * k]); }
     out += `<path d="M${top.concat(bot.reverse()).map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L")}Z" fill="none" stroke="#e8e8e4" stroke-width="1"/><text x="${x0}" y="${H0 - 1}" text-anchor="middle" font-size="8" fill="#8e8d87" font-family="monospace">${f0(f * 100)} %</text>`; });
   return `<svg viewBox="0 0 ${W0} ${H0.toFixed(0)}" width="100%" role="img" aria-label="The newborn at five ages, one scale" style="display:block;margin:2px 0 8px">${out}</svg>`; }
 let TAB = "checks";
@@ -571,7 +577,10 @@ function renderProps() {
   else { const g = G.growth, R = G.growth2, F = G.forms.Feeler, X = R.exit, fa = F.float_ages, BF = G.birth.force;
     h += '<div class="ckh">Growth: a small pleated body unfolds</div>' + growthStrip(F) + [["Form", "at every age a complete body of the same form; the wall is one double wall throughout"],
       ["Scale", "s = " + R.s0 + " + " + f2(1 - R.s0) + " (air - " + R.f0 + ") / " + f2(1 - R.f0) + ": " + f0(R.s0 * 100) + " percent of full size at the mouth, full size at 100 percent air (prescribed)"],
-      ["Pleats", "the printed skin keeps the same area (" + f2(F.area_m2) + " m2), so a body at " + f0(R.s0 * 100) + " percent stores " + R.area_ratio_at_start + " times the smooth area: " + R.np + " folds along the body and " + R.mp + " rings across, " + R.pleat_spacing_at_start_mm.join(" and ") + " mm apart, folded flat on the body with an overlap of " + R.pleat_overlap_at_start_mm.join(" and ") + " mm (computed from the girth and the length; a flat pleat stores twice its overlap). One sees a soft step of three layers of wall (drawn 9 and 7 mm, assumed). Open, wave like pleats would have to be " + R.open_wave_depth_mm + " mm deep for the same area: not a body. The pleats open as the body grows; at full size the skin is taut"],
+      ["One crease pattern", "the seams of the double wall, the folds of the pack and the pleats of the young body are the same lines. " + R.seams + " seams run from corner to corner; toward the corners every second one ends, so no channel is narrower than a bead can print. Three creases cross them"],
+      ["How the pack folds", "four of the seams divide the ring into floor, side, roof and side. Folded flat on these four, the body is a strip of 4 panels, " + G.fold2.panel_width_mm + " mm wide. Three creases across fold the strip in lengths of " + G.fold2.segments_mm.join(", ") + " mm: " + G.fold2.layers + " panels, " + G.fold2.bottom_mm + " to " + G.fold2.top_mm + " mm high, " + G.fold2.side_room_mm + " mm clear of the sides (computed)"],
+      ["How it prints", "in the folded state, panel by panel. Skin 1.5 mm, gel 0.5 mm, skin 1.5 mm, then 1.0 mm of gel to the next panel: only the seams and the folds touch, so nothing else fuses (gaps assumed). Printed at " + f0(G.fold2.printed_at * 100) + " percent of full size; the air stretches the skin by the rest. Opening a fold strains the skin about " + G.fold2.fold_strain_pct + " percent; Dragon Skin 30 breaks at 364 percent (data sheet)"],
+      ["While it is young", "at " + f0(R.s0 * 100) + " percent of full size the skin (" + f2(F.area_m2) + " m2) is " + R.area_ratio_at_start + " times too large. The surplus lies in " + R.np + " pleats on the seams, overlap " + R.pleat_overlap_at_start_mm[0] + " mm, and at the three creases, overlap " + R.pleat_overlap_at_start_mm[1] + " mm. They open as the body grows; at full size the skin is taut"],
       ["The way out", "one side only. Tail B lets go; the cup of arm A sits on the valve at the stern and gives the air. Inside, the body lies gathered (" + f0(G.birth.wid_in * 2000) + " mm wide, at " + f0(G.birth.dens * 100) + " percent of the length, floating in the gel); each part fills to the full start size (" + X.width_mm + " mm) once it is over the lip and clear of the port (" + X.port_width_mm + " mm)"],
       ["What pushes", "arm A follows the stern for " + f0(G.birth.adv_push * 1000) + " mm, to the end of its reach. Then the cord, a sleeve " + BF.cord.d_mm + " mm wide at the stern, fills with the same air (" + BF.cord.p_kPa + " kPa, assumed) and grows up to " + BF.cord.longest_mm + " mm: " + BF.cord.push_N + " N, by the rule of Hawkes et al. 2017 (about half of pressure times area). When " + f0(BF.by_mu["0.3"].out_then * 100) + " percent is outside, the weight there draws the rest over the lip. Nothing pulls from outside"],
       ["Forces", "estimated with a limp chain on the way out (shape factor and friction assumed): arm A " + ["0.2", "0.3", "0.5"].map((m) => BF.by_mu[m].arm + " N at friction " + m).join(", ") + "; payload 4.9 N, so at 0.5 the arm alone is not enough. The cord then needs " + ["0.2", "0.3", "0.5"].map((m) => BF.by_mu[m].cord).join(", ") + " N. Not a bench result"],

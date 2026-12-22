@@ -205,7 +205,7 @@ function build() {
   T.c1_cure1 = T.c1_se1 + 4 * H;
   lane("body", T.c1_se0, T.c1_se1, "seal (Ecoflex 00-30)"); lane("body", T.c1_se1, T.c1_cure1, "seal cures, 4 h", "cure"); ev(T.c1_se0, "The board is sealed in silicone: the pod. Nothing electronic ever meets water or gel");
   // B takes the pod into its drawer
-  const pod = part("pod", "pod: the sealed board of the newborn (Feeler: three flow sensor tiles), 100 x 70 x 12 mm", [0.104, 0.074, 0.012], 0.085, { elec: true, sealed: true, src: "the head", dst: "the fresh silicone bed in layer 2 of the pack" });
+  const pod = part("pod", "pod: the sealed board of the newborn (Feeler: three flow sensor tiles), 100 x 70 x 12 mm", [0.104, 0.074, 0.012], 0.085, { elec: true, sealed: true, src: "the head", dst: "the open floor panel of the pack" });
   W.POD = pod; T.pod_seal = T.c1_se1;
   seg(pod, T.c1_se1, T.c1_cure1 + 60, "b1", [BX, 0, tray[2] + 0.006], 0);
   B.t = T.c1_cure1; key(B, B.t, null, 0, { q: FOLD.slice() }); moveTo(B, fromFront([0, 0, 0.05])); moveTo(B, fromFront([0, 0, tray[2] + 0.0125])); const q0 = wait(B, 2);
@@ -227,20 +227,20 @@ function build() {
   /* ================================================= the head print, the pod in the wall, the cure */
   const P3 = G.feed.head;
   T.hp0 = T.gel1 + 300; T.hp1 = T.hp0 + P3.total_h * H; const PLY = G.fold.pack_layers || null, NLY = PLY ? PLY.length : 18; T.layer = (T.hp1 - T.hp0) / NLY;
-  T.pod_in = T.hp0 + 1.5 * T.layer;          // the pod goes into layer 2 (the floor third lies at the bottom of the pack)
+  T.pod_in = T.hp0 + (G.fold2.pod_layer + 0.5) * T.layer;          // the pod goes into layer 2 (the floor third lies at the bottom of the pack)
   // the two arms print their halves layer by layer: one pass per layer drawn from a toolpath; the bead speed is real, the passes shown are sampled
-  W.PACK = { L: G.fold.two_arms.pack_x_mm[1] * 2 / 1000, W: G.fold.pack_mm[1] / 1000, Hh: G.fold.pack_mm[2] / 1000, layers: NLY, list: PLY, t: (G.fold.layer_mm || 4.4) / 1000 };
+  W.PACK = { t2: G.fold.layer_mm / 1000, L: G.fold.two_arms.pack_x_mm[1] * 2 / 1000, W: G.fold.pack_mm[1] / 1000, Hh: G.fold.pack_mm[2] / 1000, layers: NLY, list: PLY, t: (G.fold.layer_mm || 4.4) / 1000 };
   for (const [arm, side] of [[A, -1], [B, 1]]) {
     arm.t = T.hp0 - 60; key(arm, arm.t, null, 0, { q: FOLD.slice() });
     const conv = side < 0 ? fromBack : fromFront;
     for (let l = 0; l < NLY; l++) {
-      const tl0 = T.hp0 + (l + (side > 0 ? 0.5 : 0)) * T.layer * 0.97, z = PLY ? PLY[l][2] + 0.6 * W.PACK.t : (G.fold.pack_z0_mm || 0) / 1000 + (l + 0.6) * (G.fold.pack_mm[2] / 1000 / 18), half = PLY ? layerPath(side, z, PLY[l][0], 2 * PLY[l][1]) : layerPath(side, z);      // B half a layer behind A: the two heads never meet at the seam; B comes to the seam about 28 min after A, inside the pot life of 45 min
+      const tl0 = T.hp0 + (l + (side > 0 ? 0.5 : 0)) * T.layer * 0.97, z = PLY ? PLY[l][2] + 0.6 * W.PACK.t : (G.fold.pack_z0_mm || 0) / 1000 + (l + 0.6) * (G.fold.pack_mm[2] / 1000 / 18), half = layerPath(side, PLY[l]);      // B half a layer behind A: the two heads never meet at the seam; B comes to the seam about 28 min after A, inside the pot life of 45 min
       const tp0 = Math.max(arm.t + 2, tl0); arm.t = tp0 - 1; moveTo(arm, conv([half[0][0], half[0][1], z + 0.006]), 1);
       // the pod: B lifts it from its drawer and presses it into the fresh bed in layer 2, within the pot life (45 min, Dragon Skin 30)
-      if (side > 0 && l === 1) { const tq = T.pod_in; arm.t = Math.max(arm.t, tq - 120); moveTo(arm, [DRX, 0, 0.16]); moveTo(arm, [DRX, 0, 0.1485]); const r0 = wait(arm, 2);
+      if (side > 0 && l === G.fold2.pod_layer) { const tq = T.pod_in; arm.t = Math.max(arm.t, tq - 120); moveTo(arm, [DRX, 0, 0.16]); moveTo(arm, [DRX, 0, 0.1485]); const r0 = wait(arm, 2);
         pod.segs[pod.segs.length - 1].t1 = tq - 200;      // the pod lay in the drawer until now (its open ended segment hid the ones below: the first match wins)
         seg(pod, tq - 200, tq - 120, "tB", [-0.01, 0, 0.136], 0, { lin: [DRX, 0, 0.136] }); seg(pod, tq - 120, r0, "tB", [DRX, 0, 0.136], 0);
-        const bed = [PLY ? Math.min(0.05, PLY[1][0] - 0.012) : 0.05, 0, PLY ? PLY[1][2] + 0.6 * W.PACK.t : (G.fold.pack_z0_mm || 0) / 1000 + G.fold.pack_mm[2] / 1000 / 18 * 1.6]; moveTo(arm, fromFront([bed[0], bed[1], 0.06])); moveTo(arm, fromFront([bed[0], bed[1], bed[2] + 0.012])); const r1 = wait(arm, 4, { press: 1.2 });
+        const bed = [0.012, 0, PLY[l][2] + 0.0015]; moveTo(arm, fromFront([bed[0], bed[1], 0.06])); moveTo(arm, fromFront([bed[0], bed[1], bed[2] + 0.012])); const r1 = wait(arm, 4, { press: 1.2 });
         seg(pod, r0, r1, "tip:B", [0, 0, -0.006], 0, { carried: "B" }); seg(pod, r1, r1 + 6, "b1", [bed[0], bed[1], bed[2] + 0.006], 0, { bake: "pod_bed" }); seg(pod, r1 + 6, 1e9, "b1", [bed[0], bed[1], bed[2] + 0.006 - 0.004], 0, { inwall: 1 });
         moveTo(arm, fromFront([bed[0], bed[1], 0.06])); T.pod_pressed = r1; ev(r0 - 30, "Arm B presses the pod into a fresh silicone bed in the wall; the next layers print over it");
         moveTo(arm, conv([half[0][0], half[0][1], z + 0.006]), 1); }
@@ -249,6 +249,7 @@ function build() {
       key(arm, tk, conv([half[0][0], half[0][1], z + 0.002]), 1);
       for (let i = step; i < half.length; i += step) { const p = half[i - step], q = half[i]; tk += (Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.017) * (T.layer / (pathLen(half) / 0.017)) * 0.95; key(arm, tk, conv([q[0], q[1], z + 0.002]), 1, { draw: "bead", layer: l, side }); }
       moveTo(arm, conv([half[half.length - 1][0], half[half.length - 1][1], z + 0.006]), 1);
+      if (l < NLY - 1) { const xb = side * 0.095, y1 = half[half.length - 1][1], y0 = layerPath(side, PLY[l + 1])[0][1]; moveTo(arm, conv([xb, y1, z + 0.02]), 1); moveTo(arm, conv([xb, y0, z + 0.02]), 1); }      // back to the start of the next panel on its own side: the two heads never cross in the middle
     }
     foldArm(arm, 12);
   }
@@ -306,10 +307,10 @@ function socketSites() {
   ].map((s) => s.kind === "core" && s.w > 0.02 ? Object.assign(s, { y: 0.0 }) : s);
 }
 function sealPath() { const L = [], n = 9; for (let i = 0; i < n; i++) { const y = -0.033 + 0.066 * i / (n - 1); L.push(i % 2 ? [[0.048, y], [-0.048, y]] : [[-0.048, y], [0.048, y]]); } return L; }
-function layerPath(side, z, Lh, Wd) {      // one arm's half of a pack layer: a serpentine of 1.5 mm beads drawn at a 12 mm spacing (each drawn line stands for 8 beads)
-  Lh = Lh ?? G.fold.two_arms.pack_x_mm[1] / 1000; Wd = Wd ?? G.fold.pack_mm[1] / 1000; const pts = [], n = Math.round(Wd / 0.012);
-  for (let i = 0; i <= n; i++) { const y = -Wd / 2 + Wd * i / n, rc = Math.abs(y) > 0.38 * Wd ? 0.018 : 0 /* the corners of the pack at the seam are round */, xa = side < 0 ? -Lh : 0.0025 + rc, xb = side < 0 ? -0.0025 - rc : Lh; if (i % 2) pts.push([xb, y], [xa, y]); else pts.push([xa, y], [xb, y]); }
-  // in bowl coordinates: the pack lies on the floor in the middle
+W.panelHalf = (q, x) => { const w = q[3], u = clamp((x / q[0] + 1) / 2, 0, 1) * (w.length - 1), i = Math.min(w.length - 2, Math.floor(u)); return lerp(w[i], w[i + 1], u - i); };      // half width of a panel of the pack at x
+function layerPath(side, q) {      // one arm's half of a panel: lines of 1.5 mm beads drawn at a 12 mm spacing (each drawn line stands for 8 beads), cut to the outline of the panel
+  const pts = [], Wd = 2 * q[1], n = Math.round(Wd / 0.012); let flip = 0;
+  for (let i = 0; i <= n; i++) { const y = -Wd / 2 + 0.002 + (Wd - 0.004) * i / n; let x0 = null, x1 = null; for (let k = 0; k <= 60; k++) { const x = side < 0 ? -q[0] + (q[0] - 0.0025) * k / 60 : 0.0025 + (q[0] - 0.0025) * k / 60; if (W.panelHalf(q, x) >= Math.abs(y)) { if (x0 === null) x0 = x; x1 = x; } } if (x0 === null || x1 - x0 < 0.004) continue; if (flip++ % 2) pts.push([x1, y], [x0, y]); else pts.push([x0, y], [x1, y]); }
   return pts;
 }
 function pathLen(p) { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; }

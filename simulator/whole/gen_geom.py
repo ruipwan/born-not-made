@@ -50,8 +50,10 @@ TOP_END = float(os.environ.get('BNM_TE', 0.092)); LIFT = float(os.environ.get('B
 GP_H, GP_B, GP_W = 1.1, 2.3, 6.0                # (round 6) the slope g'(1) of the bottom line of a tail end is GP_B
 MAP_CROWN = lambda c_mm: 0.093 + c_mm / 1000 * (32 / 48)             # the variation rule of the study, mapped into the new range
 MAP_B = lambda b_mm: b_mm / 1000 + 0.024
-ML, MU, NX = 18, 32, 97; M = ML + MU; DN = 3; JH = 5
+ML, MU, NX = 18, 32, 141; M = ML + MU; DN = 3; JH = 5
 P_ARC = 2.2; OPEN_W = 0.160; OPEN_C = 0.030; RIM = 0.012      # the work floor inside: z = 105 mm (x / a)^2.2 up to the lip; the opening: 320 mm across, its low edge 30 mm deep, 12 mm of rim
+def eye(x, xa, xb, c):      # round 16: the edge of a port is one smooth eye, round toward the lip, narrowing to the corner
+    t = (abs(x) - xa) / (xb - xa); return c * t ** 0.25 * (1 - t) ** 0.78 if 0 < t < 1 else 0.0
 def smax(a_, b_, e): return 0.5 * (a_ + b_ + np.sqrt((a_ - b_) ** 2 + e * e))
 def smin(a_, b_, e): return 0.5 * (a_ + b_ - np.sqrt((a_ - b_) ** 2 + e * e))
 class Form:
@@ -84,9 +86,7 @@ class Form:
         return max(s.zl(x), s.sh(x))
     def wo(s, x):
         """half width of the opening in the lower lid: its low edge a shallow arc 30 mm deep behind the lip, then 320 mm across, then following the side of the head (12 mm of rim) out to the corner, where the upper lid closes the ring"""
-        x = abs(x); a0 = X0
-        if x <= a0: return 0.0
-        return OPEN_W * math.sqrt((x - a0) / OPEN_C) if x < a0 + OPEN_C else OPEN_W
+        return eye(x, X0, s.tipx - 0.004, 0.250) if hasattr(s, 'tipx') else 0.0
     def wp(s, x): return 9.0
     def won(s, x):
         s.sec(float(x)); return s._w.get(round(float(x), 6), 0.0)
@@ -141,7 +141,7 @@ class Form:
         o = c0 + n * (t * fac)[:, None]; o[:, 0] = np.maximum(o[:, 0], 0)
         s._c[key] = (c[::DN], o[::DN]); return s._c[key]
     def grid(s):
-        u = np.linspace(-1, 1, NX); S = 0.75 * u + 0.25 * (3 * u - u ** 3) / 2            # closer stations toward the tips
+        _g = np.linspace(-1, 1, 4001); _q = np.abs(_g) * s.tipx; _d = 1 + 2.6 * np.exp(-((_q - X0 - 0.008) / 0.016) ** 2) + 1.2 * np.exp(-((_q - s.tipx) / 0.05) ** 2); _c = np.concatenate([[0], np.cumsum((_d[1:] + _d[:-1]) / 2)]); S = np.interp(np.linspace(0, 1, NX), _c / _c[-1], _g); S = (S - S[::-1]) / 2            # closer stations at the lip and toward the tips
         P = np.zeros((NX, M, 3)); PO = np.zeros((NX, M, 3)); hole = np.zeros(NX, bool)
         for i, sv in enumerate(S):
             x = sv * s.tipx; ci, co = s.sec(x); P[i, :, 0] = x; P[i, :, 1:] = ci; PO[i, :, 0] = x; PO[i, :, 1:] = co; hole[i] = s.won(x) > 0.002
@@ -222,7 +222,7 @@ _bp, _P, _PO, _hole, _xst = GR['parent']
 # MP rings across it take up the length. A flat pleat of overlap w stores 2 w of skin, so w1 = girth (1 - s) / (2 NP) and w2 = length (1 - s) / (2 MP) (COMPUTED from the form).
 # What one sees of a flat pleat is a soft step, three layers of wall thick: drawn 9 mm (along) and 7 mm (rings) while the overlap is over 20 mm, fading with the overlap; the page uses the same numbers.
 # (A first try with open, wave like pleats needs waves 90 mm deep on a body 224 mm wide for the same area: not a body. Flat pleats are the only form that stores it.)
-S0 = 0.64; F0 = 0.183; NP = 10; MP = 6; ST1 = 0.009; ST2 = 0.007; H_EXIT = 0.45; S_DOCK = 0.97
+S0 = 0.64; F0 = 0.183; NP = 8; MP = 3; ST1 = 0.009; ST2 = 0.007; H_EXIT = 0.45; S_DOCK = 0.97
 def hull_table(b):
     zs = np.linspace(-KEEL, HS, 34); xs = np.linspace(-X0, X0, 121); acc = np.zeros(len(zs))
     for x in xs:
@@ -259,7 +259,7 @@ print('parent on the floor: gel L', forms['parent']['gel_L'], 'displaced L', _di
 # Frame of the tail: the sill line of the port at x = 0, the tail at x < 0, facing +x; its belly reaches to x = +K (hs + keel) under the head.
 # Round 8: the cut between head and tail is the floor arc of the head. Under the head the tail is a wedge whose deck lies 1.5 mm under the outer floor of the head;
 # in the deck the same eye shaped opening (the arm stands in it); beyond the tip of the head the tail is the whole spindle.
-NK = 50; MT1 = 30; MT2 = 10; MT = MT1 + MT2; XTIP = _bp.a + LT
+WLV = BD['simulator']['water_z']; NK = 120; MT1 = 46; MT2 = 22; MT = MT1 + MT2; XTIP = _bp.a + LT
 def tail_sec(x): return _bp.sec(float(x), False)[1]
 def tail_point(j, x): return tail_sec(x)[j]
 def deck_z(x):
@@ -272,29 +272,25 @@ for _ in range(40):
 XFOOT = hi                                           # the nose of the wedge: where it is 25 mm thick
 def resamp(pl, n):
     L = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pl, axis=0).T))]); t = np.linspace(0, L[-1], n); return np.column_stack([np.interp(t, L, pl[:, 0]), np.interp(t, L, pl[:, 1])])
-COLLAR = HS - 0.001      # round 9: where the deck lies under the water line the rim of the opening in the deck stands up as a collar inside the opening of the head, to 104 mm
-_xc = next(x for x in np.linspace(X0, _bp.tipx, 800) if deck_z(float(x)) >= COLLAR); W_COL = _bp.won(float(_xc))      # the collar is as wide as the opening where the collar ends, so that it passes out under the lower lid
-def tail_wo(x): return max((min(_bp.won(x), W_COL) if deck_z(x) < COLLAR else _bp.won(x)) - 0.006, 0.0) if X0 + 0.004 < x < _bp.tipx else 0.0
+# round 16: a tail is the spindle, cut once by the lower lid of the head. No collar, no shoulder, no steps: the deck runs on beyond the corner until it meets the top line.
+_xo = next(x for x in np.linspace(X0, _bp.tipx, 1200) if deck_z(float(x)) >= WLV + 0.010)      # the opening in the deck begins 10 mm over the water
+def tail_wo(x): return max(min(eye(x, _xo, _bp.tipx - 0.010, 0.240), _bp.won(x) - 0.005 if x < _bp.tipx else 9.0), 0.0)
+_xT = next(x for x in np.linspace(_bp.tipx - 0.02, XTIP, 4000) if deck_z(float(x)) >= float(tail_sec(float(x))[-1, 1]) - 0.0004); _sT = tail_sec(float(_xT)); _capT = float(np.interp(float(_sT[-1, 1]) - 0.0004, _sT[int(np.argmax(_sT[:, 0])):, 1], _sT[int(np.argmax(_sT[:, 0])):, 0]))
 def tail_ring(x):
     sec = tail_sec(x); zd = deck_z(x); top = float(sec[-1, 1])
-    if x >= _bp.tipx + 0.017 or zd >= top - 0.004: return resamp(sec, MT), None
-    k_ = int(np.argmax(sec[:, 1] > zd)); t_ = (zd - sec[k_ - 1, 1]) / max(sec[k_, 1] - sec[k_ - 1, 1], 1e-9); pc = sec[k_ - 1] + t_ * (sec[k_] - sec[k_ - 1])
-    wpt = _bp.wp(x) + T_W + 0.003                      # the outer side of the head beside its tip, and 3 mm
-    if wpt >= pc[0] - 0.004:
-        hull = resamp(np.vstack([sec[:k_], pc]), MT1); w = min(tail_wo(x), max(0.0, pc[0] - 0.01))
-        if w > 0.004 and zd < COLLAR:
-            deck = np.column_stack([np.append(np.linspace(pc[0], w + 0.004, MT2)[1:], w + 0.004), np.append(np.full(MT2 - 1, zd), COLLAR)]); return np.vstack([hull, deck]), (w + 0.004, COLLAR)
-        deck = np.column_stack([np.linspace(pc[0], w, MT2 + 1)[1:], np.full(MT2, zd)])
-        return np.vstack([hull, deck]), (w, zd)
-    # the shoulder: the hull runs on over the side until the plan line of the head, then an upright wall down to the deck, then the deck
-    k2 = k_ + int(np.argmax(sec[k_:, 0] < wpt)); t2 = (sec[k2 - 1, 0] - wpt) / max(sec[k2 - 1, 0] - sec[k2, 0], 1e-9); pr = sec[k2 - 1] + t2 * (sec[k2] - sec[k2 - 1])
-    hull = resamp(np.vstack([sec[:k2], pr]), MT1); w = min(tail_wo(x), max(0.0, wpt - T_W - 0.01)); n1 = MT2 // 2
-    wall = np.column_stack([np.full(n1, wpt), np.linspace(pr[1], zd, n1 + 1)[1:]]); deck = np.column_stack([np.linspace(wpt, w, MT2 - n1 + 1)[1:], np.full(MT2 - n1, zd)])
-    return np.vstack([hull, wall, deck]), (w, zd)
+    if zd >= top - 0.0004:      # beyond the cut: the same points, the last ones over the crown; their share of the ring eases from the width of the cut to an even share, so no groove shows
+        L_ = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(sec, axis=0).T))]); u_ = min((x - _xT) / 0.10, 1.0); u_ = u_ * u_ * (3 - 2 * u_); cap = min(_capT, 0.5 * L_[-1]) * (1 - u_) + L_[-1] * MT2 / MT * u_; t = np.concatenate([np.linspace(0, L_[-1] - cap, MT1), np.linspace(L_[-1] - cap, L_[-1], MT2 + 1)[1:]]); return np.column_stack([np.interp(t, L_, sec[:, 0]), np.interp(t, L_, sec[:, 1])]), None
+    k_ = max(1, int(np.argmax(sec[:, 1] > zd))); t_ = (zd - sec[k_ - 1, 1]) / max(sec[k_, 1] - sec[k_ - 1, 1], 1e-9); pc = sec[k_ - 1] + t_ * (sec[k_] - sec[k_ - 1]); w = min(tail_wo(x), max(0.0, pc[0] - 0.012))
+    # the edge between hull and deck is rounded over 9 mm
+    hull = np.vstack([sec[:k_], pc]); L_ = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(hull, axis=0).T))]); r_ = min(0.009, 0.4 * (pc[0] - w), 0.4 * L_[-1]); pa = np.array([np.interp(L_[-1] - r_, L_, hull[:, 0]), np.interp(L_[-1] - r_, L_, hull[:, 1])]); pb = np.array([pc[0] - r_, zd])
+    n_r = 7; t = np.linspace(0, 1, n_r)[:, None]; arc = (1 - t) ** 2 * pa + 2 * t * (1 - t) * pc + t ** 2 * pb; body = resamp(np.vstack([hull[L_ < L_[-1] - r_ - 1e-6], pa]), MT1 - n_r + 1); deck = np.column_stack([np.linspace(pb[0], w, MT2 + 1)[1:], np.full(MT2, zd)])
+    return np.vstack([body[:-1], arc, deck]), (w, zd)
 SK = np.sin(np.linspace(0, 1, NK + 1) * math.pi / 2); xs_t = XFOOT + (XTIP - XFOOT) * SK; rings = []; lipP = []
 for x in xs_t:
     r, dk = tail_ring(float(x)); rings.append(np.column_stack([np.full(MT, -(x - _bp.a)), r]))
-    if dk and dk[0] > 0.004: lipP.append([-(x - _bp.a), dk[0], dk[1]])
+    if dk and dk[0] > 0.002: lipP.append([-(x - _bp.a), dk[0], dk[1]])
+for r_ in rings:      # the nose under the head ends in an arc, not in a straight edge
+    d_ = tail_foot = (_bp.a - XFOOT); f_ = np.clip((r_[:, 0] - (d_ - 0.07)) / 0.07, 0, 1); r_[:, 0] -= 0.055 * f_ * (r_[:, 1] / 0.17) ** 2
 nose = rings[0].copy(); nose[:, 2] = nose[:, 2].mean(); nose[:, 0] += 0.006; rings = [nose] + rings
 V = np.vstack([np.vstack([r, r * [1, -1, 1]]) for r in rings]); T = []
 for k_ in range(len(rings) - 1):
@@ -304,7 +300,7 @@ for k_ in range(len(rings) - 1):
 T = np.array(T, int); tri = V[T]; area_tail = float(np.sum(np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)) / 2)
 lipL = [[round(float(v), 4) for v in p] for p in lipP] + [[round(float(p[0]), 4), round(float(-p[1]), 4), round(float(p[2]), 4)] for p in lipP[::-1]]
 WLv = BD['simulator']['water_z']
-def tail_top(x): return float(tail_sec(x)[-1, 1]) if x >= _bp.tipx + 0.017 else min(deck_z(x), float(tail_sec(x)[-1, 1]))
+def tail_top(x): return min(deck_z(x), float(tail_sec(x)[-1, 1]))
 def tail_volume(zcut=None):
     v = 0.0; xs = np.linspace(XFOOT, XTIP, 600)
     for xa, xb_ in zip(xs[:-1], xs[1:]):
@@ -343,8 +339,7 @@ for x in np.linspace(XFOOT, _bp.tipx - 0.002, 120):
     for d in np.linspace(0.002, 0.6, 150):
         if x + d >= _bp.tipx: break
         _co = min(_co, deck_z(x + d) + GAP - min(deck_z(x), float(tail_sec(x)[-1, 1])))
-        if tail_wo(x) > 0.004 and deck_z(x) < COLLAR: _cc = min(_cc, max(_bp.won(x + d) - (tail_wo(x) + 0.004), deck_z(x + d) + GAP - COLLAR))
-tail['clear_out_mm'] = round(_co * 1000, 1); tail['collar_clear_mm'] = round(_cc * 1000, 1); tail['collar_top_mm'] = round(COLLAR * 1000)
+tail['clear_out_mm'] = round(_co * 1000, 1)
 print('tail', {k_: v for k_, v in tail.items() if k_ not in ('v', 't', 'prof')})
 
 # ------------------------------------------------------------------ the arm (Quilted page convention, quilt.json arm; joint ranges as pentest.py)
@@ -508,17 +503,24 @@ _best = min([o for o in _opts if o['length_ok'] and o['width_ok']], key=lambda o
 GELP = round(HS - 0.002, 4); out['gel_z'] = [S['water_z'], GELP]; out['forms']['parent']['gel_L'] = [round(float(_bp.inner_volume(g_)), 2) for g_ in out['gel_z']]
 if _best['height_ok']:
     _fd = dict(BD['fold']); _fd['pack_mm'] = [float(v) for v in _best['pack_mm']]; _fd['layers'] = _best['layers']; _fd['pack_z0_mm'] = _best['bottom_mm']; _ta = dict(_fd['two_arms']); _ta['pack_x_mm'] = [-_best['pack_mm'][0] / 2, _best['pack_mm'][0] / 2]; _fd['two_arms'] = _ta; out['fold'] = _fd
-# round 14: the pack as it really lies in the bowl: a lens. Each layer is one double wall laid flat; a layer is as long as the round floor and the reach allow at that height
-# (150 mm to each side of the middle at most: 212 mm from an arm base) and 240 mm wide; the layers are stacked until the whole skin of the head is stored.
-_PL = []; _acc = 0.0; _zb = 0.006
-while _acc < _Ff['area_m2'] and len(_PL) < 60:
-    xh_ = min(0.150, math.sqrt(max(_zb - 0.004, 1e-6) / LK)); yh_ = 0.120; _PL.append([round(xh_, 4), yh_, round(_zb, 4)]); _acc += 4 * xh_ * yh_; _zb += _tdw
-_ptop = _zb; _lens_ok = bool(_ptop <= HS - 0.013)
-if _lens_ok:
-    _fd = dict(BD['fold']); _fd['pack_layers'] = _PL; _fd['layer_mm'] = round(_tdw * 1000, 2); _fd['layers'] = len(_PL); _fd['pack_mm'] = [round(2000 * max(p[0] for p in _PL)), 240.0, round((_ptop - 0.006) * 1000, 1)]; _fd['pack_z0_mm'] = 6.0
-    _ta = dict(_fd['two_arms']); _ta['pack_x_mm'] = [-_fd['pack_mm'][0] / 2, _fd['pack_mm'][0] / 2]; _fd['two_arms'] = _ta; out['fold'] = _fd
-out['fold2'] = dict(double_wall_flat_mm=round(_tdw * 1000, 2), flat_body_mm=[round(_Lf * 1000), round(_Wf * 1000)], reach_band_mm=[186, 396], longest_pack_mm=230, widest_pack_mm=318, top_limit_mm=round((HS - 0.015) * 1000), options=_opts, best=_best, lip_needed_mm=_best['top_mm'] + 15, closes=bool(_best['height_ok']) or _lens_ok, lens=dict(layers=len(_PL), top_mm=round(_ptop * 1000, 1), bottom_mm=6.0, longest_mm=round(2000 * max(p[0] for p in _PL)), shortest_mm=round(2000 * _PL[0][0]), width_mm=240, ok=_lens_ok))
-print('fold2 best', _best, 'lip needed', _best['top_mm'] + 15)
+# round 16: ONE crease pattern. The seams of the double wall run from corner to corner (32 at the middle); four of them are the creases that divide the ring into floor, side, roof, side. Folded flat on these four
+# the body is a strip of 4 panels, one on the other; three creases across fold the strip in four, the stern at the bottom, the bow on top: 16 panels. Printed in this folded state: skin 1.5 mm, 0.5 mm of gel, skin 1.5 mm, and 1.0 mm of gel to the next panel (ASSUMED),
+# so that only the seams and the folds touch. Printed at 0.90 of the full size: the air stretches the skin by the rest.
+RS = 0.90; PIT = 0.0045; SKN = 0.0035; _len = _Ff['grow']['length_mm'] / 1000 * RS; _gir = _Ff['grow']['girth_mm'] / 1000 * RS; POD_T = 0.012; POD_LAYER = 7;      # the second length is turned over by the first fold, so there the floor panel is the uppermost of the four
+_z = 0.012; _seg = []
+for k_ in range(3):
+    _xh = min(0.128, math.sqrt(max(_z - 0.002, 0) / LK) - 0.002); _seg.append((_xh, _z)); _z += 4 * PIT + (POD_T - SKN if k_ == 1 else 0.0)
+_seg.append(((_len - 2 * sum(q[0] for q in _seg)) / 2, _z)); _ptop = _z + 4 * PIT; _PL = []; _acc = 0.0; _room = 9.0; _cre = []
+def _half(x_, z_): q = _bp.sec(float(x_))[0]; k9 = int(np.argmax(q[:, 0])); return float(np.interp(z_, q[:k9 + 1, 1] + np.arange(k9 + 1) * 1e-9, q[:k9 + 1, 0]))
+for k_, (xh_, z_) in enumerate(_seg):
+    xs_ = np.linspace(-xh_, xh_, 13); d_ = 1 if k_ % 2 == 0 else -1; f_ = [(_acc + (x_ * d_ + xh_)) / _len for x_ in xs_]; ws = [_gir / 8 * math.sqrt(max(1 - abs(2 * q - 1) ** 2.3, 0.0)) for q in f_]; _acc += 2 * xh_; _cre.append(round(2 * _acc / _len - 1, 4))
+    for x_, w_ in zip(xs_, ws): _room = min(_room, _half(x_, z_) - w_)
+    for q in range(4): _PL.append([round(xh_, 4), round(max(ws), 4), round(z_ + q * PIT, 4), [round(w_, 4) for w_ in ws]])
+_ok = bool(_room > 0 and _ptop <= HS - 0.002 - 0.010 and _seg[-1][0] <= 0.1285)
+_fd = dict(BD['fold']); _fd['pack_layers'] = _PL; _fd['layer_mm'] = SKN * 1000; _fd['pitch_mm'] = PIT * 1000; _fd['layers'] = len(_PL); _fd['pack_mm'] = [round(2000 * max(p[0] for p in _PL)), round(2000 * max(p[1] for p in _PL)), round((_ptop - 0.012) * 1000, 1)]; _fd['pack_z0_mm'] = 12.0
+_ta = dict(_fd['two_arms']); _ta['pack_x_mm'] = [-_fd['pack_mm'][0] / 2, _fd['pack_mm'][0] / 2]; _fd['two_arms'] = _ta; out['fold'] = _fd; out['growth2']['rings'] = _cre[:3]; out['growth2']['seams'] = 32; out['growth2']['half_girth'] = round(_Ff['grow']['girth_mm'] / 2000, 4)
+out['fold2'] = dict(double_wall_flat_mm=SKN * 1000, pitch_mm=PIT * 1000, flat_body_mm=[round(_len * 1000), round(_gir * 500)], printed_at=RS, segments_mm=[round(2000 * q[0]) for q in _seg], panel_width_mm=round(_gir * 250), side_room_mm=round(_room * 1000, 1), closes=_ok, layers=len(_PL), bottom_mm=12.0, top_mm=round(_ptop * 1000, 1), limit_mm=round((HS - 0.012) * 1000, 1), pod_layer=POD_LAYER, pod_at=round(2 * ((_cre[0] + 1) / 2 + (_cre[1] + 1) / 2) / 2 - 1, 4), fold_strain_pct=round(100 * 1.5 / (2 * (0.5 + 0.75))), seam_mm_at_middle=round(_gir * 1000 / 32, 1))
+print('fold2', out['fold2'], _cre)
 os.makedirs(OUT, exist_ok=True)
 json.dump(out, open(os.path.join(OUT, 'whole_geom.json'), 'w'), separators=(',', ':'))
 for f in ('arm.json',):
