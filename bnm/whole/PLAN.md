@@ -215,3 +215,12 @@ Old files in old_pass14/. The cells for the arm assembly and the tail shell prin
 2. Birth: tail B leaves; the cup of arm A on the valve at the stern gives the air and pushes 188 mm (end of reach +33 mm); then a cord (50 mm, 3.5 kPa assumed, 3.44 N) grows from the stern; the weight outside takes over. Inside 88 percent of the length and 190 mm wide, outside full. Arm 3.45 / 4.39 / 6.25 N, cord 0.9 / 1.76 / 3.46 N at friction 0.2 / 0.3 / 0.5.
 3. Bugs fixed: water level never set (surface drawn at -130 mm, under the floor); newborn in the head 27 mm too high; grown newborn docked 48 mm too high (now takes in gel and settles); loose circuit parts left in the head after sealing; cup drawn 28 mm beside the tool; layer count 18 in the readouts (15); layer time 29 min in the text (57 min, over the pot life: open item); the tray left in the head.
 4. New checks: body against head on the whole way out; last docking; true plan outlines.
+
+## Round 16 (22 December 2026): one clean joint, one crease pattern
+
+Old files in old_pass15/.
+1. Joint: the tail is the spindle cut once by the lower lid (no collar, no shoulder, no disks, nose ends in an arc); one rolled edge; the lip of the port shows only on a free port; the port is one smooth eye, 141 stations.
+2. The old folds were wrong: brick quilt, growth pleats and pack were three unrelated patterns, and the 15 layers of the pack lay on each other with no gap (would fuse into a block).
+3. Now one pattern: 32 seams corner to corner, 4 of them creases (floor, side, roof, side), 3 creases across. 16 panels, lengths 171, 256, 256, 215 mm, 310 mm wide, pitch 4.5 mm (skin 1.5, gel 0.5, skin 1.5, gel 1.0: ASSUMED), 12 to 92.5 mm, gel 103, 5.4 mm to the sides. Printed at 0.90, stretched by the air. Pod on the floor panel of the second length (layer 8). Figure shots/pass16_fold_pattern.png (fold_fig.py).
+4. The arms go back to the start of a panel on their own side (they crossed at 0.8 mm before).
+Open: air path through closed folds, order of opening, gel films of 0.5 and 1.0 mm.

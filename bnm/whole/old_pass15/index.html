@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Whole Process Simulator</title>
+<meta name="description" content="Born, Not Made, the whole process: one head and one pair of tails make a circuit, print the next head, give birth on one side, and end as two bodies">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="style_base.css">
+<style>
+/* the timeline of this page: six stages, and one lane per cell and one for the open water under them */
+.app { grid-template-rows: 40px minmax(420px, calc(100vh - 390px)) 200px 132px; }
+.tl { flex-direction: column; align-items: stretch; gap: 3px; padding: 4px 8px 6px; }
+.tlrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tlrow .track { flex: 1; height: 26px; }
+.lanes { display: grid; grid-template-columns: 74px minmax(0, 1fr); row-gap: 2px; column-gap: 8px; margin-left: 0; }
+.lanes .ln { font: 500 9.5px/12px var(--mono); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+.lanes .lt { position: relative; height: 12px; background: #0d0d0e; border-radius: 2px; overflow: hidden; cursor: pointer; }
+.lanes .lt i { position: absolute; top: 1px; bottom: 1px; background: #3d3d41; border-radius: 1px; font-style: normal; font: 9px/10px var(--sans); color: #d9d8d2; white-space: nowrap; overflow: hidden; padding-left: 3px; }
+.lanes .lt i.cure { background: #26262a; color: #8e8d87; }
+.lanes .lt i.transit { background: #4d5a63; }
+.lanes .lt i.comp { background: #4a4f47; }
+.lanes .lt i.wait, .lanes .lt i.swim { background: #1f1f22; color: #77766f; }
+.lanes .lt b { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff; }
+.stg2 { display: flex; gap: 2px; width: 100%; height: 100%; }
+.stg2 .seg { flex-basis: 0; }
+.ckrow { display: grid; grid-template-columns: 34px 1fr; gap: 8px; margin: 0 0 8px; font-size: 12px; }
+.ckrow .k { font: 500 10.5px var(--mono); }
+.ckrow .k.ok { color: var(--ok); } .ckrow .k.no { color: var(--bad); } .ckrow .k.open { color: var(--warn); } .ckrow .k.pre { color: var(--gel); }
+.ckh { font: 500 17px var(--serif); margin: 8px 0 6px; }
+@media (max-width: 980px) { .app { grid-template-rows: 40px 62vh auto auto auto; } .lanes { grid-template-columns: 54px minmax(0, 1fr); } }
+@media (max-width: 480px) { .lanes .ln { font-size: 8px; } }
+@media (max-width: 520px) { #tlLbl { display: none; } .stg2 .seg { padding: 3px 0 3px 1px; font-size: 8px; letter-spacing: -.03em; white-space: nowrap; } }
+#inset { position: absolute; right: 10px; bottom: 10px; width: min(34%, 320px); height: min(38%, 220px); border: 1px solid rgb(255 255 255 / 45%); border-radius: 3px; pointer-events: none; z-index: 5; }
+#insetTxt { position: absolute; left: 6px; top: 5px; right: 6px; font: 500 9.5px/1.2 var(--mono); color: rgb(255 255 255 / 80%); letter-spacing: .05em; text-transform: uppercase; text-shadow: 0 0 4px #000; }
+#inset .sb { position: absolute; left: 8px; bottom: 7px; display: flex; align-items: center; gap: 6px; }
+#inset .sb i { display: block; height: 2px; background: #fff; }
+#inset .sb em { font: 500 9.5px var(--mono); color: #fff; font-style: normal; }
+#vp.ovlow .ov { top: auto; bottom: 8px; }
+#lessonLab { transform: translate(-50%, 0); }
+#lessonLab::after { display: none; }
+#inset.wide { width: min(50%, 440px); height: min(30%, 118px); }
+@media (max-width: 520px) { #inset { width: 46%; height: 30%; } #insetTxt { font-size: 8px; } }
+@media (max-width: 520px) { #inset.wide { width: calc(100% - 20px); height: 24%; } }
+html.bnm-embed .app { grid-template-rows: 40px 560px 200px 132px auto; }
+</style>
+<link rel="stylesheet" href="../../assets/css/monochrome.css">
+</head><body>
+<div class="app">
+  <header class="area top">
+    <div class="logo" aria-hidden="true"></div>
+    <span class="file">Whole process</span>
+    <span class="sub">Born, Not Made · one head and one pair of tails: a circuit, a print, a birth from one side, and growing up</span>
+    <span class="sp"></span>
+    <a class="home s2" href="../doublewall/">Quilted version</a>
+    <a class="home" href="../../">Home</a>
+  </header>
+  <section class="area view" aria-label="3D viewport">
+    <div class="ahead"><b>3D Viewport</b><span class="opt">one body in one glass tank</span><span class="sp"></span>
+      <div class="cams" role="group" aria-label="Camera">
+        <button class="btn" data-cam="overview">Overview</button><button class="btn" data-cam="close">Close</button><button class="btn" data-cam="feed">Feed</button><button class="btn" data-cam="birth">Birth</button><button class="btn" data-cam="follow">Follow</button><button class="btn" data-cam="section">Section</button>
+      </div>
+      <button class="btn on" id="autoCam" aria-pressed="true" title="The camera goes where something happens">Auto</button>
+      <button class="btn" id="txtBtn" aria-pressed="false" title="Show or hide the text over the 3D view">Text</button>
+    </div>
+    <div id="vp">
+      <div class="ov"><div class="stg" id="ovStage">Loading</div><div class="stepl" id="ovStep"></div><div class="clk" id="ovClock"></div></div>
+      <div class="notes" id="notes"></div>
+      <div id="inset" style="display:none"><span id="insetTxt"></span><span class="sb"><i id="insetBar"></i><em id="insetBarL"></em></span></div>
+      <div class="lab k" id="lessonLab" style="display:none"></div>
+    </div>
+  </section>
+  <aside class="side">
+    <section class="area" aria-label="Readouts"><div class="ahead"><b>Readouts</b><span class="sp"></span><span id="roLbl">live</span></div><div class="ro" id="ro"></div></section>
+    <section class="area" aria-label="Panels">
+      <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-tab="checks">Checks</button><button role="tab" aria-selected="false" data-tab="parts">Parts</button><button role="tab" aria-selected="false" data-tab="feed">Feed</button><button role="tab" aria-selected="false" data-tab="growth">Growth</button></div>
+      <div class="props" id="props"></div>
+    </section>
+  </aside>
+  <div class="bottom">
+    <section class="area" aria-label="Now"><div class="ahead"><b>Now</b><span class="sp"></span><span id="cellLbl">what happens now</span></div><div class="code" id="code"></div></section>
+    <section class="area" aria-label="Log"><div class="ahead"><b>Info</b><span class="sp"></span><span>process log</span></div><div class="info" id="info"></div></section>
+  </div>
+  <section class="area time" aria-label="Timeline">
+    <div class="ahead"><b>Timeline</b><span id="tlLbl">real durations, playback compressed; drag to scrub</span><span class="sp"></span><span id="tlClock">0:00:00</span></div>
+    <div class="tl">
+      <div class="tlrow"><div class="ctl"><button class="btn" id="play" aria-pressed="true">Pause</button><button class="btn on" data-speed="1">1×</button><button class="btn" data-speed="2">2×</button><button class="btn" data-speed="4">4×</button></div>
+        <div class="track" id="track" tabindex="0" role="slider" aria-label="Timeline, drag to scrub" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+      <div class="lanes" id="lanes"></div>
+    </div>
+  </section>
+</div>
+<section class="doc" id="how">
+  <h2>One pair of tails, one head, then two bodies</h2>
+  <p>The body is one clear head between two white tails. In side view the head is an eye: a flat arc above, a deeper arc below, one double skin all round. Each tail carries one arm, folded while the tail moves, unfolded into the head once the tail has seated. While the head is dry, the two arms write a circuit, seat the sensors and seal the board as a pod. Then gel fills the head, and both arms print the next head in it, folded flat, with the pod inside the wall. The silicone cures for 16 hours.</p>
+  <p>The "birth" happens on one side. Tail B lets go and leaves the port open. The cup of the other arm sits on the valve at the stern of the folded newborn and gives the air. The newborn comes out little by little, and each part fills once it is over the lip. When the arm is at the end of its reach, a cord at the stern fills with the same air and goes on pushing, until the weight outside draws the rest over the lip. Nothing pulls from outside.</p>
+  <p>The newborn leaves small and pleated, swims beside the parent body, and stays alone for longer and longer while the skin unfolds. Full grown, the new head takes in gel and settles, and tail B docks to it: the one pair of tails now carries two bodies.</p>
+  <p>Where reality stops, the page says so. The Checks panel lists what is computed, what is estimated or prescribed, and what is open, with numbers.</p>
+  <h4>Sources</h4>
+  <ul id="sources"></ul>
+  <h4>Files</h4>
+  <p><a href="whole_core.js">whole_core.js</a> (layout, schedule, arm programs, states) · <a href="whole_geom.json">whole_geom.json</a> and <a href="gen_geom.py">gen_geom.py</a> · <a href="bowl.py">bowl.py</a> · <a href="bake.json">bake.json</a> and <a href="bake.mjs">bake.mjs</a> (Rapier 3D) · <a href="checks.json">checks.json</a> and <a href="check.mjs">check.mjs</a> · <a href="arm.json">arm.json</a> · <a href="cine_lib.js">cine_lib.js</a> (the room and the picture of the Quilted page).</p>
+  <h4>AI disclosure</h4>
+  <p>The page, the scripts and the model were written with Claude.</p>
+</section>
+<script src="../../assets/vendor/three-r147/three.min.js"></script>
+<script src="../../assets/vendor/three-r147/OrbitControls.js"></script>
+<script src="whole_core.js"></script>
+<script src="cine_lib.js"></script>
+<script src="whole_page.js"></script>
+</body></html>
