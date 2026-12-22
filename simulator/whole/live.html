@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Live Physics of the Bench</title>
+<meta name="description" content="Born, Not Made: the bench of the first pair as a live rigid body simulation in the browser">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+* { box-sizing: border-box; } html, body { margin: 0; height: 100%; background: #0b0b0c; color: #e8e7e2; font: 14px/1.5 Inter, sans-serif; }
+#v { position: fixed; inset: 0; } canvas { display: block; }
+header { position: fixed; left: 16px; right: 16px; top: 12px; display: flex; gap: 16px; align-items: baseline; pointer-events: none; } header * { pointer-events: auto; }
+h1 { font: 500 24px "Cormorant Garamond", serif; margin: 0; } header a { color: #b9b8b1; margin-left: auto; white-space: nowrap; }
+#ro { position: fixed; left: 16px; top: 54px; font: 12px/1.7 "JetBrains Mono", monospace; color: #c9c8c1; white-space: pre; pointer-events: none; background: rgb(11 11 12 / 72%); padding: 6px 10px; border-radius: 4px; }
+#bar { position: fixed; left: 16px; right: 16px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { background: #1b1b1e; color: #e8e7e2; border: 1px solid #3b3b40; border-radius: 4px; padding: 8px 12px; font: 13px Inter, sans-serif; min-height: 36px; cursor: pointer; } button.on { background: #e8e7e2; color: #0b0b0c; } button:focus-visible { outline: 2px solid #fff; }
+#msg { flex-basis: 100%; color: #a9a8a1; font-size: 13px; }
+@media (max-width: 520px) { h1 { font-size: 20px; } #ro { font-size: 10.5px; } button { padding: 6px 9px; font-size: 12px; } }
+</style></head><body>
+<div id="v"></div>
+<header><h1>Live physics of the bench</h1><a href="./">Whole process</a></header>
+<div id="ro">Loading the physics engine</div>
+<div id="bar">
+<button id="play" class="on">Pause</button><button data-go="so">Sockets</button><button data-go="ti">Tiles</button><button data-go="cm">Module</button>
+<button id="vac">Vacuum off</button><button id="grav">Gravity off</button><button id="kick">Shake</button><button id="top">From above</button>
+<div id="msg">Nothing here is an animation. Click a part to push it. Turn the vacuum off while a part hangs on a cup, and the part falls.</div></div>
+<script src="../../assets/vendor/three-r147/three.min.js"></script><script src="../../assets/vendor/three-r147/OrbitControls.js"></script><script src="whole_core.js"></script>
+<script type="module">
+import load from "./vendor/mujoco.js"; import { makeBench } from "./physics.mjs";
+const $ = (q) => document.querySelector(q), W = WC, M = W.M, J = (u) => fetch(u).then((r) => r.json());
+const fail = (e) => { $("#ro").textContent = "The physics did not start: " + (e.message || e); console.error(e); };
+try {
+const [G, ARM, BK, mj] = await Promise.all([J("whole_geom.json"), J("arm.json"), J("bake.json"), load()]); W.init(G, BK); const T = W.T, BN = W.BN;
+const R = new THREE.WebGLRenderer({ antialias: true }); R.setPixelRatio(Math.min(2, devicePixelRatio)); R.outputEncoding = THREE.sRGBEncoding; $("#v").appendChild(R.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x0b0b0c); const cam = new THREE.PerspectiveCamera(32, 1, 0.01, 10); cam.up.set(0, 0, 1); cam.position.set(0.14, -0.86, 0.62); const ct = new THREE.OrbitControls(cam, R.domElement); ct.target.set(0, 0, 0.06); ct.enableDamping = true;
+sc.add(new THREE.HemisphereLight(0xffffff, 0x303034, 0.38)); const key = new THREE.DirectionalLight(0xffffff, 0.62); key.position.set(-0.6, -0.8, 1.6); sc.add(key);
+const size = () => { const w = innerWidth, h = innerHeight; R.setSize(w, h); cam.aspect = w / h; cam.fov = w < h ? 48 : 32; cam.updateProjectionMatrix(); }; addEventListener("resize", size); size();
+const mat = (c, o = 1) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, transparent: o < 1, opacity: o, side: THREE.DoubleSide, depthWrite: o > 0.5 });
+{ const F = G.forms.parent, { nx, m, P } = F, V = [], I = []; for (let i = 0; i < nx; i++) for (let s = 0; s < 2; s++) for (let j = 0; j < m; j++) { const k = (i * m + j) * 3; V.push(P[k], (s ? -1 : 1) * P[k + 1], P[k + 2]); }
+  const jl = F.ml + 6; for (let i = 0; i < nx - 1; i++) for (let s = 0; s < 2; s++) for (let j = 0; j < jl; j++) { const a = (2 * i + s) * m + j, b = a + 2 * m; I.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(V, 3)); g.setIndex(I); g.computeVertexNormals(); const h = new THREE.Mesh(g, mat(0xcfd8dc, 0.16)); sc.add(h); }
+const f32 = (s) => { const b = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); return new Float32Array(b.buffer); }, u32 = (s) => { const b = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); return new Uint32Array(b.buffer); };
+const ARMS = {}, geoA = {}; for (const n in ARM.parts) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(f32(ARM.parts[n].p), 3)); g.setIndex(new THREE.BufferAttribute(u32(ARM.parts[n].i), 1)); g.computeVertexNormals(); geoA[n] = g; }
+for (const k of ["A", "B"]) { const o = { l: {} }; for (const n in geoA) { const q = new THREE.Mesh(geoA[n], mat(0xe9ecee, 0.55)); q.matrixAutoUpdate = false; sc.add(q); o.l[n] = q; } o.head = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.052), mat(0xdfe3e6, 0.5)); o.stem = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 12).rotateX(Math.PI / 2), mat(0xc4c8cc)); o.cup = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0015, 0.008, 16).rotateX(Math.PI / 2), mat(0xf2efe6)); sc.add(o.head, o.stem, o.cup); ARMS[k] = o; }
+const B = await makeBench(mj, W, {}), mesh = {}, box = (w, d, h, x, y, z) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w, d, h)); g.position.set(x, y, z); return g; };
+for (const o of B.ids) { const p = o.p, g = new THREE.Group(), s = p.size, c = p.id === "tray" ? 0x59616a : p.id === "sheet" ? 0xd8a85e : p.hollow ? 0x9aa0a6 : p.id === "cm5" ? 0x5f8a70 : p.id === "flexrv" ? 0xb8935a : 0xf4f4f0, mt = mat(c), L = [];
+  if (p.hollow) { const pl = BN.plate, w = BN.wall, h = s[2] - pl, z = s[2] / 2 - h / 2; L.push(box(s[0], s[1], pl, 0, 0, -s[2] / 2 + pl / 2)); for (const q of [-1, 1]) L.push(box(w, s[1], h, q * (s[0] / 2 - w / 2), 0, z), box(s[0] - 2 * w, w, h, 0, q * (s[1] / 2 - w / 2), z)); }
+  else if (p.id === "tray") { const D = BN.dam; L.push(box(BN.tray[0], BN.tray[1], 0.0025, 0, 0, -0.00125)); for (const q of [-1, 1]) L.push(box(D[0] + 2 * D[3], D[3], D[2], 0, q * (D[1] + D[3]) / 2, D[2] / 2), box(D[3], D[1], D[2], q * (D[0] + D[3]) / 2, 0, D[2] / 2)); } else L.push(box(...s, 0, 0, 0));
+  for (const m of L) { m.material = mt; m.userData.o = o; g.add(m); } sc.add(g); mesh[p.id] = g; }
+let run = true, sim = 0, wall = 0, rtf = 0, last = performance.now(); const go = (t) => { B.start(t); const q = B.data.qpos; for (const o of B.ids) { const d = W.trackAt(o.p, t).d; [d[0], d[1], d[2] + 0.0001, d[6], d[3], d[4], d[5]].forEach((v, i) => q[o.q + i] = v); } mj.mj_forward(B.model, B.data); };
+const START = { so: T.c1_so0 + 1, ti: T.c1_ti0 + 1, cm: T.c1_cm0 }; go(START.so);
+document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(START[b.dataset.go]));
+const tog = (id, a, b, fn) => { let s = false; $(id).onclick = () => { s = !s; $(id).textContent = s ? b : a; $(id).classList.toggle("on", s); fn(s); }; };
+$("#play").onclick = () => { run = !run; $("#play").textContent = run ? "Pause" : "Play"; $("#play").classList.toggle("on", run); };
+tog("#vac", "Vacuum off", "Vacuum on", (s) => { B.cut.A = B.cut.B = s ? 1 : 0; }); tog("#grav", "Gravity off", "Gravity on", (s) => { B.model.opt.gravity[2] = s ? 0 : -9.81; });
+const push = (o, v) => { const i = B.model.body_dofadr[o.b], x = B.data.qvel; for (let k = 0; k < 6; k++) x[i + k] += v[k]; };
+$("#kick").onclick = () => { for (const o of B.ids) if (o.p.id !== "tray") push(o, [(Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.2, 0.35, 3 * (Math.random() - 0.5), 3 * (Math.random() - 0.5), 0]); };
+$("#top").onclick = () => { cam.position.set(0, -0.02, 0.62); ct.target.set(0, 0, 0.01); };
+let dn = null; R.domElement.addEventListener("pointerdown", (e) => { dn = [e.clientX, e.clientY]; }); R.domElement.addEventListener("pointerup", (e) => { if (!dn || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 5) return; const r = new THREE.Raycaster(); r.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, cam); const h = r.intersectObjects(Object.values(mesh), true)[0]; if (h && h.object.userData.o.p.id !== "tray") { const d = r.ray.direction; push(h.object.userData.o, [d.x * 0.25, d.y * 0.25, 0.3, 2, 1, 0]); } });
+const draw = () => { for (const o of B.ids) { const d = B.pose(o), g = mesh[o.p.id]; g.position.set(d[0], d[1], d[2]); g.quaternion.set(d[3], d[4], d[5], d[6]); }
+  for (const k of ["A", "B"]) { const A = B.arms[k], q = B.data.qpos, a = [q[A.q[0]], q[A.q[1]], q[A.q[1]] + q[A.q[2]]], base = M.mul(M.pose({ x: (k === "A" ? -1 : 1) * G.forms.parent.a, y: 0, z: 0, yaw: k === "A" ? 0 : Math.PI }), W.tailArmBase()), L = W.linkMats(base, a), o = ARMS[k]; for (const n in o.l) o.l[n].matrix.fromArray(L[n]);
+    const t = B.tip(k), H = W.toWorld({ x: (k === "A" ? -1 : 1) * G.forms.parent.a, y: 0, z: 0, yaw: k === "A" ? 0 : Math.PI }, W.fkArm(a, 0).H); o.head.position.set(H[0], H[1], H[2] + 0.026); o.head.rotation.z = a[0]; o.stem.position.set(H[0], H[1], (H[2] + t[2]) / 2); o.stem.scale.z = Math.max(0.001, H[2] - t[2]); o.cup.position.set(t[0], t[1], t[2] + 0.004); }
+  ct.update(); R.render(sc, cam); };
+let nT = 0; const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (run) { const t0 = performance.now(); let n = 0; while (n < dt * 1000 && performance.now() - t0 < 24) { B.step(4); n += 4; } sim += n / 1000; wall += dt; if (B.t > T.c1_cm1) go(START.so); }
+  if (now - nT > 250) { rtf = wall ? sim / wall : 0; sim = wall = 0; nT = now; const g = W.GRIPS.find((q) => B.t >= q.t0 && B.t < q.t1), p = g && W.PARTS.find((q) => q.id === g.part), tq = (k) => B.torque(k).map((v) => v.toFixed(2).padStart(6)).join(" ");
+    $("#ro").textContent = `time in the run   ${B.t.toFixed(1)} s\nspeed             ${rtf.toFixed(2)} of real time\nbodies, contacts  ${B.ids.length + 14}, ${B.data.ncon}\nmotors of arm A   ${tq("A")} N m\nmotors of arm B   ${tq("B")} N m\n` + (p ? `on the cup of ${g.arm}    ${p.id}, ${(p.mass * 9810).toFixed(1)} mN; vacuum ${B.cut[g.arm] ? "off" : B.data.ctrl[B.arms[g.arm].v].toFixed(2) + " N"}` : "on a cup          nothing"); }
+  draw(); requestAnimationFrame(loop); };
+window.LIVE = { B, W, go, draw }; requestAnimationFrame(loop);
+} catch (e) { fail(e); }
+</script></body></html>
