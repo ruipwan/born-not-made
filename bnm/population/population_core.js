@@ -41,7 +41,7 @@ function create(PAR, FIELD, o) {
     for (let i = 0; i < 2; i++) { L_.keep(q[i].mind, { x: x[i], k: L_.level(n[1 - i]), o: q[i].id }, RL); L_.rehearse(q[i].mind, RL); q[i].mind.n++; }
     const fit = 1 - Math.min(1, Math.abs(y[0] - n[1]) + Math.abs(y[1] - n[0])); for (let i = 0; i < 2; i++) { const v = bondOf(q[i], q[1 - i].id), e = q[i].bond.get(q[1 - i].id); q[i].bond.set(q[1 - i].id, { v: v + p.bond_gain * fit * (1 - v), t: S.t, n: (e ? e.n : 0) + 1 }); }
     for (const w of q) if (w.kind === "newborn" || w.mind.n % 6 === 0) w.emp = L_.empathy(w.mind.net, w.mix);
-    S.links.push({ t: S.t, a: b.id, b: g.id, teach: !!teach }); if (S.links.length > 400) S.links.splice(0, 200); return y[1]; }
+    S.links.push({ t: S.t, a: b.id, b: g.id, teach: !!teach, ya: y[0], nb: n[1], yb: y[1], na: n[0] });      /* ya: what a guessed of b; nb: what b then told */ if (S.links.length > 400) S.links.splice(0, 200); return y[1]; }
   /* a body with free arms swims to a near body, touches, and swims back. Known partners are more likely */
   const rest = (b) => { let h = 1e9, e = 0; if (b.job) { const s = b.job.steps, i = b.job.i; if (s[i][2] || s[i][3] || s[i][0] === "lap") return null; h = s[i][1] - b.job.u; e = h * p.idle_W; for (let k = i + 1; k < s.length; k++) e += s[k][1] * (s[k][2] * p.arm_W + p.swim_W); if (b.job.k === "shell") e += p.first_Wh; } return { h, e }; };
   function visit(b) { if (!o.learn || b.next > S.t || !b.home || b.mv) return; const w = rest(b); b.next = S.t + p.visit_h * (0.7 + 0.6 * RL()); if (!w) { b.next = S.t + 0.5; return; }
