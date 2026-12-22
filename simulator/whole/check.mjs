@@ -147,7 +147,7 @@ items(SUP.bad ? "no" : "ok", `Gravity: every loose part has weight all the time,
     { name: "Estimated or prescribed", items: [
       items("pre", `The "birth" follows a path; the way the skin folds and opens is drawn, not simulated. A soft body study of the same way out showed that a push alone is not enough: the stern stays on the lip. That is why the parent body backs away.`),
       items("pre", `Contact: ${W.LPLAN().C.length} breaths of ${W.CT.on} s, ${(100 * W.CT.df).toFixed(1)} percent of the air each; the rate and the times are assumed.`),
-      items("pre", `Growth: at every age a complete body of the same form, scale ${G.growth2.s0} to 1 with the air; the skin is printed at ${Math.round(G.growth2.s_taut * 100)} percent and stretched by the air from there on, ${G.growth2.stretch_full} times (about ${G.growth2.air_full_kPa} kPa, estimate). Paths in the water are prescribed.`),
+      items("pre", `Growth: at every age a complete body of the same form, scale ${G.growth2.s0} to 1 with the air; the pleats are open at ${Math.round(G.growth2.s_taut * 100)} percent, and the air stretches the skin from there on, ${G.growth2.stretch_full} times (about ${G.growth2.air_full_kPa} kPa, estimate). Paths in the water are prescribed.`),
     ] },
     { name: "Open (bench tests, not solved)", items: [
       items("open", `The folds and the gaps: beads must bond at the seams and folds and nowhere else, across ${Math.round(T.layer / 60)} min per panel (pot life ${G.feed.pot_life_min} min). The 0.5 and 1.0 mm films of gel between the skins are the first thing to test.`),

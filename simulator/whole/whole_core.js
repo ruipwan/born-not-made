@@ -12,8 +12,8 @@ W.clamp = clamp; W.lerp = lerp; W.ease = ease;
 
 /* ------------------------------------------------------------------ layout: one body in one tank (22 Dec: one head, one pair of tails, nothing else) */
 const TANK = { x0: -1.65, x1: 2.15, y0: -1.30, y1: 1.74, zf: -0.015, zt: 0.57, th: 0.015 };
-const HOME = { x: -0.60, y: -0.25, z: 0, yaw: 0 };      // where the body stands while it works and gives "birth": the port of tail B points to +x, into the open water
-const BENCH = { x: -0.60, y: 1.44, z: 0, yaw: 0 };      // round 17: the first pair, one head and tails A and B, stands here and makes the circuit and the parts of an arm; the second pair, a head and tail C, stands at HOME and prints the next head
+const HOME = { x: -0.57, y: -0.25, z: 0, yaw: 0 };      // where the body stands while it works and gives "birth": the port of tail B points to +x, into the open water
+const BENCH = { x: -0.57, y: 1.44, z: 0, yaw: 0 };      // round 17: the first pair, one head and tails A and B, stands here and makes the circuit and the parts of an arm; the second pair, a head and tail C, stands at HOME and prints the next head
 W.TANK = TANK; W.HOME = HOME; W.BENCH = BENCH;
 let G = null, AR = null, BOWL = null;
 function rot(yaw, p) { const c = Math.cos(yaw), s = Math.sin(yaw); return [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]]; }
