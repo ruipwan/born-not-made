@@ -13,7 +13,7 @@ function buildTime() {
   // real seconds per display second: the smallest rate of the windows that cover a moment; 3400 elsewhere (an hour in a second)
   const T = W.T, base = 3400;
   const win = [[0, T.c1_cm1 + 10, 11], [T.c1_cm1 + 10, T.c1_se1 + 20, 40], [T.c1_se1 + 20, T.c1_cure1 - 20, 1900], [T.c1_cure1 - 20, T.pod_up, 7], [T.pod_up, T.b1, 170], [T.b1, T.b2, 34], [T.b2, T.pod_pressed + 30, 8], [T.pod_pressed + 30, T.lp0, 55], [T.lp0, T.lp1, 1500], [T.lp1, T.hp1, 2400],
-    [T.cure0, T.cure1 - 60, 9000], [T.cure1 - 60, T.air0, 14], [T.air0, T.s1a, 17], [T.s1a, T.free + 40, 9], [T.free + 40, T.P0 + 900, 60], [T.P0 + 900, T.lc1, 330], [T.lc1 - 60, T.dr1 + 60, 95], [T.dr1 + 60, T.park, 330], [T.park, T.nd0, 110], [T.nd0, T.nd1 + 40, 26], [T.nd1 + 40, T.end, 40]];
+    [T.cure0, T.cure1 - 60, 9000], [T.cure1 - 60, T.air0, 14], [T.air0, T.s1a, 17], [T.s1a, T.free + 40, 9], [T.free + 40, T.P0 + 900, 60], [T.P0 + 900, T.lc1, 330], [T.lc1 - 60, T.dr1 + 20, 95], [T.dr1 + 20, T.as1 + 12, 8], [T.as1 + 12, T.park, 330], [T.park, T.nd0, 110], [T.nd0, T.nd1 + 40, 26], [T.nd1 + 40, T.end, 40]];
   const edges = [...new Set([0, W.total, ...win.flatMap((w) => [w[0], w[1]])])].filter((x) => x >= 0 && x <= W.total).sort((a, b) => a - b);
   TL.knots = [[0, 0]]; let d = 0;
   for (let i = 1; i < edges.length; i++) { const a = edges[i - 1], b = edges[i], mid = (a + b) / 2; let r = base; for (const w of win) if (mid >= w[0] && mid < w[1]) r = Math.min(r, w[2]); d += (b - a) / r; TL.knots.push([d, b]); }
@@ -21,11 +21,12 @@ function buildTime() {
   const st = [["circuit", "Circuit", 0, T.c1_se1 + 60, "The first pair, one head and two tails: the two arms make the circuit of the newborn on the bench"],
     ["print", "Print", T.c1_se1 + 60, T.c1_cure1 - 20, "The second pair, one head and one tail: tail C alone prints the next head, folded flat in the gel"],
     ["pod", "Pod", T.c1_cure1 - 20, T.lp0, "Tail B carries the sealed circuit over and lays it into the wall that is being printed"],
-    ["arm", "Arm parts", T.lp0, T.hp1, "The first pair prints the links of an arm in epoxy, while tail C finishes the head"],
-    ["cure", "Cure", T.hp1, T.bi0 - 60, "The head cures for 16 hours in the gel, the links for 24"],
+    ["arm", "Arm parts", T.lp0, T.hp1, "The first pair prints a new arm in epoxy, in two pieces, while tail C finishes the head"],
+    ["cure", "Cure", T.hp1, T.bi0 - 60, "The head cures for 16 hours in the gel, the arm parts for 24"],
     ["birth", "Birth", T.bi0 - 60, T.free, "The newborn fills with air and comes out on the open side, little by little"],
-    ["growing", "Growing up", T.free, T.park, "The newborn grows beside the parent body, and stays alone for longer and longer"],
-    ["next", "Next", T.park, T.end, "The grown head takes in gel, and tail B docks to it: a new body"]];
+    ["growing", "Growing up", T.free, T.dr1 + 20, "The newborn grows beside the parent body, and stays alone for longer and longer"],
+    ["assembly", "New arm", T.dr1 + 20, T.as1 + 12, "The two arms of the first pair put the new arm together: two motors, one linkage"],
+    ["next", "Next", T.as1 + 12, T.end, "The grown head takes in gel, and tail B docks to it: a new body"]];
   TL.stages = st.map(([k, name, r0, r1, text], i) => ({ k, name, r0, r1, d0: r2d(r0), d1: r2d(r1), text, i }));
 }
 function d2r(d) { const K = TL.knots; if (d <= 0) return 0; for (let i = 1; i < K.length; i++) if (d <= K[i][0]) return lerp(K[i - 1][1], K[i][1], (d - K[i - 1][0]) / (K[i][0] - K[i - 1][0])); return K[K.length - 1][1]; }
@@ -199,7 +200,7 @@ function makeTail(k) {
   const T = G.tail, loop = T.lip.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
   const lip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true, "centripetal", 0.5), 3 * loop.length, 0.0022, 8, true), clayMat(0xf4f6f6, { sub: 0.4, rough: 0.28, line: 0, clip })); lip.renderOrder = 6.85; grp.add(lip);
   const o = { grp, skin, sec, clip, k, isCut: false };
-  o.feed = makeFeed(grp); if (k === "B") o.drawer = makeDrawer(grp);
+  o.feed = makeFeed(grp); if (k === "B" || k === "A") o.drawer = makeDrawer(grp);
   o.arm = makeArm(grp, true); return o;
 }
 const onL2 = (o) => { o.traverse((x) => x.layers.enable(2)); return o; };     // layer 2: what the macro inset draws (the work piece and the tool tips, nothing else)
@@ -282,11 +283,20 @@ function makeDrawer(parent) { const g = new THREE.Group(); parent.add(g); const 
   return { g }; }
 
 /* ------------------------------------------------------------------ parts */
+/* the pieces of the new arm: the turntable (the real part without its two motor covers, with a ledge for each motor), the linkage (the six real links in the printed pose), the handle, the motors */
+function asmGeo(p) { const X = W.ASM, P = [], tri = (g, M, keep) => { const v = g.attributes.position.array, ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const q = [0, 1, 2].map((k) => [v[3 * ix[i + k]], v[3 * ix[i + k] + 1], v[3 * ix[i + k] + 2]]); if (keep && !keep(q)) continue; for (const a of q) { const b = M ? [0, 1, 2].map((r) => M[r] * a[0] + M[4 + r] * a[1] + M[8 + r] * a[2] + M[12 + r]) : a; P.push(b); } } }, bx = (w, d, h, x, y, z) => { const v = new THREE.BoxGeometry(w, d, h).toNonIndexed().attributes.position.array; for (let i = 0; i < v.length; i += 3) P.push([v[i] + x, v[i + 1] + y, v[i + 2] + z]); }, S = G.arm.S, Q = X.mot; let c = [0, 0, 0];
+  if (p.id === "as_turn") { c = X.cT; tri(ARMGEO.B_Rot, null, (q) => q.every((a) => Math.abs(a[0]) < 0.0526)); for (const g of [-1, 1]) bx(0.040, 0.042, 0.0085, g * 0.070, S[1], 0.10175); bx(0.036, 0.03, 0.002, 0, S[1], 0.1100); }
+  else if (p.id === "as_link") { c = X.piv; const L = W.linkMats([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], X.q); for (const n of X.links) tri(ARMGEO[n], L[n]); for (const y of X.legs) bx(0.004, 0.014, 0.004, X.piv[0], y > 0 ? y - 0.006 : y + 0.006, X.piv[2]); }
+  else if (p.id === "as_hang") { const o = X.off, h = X.hh, a = Math.atan2(h - 0.006, o - 0.012), L = Math.hypot(h - 0.006, o - 0.012); for (const y of X.legs) { const g = new THREE.BoxGeometry(0.003, L + 0.004, 0.005).rotateX(a).toNonIndexed().attributes.position.array; for (let i = 0; i < g.length; i += 3) P.push([g[i] + y - X.piv[1], g[i + 1] + (o - 0.012) / 2, g[i + 2] + (h - 0.006) / 2]); } bx(X.legs[1] - X.legs[0] + 0.003, 0.005, 0.005, (X.legs[0] + X.legs[1]) / 2 - X.piv[1], o - 0.012, h - 0.006); bx(0.032, 0.032, 0.004, 0, o, h - 0.002); }
+  else { bx(Q.L, Q.W, Q.W, 0, 0, 0); bx(Q.sh - 0.006, 0.010, 0.010, Q.L / 2 + (Q.sh - 0.006) / 2, 0, 0); { const v = new THREE.CylinderGeometry(0.0032 * Math.SQRT2, 0.005 * Math.SQRT2, 0.006, 4).rotateY(Math.PI / 4).rotateZ(-Math.PI / 2).toNonIndexed().attributes.position.array; for (let i = 0; i < v.length; i += 3) P.push([v[i] + Q.L / 2 + Q.sh - 0.003, v[i + 1], v[i + 2]]); } }
+  const F = new Float32Array(3 * P.length); P.forEach((a, i) => { F[3 * i] = a[0] - c[0]; F[3 * i + 1] = a[1] - c[1]; F[3 * i + 2] = a[2] - c[2]; }); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(F, 3)); g.computeVertexNormals(); return g; }
+/* what stays behind of the print: two bars under the linkage and two posts under the ledges */
+function makeProps(parent) { const X = W.ASM, g = new THREE.Group(); parent.add(g); const clip = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 9)], m = clayMat(0xf4f1e6, { opacity: 0.8, side: THREE.DoubleSide, sub: 0.4, line: 0, clip }); const bx = (w, d, z0, z1, x, y) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, d, z1 - z0), m); q.position.set(x, y, (z0 + z1) / 2); g.add(q); edgeLines(q, 30, 0.3); };
+  for (const y of X.bars) { bx(0.095, 0.008, X.barZ - 0.006, X.barZ, -0.1025, y); bx(0.006, 0.008, 0.012, X.barZ - 0.006, -0.062, y); bx(0.006, 0.008, 0.028, X.barZ - 0.006, -0.144, y); } for (const q of [-1, 1]) bx(0.020, 0.010, W.BN.tz, X.postZ, -X.sx, q * 0.084); g.visible = false; g.matrixAutoUpdate = false; return { g, clip: clip[0] }; }
 function makePart(p) {
   let mesh;
-  if (p.mesh && ARMGEO[p.mesh]) { const b = G.arm.links.find((l) => l.name === p.mesh).bbox, clip = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 9)]; mesh = new THREE.Mesh(ARMGEO[p.mesh], clayMat(0xf4f1e6, { opacity: 0.9, side: THREE.DoubleSide, sub: 0.4, rough: 0.3, line: 0, clip })); mesh.userData.clip = clip[0];
-    mesh.userData.pre = new THREE.Matrix4().makeRotationY(p.lie ? Math.PI / 2 : 0).multiply(new THREE.Matrix4().makeTranslation(...[0, 1, 2].map((i) => -(b[0][i] + b[1][i]) / 2))); }
-  else { const s = p.size; let hex = 0xe9ebe8, op = 0.9;
+  if (p.asm) { const mot = /mot/.test(p.id), clip = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 9)]; mesh = new THREE.Mesh(asmGeo(p), mot ? clayMat(0x7d828a, { rough: 0.32, sss: 0.1, line: 0 }) : clayMat(0xf4f1e6, { opacity: 0.9, side: THREE.DoubleSide, sub: 0.4, rough: 0.3, line: 0, clip })); if (!mot) { mesh.userData.clip = clip[0]; mesh.userData.pre = new THREE.Matrix4(); } edgeLines(mesh, 38, 0.35, 0xdfe3ea); mesh.matrixAutoUpdate = false; mesh.renderOrder = 6.6; mesh.visible = false; R3.scene.add(mesh); onL2(mesh); return mesh; }
+  { const s = p.size; let hex = 0xe9ebe8, op = 0.9;
     if (/^pod/.test(p.kind)) { hex = 0xe9edea; op = 0.5; } else if (/polyimide/.test(p.kind)) { hex = 0xd8a85e; op = 0.75; } else if (/socket/.test(p.kind)) hex = 0x6a6e73; else if (/tile/.test(p.kind)) hex = 0x2e3135; else if (/Compute Module/.test(p.kind)) hex = 0x5f7a6c; else if (/Flex-RV/.test(p.kind)) hex = 0xb8935a;
     else if (/pod/.test(p.kind)) { hex = 0xe4e9e6; op = 0.55; } else if (/motor/.test(p.kind)) hex = 0x7d828a; else if (/board/.test(p.kind)) hex = 0x5f7a6c; else if (/bearing/.test(p.kind)) hex = 0xc4c8cc;
     const BN = W.BN, bx = (w, d, h, x, y, z) => new THREE.BoxGeometry(w, d, h).toNonIndexed().translate(x, y, z), join = (L) => { const n = L.reduce((a, g) => a + g.attributes.position.count, 0), P = new Float32Array(3 * n), g = new THREE.BufferGeometry(); let o = 0; for (const q of L) { P.set(q.attributes.position.array, o); o += q.attributes.position.array.length; } g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.computeVertexNormals(); return g; };
@@ -319,7 +329,7 @@ function buildLamps() {
 /* the light goes where the camera looks: in a cell view the other cells sink into the dark; the lamp over the open water follows the parent and the newborn */
 function stepLamps(S, dt, snap) {
   const T = W.T, k = snap ? 1 : 1 - Math.exp(-dt * 2.2), n = S.nb.N, free = n && n.mode === "free", work = S.t < T.free || (CAM === "close" && focusBench(S.t)), close = CAM === "close" || CAM === "feed" || CAM === "section";
-  const wp = free ? [(S.P.x + n.pose.x) / 2, (S.P.y + n.pose.y) / 2] : S.t > T.bi0 ? [W.HOME.x + 0.75, W.HOME.y] : [0.3, 0.0], wk = [work ? 0.4 : 0.9, work ? 1 : 0.12, work ? 1 : 0.12, S.t > T.bi0 ? 1 : close ? 0.05 : 0.35];
+  const wp = free ? [(S.P.x + n.pose.x) / 2, (S.P.y + n.pose.y) / 2] : S.t > T.bi0 ? [W.HOME.x + 0.75, W.HOME.y] : [0.3, 0.0], wk = [work ? 0.4 : 0.9, work ? 1 : 0.12, work ? 1 : 0.12, S.t > T.bi0 && !(close && focusBench(S.t)) ? 1 : close ? 0.05 : 0.35];
   { const h = focusBench(S.t) ? W.BENCH : W.HOME; const two = !close && CAM !== "birth" && S.t < T.P0; [1, 2].forEach((i) => { const b = two ? (i === 1 ? W.BENCH : W.HOME) : h, u = CU.uLs.value[i], gx = b.x + (two ? 0 : i === 1 ? -0.42 : 0.42), gy = b.y - 0.25; u.x += (gx - u.x) * k; u.y += (gy - u.y) * k; LAMPS[i].position.set(u.x, u.y, u.z); LAMPS[i].target.position.set(u.x, u.y, 0); }); }
   for (let i = 0; i < 4; i++) { const u = CU.uLs.value[i], w = LAMP0[i][3] * wk[i]; u.w += (w - u.w) * k; if (i === 3) { u.x += (wp[0] - u.x) * k; u.y += (wp[1] - u.y) * k; LAMPS[i].position.set(u.x, u.y, u.z); LAMPS[i].target.position.set(u.x, u.y, 0); } LAMPS[i].intensity = CU.uLI.value * u.w; }
   const bn = close ? 0.1 : 0.3; R3.bounce.intensity += (bn - R3.bounce.intensity) * k;
@@ -406,7 +416,7 @@ function applyState(S, now) {
   for (const k in OBJ.tails) { const o = OBJ.tails[k], p = S.tails[k]; o.grp.visible = !near || (Math.abs(p.y - (fb ? W.BENCH.y : S.P.y)) < 0.5);
     o.grp.matrix.copy(poseM(p)); o.grp.matrixWorldNeedsUpdate = true; FP.push([p.x, p.y, -(G.tail.length - 0.004), 0.158, p.yaw]);
     const a = S.arms[k], printing = !!(a && a.draw && a.key && a.key.layer !== undefined); if (a) { const f = poseArmObj(o.arm, W.tailArmBase(), a.q, a.ext); setHead(o.arm, f, a.q, a.ext, printing, k === "C" || (k === "B" && S.t > T.c1_cure1 - 60 && S.t < T.b4)); o.arm.grp.visible = true; } else { const f = poseArmObj(o.arm, W.tailArmBase(), W.FOLD, 0); setHead(o.arm, f, W.FOLD, 0, false); }
-    if (o.drawer) { o.drawer.g.position.x = W.SHELF_IN * S.shelf; o.drawer.g.visible = S.shelf > 0.02; }
+    if (o.drawer) { o.drawer.g.position.x = k === "A" ? S.shelfA : W.SHELF_IN * S.shelf; o.drawer.g.visible = k === "A" ? S.t < W.T.as1 : S.shelf > 0.02; }
     feedState(o, k, S, now);
     // the near half of the skin taken away while the Feed camera looks into this tail: the plane through the middle, the far half stays
     const cut = CUT.tails.includes(k); o.sec.visible = cut; if (cut) { const n = W.rot(p.yaw, [0, 1, 0]); o.clip[0].normal.set(n[0], n[1], 0); o.clip[0].constant = -(n[0] * p.x + n[1] * p.y); } else o.clip[0].constant = 100;
@@ -432,11 +442,12 @@ function applyState(S, now) {
   silverLines(S, b1);
   SC3.seal.visible = S.t > T.c1_se0 && S.t < T.c1_se1 && !(near && !fb); if (SC3.seal.visible) { SC3.seal.matrix.copy(b1).multiply(new THREE.Matrix4().makeTranslation(0, 0, W.BN.tz)).multiply(new THREE.Matrix4().makeScale(1, 1, clamp((S.t - T.c1_se0) / (T.c1_se1 - T.c1_se0), 0.02, 1))); SC3.seal.matrixWorldNeedsUpdate = true; }
   // parts
+  if (!SC3.props) SC3.props = makeProps(R3.scene); { const Q = SC3.props; Q.g.visible = S.t > T.lp0 && !(near && !fb); Q.g.matrix.copy(b1); Q.g.matrixWorldNeedsUpdate = true; Q.clip.constant = S.t < T.lp1 ? 0.009 + 0.080 * S.print.links : 9; }
   for (const p of W.PARTS) OBJ.parts[p.id].visible = false;
   for (const q of S.parts) { const mesh = OBJ.parts[q.p.id]; mesh.visible = true; let m;
     m = new THREE.Matrix4().makeTranslation(...q.w).multiply(new THREE.Matrix4().makeRotationZ(q.yawW)); if (q.rot3) m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(...q.rot3)));
     if (q.seg.inwall && n3 && n3.mode !== "pack") m = podIn(OBJ.nb.N, n3);
-    if (mesh.userData.pre) { m.multiply(mesh.userData.pre); mesh.userData.clip.constant = S.t < T.lp1 ? 0.009 + 0.095 * S.print.links : 9; }
+    if (mesh.userData.pre) { m.multiply(mesh.userData.pre); mesh.userData.clip.constant = S.t < T.lp1 ? 0.009 + 0.080 * S.print.links : 9; }
     if (near && (q.seg.frame === "b0" || q.seg.frame === "tB" && S.t < T.b1 + 200) !== fb) mesh.visible = false;
     mesh.matrix.copy(m); mesh.matrixWorldNeedsUpdate = true; }
   // water footprints
@@ -452,7 +463,7 @@ const FEEDTAIL = "C";      // the Feed camera looks into tail C, the one that pr
 function feedState(o, k, S, now) {
   const F = o.feed, T = W.T, Fd = W.G.feed, pr = true, printing = S.t > T.hp0 && S.t < T.hp1;
   // what one pouch still holds: filled once, drawn down by the head print (whole_geom.json feed)
-  const used = k === "C" ? Fd.head.per_component_mL * clamp((S.t - T.hp0) / (T.hp1 - T.hp0), 0, 1) : W.G.epoxy_total_mL / 4 * clamp((S.t - T.lp0) / (T.lp1 - T.lp0), 0, 1);
+  const used = k === "C" ? Fd.head.per_component_mL * clamp((S.t - T.hp0) / (T.hp1 - T.hp0), 0, 1) : W.ASM.mL / 4 * clamp((S.t - T.lp0) / (T.lp1 - T.lp0), 0, 1);
   const left = Fd.pouch.each_mL - used, frac = left / Fd.pouch.each_mL; o.feedInfo = { left, frac, printing, pr };
   for (const m of F.pouch) { const sz = 0.12 + 0.88 * frac; m.scale.z = sz; m.position.z = (PUMP[2] + 0.05) * (1 - sz); }      // a pouch that empties goes flat on its shelf
 }
@@ -475,7 +486,7 @@ function silverLines(S, b1) { const T = W.T; if (S.t < T.c1_tr0 || S.t > T.c1_se
     const st = S.arms[k]; if (st && st.draw === "silver" && prev) pts.push(...prev, ...loc(st.tip)); }
   SC3.silver.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)); SC3.silver.matrix.copy(b1); SC3.silver.matrixWorldNeedsUpdate = true; SC3.silver.visible = pts.length > 0; }
 /* which pair the near cameras look at: the bench while it works on something new, else the head that is being printed and born */
-function focusBench(t) { const T = W.T; return t < T.c1_se1 + 60 || (t > T.c1_cure1 - 60 && t < T.b1 + 60) || (t > T.lp0 - 40 && t < T.lp0 + 0.8 * (T.lp1 - T.lp0)) || (t > T.lc1 - 60 && t < T.dr1 + 60); }
+function focusBench(t) { const T = W.T; return t < T.c1_se1 + 60 || (t > T.c1_cure1 - 60 && t < T.b1 + 60) || (t > T.lp0 - 40 && t < T.lp0 + 0.8 * (T.lp1 - T.lp0)) || (t > T.lc1 - 60 && t < T.as1 + 12); }
 
 /* ------------------------------------------------------------------ cameras: every view is taken from outside the bodies and framed on what it shows */
 let CAM = "overview", AUTO = true, CAMSNAP = true, CAMMOVE = false, camGoal = null, TEXTON = false;
@@ -505,7 +516,7 @@ const CAMS = {
     if (n && n.mode === "free") pts.push(...bodyPts(n.pose, 0.47 * n.s, 0.2 * n.s, 0.4 * n.s)); if (n && n.mode === "exit") pts.push([W.HOME.x + 1.15, W.HOME.y, 0]);
     if (n && n.mode === "free") for (const [x, y] of [[-1.15, 0], [1.25, 0], [0, -1.1], [0, 1.15]]) pts.push([x, y, 0]);      // the whole lap stays in the picture
     const up = n && n.mode === "free"; return fitCam(tall() ? [0.1, -0.6, 0.8] : up ? [0.08, -0.72, 0.69] : [0.1, -0.84, 0.5], pts, { fill: 0.93, fillV: 0.88, fov: tall() ? 30 : 20 }); },
-  close: () => fitCam(tall() ? [0.2, -0.7, 0.75] : [0.16, -0.8, 0.62], boxPts(WK().x - 0.44, WK().x + 0.44, WK().y - 0.2, WK().y + 0.2, 0, 0.36), { fill: 0.98, fillV: 1.05 }),
+  close: () => fitCam(tall() ? [0.2, -0.7, 0.75] : [0.16, -0.8, 0.62], STATE && STATE.t > W.T.dr1 && STATE.t < W.T.as1 + 12 ? boxPts(WK().x - 0.30, WK().x + 0.30, WK().y - 0.15, WK().y + 0.15, 0.02, 0.33) : boxPts(WK().x - 0.44, WK().x + 0.44, WK().y - 0.2, WK().y + 0.2, 0, 0.36), { fill: 0.98, fillV: 1.05 }),
   feed: () => { const tl = STATE ? STATE.tails.C : W.dockAt(W.HOME, "back"), pts = [...tailPts(tl), W.toWorld(tl, [0.24, 0.1, 0]), W.toWorld(tl, [0.24, -0.1, 0.32])]; return fitCam([0.3, -1, tall() ? 0.8 : 0.5], pts, tall() ? { fill: 0.9, fillV: 0.6, shift: [0, 0.3] } : { fill: 0.84, fillV: 0.76, shift: [0.1, 0.14] }); },
   birth: () => { const h = W.HOME; return fitCam(tall() ? [0.35, -0.8, 0.5] : [0.3, -0.92, 0.34], boxPts(h.x - 0.62, h.x + 1.12, h.y - 0.2, h.y + 0.2, 0, 0.4), { fill: 0.94, fillV: 0.8 }); },
   follow: () => { const S = STATE; if (!S) return fitCam([-0.3, -0.74, 0.6], workPts()); const n = S.nb.N && S.nb.N.mode === "free" ? S.nb.N : null, pts = [...bodyPts(S.P, 0.45, 0.19, 0.39), ...tailPts(S.tails.C)];
@@ -518,7 +529,7 @@ function setCut() { const T = W.T, t = STATE ? STATE.t : 0; CUT.bowl = (CAM === 
 function setText(v) { TEXTON = v; $("#vp").classList.toggle("notext", !v); const b = $("#txtBtn"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); if (!v) for (const L of LABS) L.d.style.display = "none"; }
 function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
 function autoCam(S) { const T = W.T, t = S.t; let want = "overview";
-  if (t < 36) want = "overview"; else if (t < T.c1_se1 + 50) want = "close"; else if (t < T.hp0 + 400) want = "overview"; else if (t < T.c1_cure1 - 3600) want = "feed"; else if (t < T.c1_cure1 - 60) want = "close"; else if (t < T.b1 + 20) want = "close"; else if (t < T.b2 - 20) want = "overview"; else if (t < T.b3 + 30) want = "close"; else if (t < T.lp0) want = "overview"; else if (t < T.lp0 + 0.78 * (T.lp1 - T.lp0)) want = "close"; else if (t < T.bi0 - 60) want = "overview"; else if (t < T.free + 60) want = "birth"; else if (t > T.lc1 && t < T.dr1 + 50) want = "close"; else if (t < T.nd0 - 60) want = "overview"; else want = "overview";
+  if (t < 36) want = "overview"; else if (t < T.c1_se1 + 50) want = "close"; else if (t < T.hp0 + 400) want = "overview"; else if (t < T.c1_cure1 - 3600) want = "feed"; else if (t < T.c1_cure1 - 60) want = "close"; else if (t < T.b1 + 20) want = "close"; else if (t < T.b2 - 20) want = "overview"; else if (t < T.b3 + 30) want = "close"; else if (t < T.lp0) want = "overview"; else if (t < T.lp0 + 0.78 * (T.lp1 - T.lp0)) want = "close"; else if (t < T.bi0 - 60) want = "overview"; else if (t < T.free + 60) want = "birth"; else if (t > T.lc1 && t < T.as1 + 10) want = "close"; else if (t < T.nd0 - 60) want = "overview"; else want = "overview";
   if (want !== CAM) setCam(want); }
 const CAMV = { p: new THREE.Vector3(), t: new THREE.Vector3(), gp: new THREE.Vector3(), gt: new THREE.Vector3() };
 function damp(cur, goal, vel, tau, dt) { for (const a of ["x", "y", "z"]) { const om = 2 / tau, x = om * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = cur[a] - goal[a], tmp = (vel[a] + om * ch) * dt; vel[a] = (vel[a] - om * tmp) * ex; cur[a] = goal[a] + (ch + tmp) * ex; } }

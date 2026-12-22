@@ -9,7 +9,7 @@ const pack = (R) => ({ t: R.map((r) => +r.t.toFixed(2)), d: R.flatMap((r) => r.d
 const out = { tracks: {}, stats: {} };
 async function run(name, t0, t1, opt, map) {
   const B = await makeBench(mj, W, opt), R = {}, st = { tau: [0, 0, 0], tip_mm: 0, contacts: 0, pen_mm: 0 }; B.start(t0); if (opt.init) opt.init(B); for (const o of B.ids) R[o.p.id] = []; const w0 = Date.now(); let n = 0;
-  while (B.t < t1) { for (let q = 0; q < 5; q++) { if (opt.force) opt.force(B); B.step(10); n += 10; } for (const o of B.ids) R[o.p.id].push({ t: B.t, d: B.pose(o) });
+  while (B.t < t1) { for (let q = 0; q < 5; q++) { if (opt.force) opt.force(B); B.step(10); n += 10; } for (const o of B.ids) R[o.p.id].push({ t: B.t, d: B.pose(o) }); if (B.hang) (R.as_hang = R.as_hang || []).push({ t: B.t, d: B.poseBody(B.hang) });
     for (const k of ["A", "B"]) { B.torque(k).forEach((v, i) => st.tau[i] = Math.max(st.tau[i], Math.abs(v))); const s = W.armAt(W.ARMS[k], B.t - 0.02), w = W.toWorld(W.toLocal ? { ...W.dockAt({ x: 0, y: 0, z: 0, yaw: 0 }, k === "A" ? "back" : "front") } : null, W.fkArm(s.q, 0).tip), g = B.tip(k); st.tip_mm = Math.max(st.tip_mm, 1000 * Math.hypot(w[0] - g[0], w[1] - g[1])); }
     st.contacts = Math.max(st.contacts, B.data.ncon); const C = B.data.contact; if (C && C.get) for (let i = 0; i < B.data.ncon; i++) { const c = C.get(i); if (c && c.dist !== undefined) { if (-c.dist * 1000 > st.pen_mm) { st.pen_mm = -c.dist * 1000; st.pen_at = [+(B.t).toFixed(1), c.geom1, c.geom2]; } c.delete && c.delete(); } } if (C && C.delete) C.delete(); }
   st.rate = Math.round(n * PH.dt / ((Date.now() - w0) / 1000) * 10) / 10; out.stats[name] = st; console.log(name, JSON.stringify(st)); return { B, R };
@@ -27,12 +27,9 @@ if (!only || only === "pod") {
   const r2 = b.R.pod, e = r2[r2.length - 1].d, gl = [T.bedAt[0], 0, T.bedAt[2] + W.POD.size[2] / 2]; out.stats.pod_bed = { off_mm: [0, 1, 2].map((k) => +((e[k] - gl[k]) * 1000).toFixed(2)) }; console.log("in the bed, off target mm", out.stats.pod_bed.off_mm.join(" "));
   out.tracks.pod = [{ f: "b0", ...pack(thin(r)) }, { f: "tB", t: [+(T.shIn + 14.1).toFixed(2)], d: shelf.map((v) => +v.toFixed(5)) }, { f: "b1", ...pack(thin(r2)) }];
 }
-if (!only || only === "links") {
-  const J = JSON.parse(fs.readFileSync(D + "arm.json")), M = {}; for (const n in J.parts) { const b = Buffer.from(J.parts[n].p, "base64"); M[n] = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }
-  const { makeLinks } = await import("./physics.mjs"), L = await makeLinks(mj, W, M), R = {}, SP = 6, DUR = (T.dr1 - T.lc1) / SP + 6; for (const o of L.ids) R[o.p.id] = [{ t: T.lc1 - 1, d: L.pose(o) }]; const w0 = Date.now();
-  while (L.t < DUR) { L.step(25, W.drainZ(T.lc1 + L.t * SP)); for (const o of L.ids) R[o.p.id].push({ t: T.lc1 + L.t * SP, d: L.pose(o) }); }
-  for (const o of L.ids) { const e = L.pose(o), v = Math.hypot(...[0, 1, 2].map((k) => L.data.qvel[o.v + k])), tl = 2 * Math.asin(Math.min(1, Math.hypot(e[3], e[4]))) * 180 / Math.PI; out.tracks[o.p.id] = [{ f: "b0", ...pack(thin(R[o.p.id])) }]; out.stats[o.p.id] = { sank_mm: +((o.p.at0[2] - e[2]) * 1000).toFixed(1), tilt_deg: +tl.toFixed(1), speed_end: +v.toFixed(5) }; console.log(o.p.id.padEnd(9), "sank", out.stats[o.p.id].sank_mm, "mm, moved", Math.hypot(e[0] - o.p.at0[0], e[1] - o.p.at0[1]).toFixed(4), "tilt", tl.toFixed(1), "end speed", v.toFixed(5)); }
-  console.log("links", ((Date.now() - w0) / 1000).toFixed(0), "s");
+if (!only || only === "asm") {
+  for (const k of Object.keys(out.tracks)) if (/^lk_|^as_/.test(k)) { delete out.tracks[k]; delete out.stats[k]; }
+  const { B, R } = await run("assembly", T.as0 - 2, T.as1 + 3, { asm: true }); for (const id in R) { const e = R[id][R[id].length - 1].d, p = R[id].find((r) => r.t > T.as1 - 8).d, tl = 2 * Math.asin(Math.min(1, Math.hypot(e[3], e[4]))) * 180 / Math.PI; out.tracks[id] = [{ f: "b0", ...pack(thin(R[id])) }]; out.stats[id] = { end_mm: e.slice(0, 3).map((v) => +(v * 1000).toFixed(2)), creep_mm: +(1000 * Math.hypot(e[0] - p[0], e[1] - p[1], e[2] - p[2])).toFixed(2), tilt_deg: +tl.toFixed(2) }; console.log(id, JSON.stringify(out.stats[id]), "keys", out.tracks[id][0].t.length); }
 }
 out.engine = "MuJoCo " + (mj.mj_versionString ? mj.mj_versionString() : "4.2.0") + " (WebAssembly)";
 fs.writeFileSync(process.argv[2] || D + "bake.json", JSON.stringify(out)); console.log("bytes", fs.statSync(process.argv[2] || D + "bake.json").size);
