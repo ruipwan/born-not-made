@@ -35,6 +35,8 @@ skin.to_page(r.x, 49, 64, "birth.bin")                      # the form in which 
 
 Several bodies in one scene, each with its own air: stack points and triangles and give a list of airs. Quilted wall: `ties` (pairs of points) and `tie_length`. Electronics: `extra`, mass per point. An arm that holds or pushes: `handle` and `handle_path`.
 
+Added 23 Dec 2026: a closed body can be filled with water (`air_mode` as a list, `"water"`: m3 of water, its weight presses), and `nh0=n` holds the first n points of `handle` where they are with any force, while the others follow `handle_path` with at most `hf` N. Example: `bnm/light/cord/lock.py`.
+
 ## Rules
 
 1. The start must be possible: not inside out, no skin through itself. The engine refuses it otherwise. The drawn unfolding of the Whole process page (frames 0 to 33) is not a possible start.

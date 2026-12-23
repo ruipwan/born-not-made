@@ -102,7 +102,7 @@ def _table(airs, solid, force, handle):
 
 def run(rest, tris, start=None, *, end, frames=100, E=0.6e6, thickness=0.0026, rho=1080, mu=0.3, dt=1e-4, air=None, air_mode="amount", solid=None, solid_path=None, force=None,
         handle=None, handle_path=None, ties=None, tie_length=None, extra=None, water=None, region=None, allow_crossing=False, keep=None, **options):
-    """air: [(t, value)], m3 of a closed amount (its volume without overpressure) or, with air_mode "pressure", Pa. For several closed bodies a list of such tracks, None for a body that is open to the room.
+    """air: [(t, value)], m3 of a closed amount (its volume without overpressure) or, with air_mode "pressure", Pa, or, with air_mode "water", m3 of water (its weight presses). air_mode may be a list, one for each body. For several closed bodies a list of such tracks, None for a body that is open to the room.
     solid_path, force: [(t, x, y, z)]; the force acts on the whole. handle: indices of points that are pulled along handle_path [(t, x, y, z, on)], on = 0 lets go.
     ties: pairs of points joined by a thread of tie_length (quilted walls). extra: mass per point in kg that sits inside the wall or the body (electronics): it weighs in full, the body around it already pushes the water aside.
     water: level z. region: (x, z), for places with x below it, seen from the solid, the liquid stands at z (gel in the head).
@@ -114,7 +114,7 @@ def run(rest, tris, start=None, *, end, frames=100, E=0.6e6, thickness=0.0026, r
         if volume(start, tris[body == b]) < 0: raise ValueError("body %d starts inside out against its printed form (left and right exchanged?)" % b)
     airs = [air] if air is not None and np.ndim(air[0]) == 1 and np.ndim(air[0][0]) == 0 else list(air or [])
     if len(airs) > nB: raise ValueError("%d airs for %d closed bodies: a skin with a hole can not hold air" % (len(airs), nB))
-    airs += [None] * (nB - len(airs)); mode = np.array([0 if a is None else {"amount": 1, "pressure": 2}[air_mode] for a in airs], np.int32)
+    airs += [None] * (nB - len(airs)); ms_ = [air_mode] * nB if isinstance(air_mode, str) else list(air_mode); mode = np.array([0 if a is None else {"amount": 1, "pressure": 2, "water": 3}[k] for a, k in zip(airs, ms_)], np.int32)
     tb = _table(airs, solid_path, force, handle_path); hd = np.zeros(0, np.int32) if handle is None else np.asarray(handle, np.int32); ex = np.zeros(N) if extra is None else np.asarray(extra, float)
     ti = np.zeros((0, 2), np.int32) if ties is None else np.ascontiguousarray(ties, np.int32); tl = np.broadcast_to(np.asarray(0.0 if tie_length is None else tie_length, float), len(ti)).copy()
     d = tempfile.mkdtemp(prefix="skinrun_"); sf, ff = os.path.join(d, "scene.bin"), keep or os.path.join(d, "frames.bin"); G = solid.sd.shape if solid is not None else (0, 0, 0)

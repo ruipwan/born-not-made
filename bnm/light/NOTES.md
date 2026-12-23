@@ -95,3 +95,15 @@ Assumed: the place of the tip is measured without error; no drag of the gel; fri
 Error found: ctl.py read a tilt past the vertical folded back (113 as 67 degrees). Corrected. The runs of carry.py used tilts near level and are not touched; the first circle test (1.2 mm) was made with the wrong reading.
 Missing: turning about the axis of the needle (the fourth axis of the old arm), needed to lay the rectangular pod. Idea: a turning ring at the tip, driven from the root by a thin flexible shaft in the middle. Not computed.
 Rule since 23 Dec: soft bodies are computed with bnm/engine (skin.c), not with pouch.c or water.c.
+## 23 Dec, 07:07, Ruipeng: "show me animation". The film of the slender arm (folder cord/)
+Files: film2.py (arm prints 14 rings of the folded newborn, fetches and sets the pod, plugs in; MuJoCo), lock.py (birth; skin.c), film_soft.py (arm slack, tight again, last push, draws back; takes place and force of the valve from lock.py), export.py, film/ (three.js picture; big *.i16 files come out of export.py), film_sec.py (section pictures), engine_change/ (skin.c and skin.py with two additions: air_mode "water" = chamber filled with water whose weight counts; nh0 = held points apart from the pushed ones).
+Order: print (tight, 20 N per cord), slack, air through the cord .20 to .775 L, six water chambers in the double wall fill from the tail side to the lip (2.2 L), cords tight again (50 N), last push with at most 2 N, out at about 24.5 s, arm draws back, a thin line keeps running off the reel.
+Results
+- Print path: distance to the outline about .3 mm on average, worst 2.5 mm (right after a pause); against the moving target .55 mm mean, 95 % 1.2. Slide -90..+115 mm, turntable 8.7 degrees, shoulder .14 Nm.
+- The pod is ROUND now (33 mm). A round pod needs no turning tool: the fourth axis is not needed for it.
+- Water alone (runs A to G) carries the newborn 90 to 130 mm, to the lip, not over it. A half filled newborn (.55 L) hangs its bow over the lip and hooks; an arm that pushes it goes into it like a finger in a glove (H, I). Full (.775 L) it is springy and the push works (J friction .2: 362 mm, floats free; K friction .3: out, lies just outside the lip).
+- Half the time step (J2): out at the same time, end place 368 against 361 mm.
+- The arm holds the push of 2 N only with 50 N per cord; with 20 N it folds up. Tip then off by 5.6 mm on average, worst 30 at the moment of release.
+- Bath level taken as 69 mm (5 mm over the lip): the filling chambers push the bath over the lip (weir formula about 6 mm at .13 L/s).
+Not computed: flow, drag of the bath, the bath as gel (it is taken as water when the birth starts), the line after the birth (drawn), hoses and pump (drawn), sag of the pod while carried is computed with 12 g. Skin crossings in single places (78) not looked at one by one. The pop at the end is faster than the engine shows well.
+Errors found on the way: the opening of the head was solid in the first runs; loose front chamber stood like a curtain in the opening; body slid off sideways (now a groove, sides higher); least squares cut a direction away (rcond).
