@@ -378,13 +378,13 @@ function makePart(p) {
 
 /* ------------------------------------------------------------------ scene */
 const SC3 = {}, LAMPS = [];
-/* the light (round 27): one even light from above over the whole tank. Four lamps hang high, so the brightness is the same at every place, and nothing about them changes: not with the stage, not with the camera. The same lamps light the standard materials (spot lights) and the shaders of the room (spotK) */
+/* the light (round 28): spotlights from above, a soft pool on each pair and one on the open water, with their cones in the air; the rest sinks into the dark. They hang still: nothing changes with the stage or with the camera, so the light never jumps. The same lamps light the standard materials (spot lights) and the shaders of the room (spotK) */
 function buildLamps() {
-  const K = TANK, cx = (K.x0 + K.x1) / 2, cy = (K.y0 + K.y1) / 2, z = 7, ang = 0.52, pen = 0.3, w = 3.1;
-  [[-1, -0.8], [1, -0.8], [-1, 0.8], [1, 0.8]].forEach(([dx, dy], i) => { const x = cx + dx, y = cy + dy; CU.uLs.value[i].set(x, y, z, w); CU.uLCs.value[i].set(Math.cos(ang), Math.cos(ang * (1 - pen)));
-    const s = i === 0 ? R3.spot : new THREE.SpotLight(0xfff2e0, 1, 0, ang, pen, 2); s.intensity = CU.uLI.value * w; s.angle = ang; s.penumbra = pen; s.position.set(x, y, z); s.target.position.set(x, y, 0); if (i) R3.scene.add(s, s.target); LAMPS.push(s); });
+  const cx = W.HOME.x + 0.25, cy = W.HOME.y, z = 3.1;
+  [[cx + 0.2, cy + 0.45, 4.2, 1.7, 0.55, 0.9], [cx - 0.05, cy - 0.12, 3.1, 1.55, 0.4, 0.85], [W.BENCH.x, W.BENCH.y - 0.05, 3.1, 1.35, 0.27, 0.85], [cx + 1.05, cy + 0.15, 3.1, 1.15, 0.33, 0.9]].forEach(([x, y, zl, w, ang, pen], i) => { CU.uLs.value[i].set(x, y, zl, w); CU.uLCs.value[i].set(Math.cos(ang), Math.cos(ang * (1 - pen)));
+    const s = i === 0 ? R3.spot : new THREE.SpotLight(0xfff2e0, 1, 0, ang, pen, 2); s.intensity = CU.uLI.value * w; s.angle = ang; s.penumbra = pen; s.position.set(x, y, zl); s.target.position.set(x, y, 0); if (i) R3.scene.add(s, s.target); LAMPS.push(s); });
   for (let i = 4; i < 8; i++) CU.uLs.value[i].w = 0;
-  CU.uLP.value.set(cx, cy, z); CU.uCaus.value = 0.12; WATER.surf.material.uniforms.uGlit.value = 0.1; R3.bounce.intensity = 0.3;      // the ripples hardly gather the light, and the lamps leave only a soft sheen on the water
+  CU.uLP.value.set(cx, cy, z); CU.uCaus.value = 0.3; WATER.surf.material.uniforms.uGlit.value = 0; R3.bounce.intensity = 0.24;      // the ripples hardly gather the light, and the lamps leave only a soft sheen on the water
   GAL.room.visible = false; for (const f of GAL.figures) f.visible = false; GAL.floor.material.color.multiplyScalar(0.62);      // round the tank the room stays black
   R3.spot.castShadow = false; R3.renderer.shadowMap.enabled = false;
   // the key of the macro inset: off in the room, on while the inset is drawn (so the count of lights never changes)
@@ -413,7 +413,7 @@ function makeLens(list, t) { const V = [], Ln = []; for (const q of list) { cons
   onL2(m); onL2(ln); return { m, ln, lens: true, layers: list.length, vN: V.length / 3 / list.length, lN: Ln.length / 3 / list.length }; }
 function setPack(p, mat, frac, Hh) { if (p.lens) { const k = Math.floor(frac * p.layers + 1e-6); p.m.matrix.copy(mat); p.m.matrixWorldNeedsUpdate = true; p.ln.matrix.copy(mat); p.ln.matrixWorldNeedsUpdate = true; p.m.geometry.setDrawRange(0, p.vN * k); p.ln.geometry.setDrawRange(0, p.lN * k); return; } const h = Math.max(0.0005, frac * Hh); p.m.matrix.copy(mat).multiply(new THREE.Matrix4().makeScale(1, 1, h)); p.m.matrixWorldNeedsUpdate = true; p.ln.matrix.copy(mat).multiply(new THREE.Matrix4().makeScale(1.001, 1.001, Hh)); p.ln.matrixWorldNeedsUpdate = true; p.ln.geometry.setDrawRange(0, p.per * Math.floor(frac * p.layers + 1e-6)); }
 function buildScene() {
-  buildGallery(); buildWater(); buildLamps(); CINE.haze.uniforms.uAir.value = 0.0012; CINE.haze.uniforms.uWat.value = 0.003;
+  buildGallery(); buildWater(); buildLamps(); CINE.haze.uniforms.uAir.value = 0.018; CINE.haze.uniforms.uWat.value = 0.006;
   for (const n in ARMJ.parts) { const p = ARMJ.parts[n], g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(b64f32(p.p), 3)); g.setIndex(new THREE.BufferAttribute(b64u32(p.i), 1)); g.computeVertexNormals(); ARMGEO[n] = g; }
   TAILG = tailGeo(); TAILSEC = tailSection();
   OBJ.bowls.P = makeBowl("parent", 1); OBJ.bowls.P.gel = makeGel(OBJ.bowls.P); OBJ.bowls.Q = makeBowl("parent", 1); OBJ.bowls.Q.gel = makeGel(OBJ.bowls.Q);
