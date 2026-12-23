@@ -59,7 +59,7 @@ def frame(adv,back,fill,keel):
     for u in range(NU):
         x=xo[u]; o=ss((x-(xlip+0.015))/0.16); o*=fill; op[u]=o*mv[u]
         g=gir[u]; w=max(g/2,0.004); R=max(np.interp(x+back,[0.02,0.16,LIPX],[0.24,0.20,0.118]),w/np.pi*1.08)
-        fl=strip(w,R); zc=float(line(np.array(x+back),ztop)); flat=np.stack([np.full(NV,x),-fl[:,0],zc+fl[:,1]],1)
+        fl=strip(w,R); zc=float(line(np.array(x+back),ztop)); flat=np.stack([np.full(NV,x),fl[:,0],zc+fl[:,1]],1)
         full=np.stack([np.full(NV,x),-rest[u,:,1],ZF+rest[u,:,2]-keelz],1)
         # opening: first the trough stands up, then the round form; between them the section is a pleated oval
         z0=(1-o)*zc+o*ZF; mid=flat*(1-o)+full*o

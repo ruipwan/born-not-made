@@ -78,3 +78,13 @@ Files here: line.c, build.sh (to line.wasm), line_run.js (stages, code of the li
 - About 6 to 9 ms of computing for one picture (1/60 s) on the test machine.
 - Prescribed: path of the arm, order, bead, rhythm, jets, growth. The parent stays behind in the dark as a still body that only breathes.
 - Frosted: the picture without the roofs is blurred and seen through the roof; never let the floor read that picture (feedback).
+## 23 Dec, 05:53, Ruipeng (verbatim): "One line" REJECTED
+"你做的其实是你做的太差了…不是说完全去掉这个机械的感觉…其本质上还是机器人，但只不过是用纤细的这种很特殊的这种机械力…你这个完全就不像机器人…这就变成动画了…一点也没有这种科技的感觉…而且一点也不严谨，我其实是让你 deep search 一下…纤细的这种机械臂这种杆件结构脐带，然后充气，然后这样的关系…还是要多少留下一些原来的东西的影子，不要完全抛弃。"
+06:15: "还有一个思路就是充分利用水，像我们之前的版本就是用water Muscle去推这个机器人，看看有没有相同的方式或者更高级的方式"
+The page was taken off the site (simulator/old_/oneline).
+### New direction, folder cord/ (parent of the Whole process at scale .6, same head, tail, pod, pleated newborn)
+Sources: Dong et al. arXiv 1910.04572 (12.7 mm x 715 mm, 29 motors at the root, 125 g); NASA Tendril NTRS 20100012807; Walker et al. arXiv 2405.01925 (beads, cords through the middle, 30 N each, lock by friction, 200 g level); Yan et al. 2024 Materials Horizons 11, 3805 (35 times stiffer); toroidal robot arXiv 2203.14455.
+- arm.py, ctl.py, carry.py (MuJoCo): 32 beads, 400 mm, 60 g, all motors at the root, slide 170 mm. Friction lock = mu T R, mu .3 (assumed). Cords slack: falls; 20 N each: tip sinks about 8 mm level. Circle at 20 mm/s: mean error 1.2, worst 4.8 mm (28 bead version). Carries 60 g over the lip within 4 mm, shoulder .27 Nm. Push from the side bent form: gives way at 2.5 N (long S form); with slide holds 3 N with 13 to 18 mm.
+- pouch.c: a limp newborn pushed at the stern crumples; the arm inside as a spine carries it out, but it slides back when the arm draws back.
+- water.c: the inner wall of the double skin fills with water from the rear to the front. Load on the wall .1 to .25 N, 3 to 3.8 L of water, about .9 kPa. Slope 110 mm: out, but folded in half; slope 80 mm: the wave runs away under the body, stays inside; .30 L air first and slope 110: stays inside; .45 L air first and slope 140 mm: out, afloat. The pressure in the pouch model still jitters: the form is not to be trusted yet, the way is.
+Idea: arm prints, sets the pod, plugs the cord, goes soft; the water does the labour; air goes through the cord.
