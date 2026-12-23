@@ -40,11 +40,16 @@
 #inset.wide { width: min(50%, 440px); height: min(30%, 118px); }
 @media (max-width: 520px) { #inset { width: 46%; height: 30%; } #insetTxt { font-size: 8px; } }
 @media (max-width: 520px) { #inset.wide { width: calc(100% - 20px); height: 24%; } }
-html.bnm-embed .app { grid-template-rows: 40px 560px 200px 132px auto; }
+html.one .app .bottom { grid-template-columns: minmax(0, 1fr); } .bottom [hidden] { display: none !important; }
+.tl { flex-wrap: nowrap !important; } @media (max-width: 760px) { .tlrow { flex-wrap: wrap; row-gap: 2px; } .tlrow .track { flex: 1 0 100%; } .tlrow .ctl { margin-left: -8px; } }
+.stg2 .seg { align-items: center; } .stg2 .seg span { text-overflow: clip; }
+.time .cams { margin-left: -8px; } .time .ahead #tlLbl { opacity: .7; }
 #vp, #vp canvas { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 </style>
 <link rel="stylesheet" href="../../assets/css/monochrome.css">
+<link rel="stylesheet" href="../../assets/css/one.css">
 </head><body>
+<script src="../../assets/js/site.js" data-page="whole"></script>
 <div class="app">
   <header class="area top">
     <div class="logo" aria-hidden="true"></div>
@@ -56,10 +61,11 @@ html.bnm-embed .app { grid-template-rows: 40px 560px 200px 132px auto; }
     <a class="home" href="../../">Home</a>
   </header>
   <section class="area view" aria-label="3D viewport">
-    <div class="ahead"><b>3D Viewport</b><span class="opt">two pairs in one glass tank</span><span class="sp"></span>
+    <div class="ahead">
       <div class="cams" role="group" aria-label="Camera">
         <button class="btn" data-cam="overview">Overview</button><button class="btn" data-cam="close">Close</button><button class="btn" data-cam="feed">Feed</button><button class="btn" data-cam="birth">Birth</button><button class="btn" data-cam="follow">Follow</button><button class="btn" data-cam="section">Section</button>
       </div>
+      <span class="sp"></span>
       <button class="btn on" id="autoCam" aria-pressed="true" title="The camera goes where something happens">Auto</button>
       <button class="btn" id="txtBtn" aria-pressed="false" title="Show or hide the text over the 3D view">Text</button>
     </div>
@@ -79,10 +85,10 @@ html.bnm-embed .app { grid-template-rows: 40px 560px 200px 132px auto; }
   </aside>
   <div class="bottom">
     <section class="area" aria-label="Now"><div class="ahead"><b>Now</b><span class="sp"></span><span id="cellLbl">what happens now</span></div><div class="code" id="code"></div></section>
-    <section class="area" aria-label="Log"><div class="ahead"><b>Info</b><span class="sp"></span><span>process log</span></div><div class="info" id="info"></div></section>
+    <section class="area" aria-label="Log" hidden><div class="ahead"><b>Info</b><span class="sp"></span><span>process log</span></div><div class="info" id="info"></div></section>
   </div>
   <section class="area time" aria-label="Timeline">
-    <div class="ahead"><b>Timeline</b><span id="tlLbl">real durations, playback compressed; drag to scrub</span><span class="sp"></span><span id="tlClock">0:00:00</span></div>
+    <div class="ahead"><div class="cams" role="group" aria-label="The skin of the bodies"><button class="btn on" data-skin="clear" aria-pressed="true" title="Clear silicone: everything inside is seen">Clear</button><button class="btn" data-skin="frosted" aria-pressed="false" title="Frosted silicone: only a soft light of what happens inside">Frosted</button></div><span class="sp"></span><span id="tlLbl">drag to scrub</span><span id="tlClock">0:00:00</span></div>
     <div class="tl">
       <div class="tlrow"><div class="ctl"><button class="btn" id="play" aria-pressed="true">Pause</button><button class="btn on" data-speed="1">1×</button><button class="btn" data-speed="2">2×</button><button class="btn" data-speed="4">4×</button></div>
         <div class="track" id="track" tabindex="0" role="slider" aria-label="Timeline, drag to scrub" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
@@ -108,13 +114,13 @@ html.bnm-embed .app { grid-template-rows: 40px 560px 200px 132px auto; }
   <h4>Sources</h4>
   <ul id="sources"></ul>
   <h4>Files</h4>
-  <p><a href="whole_core.js?v=29">whole_core.js</a> (layout, schedule, arm programs, states) · <a href="whole_geom.json">whole_geom.json</a> and <a href="gen_geom.py">gen_geom.py</a> · <a href="bowl.py">bowl.py</a> · <a href="bake.json">bake.json</a>, <a href="physics.mjs">physics.mjs</a> and <a href="bake_mj.mjs">bake_mj.mjs</a> (MuJoCo) · <a href="checks.json">checks.json</a> and <a href="check.mjs">check.mjs</a> · <a href="arm.json">arm.json</a> · <a href="cine_lib.js?v=29">cine_lib.js</a> (the room and the picture of the Quilted page).</p>
+  <p><a href="whole_core.js?v=30">whole_core.js</a> (layout, schedule, arm programs, states) · <a href="whole_geom.json">whole_geom.json</a> and <a href="gen_geom.py">gen_geom.py</a> · <a href="bowl.py">bowl.py</a> · <a href="bake.json">bake.json</a>, <a href="physics.mjs">physics.mjs</a> and <a href="bake_mj.mjs">bake_mj.mjs</a> (MuJoCo) · <a href="checks.json">checks.json</a> and <a href="check.mjs">check.mjs</a> · <a href="arm.json">arm.json</a> · <a href="cine_lib.js?v=30">cine_lib.js</a> (the room and the picture of the Quilted page).</p>
   <h4>AI disclosure</h4>
   <p>The page, the scripts and the model were written with Claude.</p>
 </section>
 <script src="../../assets/vendor/three-r147/three.min.js"></script>
 <script src="../../assets/vendor/three-r147/OrbitControls.js"></script>
-<script src="whole_core.js?v=29"></script>
-<script src="cine_lib.js?v=29"></script>
-<script src="whole_page.js?v=29"></script>
+<script src="whole_core.js?v=30"></script>
+<script src="cine_lib.js?v=30"></script>
+<script src="whole_page.js?v=30"></script>
 </body></html>

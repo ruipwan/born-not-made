@@ -238,6 +238,9 @@ function cineInit() {
   C.fs = { scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mesh: new THREE.Mesh(new THREE.PlaneGeometry(2, 2)) }; C.fs.mesh.frustumCulled = false; C.fs.scene.add(C.fs.mesh);
   C.depthMat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, clippingPlanes: [SECT] });
   C.vcam = new THREE.PerspectiveCamera(); C.reflM = new THREE.Matrix4();
+  C.fcopy = fsMat("uniform sampler2D tColor; uniform sampler2D tDepth; uniform float uNear; uniform float uFar; uniform vec2 uHp; varying vec2 vUv;\n" + GLSL_BAD + `
+void main() { vec3 c = 0.25 * (texture2D(tColor, vUv + uHp).rgb + texture2D(tColor, vUv - uHp).rgb + texture2D(tColor, vUv + vec2(uHp.x, -uHp.y)).rgb + texture2D(tColor, vUv - vec2(uHp.x, -uHp.y)).rgb); if (badV(c)) c = vec3(0.0);
+  float d = texture2D(tDepth, vUv).x; float z = (uNear * uFar) / (uFar - d * (uFar - uNear)); gl_FragColor = vec4(min(c, vec3(24.0)), min(z, 12.0)); }`, { tColor: { value: null }, tDepth: { value: null }, uNear: { value: 0.01 }, uFar: { value: 60 }, uHp: { value: new THREE.Vector2() } });      // the picture of the inside for a frosted skin: colour, and the distance in the fourth channel
   C.haze = fsMat("uniform sampler2D tDepth; uniform mat4 uPI; uniform mat4 uCW; uniform vec3 uCam; uniform int uN; uniform float uAir; uniform float uWat; uniform float uRoomZ; varying vec2 vUv;\n" + GLSL_ETA + GLSL_CINE + `
 vec2 boxT(vec3 ro, vec3 rd, vec3 a, vec3 b) { vec3 t0 = (a - ro) / rd, t1 = (b - ro) / rd; vec3 mn = min(t0, t1), mx = max(t0, t1); return vec2(max(max(mn.x, mn.y), mn.z), min(min(mx.x, mx.y), mx.z)); }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -294,11 +297,18 @@ function cineQuality(q) {
 }
 function cineTargets(w, h) {
   const C = CINE, Q = C.Q, mk = (ww, hh, o = {}) => new THREE.WebGLRenderTarget(Math.max(2, Math.round(ww)), Math.max(2, Math.round(hh)), Object.assign({ type: C.half, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }, o));
-  if (C.rt) for (const t of [C.rt.scene, C.rt.dof, C.rt.haze, C.rt.refl, ...C.rt.bloom]) if (t) { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); }
+  if (C.rt) for (const t of [C.rt.frost, C.rt.scene, C.rt.dof, C.rt.haze, C.rt.refl, ...C.rt.bloom]) if (t) { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); }
   const dt = new THREE.DepthTexture(w, h); dt.type = THREE.UnsignedIntType; dt.minFilter = dt.magFilter = THREE.NearestFilter;
   const rt = { scene: mk(w, h, { depthBuffer: true, depthTexture: dt, samples: R3.renderer.capabilities.isWebGL2 ? (C.small ? 4 : Q.msaa) : 0 }), dof: Q.dof ? mk(w, h) : null, haze: mk(w / 2, h / 2), refl: Q.refl ? mk(w / 2, h / 2, { depthBuffer: true }) : null, bloom: [] };
   for (let i = 0, bw = w / Q.bdiv, bh = h / Q.bdiv; i < 6 && bw > 8 && bh > 8; i++, bw /= 2, bh /= 2) rt.bloom.push(mk(bw, bh));
-  C.rt = rt; C.w = w; C.h = h;
+  C.rt = rt; C.w = w; C.h = h;      // rt.frost is made when a skin is first set to frosted
+}
+function cineFrost() {      // take the picture of everything but the near skins, then draw the near skins, the water and the dust over the full picture
+  const C = CINE, rt = C.rt, r = R3.renderer, cam = R3.camera, sc = R3.scene, F = FROST.u, fw = Math.max(2, Math.round(C.w / 2)), fh = Math.max(2, Math.round(C.h / 2));
+  if (!rt.frost) { rt.frost = new THREE.WebGLRenderTarget(fw, fh, { type: C.half, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: true }); }
+  const u = C.fcopy.uniforms; u.tColor.value = rt.scene.texture; u.tDepth.value = rt.scene.depthTexture; u.uNear.value = cam.near; u.uFar.value = cam.far; u.uHp.value.set(0.5 / C.w, 0.5 / C.h); cinePass(C.fcopy, rt.frost);
+  F.tFrost.value = rt.frost.texture; F.uFInv.value.set(1 / C.w, 1 / C.h); F.uFPx.value.set(1 / fw, 1 / fh); F.uFFoc.value = fh / (2 * Math.tan(cam.fov * D2R / 2));
+  r.autoClear = false; cam.layers.set(3); const bg = sc.background; sc.background = null; r.setRenderTarget(rt.scene); r.render(sc, cam); sc.background = bg; cam.layers.set(0); r.autoClear = true;
 }
 const _rp = new THREE.Vector3(), _rt = new THREE.Vector3(), _pl = new THREE.Plane(), _cp = new THREE.Vector4(), _q4 = new THREE.Vector4();
 function cineMirror() {      // the scene above the water, seen from the camera's mirror image below the surface
@@ -310,7 +320,7 @@ function cineMirror() {      // the scene above the water, seen from the camera'
   _pl.set(new THREE.Vector3(0, 0, 1), -WL - 0.004).applyMatrix4(v.matrixWorldInverse); _cp.set(_pl.normal.x, _pl.normal.y, _pl.normal.z, _pl.constant);
   const pe = v.projectionMatrix.elements; _q4.set((Math.sign(_cp.x) + pe[8]) / pe[0], (Math.sign(_cp.y) + pe[9]) / pe[5], -1, (1 + pe[10]) / pe[14]); _cp.multiplyScalar(2 / _cp.dot(_q4));
   pe[2] = _cp.x; pe[6] = _cp.y; pe[10] = _cp.z + 1; pe[14] = _cp.w;
-  WATER.surf.visible = false; GAL.pts.visible = false; r.setRenderTarget(C.rt.refl); r.render(R3.scene, v); WATER.surf.visible = true; GAL.pts.visible = true;
+  WATER.surf.visible = false; GAL.pts.visible = false; if (FROST.on) FROST.u.uFrost.value = 2; r.setRenderTarget(C.rt.refl); r.render(R3.scene, v); WATER.surf.visible = true; GAL.pts.visible = true; if (FROST.on) FROST.u.uFrost.value = 1;
   wu.tRefl.value = C.rt.refl.texture; wu.uReflOn.value = 1;
 }
 function cineRender(now, dt) {
@@ -321,7 +331,7 @@ function cineRender(now, dt) {
   const pu = GAL.pts.material.uniforms; pu.uPx.value = C.h / (2 * Math.tan(cam.fov * D2R / 2)); pu.uFocus.value = C.focus; pu.uCoc.value = Q.dof ? 0.012 * C.h : 0;
   r.shadowMap.needsUpdate = true;
   cineMirror();
-  r.setRenderTarget(rt.scene); r.render(sc, cam);
+  r.setRenderTarget(rt.scene); r.render(sc, cam); if (FROST.on) cineFrost();
   // the clear shell writes depth after the picture is drawn, so the focus and the light in the air take the shell as a surface
   r.autoClear = false; cam.layers.set(1); sc.overrideMaterial = C.depthMat; const bg = sc.background; sc.background = null; r.render(sc, cam); sc.background = bg; sc.overrideMaterial = null; cam.layers.set(0); r.autoClear = true;
   const hz = C.haze.uniforms; hz.tDepth.value = rt.scene.depthTexture; hz.uPI.value.copy(cam.projectionMatrixInverse); hz.uCW.value.copy(cam.matrixWorld); hz.uCam.value.copy(cam.position);

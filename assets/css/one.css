@@ -1,0 +1,70 @@
+@import url("https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap");
+/* One page, one scroll (23 Dec 2026). Loaded last by every simulator page, together with assets/js/site.js.
+   The header of the site, the picture over the full width, the timeline right under it, and all the rest below in the scroll of the page.
+   Nothing inside a page scrolls by itself. */
+header.site { display: block !important; position: relative; z-index: 40; width: auto; max-width: none; height: auto; margin: 0; border: 0 !important; background: #000; padding: 14px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); }
+header.site nav { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 0 18px !important; margin: 0 auto; padding: 0; max-width: 1240px; }
+header.site a, header.site a:visited { color: #aaa !important; text-decoration: none !important; background: none !important; border: 0 !important; padding: 0 !important; white-space: nowrap; letter-spacing: 0; }
+header.site a:hover, header.site a.sb, header.site a[aria-current="page"] { color: #fff !important; }
+header.site a[aria-current="page"] { font-weight: 700 !important; }
+header.site .r1 a { font: 400 19px/1.5 "Cormorant Garamond", Georgia, serif; }
+header.site .r0 { display: flex; justify-content: center; align-items: baseline; gap: 32px; }
+header.site .r0 nav { margin: 0; }
+header.site a.sb { font: 400 25px/1.3 "Cormorant Garamond", Georgia, serif; }
+header.site .r1 a.fic { font-size: 14px; font-style: italic; }
+header.site .r2 { margin-top: 3px; }
+header.site .r2 a { font: 400 14.5px/1.75 "Alegreya Sans", "Inter", system-ui, sans-serif; }
+@media (max-width: 760px) {
+  header.site { padding-top: 10px; padding-bottom: 4px; }
+  header.site nav { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  header.site nav::-webkit-scrollbar { display: none; }
+  header.site .r0 { display: block; }
+  header.site a.sb { display: block; width: max-content; margin: 0 auto 2px; font-size: 22px; }
+}
+
+/* a finger that moves up or down scrolls the page, a finger that moves sideways turns the picture */
+html.one, html.one body { height: auto; }
+html.one canvas, html.one #vp, html.one .track { touch-action: pan-y !important; }
+
+/* ---- the consoles: Whole process, Printing console, Original form, Quilted, Tail copy, Simple, ECO62 */
+html.one .app:has(> .time) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: none !important; grid-auto-rows: auto; grid-template-areas: "view" "time" "bottom" "side"; height: auto; min-height: 0; padding: 0; gap: 6px !important; }
+html.one .app:has(> .time) > .top { display: none; }
+html.one .app:has(> .time) > .view { height: max(360px, calc(100vh - var(--sh, 100px) - var(--th, 124px))); height: max(360px, calc(100dvh - var(--sh, 100px) - var(--th, 124px))); }
+html.one .app:has(> .time) > .view > .ahead > b, html.one .app:has(> .time) > .view > .ahead > .opt { display: none; }
+html.one .app:has(> .time) > :is(.time, .bottom, .side) { padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px)); }
+html.one .app:has(> .time) > :is(.bottom, .side) { width: 100%; max-width: 1240px; margin: 14px auto 0; }
+html.one .app:has(> .time) :is(.side, .side .area, .bottom .area, .ro, .props, .info) { overflow: visible; max-height: none; min-height: 0; height: auto; }
+html.one .app:has(> .time) > .side { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto; align-items: start; gap: 18px 44px; }
+html.one .app:has(> .time) .props { display: block; columns: 3 270px; column-gap: 34px; }
+html.one .app:has(> .time) .props > * { break-inside: avoid; margin-bottom: 10px; }
+html.one .app:has(> .time) .props > :is(.ckh, h3, h4) { break-after: avoid; }
+html.one .app:has(> .time) .tabs button { flex: 0 0 auto; padding-right: 14px; }
+html.one .app:has(> .time) .tl > .track { flex: 1 1 0; height: 30px; align-self: center; }
+html.one .app:has(> .ctl2) > .top { display: none; }
+html.one .app:has(> .ctl2) { grid-template-rows: minmax(420px, calc(100vh - var(--sh, 100px) - 150px)) auto; grid-template-areas: "view side" "ctl side"; }
+@media (max-width: 980px) { html.one .app:has(> .ctl2) { grid-template-rows: 60vh auto auto; grid-template-areas: "view" "ctl" "side"; } }
+/* the log and the code keep their last lines; they do not scroll */
+html.one .app:has(> .time) .bottom :is(.info, .code) { height: 138px; overflow: hidden; }
+@media (max-width: 980px) {
+  html.one .app:has(> .time) > .view { height: 64vh; height: 64svh; }
+  html.one .app:has(> .time) > .side, html.one .app:has(> .time) > .bottom { grid-template-columns: minmax(0, 1fr); }
+  html.one .app:has(> .time) .tl > .track { flex: 1 0 100%; }
+}
+
+/* ---- Eating parts and Society: the tank fills the first screen, the controls and the charts lie below in columns */
+html.one.bnm-embed .app .view { height: max(420px, calc(100vh - var(--sh, 100px))); height: max(420px, calc(100dvh - var(--sh, 100px))); }
+html.one .dlog { overflow: hidden; }
+@media (max-width: 860px) { html.one.bnm-embed .app .view { height: 64svh; } }
+
+/* ---- Complex machine */
+html.one #app:has(> #view) { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+html.one #app > #view { height: max(380px, calc(100dvh - var(--sh, 100px) - 62px)); }
+html.one #app > #bar { grid-column: 1; grid-row: 2; }
+html.one #app > aside { grid-row: 3; overflow: visible; border-left: 0; columns: 3 260px; column-gap: 28px; padding: 18px 16px 40px; }
+html.one #app > aside > h2 { column-span: all; }
+html.one #app > aside .part { break-inside: avoid; }
+@media (max-width: 900px) { html.one #app > #view { height: 60svh; } }
+
+/* ---- Film Studies: a stage under the header, no scroll at all */
+html.one.film .app { inset: calc(var(--sh, 0px) + var(--cap) + env(safe-area-inset-top)) 0 calc(var(--rail) + env(safe-area-inset-bottom)); height: min(calc(100dvh - var(--sh, 0px) - var(--cap) - var(--rail) - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 65vw); }
+html.one.film #theatre { inset: var(--sh, 0px) 0 0; }

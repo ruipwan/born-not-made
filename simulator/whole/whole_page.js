@@ -42,7 +42,25 @@ function d2r(d) { const K = TL.knots; if (d <= 0) return 0; for (let i = 1; i < 
 function r2d(r) { const K = TL.knots; if (r <= 0) return 0; for (let i = 1; i < K.length; i++) if (r <= K[i][1]) return lerp(K[i - 1][0], K[i][0], (r - K[i - 1][1]) / (K[i][1] - K[i - 1][1])); return TL.total; }
 
 /* ------------------------------------------------------------------ the skins of this page: one clear material for every head, one milky material for every tail */
-const SKIN_GLSL = `uniform float uA0; uniform float uA1; uniform float uQ; uniform float uWr; uniform float uMilk; uniform float uBack; varying vec2 vQuv; varying float vLimp;
+/* the skin of a body: clear, or frosted (round 26). Frosted silicone scatters what passes: a part that touches the wall is seen with an edge, a part farther behind is only a soft light, so one knows that something happens inside and not what.
+   The scene without the near skins is drawn first; its picture and the distance of every pixel go to one small texture with all its smaller copies; the near skin then reads that picture with a blur that grows with the gap between the wall and what lies behind the wall */
+const FROST = { on: false, shells: [], arms: [], u: { tFrost: { value: null }, uFrost: { value: 0 }, uFInv: { value: new THREE.Vector2(1, 1) }, uFPx: { value: new THREE.Vector2(1, 1) }, uFFoc: { value: 800 }, uFSig: { value: 0.27 } } };
+const FROST_GLSL = `
+uniform sampler2D tFrost; uniform float uFrost; uniform vec2 uFInv; uniform vec2 uFPx; uniform float uFFoc; uniform float uFSig; uniform float uSide;
+float fIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+vec4 frosted(vec3 milk, vec3 spec, vec3 rim, float ndv, float dS) {
+  float fr = pow(1.0 - ndv, 3.0);
+  if (uFrost > 1.5) { float a = 0.72; return vec4(milk * a + spec * 0.3 + rim, a); }                       /* the picture in the water: milk only */
+  if (uSide > 0.5) { float a = 0.26 + 0.35 * fr; return vec4(milk * a * 0.36, a); }                          /* the far wall, seen from inside: a dim milky ground */
+  vec2 uv = gl_FragCoord.xy * uFInv; float dI = 0.5 * texture2DLodEXT(tFrost, uv, 2.0).a + 0.5 * texture2DLodEXT(tFrost, uv, 4.0).a;
+  float gap = clamp(dI - dS, 0.0, 0.32); float rad = 1.2 + gap * uFSig * uFFoc / max(dS, 0.05); float lod = max(log2(rad) - 1.4, 0.0);
+  float an = 6.2832 * fIgn(gl_FragCoord.xy); vec3 acc = vec3(0.0); float wt = 0.0;
+  for (int i = 0; i < 14; i++) { float r = sqrt((float(i) + 0.5) / 14.0); float a = an + float(i) * 2.39996; float w = exp(-1.6 * r * r); acc += w * min(texture2DLodEXT(tFrost, uv + vec2(cos(a), sin(a)) * r * rad * uFPx, lod).rgb, vec3(3.0)); wt += w; }
+  acc /= wt; float T = 0.86 * (1.0 - 0.55 * fr);
+  return vec4(acc * T * 0.8 + milk * (0.11 + 0.46 * fr) + spec * 0.6 + rim, 1.0);
+}
+`;
+const SKIN_GLSL = FROST_GLSL + `uniform float uA0; uniform float uA1; uniform float uQ; uniform float uWr; uniform float uMilk; uniform float uBack; varying vec2 vQuv; varying float vLimp;
 /* the seams of the double wall: lines from corner to corner, 32 at the middle; toward the corners every second one ends, so no channel gets narrower than the bead can print. Three creases cross them: the folds of the pack. 0 on a seam */
 float quiltS(float v, float p) { return sin(3.14159 * fract(v / p)); }
 float quiltH(vec2 u) { float k = sqrt(max(1.0 - pow(min(abs(u.x) / 0.4697, 1.0), 2.3), 0.0004)); float p = QP; float L = clamp(log2(0.021 / (p * k)), 0.0, 1.999); float n = floor(L); float a = p * exp2(n);
@@ -55,8 +73,8 @@ function skinMat(a0, a1, o = {}) {
   const m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(o.hex ?? 0xe6ecee).convertSRGBToLinear(), roughness: o.rough ?? 0.13, metalness: 0, transparent: true, depthWrite: false, side: o.side ?? THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   if (o.clip) m.clippingPlanes = o.clip;
-  const U = { uA0: { value: a0 }, uA1: { value: a1 }, uQ: { value: o.quilt ?? 0 }, uWr: { value: 0 }, uMilk: { value: o.milk ?? 0 }, uBack: { value: o.back ?? 1 } }; m.userData.U = U;
-  m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
+  const U = { uA0: { value: a0 }, uA1: { value: a1 }, uQ: { value: o.quilt ?? 0 }, uWr: { value: 0 }, uMilk: { value: o.milk ?? 0 }, uBack: { value: o.back ?? 1 }, uSide: { value: 0 } }; m.userData.U = U;
+  m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U, FROST.u);
     addWater(sh, { line: o.line ?? 1.0, sub: 0.5, sss: o.sss ?? 0.3, sssi: 0.0, grain: 0, pre: `{ vec3 Vn = normalize(vViewPosition); float fr = pow(1.0 - abs(dot(normal, Vn)), 2.6);
       vec3 nW = inverseTransformDirection(normal, viewMatrix); vec3 vW = inverseTransformDirection(Vn, viewMatrix); vec3 Rw = reflect(-vW, nW);
       float box = smoothstep(0.6, 0.97, Rw.z);                                     /* a soft box overhead, seen in the skin */
@@ -66,12 +84,13 @@ function skinMat(a0, a1, o = {}) {
       vec3 bodyS = totalDiffuse * mix(mix(0.04 + 0.4 * aS, aS, uMilk), aL, lm); aS = mix(aS, aL, lm);
       vec3 rimS = vec3(0.92, 0.96, 1.0) * litS * (0.021 * fr + 0.027 * box * (0.12 + 0.88 * fr) * (1.0 - 0.45 * uMilk) + 0.005 * seam);
       float kb = gl_FrontFacing ? 1.0 : uBack;                                     /* the far side of the same shell, seen through the near side: fainter, so one body reads as one shell */
-      gl_FragColor = vec4(bodyS + totalSpecular + rimS, aS) * kb; }\n` });
+      gl_FragColor = vec4(bodyS + totalSpecular + rimS, aS) * kb;
+      if (uFrost > 0.5) gl_FragColor = frosted(totalDiffuse, totalSpecular, vec3(0.92, 0.96, 1.0) * litS * 0.02 * fr, abs(dot(normal, Vn)), length(vViewPosition)); }\n` });
     sh.vertexShader = "attribute float aLimp; varying vec2 vQuv; varying float vLimp;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvQuv = uv; vLimp = aLimp;");
     sh.fragmentShader = "#define QP " + (G.growth2.half_girth / 16).toFixed(5) + "\n#define QR vec4(" + [...G.growth2.rings, 9, 9].slice(0, 4).map((r) => (r * 0.4697).toFixed(4)).join(",") + ")\n" + SKIN_GLSL + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
     { float hq = 0.0; float kq = 0.0;
-      if (uQ > 0.0) { hq += quiltH(vQuv) * 0.0011 * uQ * quiltFade() * (1.0 - 0.6 * vLimp); }
-      if (uWr > 0.0) { hq += hbone(vQuv) * 0.0046 * uWr * hbFade(); }
+      float fk = uFrost > 0.5 ? 0.55 : 1.0; if (uQ > 0.0) { hq += quiltH(vQuv) * 0.0011 * uQ * fk * quiltFade() * (1.0 - 0.6 * vLimp); }
+      if (uWr > 0.0) { hq += hbone(vQuv) * 0.0046 * uWr * fk * hbFade(); }
       if (uQ > 0.0 || uWr > 0.0) { vec3 sx = dFdx(-vViewPosition); vec3 sy = dFdy(-vViewPosition); vec3 R1 = cross(sy, normal); vec3 R2 = cross(normal, sx); float det = dot(sx, R1);
         vec3 gq = sign(det) * (dFdx(hq) * R1 + dFdy(hq) * R2); normal = normalize(abs(det) * normal - gq); } }\n`); };
   m.customProgramCacheKey = () => "skin" + (o.line ?? 1) + (o.clip ? o.clip.length : 0); return m;
@@ -129,6 +148,7 @@ function edgeLineGeo(E, O, I) { const n = E.length / 2, P = new Float32Array(n *
 function skinSet(base, O, I, keep, mats, cutLine) {
   const g = new THREE.Group(), og = gridGeo(base, O, keep), ig = gridGeo(base, I, keep), E = skinEdges(base, keep);
   const o = new THREE.Mesh(og, mats.outerM), i = new THREE.Mesh(ig, mats.innerM); o.renderOrder = 7.2; i.renderOrder = 7.0; o.layers.enable(1); g.add(i, o);
+  FROST.shells.push({ near: o, far: i });
   const bg = edgeBand(E, O, I), band = new THREE.Mesh(bg, cutLine ? mats.cutM : mats.bandM); band.renderOrder = 7.3; g.add(band);
   let line = null; if (cutLine) { line = new THREE.LineSegments(edgeLineGeo(E, O, I), litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), 1.6)); line.renderOrder = 7.4; g.add(line); }
   return { g, og, ig, bg, E, o, i, band, line };
@@ -206,6 +226,7 @@ function makeTail(k) {
   const clip = [TLCLIP[k] = new THREE.Plane(new THREE.Vector3(0, -1, 0), 100)];
   // a white body: milky, glossy, nearly opaque; what is inside shows only as a faint shadow. The skin writes depth and is drawn before the clear heads
   const skin = new THREE.Mesh(TAILG, skinMat(0.86, 0.14, { milk: 1, hex: 0xf7f6f2, rough: 0.2, side: THREE.DoubleSide, clip, line: 0, sss: 0.7 })); skin.material.depthWrite = true; skin.renderOrder = 6.8; skin.layers.enable(1); grp.add(skin);
+  const skinF = new THREE.Mesh(TAILG, skinMat(0.86, 0.14, { milk: 1, hex: 0xf7f6f2, rough: 0.2, side: THREE.BackSide, clip, line: 0, sss: 0.7 })); skinF.renderOrder = 6.4; skinF.visible = false; grp.add(skinF); FROST.shells.push({ near: skin, far: skinF, tail: 1 });      // the far side of a tail, only drawn when the skin is frosted
   const sec = new THREE.LineSegments(TAILSEC, litLine(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), 1.6)); sec.renderOrder = 6.9; sec.visible = false; grp.add(sec);
   // the one edge at the joint: the rolled rim of the opening in the tail
   const T = G.tail, loop = T.lip.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
@@ -216,7 +237,7 @@ function makeTail(k) {
 }
 const onL2 = (o) => { o.traverse((x) => x.layers.enable(2)); return o; };     // layer 2: what the macro inset draws (the work piece and the tool tips, nothing else)
 function makeArm(parent, mixer) {
-  const grp = new THREE.Group(); parent.add(grp); const mat = clayMat(0xeef2f4, { opacity: 0.16, side: THREE.DoubleSide, sub: 0.3, rough: 0.18, line: 0 }), links = {};
+  const grp = new THREE.Group(); parent.add(grp); const mat = clayMat(0xeef2f4, { opacity: 0.16, side: THREE.DoubleSide, sub: 0.3, rough: 0.18, line: 0 }), links = {}; FROST.arms.push(mat);
   for (const n in ARMGEO) { const m = new THREE.Mesh(ARMGEO[n], mat); m.matrixAutoUpdate = false; m.renderOrder = 6.5; grp.add(m); links[n] = m; edgeLines(m, 38, 0.26, 0xdfe3ea); }
   // the motors stay opaque (three, as drawn on the Quilted page; the real count is not verified)
   const dark = clayMat(0x7d828a, { rough: 0.32, sss: 0.1, line: 0 }), steel = clayMat(0xc4c8cc, { rough: 0.25, line: 0 }), org = { base: new THREE.Group(), yaw: new THREE.Group() }; for (const g of [org.base, org.yaw]) { g.matrixAutoUpdate = false; grp.add(g); }
@@ -589,6 +610,21 @@ const CAMS = {
 function setCam(name, snap = false) { if (!CAMS[name]) return; CAM = name; camGoal = CAMS[name](); document.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === name)); if (snap) CAMSNAP = true; CAMMOVE = true; setCut(); $("#vp").classList.toggle("ovlow", name === "overview"); }
 function setCut() { CUT.bowl = CAM === "section"; CUT.tails = CAM === "feed" ? (STATE && eating(STATE.t) ? ["C", "D"] : [FEEDTAIL]) : []; }      // the bodies stay whole; only the section takes the near half away
 function setText(v) { TEXTON = v; $("#vp").classList.toggle("notext", !v); const b = $("#txtBtn"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); if (!v) for (const L of LABS) L.d.style.display = "none"; }
+/* clear or frosted: the near skins, the surface of the water, the dust and the glass go to layer 3 and are drawn after the picture of the inside has been taken */
+/* which side of a mesh looks out: the sign of its volume about its middle */
+function outSide(g) { const p = g.attributes.position.array, ix = g.index.array, c = [0, 0, 0], n = p.length / 3; for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) c[k] += p[i + k] / n; let V = 0;
+  for (let i = 0; i < ix.length; i += 3) { const a = 3 * ix[i], b = 3 * ix[i + 1], d = 3 * ix[i + 2], ax = p[a] - c[0], ay = p[a + 1] - c[1], az = p[a + 2] - c[2], bx = p[b] - c[0], by = p[b + 1] - c[1], bz = p[b + 2] - c[2], dx = p[d] - c[0], dy = p[d + 1] - c[1], dz = p[d + 2] - c[2]; V += ax * (by * dz - bz * dy) + ay * (bz * dx - bx * dz) + az * (bx * dy - by * dx); }
+  return V >= 0 ? THREE.FrontSide : THREE.BackSide; }
+function setSkin(v) {
+  v = !!v && R3.renderer.capabilities.isWebGL2; FROST.on = v; FROST.u.uFrost.value = v ? 1 : 0;
+  const late = (o) => { if (v) { o.layers.enable(3); o.layers.disable(0); } else { o.layers.enable(0); o.layers.disable(3); } }, side = (m, sd) => { if (m.side !== sd) { m.side = sd; m.needsUpdate = true; } };
+  for (const s of FROST.shells) { const o = s.out ?? (s.out = outSide(s.near.geometry)), i = o === THREE.FrontSide ? THREE.BackSide : THREE.FrontSide; late(s.near); side(s.near.material, v ? o : THREE.DoubleSide); s.near.material.depthWrite = v || !!s.tail; s.near.material.roughness = v ? 0.5 : s.tail ? 0.2 : 0.13;
+    s.far.material.userData.U.uSide.value = v ? 1 : 0; if (s.tail) { s.far.visible = v; side(s.far.material, i); } else side(s.far.material, v ? i : THREE.DoubleSide); }
+  for (const m of FROST.arms) { m.opacity = v ? 0.9 : 0.16; m.depthWrite = v; }      // behind a frosted wall the clear links of an arm would vanish: there they are drawn milky
+  for (const o of [WATER.surf, GAL.pts, ...GAL.walls]) late(o); for (const l of [...LAMPS, R3.bounce, SC3.key]) l.layers.enable(3); CINE.vcam.layers.enable(3);
+  document.querySelectorAll("[data-skin]").forEach((b) => { const on = (b.dataset.skin === "frosted") === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  try { localStorage.setItem("bnm-skin", v ? "frosted" : "clear"); } catch (e) { /* the choice is not kept */ }
+}
 function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
 function autoCam(S) { const T = W.T, t = S.t; let want = "overview";
   if (t < 36) want = "overview"; else if (t < T.c1_se1 + 50) want = "close"; else if (t < T.hp0 + 400) want = "overview"; else if (t < T.c1_cure1 - 3600) want = "feed"; else if (t < T.c1_cure1 - 60) want = "close"; else if (t < T.b1 + 20) want = "close"; else if (t < T.b2 - 20) want = "overview"; else if (t < T.b3 + 30) want = "close"; else if (t < T.lp0) want = "overview"; else if (t < T.lp0 + 0.78 * (T.lp1 - T.lp0)) want = "close"; else if (t < T.bi0 - 60) want = "overview"; else if (t < T.free + 60) want = "birth"; else if (t < T.tp0) want = "overview"; else if (t < T.b5 - 20) want = "close"; else if (t < T.b6 - 10) want = "overview"; else if (t < T.b7) want = "close"; else if (t < T.lc1) want = "overview"; else if (t < T.as1 + 10) want = "close"; else if (t < T.d_air0 - 60) want = "overview"; else if (t < T.d_free + 40) want = "birth"; else if (t < T.fd1 - 50) want = "overview"; else if (t < T.fd2) want = "feed"; else if (t < T.fl0 + 60) want = "overview"; else if (t < T.fl1 + 10) want = "close"; else if (t < T.dm1 - 60) want = "overview"; else if (t < T.dl0 + 20) want = "close"; else if (t < T.nd1 - 200) want = "overview"; else if (t < T.lap0) want = "follow"; else if (t < T.lap1) want = "overview"; else want = "follow";
@@ -722,7 +758,7 @@ function insetTarget(S) {
   return null;
 }
 function renderInset(S) {
-  const el = $("#inset"), tg = insetTarget(S); if (!tg || !tg.t) { el.style.display = "none"; return; } el.style.display = ""; el.classList.toggle("wide", !!tg.wide);
+  const el = $("#inset"), tg = FROST.on ? null : insetTarget(S); if (!tg || !tg.t) { el.style.display = "none"; return; } el.style.display = ""; el.classList.toggle("wide", !!tg.wide);
   const r = R3.renderer, hr = R3.host.getBoundingClientRect(), er = el.getBoundingClientRect(), w = er.width - 2, h = er.height - 2, x = er.left - hr.left + 1, y = hr.bottom - er.bottom + 1;
   const c = INSET.cam; c.aspect = w / h; c.updateProjectionMatrix(); const dist = tg.w / (2 * Math.tan(12 * D2R) * c.aspect), dir = tg.side ? new THREE.Vector3(...tg.side) : new THREE.Vector3(0.55, -0.55, 0.62); dir.normalize();
   c.near = Math.max(0.002, dist - (tg.depth ?? tg.w * 1.6)); c.far = dist + (tg.depth ?? tg.w * 1.6); c.updateProjectionMatrix(); c.position.set(tg.t[0] + dir.x * dist, tg.t[1] + dir.y * dist, tg.t[2] + dir.z * dist); c.up.set(0, 0, 1); c.lookAt(tg.t[0], tg.t[1], tg.t[2]); if (tg.roll) c.rotateZ(Math.PI / 2);
@@ -767,6 +803,7 @@ function tick(dtOverride) {
 function wireUI() {
   document.querySelectorAll("[data-cam]").forEach((b) => b.addEventListener("click", () => { setAuto(false); setCam(b.dataset.cam); }));
   $("#autoCam").onclick = () => setAuto(!AUTO); $("#txtBtn").onclick = () => setText(!TEXTON);
+  document.querySelectorAll("[data-skin]").forEach((b) => b.onclick = () => setSkin(b.dataset.skin === "frosted"));
   $("#play").onclick = () => { TL.playing = !TL.playing; $("#play").textContent = TL.playing ? "Pause" : "Play"; $("#play").setAttribute("aria-pressed", String(TL.playing)); };
   document.querySelectorAll("[data-speed]").forEach((b) => b.onclick = () => { TL.speed = +b.dataset.speed; document.querySelectorAll("[data-speed]").forEach((x) => x.classList.toggle("on", x === b)); });
   document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { TAB = b.dataset.tab; document.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b))); renderProps(); });
@@ -777,10 +814,10 @@ async function loadAll() {
   if (!g || !a) throw new Error("data did not load"); G = g; ARMJ = a; CHK = c; BIRTH = new Int16Array(bb); BIRTHT = new Int16Array(tb); W.init(g, b || {}, bj, tj);
 }
 window.BNM = { go(k, f = 0.5) { const s = TL.stages.find((x) => x.k === k); if (s) { TL.T = s.d0 + (s.d1 - s.d0) * f; TL.playing = false; $("#play").textContent = "Play"; } }, at(hours) { TL.T = r2d(hours * 3600); TL.playing = false; $("#play").textContent = "Play"; },
-  stages: () => TL.stages.map((s) => s.k), state: () => STATE, setAuto, setText, setCam, settle: () => { CAMSNAP = true; }, quality: () => CINE.q,
+  stages: () => TL.stages.map((s) => s.k), state: () => STATE, setAuto, setText, setCam, setSkin, settle: () => { CAMSNAP = true; }, quality: () => CINE.q,
   step(n = 1, dt = 0.05) { STEPPED = true; for (let i = 0; i < n; i++) tick(dt); }, total: () => W.total };
 (async function main() {
-  try { initThree(); await loadAll(); buildTime(); buildScene(); wireUI(); renderTrack(); renderProps(); setCam("overview", true); setText(false); if (/[?&]step=1/.test(location.search)) { STEPPED = true; tick(0); } else requestAnimationFrame(frame); }
+  try { initThree(); await loadAll(); buildTime(); buildScene(); wireUI(); renderTrack(); renderProps(); setCam("overview", true); setText(false); { let k = new URLSearchParams(location.search).get("skin"); try { k = k || localStorage.getItem("bnm-skin"); } catch (e) { /* no store */ } setSkin(k === "frosted"); } if (/[?&]step=1/.test(location.search)) { STEPPED = true; tick(0); } else requestAnimationFrame(frame); }
   catch (e) { console.error(e); $("#ovStage").textContent = "The simulator did not start"; $("#ovStep").textContent = String(e.message || e); }
 })();
 
