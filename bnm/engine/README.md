@@ -49,5 +49,5 @@ Flow and waves of the water, sticking, tearing, curing, swelling of the material
 ## What to take for the rest
 
 - Rigid parts (arms, motors, picks, docking): MuJoCo.
-- One line page, live in the browser: its own `bnm/light/line.c`. For tests run it with 3600 small steps a second or more; the 900 of the live page make the body 11 to 21 % too low.
+- The light version, live in the browser: its own `bnm/light/line.c`. For tests run it with 3600 small steps a second or more; with the 900 of the live page the body stands 11 to 21 % too low (measured on the One line page of 23 Dec 2026).
 - Blender, Unreal, TouchDesigner: light and camera only, fed with computed positions.
