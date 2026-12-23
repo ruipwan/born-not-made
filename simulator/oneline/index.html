@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>One Line</title>
+<meta name="description" content="Born, Not Made, the light version: one soft hollow line is the arm, the cord and the body. The physics is computed live, and every birth is different">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../whole/style_base.css">
+<style>
+#vp { position: relative; width: 100%; height: max(360px, calc(100vh - var(--sh, 100px) - 128px)); height: max(360px, calc(100dvh - var(--sh, 100px) - 128px)); background: #000; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#vp canvas { display: block; width: 100%; height: 100%; }
+#msg { position: absolute; inset: 0; display: grid; place-items: center; color: #9b9a94; font: 400 18px var(--serif); pointer-events: none; } #msg[hidden] { display: none; }
+#fast { position: absolute; right: 14px; top: 12px; font: 400 16px var(--serif); color: #cfcdc6; pointer-events: none; }
+.over { position: absolute; left: 18px; top: 14px; max-width: min(420px, 80%); pointer-events: none; display: none; text-shadow: 0 0 6px #000; } .text .over { display: block; }
+.over b { display: block; font: 400 26px/1.15 var(--serif); color: #fff; } .over span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: #cfcdc6; }
+.lbar { max-width: 1240px; margin: 0 auto; padding: 8px max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px)); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; } .row .sp { flex: 1; }
+.row .btn, .seg { min-height: 34px; } .row .btn { padding: 4px clamp(5px, 1.4vw, 10px); background: none; border: 0; color: #9b9a94; font: 400 14px "Alegreya Sans", var(--sans); cursor: pointer; } .row .btn.on, .row .btn:hover, #play, #new { color: #fff; }
+.stages { display: flex; gap: 6px; margin-top: 4px; }
+.seg { position: relative; flex: 1 1 0; min-width: 0; padding: 8px 0 0; background: none; border: 0; text-align: left; color: #8b8a84; font: 400 14px/1.3 "Alegreya Sans", var(--sans); cursor: pointer; white-space: nowrap; }
+.seg::before { content: ""; position: absolute; left: 0; right: 0; top: 2px; height: 2px; background: #2c2c2f; } .seg i { position: absolute; left: 0; top: 2px; height: 2px; width: 0; background: #e9e8e3; } .seg[aria-current="step"], .seg.done:hover, .seg:hover { color: #fff; }
+.seg:focus-visible, .btn:focus-visible { outline: 1px solid #fff; outline-offset: 2px; }
+#now { min-height: 58px; margin: 12px auto 0; max-width: 66ch; text-align: center; color: #cfcdc6; font: 400 17px/1.5 "Alegreya Sans", var(--sans); padding: 0 12px; } #now b { font: 500 21px var(--serif); color: #fff; margin-right: 6px; }
+#nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 26px; max-width: 980px; margin: 26px auto 0; padding: 0 16px; } #nums span { display: block; color: #8b8a84; font: 400 13.5px "Alegreya Sans", var(--sans); } #nums b { font: 400 23px/1.25 var(--serif); color: #ecebe6; font-variant-numeric: tabular-nums lining-nums; }
+.fam { max-width: 980px; margin: 34px auto 0; padding: 0 16px; } .fam h2 { font: 500 25px var(--serif); margin: 0 0 4px; } .fam p { margin: 0 0 12px; color: #a9a8a2; font-size: 14.5px; max-width: 72ch; } #fam { display: flex; flex-wrap: wrap; gap: 14px 22px; } #fam figure { margin: 0; } #fam canvas { width: 132px; height: 88px; display: block; } #fam figcaption { color: #8b8a84; font-size: 13px; }
+@media (max-width: 760px) { #vp { height: 60svh; } .stages { flex-wrap: wrap; gap: 4px 8px; } .seg { flex: 1 0 17% !important; font-size: 13px; } .lbar { padding-top: 4px; } #now { min-height: 104px; font-size: 16px; } #nums { grid-template-columns: 1fr 1fr; } }
+</style>
+<link rel="stylesheet" href="../../assets/css/monochrome.css">
+<link rel="stylesheet" href="../../assets/css/one.css">
+</head><body>
+<script src="../../assets/js/site.js" data-page="oneline"></script>
+<div id="vp"><div id="msg">Loading</div><div id="fast" hidden>moving ahead</div><div class="over"><b id="ovT"></b><span id="ovS"></span></div></div>
+<div class="lbar">
+  <div class="row"><button class="btn" id="play" aria-pressed="true">Pause</button><button class="btn on" data-speed="1">1×</button><button class="btn" data-speed="2">2×</button><button class="btn" data-speed="4">4×</button><span class="sp"></span><button class="btn on" data-skin="clear" aria-pressed="true">Clear</button><button class="btn" data-skin="frosted" aria-pressed="false">Frosted</button><button class="btn" id="txt" aria-pressed="false">Text</button><button class="btn" id="new" title="Start again with another first line">New family</button></div>
+  <div class="stages" id="stages" role="group" aria-label="Stages"></div>
+</div>
+<p id="now" aria-live="polite"></p>
+<div id="nums"></div>
+<section class="fam"><h2>The family</h2><p>Every newborn gets the code of the parent, read with small errors. The code says how soft the line is, from the rim to the middle. Where the line is soft the rings move further apart and the wall is steep. The bars show the code, the drawing shows the rings.</p><div id="fam"></div></section>
+<section class="doc" id="how">
+  <h2>One soft hollow line is the arm, the cord and the body</h2>
+  <p>The other versions build a head, a tail and an arm. This one has a single part: a thin silicone tube, 2.5 mm thick. Wound in rings and full of air, the tube is a body. With a springy core inside, the free end is an arm. Without the core, the same end is a cord.</p>
+  <p>A thread in the wall keeps the length of the tube, so air makes the tube only thicker. The rings cannot grow round, they can only move apart. A flat map has no room for that, and rises: level lines become height. That is why the newborn can be made flat, leave flat, and get a body with the first air.</p>
+  <h4>What is computed</h4>
+  <p>The picture is not a recording. Skin, weight, water, contact and friction between the two bodies, the cord and the push of the arm are computed in the browser while you look, 900 small steps for every second. Touch a body and it gives way. No two births are the same: some newborns turn in the lips and slide back, and the arm has to push again.</p>
+  <p>In a test with 24 families, all 24 first newborns came out: 20 at the first push, 4 at the second. The push needed 0.5 to 0.8 N. If the middle of the newborn has not passed the lips, the newborn goes back in; once past, the rest goes by itself.</p>
+  <h4>What is prescribed</h4>
+  <p>The path of the arm while it winds, the order of the stages, the slide of the bead, the rhythm of the air, the small jets that move the newborn, and the growth are given, not computed. Time is shortened: at 20 mm of line per second the winding would take about seven minutes, not 24 seconds.</p>
+  <h4>What is open</h4>
+  <p>No part of this version has been built. The numbers for silicone (0.5 MPa), pressure (40 to 50 kPa) and swelling (42 % across the line, almost nothing along it) are estimates and need a test piece: one flat spiral of tube, glued ring to ring, with a pump. How a soft tube bonds to itself under the tip of the arm, where the new line comes from, and how the lips stay closed are not solved.</p>
+  <h4>Directions that were compared</h4>
+  <table>
+    <tr><th>Direction</th><th>Idea</th><th>Result</th></tr>
+    <tr><td>Loop</td><td>A springy ring, coiled small, leaves and opens by itself.</td><td>Opens from 133 to 382 mm in the simulation, but does not stand up. A twisted ring did not help.</td></tr>
+    <tr><td>Bubble</td><td>The newborn is a pocket of the skin, and one shared breath fills both.</td><td>The air flows back into the parent. A form that comes only from air has no shape of its own.</td></tr>
+    <tr><td>One line</td><td>The arm becomes a cord, and the flat newborn rises with air.</td><td>Rises, stands, and leaves by itself once the middle has passed the lips. This page.</td></tr>
+  </table>
+  <h4>Sources</h4>
+  <ul>
+    <li>E. Siéfert, E. Reyssat, J. Bico, B. Roman, <a href="https://doi.org/10.1038/s41563-018-0219-x">Bio-inspired pneumatic shape-morphing elastomers</a>, Nature Materials 18, 24, 2019: flat rubber plates with air channels that rise into a chosen form.</li>
+    <li>M. Macklin, M. Müller, N. Chentanez, <a href="https://doi.org/10.1145/2994258.2994272">XPBD: position-based simulation of compliant constrained dynamics</a>, Motion in Games, 2016: the method of the solver.</li>
+  </ul>
+  <h4>Files</h4>
+  <p><a href="line.c">line.c</a> (the physics) · <a href="line_run.js">line_run.js</a> (the order of the stages, the code of the line) · <a href="line_page.js">line_page.js</a> (the picture)</p>
+  <h4>AI disclosure</h4>
+  <p>The page, the scripts and the model were written with Claude.</p>
+</section>
+<script src="../../assets/vendor/three-r147/three.min.js"></script>
+<script src="line_run.js?v=1"></script>
+<script src="line_page.js?v=1"></script>
+</body></html>
