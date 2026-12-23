@@ -42,3 +42,39 @@ Engine (loop.h) checked: forces against finite differences; the flat ring with a
 - Fits the rules of 22 Dec: shrink to a drop; grow inside; leave; two halves with a seam (the new line can be spliced from the lines of two bodies that met).
 Numbers to test: parent 4 L at about 2 kPa, skin 0.5 mm silicone, line 1.5 to 2 m, all under 100 g.
 Sources found (first hand): fibre computer, Gupta et al. 2025 Nature 639, 79 (under 5 g, sensing, memory, processing, communication, battery about 6 h); fibre pump, Smith et al. 2023 Science 379, 1327 (2 mm, 100 kPa per metre, liquid only); bubble casting, Jones et al. 2021 Nature 599, 229; two balloons, Müller and Struchtrup 2002, Levin and da Silveira 2004; overcurvature, Mouthuy et al. 2012; Euler Plateau, Giomi and Mahadevan 2012.
+
+## 23 Dec 2026, 03:22, Ruipeng (verbatim), done the same night (whole process v30, one scroll for the whole site)
+"这个是这个 whole pipeline 的这个做法，然后我在想…你这个外壳其实本质上也可以搞一些那种半透明的磨砂的那种质感吧…跟我们之前那个 Born Not Made 的一个视频模拟还挺像，它是那种半透明磨砂质感，它其实不太清楚里面发生的是什么，这还稍微有点神秘感…就做一个 button…透明，然后磨砂…点一下，然后它就可以切换这个质感…这个 simulation 里面就不要再有另外一个滑动的杆了，就所有的页面简化，然后就全都一个整体的那种滑杆控制就行了"
+For the light version this means: one page, one scroll, header from assets/js/site.js; frosted skin that hides a little; simple controls.
+
+### 23 Dec, 04:10: candidate G, ONE LINE (own thinking, merges CORD, LOOP and LEAF)
+One soft hollow line is everything: the arm, the cord, and the body.
+1. Stiff (springy core in): the free end of the line of the parent hangs from the top inside the body and turns like the hand of a clock. The tip lays a new hollow line on the floor, ring beside ring, from the middle out, and back in over the first layer to the middle: two flat layers, one line, joined at the rim. A flat map.
+2. A small heart (pump, chip, cell) is a bead on the arm; the bead slides down the arm and sits at the end of the new line.
+3. Still stiff, the arm slides the flat body half way through the lips: a letter through a slit. Flat means there is nothing to push against.
+4. Soft (core back): the arm is a cord. Air goes through the cord into the line. A line with a thread in the wall gets thicker but not longer, so the rings keep their length and move apart: the flat map rises into a body (level lines become height). The two layers part and draw in the first breath from outside. The lips close on the taper behind the widest place and press the body out.
+5. Joined, one pressure, one rhythm: the time in which something is passed on. Then the cord lets go at the end of the PARENT: the newborn pulls the cord in; the arm that made the newborn becomes the own arm for the next one.
+The form is written along the line: where the line is soft it swells more and the wall is steep, where it is stiff the wall stays flat. A row of soft and stiff is the inheritance; two rows can be spliced; a wrong reading is a variation. (Rules of 22 Dec: shrink to a drop, pick and do not average, grow inside, leave.)
+To check: swelling across and not along (Siéfert et al. 2019, channels in rubber plates), the two layers part, stands under its own weight, lips press out by themselves past the middle, forces of the arm, grams, minutes.
+### Round 1, candidate F (bubble in a pocket, one breath): the simple form does not work
+f_breath.c (rings of revolution, rubber skins, contact): with an open cord both have the same pressure, and the stretched wall of the pocket presses the air back into the parent (newborn 0.28 L to 0 within a second). A slack skin is squeezed out empty. So one shared breath is not enough: it takes a valve and a small pump at a higher pressure, and the body is a balloon without a form of its own. Lesson: the form has to be in the skin, not in the air.
+First hand source for swelling by channels: Siéfert, Reyssat, Bico, Roman 2019, Nature Materials 18, 24, doi 10.1038/s41563-018-0219-x (open copy https://hal.sorbonne-universite.fr/hal-02291225 ): a flat rubber plate with air channels grows more across the channels than along them and buckles into a programmed form; fast and reversible.
+### Round 1, candidate A (loop): twist does not help
+Runs with stored twist: 3.14 opens like the first run, then the thread of the film breaks the calculation; 6.28 stays coiled (129 mm). The loop opens well, but it does not stand.
+### Round 1, candidate G (one line): the flat map does rise
+line.c (own solver, 1635 points per body, 25 m of line, 84 g): with 42 percent swelling across the rings a flat lens of 300 x 150 mm rises to 60 mm in the middle and holds; 0.75 L inside. A heart of 12 g or more hanging in the roof keeps the middle down (it stays a hollow), so the heart moves to the rear tip, as a bead on the rim, where floor and roof meet. The belly stays empty for the next one, and the arm starts at the rear tip and reaches forward: only two movements, turn and feed.
+New order: lay floor from the middle out, turn at the rim, lay roof from the rim in; the bead slides down the arm and bites into the line at the rear tip; the arm pushes the flat body half way through the lips; core back, air in; the body rises and slips out; joined; the cord leaves the parent and is drawn into the newborn as the own arm.
+Material: silicone of about 0.5 MPa, line 2.5 mm outside, 1.5 mm inside; air 40 to 50 kPa.
+Solver note: with one fixed order of the springs a body under inner tension turns slowly by itself (error of the method). Springs are now solved forward and backward in turn.
+### Round 1, candidate G: the way out works, and there is a clear point of no return
+g_birth.c (two bodies of 1600 points, 20 m of line in all, contact with friction, water): the flat newborn (194 x 72 mm, 25 g and a 12 g heart) is slid into the lips and let go, then air goes in for 5 s.
+Middle of the newborn 115 or 135 mm from the middle of the parent (the lips end at 150): it goes back inside. 150, 160, 170, 185 mm: it slips out by itself, 15 to 58 mm further, and floats free. Friction .05, .12, .25: works; .4: stays in the lips.
+So: once the middle has passed the lips, the rest goes by itself. Before that, it goes back. (Taper: the lips press on a slope.)
+Two errors of the solver found and removed: a body under inner tension turned by itself (the turn that the springs add is taken out, about the true middle of mass); places near the tips were wrong (blunt tips, a contact counts only when the place under the point is found within 2 mm).
+### 23 Dec, 05:00 to 05:50: the page "One line" (simulator/oneline/), physics live in the browser
+Files here: line.c, build.sh (to line.wasm), line_run.js (stages, code of the line, save and load), line_page.js (picture), index.html, put.sh (copies into the site). Tests: r1/run.mjs seed generations, r1/stats.mjs a b, r1/trace.mjs seed; /home/claude/work/line.py (pictures), line_ui.py (buttons).
+- 24 families: all first newborns come out, 20 at the first push, 4 at the second (it turns in the lips and slides back: the arm lets the air out and pushes again, 16 mm further). Two families over 7 generations: all come out, nothing breaks. Push 0.5 to 0.8 N.
+- The cord must be given out only when pulled. A cord that is pushed after the newborn turns the newborn round.
+- About 6 to 9 ms of computing for one picture (1/60 s) on the test machine.
+- Prescribed: path of the arm, order, bead, rhythm, jets, growth. The parent stays behind in the dark as a still body that only breathes.
+- Frosted: the picture without the roofs is blurred and seen through the roof; never let the floor read that picture (feedback).
