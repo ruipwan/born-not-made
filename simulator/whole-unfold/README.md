@@ -1,0 +1,2 @@
+Whole process (correct unfolding). Its own copy of model, page and data (from `simulator/whole` at 58d7d83), so later changes to `simulator/whole` do not touch it.
+`birth.json/.bin` (head) and `birth_tail.json/.bin` (tail) are results of the soft body engine, not drawn paths. How they are made: branch `workdata`, `bnm/whole/unfold/`. Do not overwrite them with another way out: make a new folder instead.

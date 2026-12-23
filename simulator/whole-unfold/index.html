@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head>
+<base href="../whole/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Whole process (correct unfolding)</title>
+<meta name="description" content="Born, Not Made, the whole process: two tails make a circuit and the parts of an arm, one tail prints the next head, and the newborn comes out on the open side">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="style_base.css">
+<style>
+/* the timeline of this page: six stages, and one lane per cell and one for the open water under them */
+.app { grid-template-rows: 40px minmax(420px, calc(100vh - 390px)) 200px 132px; }
+.tl { flex-direction: column; align-items: stretch; gap: 3px; padding: 4px 8px 6px; }
+.tlrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tlrow .track { flex: 1; height: 26px; }
+.lanes { display: grid; grid-template-columns: 74px minmax(0, 1fr); row-gap: 2px; column-gap: 8px; margin-left: 0; }
+.lanes .ln { font: 500 9.5px/12px var(--mono); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+.lanes .lt { position: relative; height: 12px; background: #0d0d0e; border-radius: 2px; overflow: hidden; cursor: pointer; }
+.lanes .lt i { position: absolute; top: 1px; bottom: 1px; background: #3d3d41; border-radius: 1px; font-style: normal; font: 9px/10px var(--sans); color: #d9d8d2; white-space: nowrap; overflow: hidden; padding-left: 3px; }
+.lanes .lt i.cure { background: #26262a; color: #8e8d87; }
+.lanes .lt i.transit { background: #4d5a63; }
+.lanes .lt i.comp { background: #4a4f47; }
+.lanes .lt i.wait, .lanes .lt i.swim { background: #1f1f22; color: #77766f; }
+.lanes .lt b { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff; }
+.stg2 { display: flex; gap: 2px; width: 100%; height: 100%; }
+.stg2 .seg { flex-basis: 0; }
+.ckrow { display: grid; grid-template-columns: 34px 1fr; gap: 8px; margin: 0 0 8px; font-size: 12px; }
+.ckrow .k { font: 500 10.5px var(--mono); }
+.ckrow .k.ok { color: var(--ok); } .ckrow .k.no { color: var(--bad); } .ckrow .k.open { color: var(--warn); } .ckrow .k.pre { color: var(--gel); }
+.ckh { font: 500 17px var(--serif); margin: 8px 0 6px; }
+@media (max-width: 980px) { .app { grid-template-rows: 40px 62vh auto auto auto; } .lanes { grid-template-columns: 54px minmax(0, 1fr); } }
+@media (max-width: 480px) { .lanes .ln { font-size: 8px; } }
+@media (max-width: 520px) { #tlLbl { display: none; } .stg2 .seg { padding: 3px 0 3px 1px; font-size: 8px; letter-spacing: -.03em; white-space: nowrap; } }
+#inset { position: absolute; right: 10px; bottom: 10px; width: min(34%, 320px); height: min(38%, 220px); border: 1px solid rgb(255 255 255 / 45%); border-radius: 3px; pointer-events: none; z-index: 5; }
+#insetTxt { position: absolute; left: 6px; top: 5px; right: 6px; font: 500 9.5px/1.2 var(--mono); color: rgb(255 255 255 / 80%); letter-spacing: .05em; text-transform: uppercase; text-shadow: 0 0 4px #000; }
+#inset .sb { position: absolute; left: 8px; bottom: 7px; display: flex; align-items: center; gap: 6px; }
+#inset .sb i { display: block; height: 2px; background: #fff; }
+#inset .sb em { font: 500 9.5px var(--mono); color: #fff; font-style: normal; }
+#vp.ovlow .ov { top: auto; bottom: 8px; }
+#lessonLab { transform: translate(-50%, 0); }
+#lessonLab::after { display: none; }
+#inset.wide { width: min(50%, 440px); height: min(30%, 118px); }
+@media (max-width: 520px) { #inset { width: 46%; height: 30%; } #insetTxt { font-size: 8px; } }
+@media (max-width: 520px) { #inset.wide { width: calc(100% - 20px); height: 24%; } }
+html.one .app .bottom { grid-template-columns: minmax(0, 1fr); } .bottom [hidden] { display: none !important; }
+.tl { flex-wrap: nowrap !important; } @media (max-width: 760px) { .tlrow { flex-wrap: wrap; row-gap: 2px; } .tlrow .track { flex: 1 0 100%; } .tlrow .ctl { margin-left: -8px; } }
+.stg2 .seg { align-items: center; } .stg2 .seg span { text-overflow: clip; }
+.time .cams { margin-left: -8px; } .time .ahead #tlLbl { opacity: .7; }
+#vp, #vp canvas { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+</style>
+<link rel="stylesheet" href="../../assets/css/monochrome.css">
+<link rel="stylesheet" href="../../assets/css/one.css">
+</head><body>
+<script src="../../assets/js/site.js" data-page="whole-unfold"></script>
+<div class="app">
+  <header class="area top">
+    <div class="logo" aria-hidden="true"></div>
+    <span class="file">Whole process (correct unfolding)</span>
+    <span class="sub">Born, Not Made · two tails make the circuit and the arm, one tail prints the head and the tail</span>
+    <span class="sp"></span>
+    <a class="home s2" href="live.html">Live physics</a>
+    <a class="home s2" href="../doublewall/">Quilted version</a>
+    <a class="home" href="../../">Home</a>
+  </header>
+  <section class="area view" aria-label="3D viewport">
+    <div class="ahead">
+      <div class="cams" role="group" aria-label="Camera">
+        <button class="btn" data-cam="overview">Overview</button><button class="btn" data-cam="close">Close</button><button class="btn" data-cam="feed">Feed</button><button class="btn" data-cam="birth">Birth</button><button class="btn" data-cam="follow">Follow</button><button class="btn" data-cam="section">Section</button>
+      </div>
+      <span class="sp"></span>
+      <button class="btn on" id="autoCam" aria-pressed="true" title="The camera goes where something happens">Auto</button>
+      <button class="btn" id="txtBtn" aria-pressed="false" title="Show or hide the text over the 3D view">Text</button>
+    </div>
+    <div id="vp">
+      <div class="ov"><div class="stg" id="ovStage">Loading</div><div class="stepl" id="ovStep"></div><div class="clk" id="ovClock"></div></div>
+      <div class="notes" id="notes"></div>
+      <div id="inset" style="display:none"><span id="insetTxt"></span><span class="sb"><i id="insetBar"></i><em id="insetBarL"></em></span></div>
+      <div class="lab k" id="lessonLab" style="display:none"></div>
+    </div>
+  </section>
+  <aside class="side">
+    <section class="area" aria-label="Readouts"><div class="ahead"><b>Readouts</b><span class="sp"></span><span id="roLbl">live</span></div><div class="ro" id="ro"></div></section>
+    <section class="area" aria-label="Panels">
+      <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-tab="checks">Checks</button><button role="tab" aria-selected="false" data-tab="parts">Parts</button><button role="tab" aria-selected="false" data-tab="feed">Feed</button><button role="tab" aria-selected="false" data-tab="growth">Growth</button></div>
+      <div class="props" id="props"></div>
+    </section>
+  </aside>
+  <div class="bottom">
+    <section class="area" aria-label="Now"><div class="ahead"><b>Now</b><span class="sp"></span><span id="cellLbl">what happens now</span></div><div class="code" id="code"></div></section>
+    <section class="area" aria-label="Log" hidden><div class="ahead"><b>Info</b><span class="sp"></span><span>process log</span></div><div class="info" id="info"></div></section>
+  </div>
+  <section class="area time" aria-label="Timeline">
+    <div class="ahead"><div class="cams" role="group" aria-label="The skin of the bodies"><button class="btn on" data-skin="clear" aria-pressed="true" title="Clear silicone: everything inside is seen">Clear</button><button class="btn" data-skin="frosted" aria-pressed="false" title="Frosted silicone: only a soft light of what happens inside">Frosted</button></div><span class="sp"></span><span id="tlLbl">drag to scrub</span><span id="tlClock">0:00:00</span></div>
+    <div class="tl">
+      <div class="tlrow"><div class="ctl"><button class="btn" id="play" aria-pressed="true">Pause</button><button class="btn on" data-speed="1">1×</button><button class="btn" data-speed="2">2×</button><button class="btn" data-speed="4">4×</button></div>
+        <div class="track" id="track" tabindex="0" role="slider" aria-label="Timeline, drag to scrub" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+      <div class="lanes" id="lanes"></div>
+    </div>
+  </section>
+</div>
+<section class="doc" id="how">
+  <h2>One run makes one complete robot: a head, a tail and an arm</h2>
+  <p>There are two pairs in the tank. The first pair is one head and two tails. All raw parts lie on a flat tray on the floor of the head, between the two tails, where both arms reach them. The arms write the traces, set the sockets, drop in the tiles, press the module and fill the dam with silicone. A rib in the middle of the dam parts the board in two, so one job gives two sealed pods: one for the new head, one for the new tail. Later the same two arms print a new arm in epoxy, in two pieces, held by the gel: the turntable, and all six links as one mechanism, lying on its side.</p>
+  <p>When the gel has drained, the arm is put together. Three equal motors stand on the platform of tail A. Arm A reaches back with a short crank on the tool, takes them one by one and turns the crank forward. Two of them hang on the sides of the turntable, the shafts half way in; the third drops on to a ledge at the back, over the square end of a printed shaft: it will turn the arm on its seat. Arm A lifts the linkage by a handle that turns, and the weight swings the linkage upright. Arm A sets the linkage into the slot; arm B pushes the two motors at the sides in, and their shafts become the pins of the shoulder. Both arms let go and the new arm stands. The base plate of an arm belongs to the floor of a tail and is printed with the tail.</p>
+  <p>The second pair is one head and one tail. Tail C alone prints the next head in the gel, folded so that every panel lies in the reach of the one arm. When the panel for the circuit is wet, tail B brings the first pod over and lays the pod in; then tail C goes on. The silicone cures for 16 hours.</p>
+  <p>No tail has a pump for the silicone. The two components lie in two soft pouches in the stern, quilted into long tubes, with an air cushion on each. The small air pump of the pod fills the cushions, and the pouches go flat like a tube of toothpaste. Wide bores make that enough: 28 kPa of air instead of 266.</p>
+  <p>The second pair has one tail, so the other port of the head is open. The newborn lies folded in the gel: the sides tucked in like a paper bag, the strip folded twice. A little air loosens the pack. Arm C takes the bow by its upper skin and draws it forward; then it goes back, takes the middle and draws again. The folds open one after the other, and the body lies straight with the bow on the lip.</p>
+  <p>Then air fills the body. At the same time the gel of the bath runs into the double floor of the parent, and the floor rises to a slope. Nobody pushes: the newborn slides down by its own weight, over the lip, and floats. The parent body does not move.</p>
+  <p>This part is computed, not drawn: a soft body with stretching, bending, contact with the head and with itself, friction, weight, water and air. The hand and the floor follow a program; every movement of the skin is an answer to forces. Assumed: friction 0.1 (wet silicone in gel; the last step was also run with 0.2 and the newborn comes out too), and about 30 litres under the risen floor, more than the 9 to 13 litres of the bath, so the rest is water that is let in. The way of the hand back between the two pulls is drawn.</p>
+  <p>The newborn leaves pleated. Air unfolds the pleats, and the body becomes larger. The air comes from the small pump inside the newborn. The parent body swims one lap with the newborn alongside; then both rest side by side. </p>
+  <p>Then tail C prints again: the shell of the new tail, in the same gel, with the same skin, folded in one piece. Tail B comes a second time and lays the second pod into the belly panel. After 16 hours air opens it, the floor rises, and the tail slides out, without a hand. It floats free, small and pleated, and grows with the own pump.</p>
+  <p>Full grown, the new tail docks at the head of tail C for the first meal. The same air cushions press raw silicone through two channels in the floor of the head into the pouches of the new tail: enough for one head. Raw silicone is the only thing that comes from outside.</p>
+  <p>The new arm weighs 1.4 kg, almost three times what the cup of an arm can lift, so no other arm carries the new one. The floor of the first head is a double wall. Gel fills the wall, and the floor rises until the new arm stands level with the platform of a tail. Tail B makes room and the new tail docks. The new arm holds on to the floor with the cup and pushes: in two strokes the arm slides backward over the platform into the new tail and drops into the seat, where magnets hold the base.</p>
+  <p>The new tail leaves with the arm folded low and docks to the new head. Head, tail and arm are now one robot. The robot swims one lap round the parent pair, comes to rest, and the new arm lays the first line of the next head.</p>
+  <h4>The physics</h4>
+  <p>The rigid parts are simulated, not animated: weight, contact, friction, the motors of the arms and the pull of the vacuum cups, in MuJoCo. The page plays back the recorded run, so the timeline can be dragged. <a href="live.html">Live physics</a> runs the same model in the browser, where the vacuum and the weight can be turned off. The "birth" of the head and of the tail is a second simulation, a soft body in the own engine of the project, also played back. The growth and the movement in the water are not simulated: they follow paths.</p>
+  <p>Where reality stops, the page says so. The Checks panel lists what is computed, what is estimated or prescribed, and what is open, with numbers.</p>
+  <h4>Sources</h4>
+  <ul id="sources"></ul>
+  <h4>Files</h4>
+  <p><a href="../whole-unfold/whole_core.js">whole_core.js</a> (layout, schedule, arm programs, states) · <a href="../whole-unfold/whole_geom.json">whole_geom.json</a> and <a href="gen_geom.py">gen_geom.py</a> · <a href="bowl.py">bowl.py</a> · <a href="../whole-unfold/bake.json">bake.json</a>, <a href="physics.mjs">physics.mjs</a> and <a href="bake_mj.mjs">bake_mj.mjs</a> (MuJoCo) · <a href="../whole-unfold/checks.json">checks.json</a> and <a href="check.mjs">check.mjs</a> · <a href="arm.json">arm.json</a> · <a href="cine_lib.js?v=32">cine_lib.js</a> (the room and the picture of the Quilted page).</p>
+  <h4>AI disclosure</h4>
+  <p>The page, the scripts and the model were written with Claude.</p>
+</section>
+<script src="../../assets/vendor/three-r147/three.min.js"></script>
+<script src="../../assets/vendor/three-r147/OrbitControls.js"></script>
+<script src="../whole-unfold/whole_core.js?v=1"></script>
+<script src="../whole-unfold/cine_lib.js?v=1"></script>
+<script src="../whole-unfold/whole_page.js?v=1"></script>
+</body></html>
