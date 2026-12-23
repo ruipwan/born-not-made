@@ -296,7 +296,7 @@ function growingTail(o) {
 }
 function tailSim(R, sim, out) { const S = W.SIMT, NU = S.nu, NV = S.nv, q = S.q * (1 - sim.u), r = S.q * sim.u, A = NU * NV * 3 * sim.i, B = A + NU * NV * 3, g = (u, w, c) => { const k = (u * NV + (w % NV)) * 3 + c; return BIRTHT[A + k] * q + BIRTHT[B + k] * r; };
   for (let d = 0; d < R.n; d++) { const u = Math.floor(R.U[d]), a = R.U[d] - u, w = Math.floor(R.V[d]), b = R.V[d] - w; for (let c = 0; c < 3; c++) out[3 * d + c] = (g(u, w, c) * (1 - a) + g(u + 1, w, c) * a) * (1 - b) + (g(u, w + 1, c) * (1 - a) + g(u + 1, w + 1, c) * a) * b; } }
-function poseGrowing(o, S) { const n = S.nt, R = o.gr; if (!n || n.mode === "pack") return; const P = R.g.attributes.position.array, inn = [o.feed.g, o.drawer.g, o.arm.grp], key = n.mode + (n.sim ? n.sim.i + n.sim.u.toFixed(2) : n.s.toFixed(4) + n.settle.toFixed(3)), near = CAM === "close" || CAM === "birth" || CAM === "section" || CAM === "feed", U = o.skin.material.userData.U;
+function poseGrowing(o, S) { const n = S.nt, R = o.gr; if (!n || n.mode === "pack") return; const P = R.g.attributes.position.array, inn = [o.feed.g, o.drawer.g, o.arm.grp], key = n.mode + (n.sim ? n.sim.i + n.sim.u.toFixed(2) : n.s.toFixed(4) + n.settle.toFixed(3)), near = nearView(S.t), U = o.skin.material.userData.U;
   if (n.mode === "exit") { o.grp.visible = !(near && focusBench(S.t)); o.grp.matrix.copy(poseM(n.pose)); o.grp.matrixWorldNeedsUpdate = true; o.clip[0].constant = 100; for (const g of inn) g.visible = false; o.lipM.visible = false; if (key !== R.key) tailSim(R, n.sim, P); if (U) { U.uWr.value = 0.9; U.uQ.value = 0; } }
   else { const s = n.s; for (const g of inn) g.visible = s > 0.5 || g === o.drawer.g; o.lipM.visible = true; o.lipM.scale.setScalar(s); o.feed.g.scale.setScalar(s); o.drawer.g.scale.setScalar(s);
     if (key !== R.key) { for (let i = 0; i < P.length; i++) P[i] = s * R.P0[i]; if (n.settle > 0.001) { tailSim(R, { i: W.SIMT.frames - 2, u: 1 }, R.tmp); const e = W.SIMT.end, T = R.tmp; for (let d = 0; d < R.n; d++) { const k = 3 * d; P[k] = lerp(P[k], -(T[k] - e[0]), n.settle); P[k + 1] = lerp(P[k + 1], -T[k + 1], n.settle); P[k + 2] = lerp(P[k + 2], T[k + 2] - e[2], n.settle); } } }
@@ -454,7 +454,7 @@ const CUT = { bowl: null, tails: [] };      // what the current camera takes awa
 function waterline(base, s, z) { const O = base.outer; let L = 0.02, B = 0.02; for (let d = 0; d < base.N; d += 1) if (O[3 * d + 2] <= z) { L = Math.max(L, Math.abs(O[3 * d])); B = Math.max(B, O[3 * d + 1]); } return [s * L, s * B]; }
 function applyState(S, now) {
   const T = W.T; FP.length = 0;
-  const near = CAM === "close" || CAM === "feed" || CAM === "section" || CAM === "birth", fb = focusBench(S.t); OBJ.bowls.P.setCut(CUT.bowl && !fb); OBJ.bowls.Q.setCut(CUT.bowl && fb);      // a near view shows one pair only
+  const near = nearView(S.t), fb = focusBench(S.t); OBJ.bowls.P.setCut(CUT.bowl && !fb); OBJ.bowls.Q.setCut(CUT.bowl && fb);      // a near view shows one pair only
   // tails and their arms
   for (const k in OBJ.tails) { const o = OBJ.tails[k], p = S.tails[k]; if (k === "D") poseGrowing(o, S); if (!p) { if (!(k === "D" && S.nt && S.nt.mode === "exit")) o.grp.visible = false; continue; } o.grp.visible = !near || (Math.abs(p.y - (fb ? W.BENCH.y : S.P.y)) < 0.5);
     o.grp.matrix.copy(poseM(p)); o.grp.matrixWorldNeedsUpdate = true; { const s = k === "D" ? S.nt.s : 1; FP.push([p.x, p.y, -s * (G.tail.length - 0.004), s * 0.158, p.yaw]); } if (k === "D" && !S.arms.D) { feedState(o, k, S, now); continue; }
@@ -468,7 +468,7 @@ function applyState(S, now) {
     for (const l of b.lips.back) l.visible = false; for (const l of b.lips.front) l.visible = !(S.t > T.b2 - 2 && S.t < T.b3 + 2);
     const c = OBJ.bowls.Q; c.grp.visible = !(near && !fb); c.grp.matrix.copy(poseM(W.BENCH)); c.grp.matrixWorldNeedsUpdate = true; { const w = waterline(c.base, 1, W.G.water_z); FP.push([W.BENCH.x, W.BENCH.y, w[0], w[1], 0]); } c.gel.set(S.gelA); for (const l of c.lips.back) l.visible = false; for (const l of c.lips.front) l.visible = (S.t > T.b1 + 2 && S.t < T.b4 - 2) || (S.t > T.ub0 + 2 && S.t < T.dm1 - 2) || (S.t > T.dl0 + 2 && S.t < T.ub3 - 2); }      // a port with a tail in it shows one edge only, the edge of the tail
   // newborns
-  for (const k in OBJ.nb) { const b = OBJ.nb[k], n = S.nb[k]; b.grp.visible = !!n && !(near && (fb || S.t > T.tp0)); if (!n) continue;
+  for (const k in OBJ.nb) { const b = OBJ.nb[k], n = S.nb[k]; b.grp.visible = !!n && !(near && (fb || (S.t > T.tp0 && S.t < T.nd0 + 200))); if (!n) continue;
     if (n.mode === "pack") { b.grp.visible = false; continue; }
     if (n.mode === "exit") { updateNewborn(b, n.f, { sim: n.sim, key: "x" + n.sim.i + "_" + n.sim.u.toFixed(2) }); b.grp.matrix.copy(poseM(n.pose)); }
     else { if (!b.grp.visible) continue; updateNewborn(b, n.f, null, n.settle); b.grp.matrix.copy(poseM(n.pose)); const s = W.nbScale(n.f), w = waterline(b.base, s, (W.G.water_z - n.pose.z) / s); FP.push([n.pose.x, n.pose.y, w[0], w[1], n.pose.yaw]); }
@@ -490,7 +490,7 @@ function applyState(S, now) {
     m = new THREE.Matrix4().makeTranslation(...q.w).multiply(new THREE.Matrix4().makeRotationZ(q.yawW)); if (q.rot3) m.multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(...q.rot3)));
     if (q.p.id === "pod2") { if (S.nt && S.nt.mode !== "pack") m = podInTail(S.nt); } else if (q.seg.inwall && n3 && n3.mode !== "pack") m = podIn(OBJ.nb.N, n3);
     if (mesh.userData.pre) { m.multiply(mesh.userData.pre); mesh.userData.clip.constant = S.t < T.lp1 ? 0.009 + 0.080 * S.print.links : 9; }
-    if (near && (q.seg.frame === "b0" || q.seg.frame === "tB" && S.t < T.b1 + 200) !== fb) mesh.visible = false; if (near && q.p.id === "pod" && S.t > T.tp0 || near && q.p.id === "pod2" && fb) mesh.visible = false;
+    if (near && (q.seg.frame === "b0" || q.seg.frame === "tB" && S.t < T.b1 + 200) !== fb) mesh.visible = false; if (near && q.p.id === "pod" && S.t > T.tp0 && S.t < T.nd0 + 200 || near && q.p.id === "pod2" && fb) mesh.visible = false;
     mesh.matrix.copy(m); mesh.matrixWorldNeedsUpdate = true; }
   // water footprints
   for (let i = 0; i < 16; i++) { const f = FP[i]; if (f) { WMASK.uFP.value[i].set(f[0], f[1], f[2], f[3]); WMASK.uFQ.value[i].set(Math.cos(f[4]), Math.sin(f[4])); } else WMASK.uFP.value[i].set(0, 0, 0, -1); }
@@ -546,8 +546,10 @@ function fitCam(dir, pts, o = {}) {
 }
 const boxPts = (x0, x1, y0, y1, z0, z1) => { const P = []; for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) P.push([x, y, z]); return P; };
 const bodyPts = (p, hl, hw, zt = 0.36) => { const P = []; for (const a of [-hl, hl]) for (const b of [-hw, hw]) for (const z of [0, zt]) P.push(W.toWorld(p, [a, b, z])); return P; };
-const HP = (t) => t > W.T.rest ? W.PREST : W.HOME, HM = () => W.HOME;
-const WK = () => STATE && !focusBench(STATE.t) ? HP(STATE.t) : W.BENCH, climbing = (t) => t > W.T.dm1 - 60 && t < W.T.dl0 + 20, tailOut = (t) => t > W.T.tp0 && t < W.T.d_free + 60;
+const HP = (t) => t > W.T.rest ? W.PREST : t > W.T.P0 && STATE ? STATE.P : W.HOME, HM = () => W.HOME;
+const following = (t) => (t > W.T.free + 60 && t < W.T.tp0) || t > W.T.d_free + 60;      // times when the birth view goes with the bodies
+const nearView = () => false;      // no view hides a body: what is in the tank stays in the picture
+const WK = () => STATE && STATE.t > W.T.nd0 + 200 && STATE.nb.N ? STATE.nb.N.pose : STATE && !focusBench(STATE.t) ? HP(STATE.t) : W.BENCH, climbing = (t) => t > W.T.dm1 - 60 && t < W.T.dl0 + 20, tailOut = (t) => t > W.T.tp0 && t < W.T.d_free + 60;
 const workPts = () => { const h = WK(); return boxPts(h.x - 0.66, h.x + 0.66, h.y - 0.2, h.y + 0.2, 0, 0.42); };
 const tailPts = (p) => [W.toWorld(p, [0, 0.15, 0.28]), W.toWorld(p, [0, -0.15, 0]), W.toWorld(p, [-0.54, 0.05, 0]), W.toWorld(p, [-0.54, -0.05, 0.1])];
 const tall = () => R3.camera.aspect < 1.1;
@@ -558,14 +560,14 @@ const CAMS = {
     const up = n && n.mode === "free"; return fitCam(tall() ? [0.1, -0.6, 0.8] : up ? [0.08, -0.72, 0.69] : [0.1, -0.84, 0.5], pts, { fill: 0.93, fillV: 0.88, fov: tall() ? 30 : 20 }); },
   close: () => fitCam(tall() ? [0.2, -0.7, 0.75] : [0.16, -0.8, 0.62], STATE && climbing(STATE.t) ? boxPts(WK().x - 0.36, WK().x + 0.80, WK().y - 0.15, WK().y + 0.15, 0.0, 0.36) : STATE && STATE.t > W.T.dr1 && STATE.t < W.T.as1 + 12 ? boxPts(WK().x - 0.30, WK().x + 0.30, WK().y - 0.15, WK().y + 0.15, 0.02, 0.33) : boxPts(WK().x - 0.44, WK().x + 0.44, WK().y - 0.2, WK().y + 0.2, 0, 0.36), { fill: 0.98, fillV: 1.05 }),
   feed: () => { const tl = STATE ? STATE.tails.C : W.dockAt(W.HOME, "back"), pts = [...tailPts(tl), W.toWorld(tl, [0.24, 0.1, 0]), W.toWorld(tl, [0.24, -0.1, 0.32])]; return fitCam([0.3, -1, tall() ? 0.8 : 0.5], pts, tall() ? { fill: 0.9, fillV: 0.6, shift: [0, 0.3] } : { fill: 0.84, fillV: 0.76, shift: [0.1, 0.14] }); },
-  birth: () => { const h = HP(STATE ? STATE.t : 0); return fitCam(tall() ? [0.35, -0.8, 0.5] : [0.3, -0.92, 0.34], boxPts(h.x - 0.62, h.x + 1.12, h.y - 0.2, h.y + 0.2, 0, 0.4), { fill: 0.94, fillV: 0.8 }); },
+  birth: () => { const t = STATE ? STATE.t : 0, h = HP(t); if (following(t)) return CAMS.follow(); return fitCam(tall() ? [0.35, -0.8, 0.5] : [0.3, -0.92, 0.34], boxPts(h.x - 0.62, h.x + 1.12, h.y - 0.2, h.y + 0.2, 0, 0.4), { fill: 0.94, fillV: 0.8 }); },
   follow: () => { const S = STATE; if (!S) return fitCam([-0.3, -0.74, 0.6], workPts()); if (S.t > W.T.nd0 + 200) return fitCam([0.3, -0.85, tall() ? 0.75 : 0.42], [...bodyPts(S.nb.N.pose, 0.45, 0.19, 0.39), ...tailPts(S.tails.D)], { fill: 0.8, fillV: 0.7 }); const n = S.nb.N && S.nb.N.mode === "free" ? S.nb.N : null, pts = [...bodyPts(S.P, 0.45, 0.19, 0.39), ...tailPts(S.tails.C)];
     if (n) pts.push(...bodyPts(n.pose, 0.45 * n.s, 0.19 * n.s, 0.39 * n.s)); if (S.tails.D) pts.push(...tailPts(S.tails.D));
     return fitCam([0.12, -0.8, tall() ? 0.9 : 0.62], pts, { fill: 0.8, fillV: 0.72 }); },
   section: () => { const S = STATE, h = S && !focusBench(S.t) ? S.P : W.BENCH, d = W.rot(h.yaw, [0.02, -1, 0.0]), out = S && S.nb.N && S.nb.N.mode === "exit" ? 0.5 : 0; return fitCam([d[0], d[1], 0.09], boxPts(-0.76, 0.76 + out, -0.05, 0.05, 0, 0.42).map((q) => W.toWorld(h, q)), { fill: 0.92, fillV: 0.8 }); },
 };
 function setCam(name, snap = false) { if (!CAMS[name]) return; CAM = name; camGoal = CAMS[name](); document.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === name)); if (snap) CAMSNAP = true; CAMMOVE = true; setCut(); $("#vp").classList.toggle("ovlow", name === "overview"); }
-function setCut() { const T = W.T, t = STATE ? STATE.t : 0; CUT.bowl = (CAM === "close" || CAM === "section" || CAM === "feed" || CAM === "birth") && (t < T.P0 || focusBench(t) || tailOut(t)); CUT.tails = CAM === "feed" ? [FEEDTAIL] : CAM === "close" && climbing(t) ? ["D"] : []; }
+function setCut() { CUT.bowl = CAM === "section"; CUT.tails = CAM === "feed" ? [FEEDTAIL] : []; }      // the bodies stay whole; only the section takes the near half away
 function setText(v) { TEXTON = v; $("#vp").classList.toggle("notext", !v); const b = $("#txtBtn"); b.classList.toggle("on", v); b.setAttribute("aria-pressed", String(v)); if (!v) for (const L of LABS) L.d.style.display = "none"; }
 function setAuto(v) { AUTO = v; $("#autoCam").classList.toggle("on", v); $("#autoCam").setAttribute("aria-pressed", String(v)); }
 function autoCam(S) { const T = W.T, t = S.t; let want = "overview";
@@ -573,10 +575,10 @@ function autoCam(S) { const T = W.T, t = S.t; let want = "overview";
   if (want !== CAM) setCam(want); }
 const CAMV = { p: new THREE.Vector3(), t: new THREE.Vector3(), gp: new THREE.Vector3(), gt: new THREE.Vector3() };
 function damp(cur, goal, vel, tau, dt) { for (const a of ["x", "y", "z"]) { const om = 2 / tau, x = om * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = cur[a] - goal[a], tmp = (vel[a] + om * ch) * dt; vel[a] = (vel[a] - om * tmp) * ex; cur[a] = goal[a] + (ch + tmp) * ex; } }
-function stepCam(dt) { if (!camGoal) return; if (!(AUTO || CAMMOVE || CAMSNAP)) return; const c = R3.camera, tg = R3.controls.target, V = CAMV; camGoal = CAMS[CAM](); setCut();
+function stepCam(dt) { if (!camGoal) return; setCut(); if (!(AUTO || CAMMOVE || CAMSNAP)) return; const c = R3.camera, tg = R3.controls.target, V = CAMV; camGoal = CAMS[CAM]();
   V.gt.set(...camGoal.t); V.gp.set(...camGoal.p); if (camGoal.fov && Math.abs(c.fov - camGoal.fov) > 0.01) { c.fov = CAMSNAP ? camGoal.fov : c.fov + (camGoal.fov - c.fov) * Math.min(1, dt * 3); c.updateProjectionMatrix(); }
   if (CAMSNAP) { c.position.copy(V.gp); tg.copy(V.gt); V.p.set(0, 0, 0); V.t.set(0, 0, 0); CAMSNAP = false; return; }
-  damp(c.position, V.gp, V.p, 1.2, dt); damp(tg, V.gt, V.t, 1.0, dt); if (CAMMOVE && !AUTO && c.position.distanceTo(V.gp) < 0.003) CAMMOVE = false; }
+  damp(c.position, V.gp, V.p, 1.2, dt); damp(tg, V.gt, V.t, 1.0, dt); }      // a chosen view goes on following until a hand turns the camera
 
 /* ------------------------------------------------------------------ timeline, lanes */
 function renderTrack() {

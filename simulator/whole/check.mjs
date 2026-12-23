@@ -71,17 +71,17 @@ const FOLDC = (() => { const A = JSON.parse(fs.readFileSync(path.join(dir, "arm.
   const tab = (T) => (x) => { if (x <= WX[0]) return T[0]; if (x >= WX[WX.length - 1]) return T[T.length - 1]; let i = 1; while (WX[i] < x) i++; return T[i - 1] + (T[i] - T[i - 1]) * (x - WX[i - 1]) / (WX[i] - WX[i - 1]); };
   const wo = (x) => x <= a || x >= tip ? 0 : tab(pt.wo_w)(x), lo = tab(pt.slab_lo), hi = tab(pt.slab_hi), roof = tab(pt.roof_in), LD = Fp.lid, sh = (x) => LD.k * x * x;
   const f32 = (s) => { const b = Buffer.from(s, "base64"); return new Float32Array(b.buffer, b.byteOffset, b.length / 4); };
-  const sweep = (q) => { const L = W.linkMats(W.tailArmBase(), q), fk = W.fkArm(q, 0), pts = [];
+  const sweep = (q, ext = 0) => { const L = W.linkMats(W.tailArmBase(), q), fk = W.fkArm(q, ext), pts = [];
     for (const n in A.parts) { const p = f32(A.parts[n].p), M = L[n]; if (!M) continue; for (let i = 0; i < p.length; i += 9) pts.push([M[0] * p[i] + M[4] * p[i + 1] + M[8] * p[i + 2] + M[12], M[1] * p[i] + M[5] * p[i + 1] + M[9] * p[i + 2] + M[13], M[2] * p[i] + M[6] * p[i + 1] + M[10] * p[i + 2] + M[14]]); }
     for (let z = fk.tip[2]; z <= fk.H[2] + 0.052; z += 0.004) for (const dx of (z < fk.H[2] ? [-0.0035, 0.0035] : [-0.015, 0.015])) pts.push([fk.H[0] + dx, 0, z]);
     let top = -9, under = 9, rim = 9, floor = 9, cross = 0;
     for (const [x, y, z] of pts) { top = Math.max(top, z); let sg0 = 0;
-      for (let d = 0; d <= 0.9; d += 0.004) { const xb = a - x + d; if (xb >= tip) break;
+      for (let d = 0; d <= 0.9; d += 0.001) { const xb = a - x + d; if (xb >= tip) break;
         if (xb < LD.x0) { if (xb > -LD.x0) floor = Math.min(floor, z - sh(xb)); sg0 = 0; continue; }
         if (Math.abs(y) < 0.03) under = Math.min(under, roof(xb) - z);
         if (Math.abs(y) > wo(xb) - 0.004) { const l = lo(xb), h = hi(xb), mid = (l + h) / 2, c = z < mid ? l - z : z - h, sg = z > mid ? 1 : -1; rim = Math.min(rim, c); if (sg0 && sg !== sg0) cross++; sg0 = sg; } else sg0 = 0; } }
     return { top: Math.round(top * 1000), len: Math.round((Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0]))) * 1000), tip: Math.round(fk.tip[2] * 1000), under: under * 1000, rim: rim * 1000, floor: floor * 1000, cross }; };
-  const low = sweep(W.LOW), up = sweep(W.FOLD);
+  const low = sweep(W.LOW, W.LOWX), up = sweep(W.FOLD);
   const at = (q, ext, d) => { const L = W.linkMats(W.tailArmBase(), q, ext), fk = W.fkArm(q, ext); let under = 9, rim = 9, floor = 9; const one = (x, y, z) => { const xb = a - x + d; if (xb >= tip) return; if (xb < LD.x0) { if (xb > -LD.x0) floor = Math.min(floor, z - sh(xb)); return; } if (Math.abs(y) < 0.03) under = Math.min(under, roof(xb) - z); if (Math.abs(y) > wo(xb) - 0.004) { const l = lo(xb), h = hi(xb); rim = Math.min(rim, z < (l + h) / 2 ? l - z : z - h); } };
     for (const n in A.parts) { const p = f32(A.parts[n].p), M = L[n]; if (!M) continue; for (let i = 0; i < p.length; i += 9) one(M[0] * p[i] + M[4] * p[i + 1] + M[8] * p[i + 2] + M[12], M[1] * p[i] + M[5] * p[i + 1] + M[9] * p[i + 2] + M[13], M[2] * p[i] + M[6] * p[i + 1] + M[10] * p[i + 2] + M[14]); }
     for (let z = fk.tip[2]; z <= fk.H[2] + 0.052; z += 0.004) one(fk.H[0], 0, z); return { under, rim, floor }; };

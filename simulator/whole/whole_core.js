@@ -81,7 +81,7 @@ function foldArm(a, dt = 8) { key(a, a.t + dt, null, 0, { q: FOLD.slice() }); }
 function tipOfQ(q, ext) { return fkArm(q, ext).tip; }
 W.FOLD = REST;
 // round 9: the travel pose. The corners of the eye stand at mid height, so a tail comes and goes with the arm laid low and forward: top 238 mm, the tool tip 110 mm up
-const LOW = [0, 68.5 * D2R, 0]; W.LOW = LOW;
+const LOW = [0, 70.5 * D2R, 0]; W.LOW = LOW; W.LOWX = -0.4;      // and the tool drawn 14 mm into the head
 function awayW(k, t) { const A = TAILS[k] && TAILS[k].away; if (!A) return 0; let w = 0; for (const [t0, t1] of A) { if (t >= t0 - 5 && t <= t1 + 5) return 1; if (t > t0 - 30 && t < t0) w = Math.max(w, ease((t - (t0 - 30)) / 25)); if (t > t1 && t < t1 + 30) w = Math.max(w, ease((t1 + 30 - t) / 25)); } return w; }
 W.awayW = awayW; W.tailAway = (k) => (TAILS[k] && TAILS[k].away) || [];
 
@@ -245,10 +245,10 @@ function build() {
     for (let k = 0; k < 2; k++) { if (k) key(D, D.t + 10, [bx + r0, 0, zb + 0.012 - dzOf(dx)], 0);      /* let go and slide the cup back over the floor, never lifted: stretched out, the arm would tip over */ wait(D, 2.5); const t0 = D.t; for (let q = 1; q <= 24; q++) { const u = q / 24, r = lerp(r0, r1, ease(u)), d = dx - (r - r0); key(D, t0 + 16 * u, [bx + r, 0, zb + 0.012 - dzOf(d)], 0, { draw: "slide" }); } O.st.push({ t0, t1: D.t, d0: dx, r0 }); dx -= r1 - r0; wait(D, 1.5); }
     key(D, D.t + 1.5, [bx + r1 - 0.012, 0, zb + 0.024], 0); key(D, D.t + 4, [bx + 0.300, 0, zb + 0.040], 0); foldArm(D, 8); T.cl1 = D.t + 4;
     A.t = T.cl0 - 30; key(A, A.t, null, 0, { q: FOLD.slice() }); key(A, T.cl0 - 15, null, 0, { q: [0.9, FOLD[1] + 0.002, FOLD[2]] }); key(A, T.cl1, null, 0, { q: [0.9, FOLD[1] + 0.002, FOLD[2]] }); key(A, T.cl1 + 12, null, 0, { q: FOLD.slice() }); }      // arm A turns aside inside the own tail
-  T.dl0 = T.cl1 + 40; T.fl2 = T.dl0 + 60; T.fill0 = T.dm0; T.fill1 = T.fill0 + 8.75 / 0.5 * 60; T.nd0 = Math.max(T.dl0, T.fill1 - 300); T.nd1 = T.nd0 + 420; if (T.nd0 > T.dl0) T.dl0 = T.nd0;
+  T.dl0 = T.cl1 + 40; T.fl2 = T.dl0 + 60; T.fill0 = T.dm0; T.fill1 = T.fill0 + 8.75 / 0.5 * 60; T.nd0 = Math.max(T.dl0, T.fill1 - 300); T.nd1 = T.nd0 + 560; if (T.nd0 > T.dl0) T.dl0 = T.nd0;
   { const s0 = { x: ST.end[0], y: HOME.y, yaw: Math.PI }, s1 = { x: 0.80, y: HOME.y, yaw: Math.PI }; tp("D", T.d_free, s0); tp("D", T.d_free + 160, s1); tp("D", T.dm0, s1); tp("D", T.dm0 + 180, { x: 0.86, y: 0.55, yaw: Math.PI }); tp("D", T.dm0 + 320, { x: F1.x + 0.80, y: F1.y, yaw: Math.PI }); tp("D", T.dm1, F1);
-    const e = echelon(T.park), nh = { x: e.x, y: e.y, z: 0, yaw: 0 }, dk = dockAt(nh, "front", G.forms.Feeler.a), f = W.rot(dk.yaw, [-0.5, 0, 0]); T.preD = { x: dk.x + f[0], y: dk.y + f[1], yaw: dk.yaw }; const far = Math.max(F1.x + offX, T.preD.x + 0.15);
-    tp("D", T.dl0, F1); tp("D", T.dl0 + 110, { x: far, y: F1.y, yaw: Math.PI }); tp("D", T.dl0 + 260, { x: far, y: T.preD.y, yaw: T.preD.yaw }); tp("D", T.dl0 + 300, T.preD); tp("D", T.nd1, dk);
+    const e = echelon(T.park), nh = { x: e.x - 0.98, y: e.y, z: 0, yaw: 0 }, dk = dockAt(nh, "front", G.forms.Feeler.a), f = W.rot(dk.yaw, [-0.5, 0, 0]); T.preD = { x: dk.x + f[0], y: dk.y + f[1], yaw: dk.yaw }; const far = Math.max(F1.x + offX, T.preD.x + 0.15);
+    tp("D", T.dl0, F1); tp("D", T.dl0 + 110, { x: far, y: F1.y, yaw: Math.PI }); tp("D", T.dl0 + 260, { x: far, y: T.preD.y, yaw: T.preD.yaw }); tp("D", T.nd1 - 120, T.preD); tp("D", T.nd1, dk);
     T.ub2 = T.dl0 + 230; T.ub3 = T.ub2 + 200; tp("B", T.ub2, wait0); tp("B", T.ub2 + 110, { x: F1.x + offX, y: F1.y, yaw: Math.PI }); tp("B", T.ub3, F1); }
   { const L = PLY[0], z = L[2] + 0.6 * W.PACK.t, half = layerPath(L).slice(0, 12), aN = G.forms.Feeler.a, fr = (p) => [aN + p[0], p[1], p[2]];      /* the new robot has one tail, so the pack lies on the side of the tail, as at tail C */ D.t = T.nd1 + 40; moveTo(D, fr([half[0][0], half[0][1], z + 0.02]), 1); T.next0 = D.t; const len = pathLen(half); for (let i = 1; i < half.length; i++) { const p = half[i - 1], q = half[i]; key(D, D.t + Math.hypot(q[0] - p[0], q[1] - p[1]) / len * 420, fr([q[0], q[1], z + 0.002]), 1, { draw: "bead", layer: 200 }); } T.end = Math.max(D.t + 60, T.ub3 + 60); }
   lane("body2", T.free, T.P0, "rests", "wait"); lane("body2", T.P0, T.rest, "swims one lap with the newborn", "comp"); lane("body2", T.tp0, T.tp1, "tail print, one arm, " + (ST.mL / 1000).toFixed(2) + " L"); lane("body2", T.tp1, T.tcure1, "cure, 16 h", "cure"); lane("body2", T.d_air0, T.d_free, "birth of the tail"); lane("body2", T.d_free, T.end, "rests", "wait");
@@ -313,7 +313,8 @@ const gapOf = (f) => lerp(0.03, 0.08, clamp((f - 0.183) / 0.817, 0, 1)), echOff 
 function echelon(t) { const fP = parentPose(t), f = growF(t), b = toWorld(fP, [-0.12, -echOff(f), 0]); return { x: b[0], y: b[1], z: 0, yaw: fP.yaw }; }      // on the outside of the lap
 function newbornPose(t) { const e0 = W.SIM.end, out = { x: HOME.x + e0[0], y: HOME.y + e0[1], z: 0, yaw: 0 }, clear = { x: HOME.x + G.birth.exit_x + 0.10, y: out.y, z: 0, yaw: 0 }, side = { x: HOME.x + G.birth.exit_x + 0.06, y: HOME.y - echOff(growF(LP.join)) - 0.01, z: 0, yaw: 0 };      // first straight out from under the tip of the head, then to the side
   if (t < LP.join) return { pose: t < T.free + 90 ? interp2(out, clear, ease((t - T.free) / 90)) : interp2(clear, side, ease((t - T.free - 90) / 230)), gap: null };
-  const e = echelon(Math.min(t, T.park)); if (t < LP.join + 90) return { pose: interp2(side, e, ease((t - LP.join) / 90)), gap: null }; return { pose: e, gap: gapOf(growF(t)) }; }
+  const e = echelon(Math.min(t, T.park)); if (t > T.park) { const g = ease((t - T.park) / 420); return { pose: { x: e.x - 0.98 * g, y: e.y, z: 0, yaw: e.yaw }, gap: null }; }      // full grown, the new head drifts aside and leaves the water before the port free for the tail
+  if (t < LP.join + 90) return { pose: interp2(side, e, ease((t - LP.join) / 90)), gap: null }; return { pose: e, gap: gapOf(growF(t)) }; }
 
 /* ------------------------------------------------------------------ the way out: the line of the keel, and the form of the body along it (shared by the page and the check) */
 let PATH = null;
@@ -392,7 +393,7 @@ W.state = function (t) {
   const S = { t, tails: {}, arms: {}, parts: [], nb: {}, cells: {} };
   S.P = parentPose(t); S.tails.A = dockAt(BENCH, "back"); S.tails.C = dockAt(S.P, "back"); S.tails.B = interpPath(TAILS.B.path, t); newTail(S, t);
   for (const k in ARMS) { const a = ARMS[k], tl = S.tails[a.tail]; if (!tl || (k === "D" && t < T.cl0)) continue; const st = armAt(a, t);
-    { const w = awayW(a.tail, t); if (w > 0) { const g = w * clamp(1 - Math.hypot(st.q[0] - REST[0], st.q[1] - REST[1], st.q[2] - REST[2]) / 0.35, 0, 1); if (g > 0) { st.q = st.q.map((v, i) => v + (LOW[i] - REST[i]) * g); st.tip = fkArm(st.q, st.ext).tip; st.low = g; } } }
+    { const w = awayW(a.tail, t); if (w > 0) { const g = w * clamp(1 - Math.hypot(st.q[0] - REST[0], st.q[1] - REST[1], st.q[2] - REST[2]) / 0.35, 0, 1); if (g > 0) { st.q = st.q.map((v, i) => v + (LOW[i] - REST[i]) * g); st.ext = (st.ext || 0) + (W.LOWX - (st.ext || 0)) * g; st.tip = fkArm(st.q, st.ext).tip; st.low = g; } } }
     const f = fkArm(st.q, st.ext);
     const sh = k === "D" ? W.climbAt(t) : null; S.arms[k] = Object.assign(st, { fk: f, shift: sh, tipW: toWorld(tl, sh ? [f.tip[0] + sh[0], f.tip[1], f.tip[2] + sh[1]] : f.tip), yawW: tl.yaw + st.q[0] }); }
   // parts
