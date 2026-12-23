@@ -213,15 +213,16 @@ function build() {
   lane("body", T.lp0, T.lp1, "parts of an arm, epoxy, " + Math.round(X.mL) + " mL"); lane("body", T.lp1, T.lc1, "epoxy cures, 24 h", "cure"); lane("body", T.lc1, T.dr1, "gel drains"); ev(T.lp0, "The two arms print a new arm in epoxy, in two pieces: the turntable, and all six links in one print, with gel in every joint"); ev(T.lc1, "The gel drains");
   assemble(A, B, X, conv);
   T.cure0 = T.hp1; T.cure1 = T.cure0 + 16 * H; lane("body2", T.cure0, T.cure1, "cure, 16 h (Dragon Skin 30)", "cure");
-  // ================================================= the "birth" (fold engine: branch workdata, bnm/whole/fold; fold.json, fold.bin). computed as a soft folded sheet. One: air. The raft under the pod fills first, the body floats up in the gel, the folds begin to open and the bow slips over the lip by itself.
-  // Two: the cord, a soft tube that grows out of the platform of tail C when it is blown up, goes in at the stern and through the hollow to the bow edge of the raft and takes the newborn along: pulled from the front, not pushed. Three: the cord draws back, the parent body backs away; nothing touches any more
-  const SM = W.SIM; T.bi0 = T.cure1; T.bU = T.b3; T.air0 = T.bi0 + 60; const i1 = SM.phase.indexOf(1), i2 = SM.phase.indexOf(2), iE = SM.frames - 1;
-  T.s1a = T.air0 + SM.V0 / W.PUMP * 60; T.pushEnd = T.s1a + 150; T.free = T.pushEnd + 50; T.simK = [[T.air0, 0], [T.s1a, i1 - 1], [T.pushEnd, i2 - 1], [T.free, iE]];
-  // arm C has nothing to do: it stands upright, the tool drawn in, over the newborn. The cord grows out of the platform of tail C, under the arm
-  W.RODS = []; W.CORD0 = [-0.335, 0, 0.112]; C.t = T.air0 - 40; key(C, C.t, null, 0, { q: FOLD.slice() }); key(C, T.air0 - 10, null, -1.5, { q: [0, 0, 0] }); key(C, T.free, null, -1.5, { q: [0, 0, 0] }); C.t = T.free; foldArm(C, 20);
-  W.RODS.push({ t0: T.s1a - 60, t1: T.pushEnd + 10, c: (t) => ease((t - T.s1a + 50) / 45) * (1 - ease((t - T.pushEnd - 1) / 9)) });
+  // ================================================= the "birth" (fold engine: branch workdata, bnm/whole/fold; fold.json, fold.bin). Computed as a soft folded sheet. The floor of the head is a double wall, the same one that later lifts the new arm.
+  // One: the gel of the bath runs into the double floor; the floor comes up under the newborn and lifts it to the height of the lip. Two: the own pump fills the newborn little by little, the floor swells from behind into a slope that falls to the port: the bow shows first, then the body slides after it.
+  // Three: the swelling follows the stern and squeezes the rest out. Four: the floor goes flat, the parent body backs away, the gel runs back. No arm, no cord
+  const SM = W.SIM; T.bi0 = T.cure1; T.bU = T.b3; T.air0 = T.bi0 + 60; const i1 = SM.phase.indexOf(1), i2 = SM.phase.indexOf(2), iE = SM.frames - 1; W.GELT = G.forms.parent.gel_L[1] / 0.5 * 60;
+  T.s1a = T.air0 + W.GELT; T.simK = []; { let t = T.s1a; for (let k = 0; k < SM.frames; k++) { if (k < i1) { T.simK.push([lerp(T.air0, T.s1a, k / i1), k]); continue; } if (k === i2) T.pushEnd = T.simK[k - 1][0]; if (k > i1 && k < i2) t += Math.max(4, (SM.V_L[k] - SM.V_L[k - 1]) / W.PUMP * 60); if (k >= i2) t = T.pushEnd + 50 * (k - i2 + 1) / (iE - i2 + 1); T.simK.push([t, k]); } T.free = t; }
+  T.mid = T.simK[SM.out.findIndex((v) => v > 0.55)][0];
+  // arm C has nothing to do: it stands upright, the tool drawn in, over the newborn
+  W.RODS = []; C.t = T.air0 - 40; key(C, C.t, null, 0, { q: FOLD.slice() }); key(C, T.air0 - 10, null, -1.5, { q: [0, 0, 0] }); key(C, T.free, null, -1.5, { q: [0, 0, 0] }); C.t = T.free; foldArm(C, 20);
   lane("body2", T.bi0, T.free, "birth, from the open side");
-  ev(T.air0, "Air: the raft under the pod fills first, the folded newborn floats up in the gel and begins to open"); ev(T.s1a, "The soft cord takes the raft at the front and draws the newborn over the lip"); ev(T.pushEnd, "The cord draws back, the parent body backs away: the newborn floats free");
+  ev(T.air0, "The gel of the bath runs into the double floor: the floor comes up and lifts the newborn to the lip"); ev(T.s1a, "Little by little the newborn takes in air, the floor swells behind it: the bow shows first"); ev(T.mid, "More than half is out: the swelling follows the stern and squeezes the rest out"); ev(T.pushEnd, "The floor goes flat, the parent body backs away: the newborn floats free");
 
   /* ================================================= growing up beside the parent body; then the new tail with the new arm docks to the new head */
   growPlan();
@@ -426,9 +427,10 @@ W.state = function (t) {
   // the gel in the head: none while the circuit is made; it rises as the silicone goes in and falls again as the newborn leaves (the newborn weighs what the difference holds)
   const g0 = G.gel_z[0], g1 = G.gel_z[1], up = (a, b) => lerp(0.002, g0, Math.sqrt(clamp((t - a) / (b - a), 0, 1)));
   S.gelA = t < T.gel0 ? 0 : t < T.lp0 ? up(T.gel0, T.gel1) : t < T.lc1 ? lerp(g0, g1, clamp((t - T.lp0) / 1200, 0, 1)) : W.drainZ(t);      // the head of the first pair
-  S.gel = t < T.hp0 ? g0 : t < T.air0 ? lerp(g0, g1, clamp((t - T.hp0) / (T.hp1 - T.hp0), 0, 1)) : t < T.tp0 ? lerp(g1, g0, clamp((W.simAt(t).out - 0.1) / 0.9, 0, 1)) : t < T.d_s1a ? lerp(g0, (g0 + g1) / 2, clamp((t - T.tp0) / (T.tp1 - T.tp0), 0, 1)) : lerp((g0 + g1) / 2, g0, clamp((W.simAt2(t).out - 0.1) / 0.9, 0, 1));
+  S.gel = t < T.hp0 ? g0 : t < T.air0 ? lerp(g0, g1, clamp((t - T.hp0) / (T.hp1 - T.hp0), 0, 1)) : t < T.s1a ? g1 : t < T.free ? 0.002 : t < T.tp0 ? lerp(g1, g0, clamp((t - T.free) / W.GELT, 0, 1)) : t < T.d_s1a ? lerp(g0, (g0 + g1) / 2, clamp((t - T.tp0) / (T.tp1 - T.tp0), 0, 1)) : lerp((g0 + g1) / 2, g0, clamp((W.simAt2(t).out - 0.1) / 0.9, 0, 1));
   S.gelN = t < T.fill0 ? 0 : lerp(0.002, g0, Math.sqrt(clamp((t - T.fill0) / (T.fill1 - T.fill0), 0, 1)));      // and in the new head at the end
   { let n = 0; while (n < T.LAY.length - 1 && t >= T.LAY[n + 1]) n++; S.print = { head: t < T.hp0 ? 0 : t >= T.hp1 ? 1 : (n + clamp((t - T.LAY[n]) / ((T.LAY[n + 1] || T.hp1) - T.LAY[n]), 0, 0.999)) / T.LAY.length, links: clamp((t - T.lp0) / (T.lp1 - T.lp0), 0, 1) }; }
+  /* the double floor of the second head: height at the lip, slope, and where its crest stands (behind the stern) */ S.fl = null; if (t >= T.air0 && t < T.free) { const q = W.simAt(t), m = (A) => lerp(A[q.i], A[q.i + 1], q.u); S.fl = { z: m(W.SIM.floor), bed: m(W.SIM.bed), xs: m(W.SIM.crest) }; } else if (t >= T.free && t < T.free + W.GELT) S.fl = { z: lerp(W.SIM.lip[1], 0, (t - T.free) / W.GELT), bed: 0, xs: 0.2 };
   S.rod = 0; for (const r of W.RODS || []) if (t >= r.t0 && t <= r.t1) S.rod = Math.max(S.rod, r.c(t));
   S.crank = {}; for (const k in S.arms) S.crank[k] = { w: W.crankAt(k, t), an: W.toolRot(k, t) }; newborn(S, t);
   return S;
