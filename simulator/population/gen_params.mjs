@@ -3,7 +3,7 @@
 import fs from "fs"; import path from "path"; import { createRequire } from "module";
 const here = path.dirname(new URL(import.meta.url).pathname), wh = path.join(here, "../whole"), require = createRequire(import.meta.url);
 const W = require(path.join(wh, "whole_core.js")), rd = (f) => JSON.parse(fs.readFileSync(path.join(wh, f)));
-const G = rd("whole_geom.json"); W.init(G, rd("bake.json"), rd("birth.json")); const T = W.T, H = 3600, r = (x, n = 3) => +x.toFixed(n);
+const G = rd("whole_geom.json"); W.init(G, rd("bake.json"), rd("fold.json")); const T = W.T, H = 3600, r = (x, n = 3) => +x.toFixed(n);
 const P = {
   // from the Whole process page
   gel_h: [r((T.gel1 - T.gel0) / H), "gel1 - gel0, whole_core.js"],

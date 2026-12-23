@@ -2,7 +2,7 @@
 // Frame: the head of the first pair turned half a turn; z = 0 is the raised floor, level with the platform. The base starts at -10 mm and ends at -362.5 mm.
 // The new arm on a level bed pushes itself backward with the own cup: two strokes, then over the edge of the platform, down a short ramp, on to the seat (12 mm lower, two magnets in it, 30 N together)
 // The turntable as it is: 36 mm behind the axis, 50 mm before it; three motors, the third on the ledge at the back. The way of the base (distance to the seat, height, pitch) is kept for the page
-import {createRequire} from "module"; import fs from "fs"; import path from "path"; import {fileURLToPath} from "url"; const require=createRequire(import.meta.url), D=path.dirname(fileURLToPath(import.meta.url))+"/";const W=require(D+"whole_core.js"),G=JSON.parse(fs.readFileSync(D+"whole_geom.json"));W.init(G,JSON.parse(fs.readFileSync(D+"bake.json")),JSON.parse(fs.readFileSync(D+"birth.json")),JSON.parse(fs.readFileSync(D+"birth_tail.json")));
+import {createRequire} from "module"; import fs from "fs"; import path from "path"; import {fileURLToPath} from "url"; const require=createRequire(import.meta.url), D=path.dirname(fileURLToPath(import.meta.url))+"/";const W=require(D+"whole_core.js"),G=JSON.parse(fs.readFileSync(D+"whole_geom.json"));W.init(G,JSON.parse(fs.readFileSync(D+"bake.json")),JSON.parse(fs.readFileSync(D+"fold.json")),JSON.parse(fs.readFileSync(D+"birth_tail.json")));
 const mj=await (await import(D+"vendor/mujoco.js")).default(),A=G.arm,m=Object.fromEntries(A.links.map(l=>[l.name,l.epoxy_g/1000])),f=(...v)=>v.map(x=>(+x).toFixed(6)).join(" "),L=A.tools.cup,K=[900,1600,900],V=[30,45,28];
 const R0=0.213,R1=0.3905; function run(MU,X0,verbose){
 const st='contype="1" conaffinity="1"';

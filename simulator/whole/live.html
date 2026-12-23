@@ -27,7 +27,7 @@ import load from "./vendor/mujoco.js"; import { makeBench } from "./physics.mjs"
 const $ = (q) => document.querySelector(q), W = WC, M = W.M, J = (u) => fetch(u).then((r) => r.json());
 const fail = (e) => { $("#ro").textContent = "The physics did not start: " + (e.message || e); console.error(e); };
 try {
-const [G, ARM, BK, mj, BJ, BT] = await Promise.all([J("whole_geom.json"), J("arm.json"), J("bake.json"), load(), J("birth.json"), J("birth_tail.json")]); W.init(G, BK, BJ, BT); const T = W.T, BN = W.BN;
+const [G, ARM, BK, mj, BJ, BT] = await Promise.all([J("whole_geom.json"), J("arm.json"), J("bake.json"), load(), J("fold.json"), J("birth_tail.json")]); W.init(G, BK, BJ, BT); const T = W.T, BN = W.BN;
 const R = new THREE.WebGLRenderer({ antialias: true }); R.setPixelRatio(Math.min(2, devicePixelRatio)); R.outputEncoding = THREE.sRGBEncoding; $("#v").appendChild(R.domElement);
 const sc = new THREE.Scene(); sc.background = new THREE.Color(0x0b0b0c); const cam = new THREE.PerspectiveCamera(32, 1, 0.01, 10); cam.up.set(0, 0, 1); cam.position.set(0.14, -0.86, 0.62); const ct = new THREE.OrbitControls(cam, R.domElement); ct.target.set(0, 0, 0.06); ct.enableDamping = true;
 sc.add(new THREE.HemisphereLight(0xffffff, 0x303034, 0.38)); const key = new THREE.DirectionalLight(0xffffff, 0.62); key.position.set(-0.6, -0.8, 1.6); sc.add(key);

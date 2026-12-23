@@ -1,7 +1,7 @@
 // Born, Not Made, Population: light meshes of the head, the tail and the arm, cut down from ../whole/whole_geom.json. Run: node gen_geom.mjs   writes geom.json
 import fs from "fs"; import path from "path"; import { createRequire } from "module";
 const here = path.dirname(new URL(import.meta.url).pathname), wh = path.join(here, "../whole"), require = createRequire(import.meta.url);
-const G = JSON.parse(fs.readFileSync(path.join(wh, "whole_geom.json"))), W = require(path.join(wh, "whole_core.js")); W.init(G, JSON.parse(fs.readFileSync(path.join(wh, "bake.json"))), JSON.parse(fs.readFileSync(path.join(wh, "birth.json"))));
+const G = JSON.parse(fs.readFileSync(path.join(wh, "whole_geom.json"))), W = require(path.join(wh, "whole_core.js")); W.init(G, JSON.parse(fs.readFileSync(path.join(wh, "bake.json"))), JSON.parse(fs.readFileSync(path.join(wh, "fold.json"))));
 const pack = (V, N, T, extra) => { const q = (a, s) => Buffer.from(new Int16Array(a.map((x) => Math.round(x * s))).buffer).toString("base64"); return Object.assign({ n: V.length / 3, tri: T.length / 3, v: q(V, 30000), nr: q(N, 32000), i: Buffer.from(new Uint16Array(T).buffer).toString("base64") }, extra ? { e: q(extra, 1000) } : {}); };
 function normals(V, T) { const N = new Array(V.length).fill(0); for (let k = 0; k < T.length; k += 3) { const [a, b, c] = [T[k] * 3, T[k + 1] * 3, T[k + 2] * 3], u = [0, 1, 2].map((j) => V[b + j] - V[a + j]), v = [0, 1, 2].map((j) => V[c + j] - V[a + j]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; for (const q of [a, b, c]) for (let j = 0; j < 3; j++) N[q + j] += n[j]; }
   // points that lie on one spot share one normal
