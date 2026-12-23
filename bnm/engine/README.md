@@ -21,6 +21,7 @@ If the clone is refused, the repository has become private: connect it first (ad
 ## Use it
 
 ```python
+import sys; sys.path.insert(0, "work/bnm/engine")          # the folder of skin.py; needed, because some work environments do not look there by themselves
 import skin
 r = skin.run(rest, tris, start=start, end=20, frames=200,   # printed form, triangles, first place; seconds, frames
              E=0.6e6, thickness=0.0026, bend=0.25,          # silicone; 0.25: two loose layers of a double wall
