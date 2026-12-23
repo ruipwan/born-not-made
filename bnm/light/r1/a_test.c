@@ -1,0 +1,7 @@
+/* test 0: forces against finite differences of the energy. test 1: when does the flat ring leave the plane? (Giomi and Mahadevan 2012: s L^3 / B = 48 pi^3 = 1488 without twist) */
+#include "../loop.h"
+static double energy(void){ memset(F,0,sizeof F); double e=lineForces(); double l0=L/NN,ks=KS>0?KS:12*B/(l0*l0*l0); for(int i=0;i<NN;i++){double d=nrm(sub(X[(i+1)%NN],X[i]))-l0; e+=0.5*ks*d*d;} double A=filmForces(); return e+S*A; }
+int main(int c,char**v){ mesh(); L=1.2; B=7e-5; double R=L/(2*M_PI);
+  { BT=0.7*B; PHI=2.0; S=0.05; ring(R,0.05,3); double e0; double mx=0,rel=0; memset(F,0,sizeof F); energy(); static V3 G0[NV]; memcpy(G0,F,sizeof F); double h=1e-7; srand(5); for(int t=0;t<40;t++){int i=t<20?rand()%NN:rand()%NV,k=t%3; double*x=(double*)&X[i]+k,o=*x; *x=o+h; double a=energy(); *x=o-h; double b=energy(); *x=o; double fd=-(a-b)/(2*h),an=((double*)&G0[i])[k]; double er=fabs(fd-an); if(er>mx)mx=er; if(fabs(an)>rel)rel=fabs(an);} printf("test 0: largest force %.3e, largest error %.3e\n",rel,mx); (void)e0; }
+  double gs[]={1000,1300,1450,1520,1600,1800,2100,2600,3500,5000,8000}; for(int tw=0;tw<2;tw++)for(int g=0;g<11;g++){ BT=tw?0.75*B:0; PHI=0; S=gs[g]*B/(L*L*L); ring(R,0.004,7); double A; int it=quiet(60000,1e-5,0.02,0,&A); double h,wx,wy; size3(&h,&wx,&wy); printf("%s s L^3/B %6.0f  height/diameter %.3f  width %.3f x %.3f  area/disc %.3f  twist %.2f  steps %d\n",tw?"with twist   ":"without twist",gs[g],h/(2*R),wx/(2*R),wy/(2*R),A/(M_PI*R*R),TWm,it); fflush(stdout); }
+  return 0; }
