@@ -72,9 +72,9 @@ int main(int ac,char**av){
     /* hinges */ R mm=0.5f*p*h*h; for(int b0_=0;b0_<hcn;b0_++){ int b_=(step&1)?hcn-1-b0_:b0_;
     #pragma omp parallel for num_threads(2) schedule(static)
     for(int k=hcs[b_];k<hcs[b_+1];k++){ V g[4]; R ok; R th=dihed(k,g,&ok); if(!ok)continue; int*I=H[k]; R sw=0; for(int j=0;j<4;j++)sw+=w[I[j]]*dot(g[j],g[j]); R lk=lh[k],to=0,kk=0; 
-        /* printed fold (crease) or the skin's own little stiffness */ R ts=tf[k]+(tp[k]-tf[k])*fold, d1=th-ts; if(cr[k]==9){ kk=kr*lk; to=-kk*(th-tf[k]); R ml=0.56f*lk; if(to>ml){to=ml;kk=0;} else if(to<-ml){to=-ml;kk=0;} } else if(cr[k]){ kk=kc*lk; to=-kk*d1; } else { kk=kf*lk; to=-kk*(th-ts); }
-        /* air: back to the full form, moment limited */ if(mm>0){ R d2=th-tf[k],ks=mm*lk/0.12f,m2=ks*d2,ml=mm*lk; if(m2>ml)to-=ml; else if(m2<-ml)to+=ml; else {to-=m2;kk+=ks;} }
-        /* implicit step for this hinge */ R la=to/(idt2+ (kk)*sw); la=cl(la,-0.25f/(sw+1e-9f),0.25f/(sw+1e-9f)); for(int j=0;j<4;j++) q[I[j]]=add(q[I[j]],mul(g[j],la*w[I[j]])); } }
+        /* printed fold (crease) or the skin's own little stiffness */ R ts=tf[k]+(tp[k]-tf[k])*fold, d1=th-ts, lim=0; if(cr[k]==9){ kk=kr*lk; to=-kk*(th-tf[k]); lim=0.56f*lk; } else if(cr[k]){ kk=kc*lk; to=-kk*d1; lim=fabsf(to); } else { kk=kf*lk; to=-kk*(th-ts); lim=fabsf(to); }
+        /* air: back to the full form, moment limited */ if(mm>0){ R d2=th-tf[k],ks=mm*lk/0.12f,m2=ks*d2,ml=mm*lk; lim+=ml; to-=m2; kk+=ks; }
+        /* implicit step for this hinge */ R la=to/(idt2+ (kk)*sw), lm=lim/idt2; /* implicit, so it cannot overshoot; the moment itself is limited */ la=cl(la,-lm,lm); la=cl(la,-0.25f/(sw+1e-9f),0.25f/(sw+1e-9f)); for(int j=0;j<4;j++) q[I[j]]=add(q[I[j]],mul(g[j],la*w[I[j]])); } }
     /* contact in the sheet */ if(self>0) for(int k=0;k<npair;k++){ int a=P[k][0],b=P[k][1]; V d=sub(q[a],q[b]); R L=len(d),r=pd[k]; if(L<r&&L>1e-7f){ R c=0.5f*(r-L)/(w[a]+w[b])/L; V e=mul(d,c); q[a]=add(q[a],mul(e,w[a])); q[b]=sub(q[b],mul(e,w[b])); if(pd[k]>0.004f){ V dv=sub(sub(q[a],x[a]),sub(q[b],x[b])); V nn=mul(d,1/L); dv=sub(dv,mul(nn,dot(dv,nn))); R tl=len(dv); if(tl>1e-9f){ R m=mu*(r-L)*0.5f; if(m>tl)m=tl; dv=mul(dv,m/tl/(w[a]+w[b])*0.5f); q[a]=sub(q[a],mul(dv,w[a])); q[b]=add(q[b],mul(dv,w[b])); } } } }
     /* head and floor */ R rc=0.0035f; if(headon>0.5f)
     #pragma omp parallel for num_threads(2) schedule(static)

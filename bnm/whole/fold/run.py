@@ -1,6 +1,6 @@
 import numpy as np, subprocess, sys
 from mesh import *
-SHELL='./shell4'
+SHELL='./shell5'
 EM,TS=1.0e6,0.37e-3      # silicone (Dragon Skin 30 class), one skin
 def miura(a,b,gam,th):
     g=math.radians(gam); t=math.radians(th); H=a*math.sin(t)*math.sin(g); c=math.cos(t)*math.tan(g); S=b*c/math.sqrt(1+c*c); L=a*math.sqrt(1-(math.sin(t)*math.sin(g))**2); Vv=b/math.sqrt(1+c*c)
