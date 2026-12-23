@@ -21,11 +21,12 @@ if (!only || only === "bench") {
 }
 const toB = (d) => { const a = G.forms.parent.a, [x, y, z, qx, qy, qz, qw] = d; return [a - x, -y, z, -qy, qx, qw, -qz]; }, fromB = (d) => { const a = G.forms.parent.a, [x, y, z, qx, qy, qz, qw] = d; return [a - x, -y, z, -qy, qx, qw, -qz]; };      // the frame of tail B at the front port: turned half a turn
 if (!only || only === "pod") {
-  const { R } = await run("pod", T.c1_cure1 - 2, T.pod_up + 4, { pod: true }), r = R.pod, i = r.length - 1, last = r[r.length - 1].d; console.log("on the platform at", last.map((v) => v.toFixed(4)).join(" "), "keys", thin(r).length);
-  const shelf = toB(last); out.stats.pod_shelf = shelf.map((v) => +v.toFixed(4));
-  const b = await run("bed", T.pod_in - 40, T.pod_pressed + 3, { pod: true, bed: true, init: (B) => { const d = fromB(shelf), q = B.ids[0].q; [d[0], d[1], d[2], d[6], d[3], d[4], d[5]].forEach((v, k) => B.data.qpos[q + k] = v); mj.mj_forward(B.model, B.data); }, force: (B) => gelForce(B, 0.090) });
-  const r2 = b.R.pod, e = r2[r2.length - 1].d, gl = [T.bedAt[0], 0, T.bedAt[2] + W.POD.size[2] / 2]; out.stats.pod_bed = { off_mm: [0, 1, 2].map((k) => +((e[k] - gl[k]) * 1000).toFixed(2)) }; console.log("in the bed, off target mm", out.stats.pod_bed.off_mm.join(" "));
-  out.tracks.pod = [{ f: "b0", ...pack(thin(r)) }, { f: "tB", t: [+(T.pod_up + 4.1).toFixed(2)], d: shelf.map((v) => +v.toFixed(5)) }, { f: "b1", ...pack(thin(r2)) }];
+  const { R } = await run("pod", T.c1_cure1 - 2, T.pod_up + 4, { pod: ["pod", "pod2"] });
+  for (const [id, name, tin, tpr, bed] of [["pod", "bed", T.pod_in, T.pod_pressed, T.bedAt], ["pod2", "bed2", T.pod2_in, T.pod2_pressed, T.bedAt2]]) {
+  const r = R[id], last = r[r.length - 1].d, shelf = toB(last); console.log(id, "on the platform at", last.map((v) => v.toFixed(4)).join(" "), "keys", thin(r).length); out.stats[id + "_shelf"] = shelf.map((v) => +v.toFixed(4));
+  const b = await run(name, tin - 40, tpr + 3, { pod: [id], bed, init: (B) => { const d = fromB(shelf), q = B.ids[0].q; [d[0], d[1], d[2], d[6], d[3], d[4], d[5]].forEach((v, k) => B.data.qpos[q + k] = v); mj.mj_forward(B.model, B.data); }, force: (B) => gelForce(B, 0.090) });
+  const r2 = b.R[id], e = r2[r2.length - 1].d, gl = [bed[0], 0, bed[2] + W.POD.size[2] / 2]; out.stats[id + "_bed"] = { off_mm: [0, 1, 2].map((k) => +((e[k] - gl[k]) * 1000).toFixed(2)) }; console.log(id, "in the bed, off target mm", out.stats[id + "_bed"].off_mm.join(" "));
+  out.tracks[id] = [{ f: "b0", ...pack(thin(r)) }, { f: "tB", t: [+(T.pod_up + 4.1).toFixed(2)], d: shelf.map((v) => +v.toFixed(5)) }, { f: "b1", ...pack(thin(r2)) }]; }
 }
 if (!only || only === "asm") {
   for (const k of Object.keys(out.tracks)) if (/^lk_|^as_/.test(k)) { delete out.tracks[k]; delete out.stats[k]; }
