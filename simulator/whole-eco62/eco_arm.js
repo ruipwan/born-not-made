@@ -8,7 +8,7 @@
 const E = ECO62, HERE = new URL("../whole-eco62/", document.baseURI).href, RAD = Math.PI / 180, BAR = 0.12;
 let D = null, GEO = null, BASE = null, CUR = null;
 const wait = [], M4 = THREE.Matrix4;
-Promise.all([E.load(new URL("../", HERE).href), fetch(HERE + "eco_path.json").then((r) => r.json())]).then(([g, d]) => {
+Promise.all([E.load(new URL("../", HERE).href), fetch(HERE + "eco_path.json?v=2").then((r) => r.json())]).then(([g, d]) => {
   GEO = g.geo; D = d; const b = d.base; BASE = E.mul(E.tr(b.x, b.y, b.z), E.mul(E.ry(b.pitch_deg * RAD), E.rz(b.yaw_deg * RAD))); wait.splice(0).forEach((f) => f());
 }).catch((e) => console.error("ECO62", e));
 /* the six joints and how far the nozzle is out, at a time: straight between two poses of the path */
