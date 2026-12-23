@@ -12,7 +12,7 @@ class Ctl(Arm):
     def ik(s,r,z,tilt,q0): # tilt: angle of the tip over the horizontal (down = -pi/2)
         f=lambda q:np.r_[(s.fk(q)[:2]-[r,z])*60,(s.fk(q)[2]-tilt)*3.,(q-s.qn)*0.006]
         return least_squares(f,q0,bounds=([-.5,-3.6,-3.4],[2.0,2.2,2.6]),xtol=1e-8,max_nfev=40).x
-    def now(s): p=s.d.site_xpos[s.tip]; X=s.d.site_xmat[s.tip]; return np.array([np.hypot(p[0]-s.bx0-s.d.qpos[s.sl],p[1]),p[2],np.arctan2(X[6],np.hypot(X[0],X[3]))])
+    def now(s): p=s.d.site_xpos[s.tip]; X=s.d.site_xmat[s.tip]; return np.array([np.hypot(p[0]-s.bx0-s.d.qpos[s.sl],p[1]),p[2],np.arctan2(X[6],X[0]*np.cos(s.d.qpos[s.yaw])+X[3]*np.sin(s.d.qpos[s.yaw]))])
     bx=0.; bx0=0.; qn=np.array([.6,-.6,-1.2])
     def lock(s,T):      # both drums of a pair pull together: the form stays, the joints are pressed
         for k in range(150): s.lt-=(T-s.Tp)/s.kt/150; s.step(40)

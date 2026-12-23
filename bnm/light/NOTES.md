@@ -88,3 +88,10 @@ Sources: Dong et al. arXiv 1910.04572 (12.7 mm x 715 mm, 29 motors at the root, 
 - pouch.c: a limp newborn pushed at the stern crumples; the arm inside as a spine carries it out, but it slides back when the arm draws back.
 - water.c: the inner wall of the double skin fills with water from the rear to the front. Load on the wall .1 to .25 N, 3 to 3.8 L of water, about .9 kPa. Slope 110 mm: out, but folded in half; slope 80 mm: the wave runs away under the body, stays inside; .30 L air first and slope 110: stays inside; .45 L air first and slope 140 mm: out, afloat. The pressure in the pouch model still jitters: the form is not to be trusted yet, the way is.
 Idea: arm prints, sets the pod, plugs the cord, goes soft; the water does the labour; air goes through the cord.
+### 23 Dec, 06:30, Ruipeng: "你这个方向有三维吗，打印可是三个维度，有可能是四个有时候"
+print_path.py (MuJoCo): three closed rings of the folded newborn (148 x 80 mm) at heights 18, 32, 46 mm, 20 mm/s, needle upright. Five motions: slide, turntable, shoulder, two bends.
+Error of the needle point: mean .36 mm, 95 % below .87, worst 3.17; tilt mean .1, worst .9 degrees; half the time step gives the same. Turntable 9 degrees each way, slide -44 to 104 mm: the slide has to start 44 mm further back (travel 215 mm in all, with the 170 mm of the carry).
+Assumed: the place of the tip is measured without error; no drag of the gel; friction .3.
+Error found: ctl.py read a tilt past the vertical folded back (113 as 67 degrees). Corrected. The runs of carry.py used tilts near level and are not touched; the first circle test (1.2 mm) was made with the wrong reading.
+Missing: turning about the axis of the needle (the fourth axis of the old arm), needed to lay the rectangular pod. Idea: a turning ring at the tip, driven from the root by a thin flexible shaft in the middle. Not computed.
+Rule since 23 Dec: soft bodies are computed with bnm/engine (skin.c), not with pouch.c or water.c.
