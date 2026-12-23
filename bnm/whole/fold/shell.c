@@ -1,4 +1,4 @@
-static float rfar;
+static float rfar; static float*TW;
 /* shell.c: the folded newborn of Born, Not Made (Whole process). A soft sheet with printed folds, 23 Dec 2026.
    The body is one double wall (two skins of silicone, air between them) meshed at its middle surface.
      stretch   every edge is a stiff spring of the double skin, E t (the skin hardly stretches: all growing is unfolding)
@@ -57,7 +57,9 @@ int main(int ac,char**av){
   for(;t<=t1+1e-6f;t+=dt,step++){ sched(t,A); R p=A[1],h=A[2],kc=A[3],fold=A[4],gz=A[5],wz=A[6],damp=A[7],pull=A[11],back=A[12],mu=A[13],self=A[14],kst=A[15],tg=A[16],wdens=A[17],vback=A[18],floorz=A[19],kf=A[20],headon=A[21],hin=A[22],Vt=A[23]*1e-3f,Bg=A[24],b0=A[25],b1=A[26],by=A[27],bz=A[28],kr=A[29];
     if(step%6==0){ rfar=self; pairs(self+0.0026f); }
     /* forces */ for(int i=0;i<n;i++) Ff[i]=vec(0,0,-gz*mass[i]);
-    if(wdens>0) for(int k=0;k<nt;k++){ int a=T[k][0],b=T[k][1],c=T[k][2]; V m=mul(add(add(x[a],x[b]),x[c]),1/3.f); R L=wz; /* inside the head the gel stands higher */ if(headon>0.5f&&m.x+back<0.27f) L=hin; if(m.z<L){ V nn=cross(sub(x[b],x[a]),sub(x[c],x[a])); R pr=wdens*9.81f*(L-m.z); V fo=mul(nn,-pr/6); Ff[a]=add(Ff[a],fo);Ff[b]=add(Ff[b],fo);Ff[c]=add(Ff[c],fo);} }
+    /* the limp tips: a skin in water with water on both sides weighs almost nothing and carries no water pressure; only toward the middle does the air hold the water out */
+    if(wdens>0){ static R*tipw=0; if(!tipw){ tipw=malloc(n*4); for(int i=0;i<n;i++){ int u=i/192; if(i==n-2)u=0; if(i>=n-1)u=140; int e=u<140-u?u:140-u; R a=cl((e-8)/18.f,0,1); tipw[i]=a*a*(3-2*a); } } TW=tipw; for(int i=0;i<n;i++) if(tipw[i]<1&&x[i].z<((headon>0.5f&&x[i].x+back<0.27f)?hin:wz)) Ff[i].z*=tipw[i]; }
+    if(wdens>0) for(int k=0;k<nt;k++){ int a=T[k][0],b=T[k][1],c=T[k][2]; V m=mul(add(add(x[a],x[b]),x[c]),1/3.f); R L=wz; /* inside the head the gel stands higher */ if(headon>0.5f&&m.x+back<0.27f) L=hin; if(m.z<L){ V nn=cross(sub(x[b],x[a]),sub(x[c],x[a])); R pr=wdens*9.81f*(L-m.z); V fo=mul(nn,-pr/6*TW[a]); Ff[a]=add(Ff[a],fo);Ff[b]=add(Ff[b],fo);Ff[c]=add(Ff[c],fo);} }
     double Vn=0; for(int k=0;k<nt;k++) Vn+=dot(x[T[k][0]],cross(x[T[k][1]],x[T[k][2]])); Vn/=6; pin_=0; Vnow=Vn;
     if(Vt>0){ pin_=cl(Bg*(Vt/(R)fmax(Vn,1e-4)-1),-1500,6000); for(int k=0;k<nt;k++){ int a=T[k][0],b=T[k][1],c=T[k][2]; V fo=mul(cross(sub(x[b],x[a]),sub(x[c],x[a])),pin_/6); Ff[a]=add(Ff[a],fo);Ff[b]=add(Ff[b],fo);Ff[c]=add(Ff[c],fo);} ps+=pin_; pc++; }
     R dm=expf(-damp*dt); for(int i=0;i<n;i++){ v[i]=mul(add(v[i],mul(Ff[i],w[i]*dt)),dm); R L=len(v[i]); if(L>2.5f)v[i]=mul(v[i],2.5f/L); q[i]=add(x[i],mul(v[i],dt)); }
@@ -78,7 +80,7 @@ int main(int ac,char**av){
     #pragma omp parallel for num_threads(2) schedule(static)
     for(int i=0;i<n;i++){ V y=q[i]; y.x+=back; V gg; R d=sdf(y,&gg); if(d<rc){ R pn=rc-d; if(pn>0.004f)pn=0.004f; q[i]=add(q[i],mul(gg,pn)); V u=sub(q[i],x[i]); u.x+=vback*dt; u=sub(u,mul(gg,dot(u,gg))); R tl=len(u); if(tl>1e-9f){ R m=mu*pn; if(m>tl)m=tl; q[i]=sub(q[i],mul(u,m/tl)); } } }
     for(int i=0;i<n;i++) if(q[i].z<floorz+rc){ q[i].z=floorz+rc; }
-    if(by>0) for(int i=0;i<n;i++){ if(q[i].x<b0)q[i].x=b0; if(q[i].x>b1)q[i].x=b1; if(q[i].y>by)q[i].y=by; if(q[i].y<-by)q[i].y=-by; if(q[i].z>bz)q[i].z=bz; }
+    if(by>0) for(int i=0;i<n;i++){ const R k=0.04f; /* soft walls */ if(q[i].x<b0)q[i].x+=k*(b0-q[i].x); if(q[i].x>b1)q[i].x+=k*(b1-q[i].x); if(q[i].y>by)q[i].y+=k*(by-q[i].y); if(q[i].y<-by)q[i].y+=k*(-by-q[i].y); if(q[i].z>bz)q[i].z+=k*(bz-q[i].z); }
     for(int i=0;i<n;i++){ v[i]=mul(sub(q[i],x[i]),1/dt); x[i]=q[i]; }
     /* inner damping: the difference of speed along an edge */ if(tg>0) for(int k=0;k<ne;k++){ int a=E[k][0],b=E[k][1]; V d=mul(sub(v[a],v[b]),tg*0.5f); R s=w[a]+w[b]; v[a]=sub(v[a],mul(d,w[a]/s)); v[b]=add(v[b],mul(d,w[b]/s)); }
     if(t>=tn-1e-6f){ fwrite(x,12,n,o); double ek=0,es=0,sm=0; V lo=vec(9,9,9),hi=vec(-9,-9,-9); for(int i=0;i<n;i++){ ek+=0.5*mass[i]*dot(v[i],v[i]); lo.x=fminf(lo.x,x[i].x);lo.y=fminf(lo.y,x[i].y);lo.z=fminf(lo.z,x[i].z);hi.x=fmaxf(hi.x,x[i].x);hi.y=fmaxf(hi.y,x[i].y);hi.z=fmaxf(hi.z,x[i].z);} for(int k=0;k<ne;k++){ R e=len(sub(x[E[k][0]],x[E[k][1]]))/l0[k]-1; es+=e*e*l0[k]; sm+=l0[k]; }
