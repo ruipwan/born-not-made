@@ -1,0 +1,6 @@
+# New tab, "light" version (asked 23 Dec 2026, 01:55 ET)
+User (verbatim): "Nobody Told Me Rivers Dream，参考这个例子，可以新做一个tab和版本，千万不要照抄或者搬运这个作品、只是重新思考简化转这个作品，用巧劲儿，轻盈的方式与技术，来实现born not made这个概念，仔细思考，deep search，多个方式思考，多轮模拟，然后对比选其中一两个"
+Photo he sent: aluminium table with raised river cut outs, thin bent black rods (one tall arch out of a stone), a hanging bristle body, translucent pouches on thin tubes, curved shell cups, sky projection. (Superflux, Nobody Told Me Rivers Dream, Design Museum London, July 2025.)
+Task: research the work from first hand sources; think of several light principles; simulate each in rounds; compare; choose one or two; build a new simulator tab; link from the home page simulator section; push; docs; report in Chinese with pictures.
+Do NOT copy its forms (arch over a stone, river plates, bristle body, pouches on a tripod).
+Rules from memory: no arm directions so far rejected: a pack that floats up like a balloon; stiff or ugly outer forms; empty bodies without devices; fish tails; biomimicry for its own sake. Wanted: whole newborn forms INSIDE the parent body and comes out; organic, one piece; simple actions that serve several purposes; next generation possible; every birth differs; relation, not care; black background, no text by default; no heartbeat, no camera or gaze interaction; no xenobots.

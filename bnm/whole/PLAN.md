@@ -272,3 +272,8 @@ Round 23 done (22 Dec): platform and crank live. The artist's decisions of 10:55
 - Tried and dropped: climbing from the bowl floor (36 degree flap, out of reach); assembly on the platform (upright linkage needs tool height 0.26, limit 0.21).
 - Rest pose of all arms changed: tool over the platform (q 0, 15 degrees), before it cut through the fixed platform. Same key times, so the baked tracks hold.
 - Open: motors, pump, cables by hand; battery in the turntable; raised floor untested; pod 2 from the run before.
+
+## Round 25 (23 Dec, 02:00): what was still open, made simple (in work)
+User: bodies vanished in Birth view (fixed, live v28: near() is always false, cut only in Section, chosen views follow), "the whole process didn't finish, still need more steps", "之前没解决的，看看这次能不能想办法解决，可以整合的方式和简单创意的方式".
+Plan told to him: 1 one board made as two halves (dam with a rib), pod of the head and pod of the tail; tail B makes a second trip at the tail print. 2 three equal motors on the turntable (third stands on a ledge over the back wall, drops over the square end of a printed shaft); wiring printed in the turntable; seat magnets are the contacts. 3 no pump for silicone: pouches squeezed by the air of the pod (wide mixer 5.4 mm, outlet 2 mm, about 45 kPa). 4 first meal: the new tail docks at the head of tail C and gets 2 x 321 mL. 5 end: the new robot swims one lap round the parent pair, then lays its first line. Also: soft simulation of the raised floor.
+Found: climb_mj.mjs has the turntable footprint the wrong way round (rear 36 mm, front 50 mm is right). Ramp must stay outside 71 mm round the base: x -0.030 to -0.049.
