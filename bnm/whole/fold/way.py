@@ -18,6 +18,16 @@ if job=='leave':
 if job=='air':                                                                      # the pack floats in the gel of the head; air: the raft first, then the hollow. Behind it stands the arm (soft wall at x -0.285)
     sh=-.52; x[:,0]+=sh; x[:,2]+=.012; V=volume(x,T); D={**B,'kr':.05,'inner':.45,'hin':.103,'b0':-.285,'b1':9,'by':9,'bz':9}
     S=[dict(t=0,Vt=V,**D),dict(t=1.,kr=5,Vt=7),dict(t=4.5,Vt=19.9),dict(t=5.2)]; fd=.2
+if job=='slide':                                                                    # no cord, no push: the floor of the parent swells from behind into a slope, the newborn takes in air, wedged between slope and lid, comes out bow first and slides
+    xr=M['V']; pin=np.zeros(n,int); pin[0]=1; TH=np.radians(float(sys.argv[4])); MU=float(sys.argv[5]); x[:,0]+=float(sys.argv[6]) if len(sys.argv)>6 else -.50; x[:,2]+=.112-x[:,2].min(); V=volume(x,T)
+    D={**B,'kr':.05,'inner':.45,'hin':-1,'mu':MU,'b0':-.285,'b1':9,'by':9,'bz':9,'bed':0,'lift':0,'pull':0}
+    S=[dict(t=0,Vt=V,**D),dict(t=1.,kr=5,Vt=6),dict(t=4,Vt=11,bed=TH*.75),dict(t=8,Vt=17,bed=TH),dict(t=10,Vt=19.9),dict(t=12)]; fd=.2
+if job=='slide2':                                                                   # goes on from the state at 4 s: bed 13.5 degrees, 11 L
+    xr=M['V']; pin=np.zeros(n,int); pin[0]=1; TH=np.radians(float(sys.argv[4])); MU=float(sys.argv[5]); V=volume(x,T); D={**B,'kr':5,'inner':.45,'hin':-1,'mu':MU,'b0':-.285,'b1':9,'by':9,'bz':9,'bed':np.radians(13.5),'lift':0,'pull':0}
+    S=[dict(t=0,Vt=V,**D),dict(t=6,Vt=17,bed=TH),dict(t=9,Vt=19.9),dict(t=11)]; fd=.2
+if job=='slide3':                                                                   # the last part: the swelling skin follows the stern (soft wall) and squeezes it out; then the parent backs off
+    xr=M['V']; pin=np.zeros(n,int); pin[0]=1; TH=np.radians(float(sys.argv[4])); MU=float(sys.argv[5]); V=volume(x,T); xm=float(x[:,0].min()); XB=float(sys.argv[6]); tk=float(sys.argv[7]); BK=.199; D={**B,'kr':5,'inner':.45,'hin':-1,'mu':MU,'b0':xm-.01,'b1':9,'by':9,'bz':9,'bed':np.radians(23),'lift':0,'pull':0}
+    S=[dict(t=0,Vt=V,**D),dict(t=tk*.5,Vt=18,bed=TH,b0=xm+(XB-xm)*.5),dict(t=tk,Vt=19.9,b0=XB),dict(t=tk+1)]; fd=.2
 if job=='tow':                                                                      # the cord goes in at the stern, through the hollow, to the bow edge of the raft and takes it along: pulled, not pushed
     xr=M['V']; pin=np.zeros(n,int); pin[(M['rr']<1.0)&(xr[:,0]>0.115)]=1; XR=.88; xs=float(x[pin==1,0].mean()); V=volume(x,T); tk=float(sys.argv[4])
     S=[dict(t=0,Vt=V,tx=xs,ty=0,tz=.10,pull=4.9,**{**B,'inner':.45,'hin':.103,'b0':-.285,'b1':9,'by':9,'bz':9}),dict(t=.6,tz=.125),dict(t=.6+tk*.35,tx=xs+(XR-xs)*.35,tz=.125),dict(t=.6+tk*.6,tx=xs+(XR-xs)*.6,tz=.085),dict(t=.6+tk,tx=XR,tz=.08,hin=.09),dict(t=.61+tk,pull=0),dict(t=1.6+tk)]; fd=.2

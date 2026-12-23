@@ -39,7 +39,7 @@ static int *cs,*ci,*cc; static V*sx; static void pairs(R r){ R s=1/r; V lo=x[0],
 static inline R dihed(int k,V*g,R*ok){ int a=H[k][0],b=H[k][1],c=H[k][2],d=H[k][3]; V e=sub(q[b],q[a]),ca=sub(q[c],q[a]),da=sub(q[d],q[a]); V n1=cross(e,ca),n2=cross(da,e); R L=len(e),s1=dot(n1,n1),s2=dot(n2,n2); *ok=0; if(L<1e-6f||s1<1e-14f||s2<1e-14f) return 0; *ok=1; V m1=mul(n1,1/s1),m2=mul(n2,1/s2);
   R th=atan2f(dot(cross(n1,n2),e)/L,dot(n1,n2)); g[2]=mul(m1,-L); g[3]=mul(m2,-L); V cb=sub(q[c],q[b]),db=sub(q[d],q[b]); 
   /* derivative with respect to the ends of the edge */ R t1=dot(cb,e)/L,t2=dot(db,e)/L,s_1=dot(ca,e)/L,s_2=dot(da,e)/L; g[0]=add(mul(m1,-t1),mul(m2,-t2)); g[1]=add(mul(m1,s_1),mul(m2,s_2)); return th; }
-#define NC 30
+#define NC 32
 /* schedule: time p h kc fold gz water damp tx ty tz pull back mu self  ke_scale target  (linear between rows) */
 static R S[4096][NC]; static int ns; static void sched(R t,R*o){ int i=0; while(i<ns-2&&S[i+1][0]<t)i++; R u=cl((t-S[i][0])/(S[i+1][0]-S[i][0]+1e-9f),0,1); for(int k=0;k<NC;k++)o[k]=S[i][k]+(S[i+1][k]-S[i][k])*u; }
 int main(int ac,char**av){
@@ -54,7 +54,7 @@ int main(int ac,char**av){
   HM=1<<17; head=malloc(HM*4); nxt=malloc(n*4); cappair=n*60; P=malloc(cappair*8); pd=malloc(cappair*4);
   FILE*s=fopen(av[2],"r"); R dt,fdt; if(fscanf(s,"%f %f",&dt,&fdt)!=2)return 4; while(ns<4096){ int k; for(k=0;k<NC;k++) if(fscanf(s,"%f",&S[ns][k])!=1)break; if(k<NC)break; ns++; } fclose(s);
   FILE*o=fopen(av[3],"wb"); R t=S[0][0],t1=S[ns-1][0],tn=t; int step=0; R*wt=calloc(n,4); V*Ff=malloc(n*12); R A[NC]; R Fmax=0; int npin=0; for(int i=0;i<n;i++)npin+=pin[i]!=0; R *hd0=malloc(n*4); double Fa=0; int Fc=0; double Fh=0;
-  for(;t<=t1+1e-6f;t+=dt,step++){ sched(t,A); R p=A[1],h=A[2],kc=A[3],fold=A[4],gz=A[5],wz=A[6],damp=A[7],pull=A[11],back=A[12],mu=A[13],self=A[14],kst=A[15],tg=A[16],wdens=A[17],vback=A[18],floorz=A[19],kf=A[20],headon=A[21],hin=A[22],Vt=A[23]*1e-3f,Bg=A[24],b0=A[25],b1=A[26],by=A[27],bz=A[28],kr=A[29];
+  for(;t<=t1+1e-6f;t+=dt,step++){ sched(t,A); R p=A[1],h=A[2],kc=A[3],fold=A[4],gz=A[5],wz=A[6],damp=A[7],pull=A[11],back=A[12],mu=A[13],self=A[14],kst=A[15],tg=A[16],wdens=A[17],vback=A[18],floorz=A[19],kf=A[20],headon=A[21],hin=A[22],Vt=A[23]*1e-3f,Bg=A[24],b0=A[25],b1=A[26],by=A[27],bz=A[28],kr=A[29],bed=A[30],lift=A[31];
     if(step%6==0){ rfar=self; pairs(self+0.0026f); }
     /* forces */ for(int i=0;i<n;i++) Ff[i]=vec(0,0,-gz*mass[i]);
     /* the limp tips: a skin in water with water on both sides weighs almost nothing and carries no water pressure; only toward the middle does the air hold the water out */
@@ -80,6 +80,8 @@ int main(int ac,char**av){
     #pragma omp parallel for num_threads(2) schedule(static)
     for(int i=0;i<n;i++){ V y=q[i]; y.x+=back; V gg; R d=sdf(y,&gg); if(d<rc){ R pn=rc-d; if(pn>0.004f)pn=0.004f; q[i]=add(q[i],mul(gg,pn)); V u=sub(q[i],x[i]); u.x+=vback*dt; u=sub(u,mul(gg,dot(u,gg))); R tl=len(u); if(tl>1e-9f){ R m=mu*pn; if(m>tl)m=tl; q[i]=sub(q[i],mul(u,m/tl)); } } }
     for(int i=0;i<n;i++) if(q[i].z<floorz+rc){ q[i].z=floorz+rc; }
+    /* the bed: the inner skin of the parent's double floor, blown up from behind. A plane through the lip (0.272, 0.107), falling toward the port by the angle bed; lift: how far it still lies below */
+    if(lift>-1){ R sn=sinf(bed),cs=cosf(bed); for(int i=0;i<n;i++){ R X=q[i].x+back; if(X>0.274f)continue; R d=(q[i].z-(0.107f-lift))*cs+(X-0.272f)*sn; if(d<rc&&d>-0.05f){ R pn=rc-d; if(pn>0.004f)pn=0.004f; q[i].x+=sn*pn; q[i].z+=cs*pn; V u=sub(q[i],x[i]); u.x+=vback*dt; R un=u.x*sn+u.z*cs; u.x-=un*sn;u.z-=un*cs; R tl=len(u); if(tl>1e-9f){ R m=mu*pn; if(m>tl)m=tl; q[i]=sub(q[i],mul(u,m/tl)); } } } }
     if(by>0) for(int i=0;i<n;i++){ const R k=0.04f; /* soft walls */ if(q[i].x<b0)q[i].x+=k*(b0-q[i].x); if(q[i].x>b1)q[i].x+=k*(b1-q[i].x); if(q[i].y>by)q[i].y+=k*(by-q[i].y); if(q[i].y<-by)q[i].y+=k*(-by-q[i].y); if(q[i].z>bz)q[i].z+=k*(bz-q[i].z); }
     for(int i=0;i<n;i++){ v[i]=mul(sub(q[i],x[i]),1/dt); x[i]=q[i]; }
     /* inner damping: the difference of speed along an edge */ if(tg>0) for(int k=0;k<ne;k++){ int a=E[k][0],b=E[k][1]; V d=mul(sub(v[a],v[b]),tg*0.5f); R s=w[a]+w[b]; v[a]=sub(v[a],mul(d,w[a]/s)); v[b]=add(v[b],mul(d,w[b]/s)); }

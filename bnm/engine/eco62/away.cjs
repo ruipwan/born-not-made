@@ -1,4 +1,0 @@
-const fs=require('fs');const R='/home/claude/born-not-made/simulator/';const J=f=>JSON.parse(fs.readFileSync(R+'whole/'+f));const W=require(R+'whole/whole_core.js');W.init(J('whole_geom.json'),J('bake.json'),J('birth.json'),J('birth_tail.json'));
-const near=t=>{const S=W.state(t),tl=S.tails.B;let b=9;const hs=[['P',S.P],['Q',W.BENCH]];if(S.nb.N&&S.nb.N.mode==='free')hs.push(['N',S.nb.N.pose]);for(const[n,p]of hs){const l=W.toLocal(tl,[p.x,p.y,0]);b=Math.min(b,Math.hypot(l[0],l[1]))}return b};
-const out=[];let st=0,cur=null;for(let t=16000;t<W.T.end;t+=.5){if(t>17400&&t<86000)t=86000;if(t>88000)break;const d=near(t);if(st===0&&d>.2432){cur={u:t-.5};st=1}else if(st===1&&d>.93){cur.clear=t;st=2}else if(st===2&&d<.93){cur.near=t-.5;st=3}else if((st===3||st===1)&&d<.2432){cur.dock=t;out.push(cur);st=0}}
-console.log(out);fs.writeFileSync('away.json',JSON.stringify(out));

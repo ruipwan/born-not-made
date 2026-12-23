@@ -20,8 +20,8 @@ def write(fn,M,x,v,mass,pin,tp,head=None):
     with open(fn,'wb') as f:
         np.array([n,nt,ne,nh,*D.shape,0],np.int32).tofile(f)
         for a,t in ((x,np.float32),(xr,np.float32),(v,np.float32),(mass,np.float32),(pin,np.int32),(M['T'],np.int32),(M['ed'],np.int32),(ke,np.float32),(H,np.int32),(M['cr'],np.int32),(tp,np.float32),(np.array(hb),np.float32),(D,np.float32)): np.asarray(a,dtype=t).tofile(f)
-NAMES='t p h kc fold g wz damp tx ty tz pull back mu self kst inner wdens vback floorz kf headon hin Vt Bg b0 b1 by bz kr'.split()
-DEF=dict(p=0,h=0.002,kc=0.0022,fold=1,g=0,wz=0,damp=1,tx=0,ty=0,tz=0,pull=0,back=0,mu=.3,self=0.004,kst=1,inner=0,wdens=0,vback=0,floorz=-9,kf=2e-4,headon=0,hin=0,Vt=0,Bg=5000,b0=-9,b1=9,by=0,bz=9,kr=0)
+NAMES='t p h kc fold g wz damp tx ty tz pull back mu self kst inner wdens vback floorz kf headon hin Vt Bg b0 b1 by bz kr bed lift'.split()
+DEF=dict(p=0,h=0.002,kc=0.0022,fold=1,g=0,wz=0,damp=1,tx=0,ty=0,tz=0,pull=0,back=0,mu=.3,self=0.004,kst=1,inner=0,wdens=0,vback=0,floorz=-9,kf=2e-4,headon=0,hin=0,Vt=0,Bg=5000,b0=-9,b1=9,by=0,bz=9,kr=0,bed=0,lift=-9)
 def sched(fn,dt,fdt,rows):
     with open(fn,'w') as f:
         f.write(f'{dt} {fdt}\n'); c=dict(DEF)
