@@ -141,10 +141,10 @@ const WMASK = { uFP: { value: new Array(16).fill(0).map(() => new THREE.Vector4(
 function buildWater() {      // the water fills the tank to the waterline; the surface keeps the two waterplane cut outs and the drawn swell, and gets ripples, Fresnel and the mirror image of what stands above
   const WL = J.WL, T = TANK, W = T.x1 - T.x0, Hh = T.y1 - T.y0;
   const g = new THREE.PlaneGeometry(W, Hh, 200, 200); g.translate((T.x0 + T.x1) / 2, (T.y0 + T.y1) / 2, 0);
-  const m = new THREE.ShaderMaterial({ uniforms: Object.assign({ tRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } }, UW, CU, WMASK), transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  const m = new THREE.ShaderMaterial({ uniforms: Object.assign({ tRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 0 }, uGlit: { value: 1 } }, UW, CU, WMASK), transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: "varying vec2 vXY; varying vec3 vW; varying vec4 vRf; uniform mat4 uReflM;\n" + GLSL_ETA + "void main() { vec3 p = vec3(position.xy, uWL + etaB(position.xy)); vXY = position.xy; vW = p; vRf = uReflM * vec4(p.xy, uWL, 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }",
-    fragmentShader: "uniform vec4 uFP[16]; uniform vec2 uFQ[16]; uniform sampler2D tRefl; uniform float uReflOn; varying vec2 vXY; varying vec3 vW; varying vec4 vRf;\n" + GLSL_ETA + GLSL_CINE + `
+    fragmentShader: "uniform vec4 uFP[16]; uniform vec2 uFQ[16]; uniform sampler2D tRefl; uniform float uReflOn; uniform float uGlit; varying vec2 vXY; varying vec3 vW; varying vec4 vRf;\n" + GLSL_ETA + GLSL_CINE + `
 void main() {
   float eM = 1.0;
   for (int i = 0; i < 16; i++) { vec4 f = uFP[i]; if (f.w < 0.0) continue; vec2 d = vXY - f.xy; vec2 q = vec2(d.x * uFQ[i].x + d.y * uFQ[i].y, -d.x * uFQ[i].y + d.y * uFQ[i].x); float L = abs(f.z), sd; if (f.z < 0.0 && q.x > 0.05) sd = max(q.x - 0.05, abs(q.y) - f.w); else sd = abs(q.x) >= L ? length(vec2(abs(q.x) - L, q.y)) : (abs(q.y) - f.w * sqrt(1.0 - pow(abs(q.x) / L, f.z < 0.0 ? 1.3 : 2.4))) * 0.85;      /* the water line of a head is a spindle; of a tail (length negative) half a spindle */ if (sd < -0.002) discard; eM = min(eM, sd); }
@@ -161,7 +161,7 @@ void main() {
   vec3 refl = (texture2D(tRefl, ru + rb).rgb + texture2D(tRefl, ru - rb).rgb + texture2D(tRefl, ru + vec2(rb.x, -rb.y)).rgb + texture2D(tRefl, ru - vec2(rb.x, -rb.y)).rgb) * 0.25 * uReflOn * (sg > 0.0 ? 1.0 : 0.0);
   float men = 1.0 - smoothstep(0.0, 0.012, min(eM, eT));   // meniscus at the hull
   float sl = length(gr);
-  vec3 col = F * refl + vec3(spec) + vec3(0.75, 0.9, 1.0) * lit * (0.0016 + 0.02 * sl * sl * 30.0 * (1.0 - ndv) + 0.012 * men);
+  vec3 col = F * refl + vec3(spec * uGlit) + vec3(0.75, 0.9, 1.0) * lit * (0.0016 + 0.02 * sl * sl * 30.0 * (1.0 - ndv) + 0.012 * men);
   gl_FragColor = vec4(col, clamp(F + 0.015 + 0.35 * sl + 0.1 * men, 0.0, 0.96));
 }` });
   const surf = new THREE.Mesh(g, m); surf.renderOrder = 9; surf.frustumCulled = false; R3.scene.add(surf);
@@ -174,7 +174,7 @@ function buildGallery() {
   const T = TANK, sc = R3.scene, cx = (T.x0 + T.x1) / 2, cy = (T.y0 + T.y1) / 2, W = T.x1 - T.x0, D = T.y1 - T.y0, th = T.th;
   const std = (hex, rough, o = {}) => clayMat(hex, Object.assign({ rough, sss: 0, sssi: 0.05, line: 0 }, o));
   // room floor: dark polished concrete, so the lamp leaves a soft pool of light round the plinth
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), std(0x98989b, 0.62, { grain: 0.5 })); floor.position.set(cx, cy, T.zr); floor.receiveShadow = true; sc.add(floor);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), std(0x98989b, 0.62, { grain: 0.5 })); floor.position.set(cx, cy, T.zr); floor.receiveShadow = true; sc.add(floor); GAL.room = floor;
   const pl = new THREE.Mesh(new THREE.BoxGeometry(W + 2 * th - 0.06, D + 2 * th - 0.06, T.zf - th - T.zr), std(0x3c3c3f, 0.55, { grain: 0.35 })); pl.position.set(cx, cy, (T.zf - th + T.zr) / 2); pl.castShadow = true; pl.receiveShadow = true; sc.add(pl);
   const tf = new THREE.Mesh(new THREE.BoxGeometry(W + 2 * th, D + 2 * th, th), std(0x212225, 0.8, { grain: 0.4 })); tf.position.set(cx, cy, T.zf - th / 2); tf.castShadow = true; tf.receiveShadow = true; sc.add(tf); GAL.floor = tf;
   // glass walls with real thickness: Fresnel, a faint smear of dust, caustics below the waterline, and edges that carry the light

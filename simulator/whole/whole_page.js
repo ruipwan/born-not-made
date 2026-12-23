@@ -378,26 +378,20 @@ function makePart(p) {
 
 /* ------------------------------------------------------------------ scene */
 const SC3 = {}, LAMPS = [];
-/* the light: a pool on each cell (two lamps along its length), one on the open water, and a weak fill; the rest falls off to black. The same lamps light the standard materials (spot lights) and the shaders of the room (spotK) */
-const LAMP0 = [];
+/* the light (round 27): one even light from above over the whole tank. Four lamps hang high, so the brightness is the same at every place, and nothing about them changes: not with the stage, not with the camera. The same lamps light the standard materials (spot lights) and the shaders of the room (spotK) */
 function buildLamps() {
-  const L = [[0, -0.7, 3.0, 0.1, 0.95, 0.8]];
-  for (const dx of [-0.42, 0.42]) L.push([W.HOME.x + dx, W.HOME.y - 0.25, 2.1, 1.15, 0.42, 0.85]);      // two over the working body
-  L.push([0.3, 0.0, 2.7, 2.1, 0.72, 0.7]);                                                                // one that follows what moves
-  L.forEach(([x, y, z, w, ang, pen], i) => { CU.uLs.value[i].set(x, y, z, w); CU.uLCs.value[i].set(Math.cos(ang), Math.cos(ang * (1 - pen))); LAMP0.push([x, y, z, w]);
+  const K = TANK, cx = (K.x0 + K.x1) / 2, cy = (K.y0 + K.y1) / 2, z = 7, ang = 0.52, pen = 0.3, w = 3.1;
+  [[-1, -0.8], [1, -0.8], [-1, 0.8], [1, 0.8]].forEach(([dx, dy], i) => { const x = cx + dx, y = cy + dy; CU.uLs.value[i].set(x, y, z, w); CU.uLCs.value[i].set(Math.cos(ang), Math.cos(ang * (1 - pen)));
     const s = i === 0 ? R3.spot : new THREE.SpotLight(0xfff2e0, 1, 0, ang, pen, 2); s.intensity = CU.uLI.value * w; s.angle = ang; s.penumbra = pen; s.position.set(x, y, z); s.target.position.set(x, y, 0); if (i) R3.scene.add(s, s.target); LAMPS.push(s); });
+  for (let i = 4; i < 8; i++) CU.uLs.value[i].w = 0;
+  CU.uLP.value.set(cx, cy, z); CU.uCaus.value = 0.12; WATER.surf.material.uniforms.uGlit.value = 0.1; R3.bounce.intensity = 0.3;      // the ripples hardly gather the light, and the lamps leave only a soft sheen on the water
+  GAL.room.visible = false; for (const f of GAL.figures) f.visible = false; GAL.floor.material.color.multiplyScalar(0.62);      // round the tank the room stays black
   R3.spot.castShadow = false; R3.renderer.shadowMap.enabled = false;
   // the key of the macro inset: off in the room, on while the inset is drawn (so the count of lights never changes)
   SC3.key = new THREE.DirectionalLight(0xffffff, 0); R3.scene.add(SC3.key, SC3.key.target);
   for (const l of [...LAMPS, R3.bounce, SC3.key]) l.layers.enable(2);
 }
-/* the light goes where the camera looks: in a cell view the other cells sink into the dark; the lamp over the open water follows the parent and the newborn */
-function stepLamps(S, dt, snap) {
-  const T = W.T, k = snap ? 1 : 1 - Math.exp(-dt * 2.2), n = S.nb.N, free = n && n.mode === "free", work = S.t < T.free || tailOut(S.t) || (CAM === "close" && focusBench(S.t)), close = CAM === "close" || CAM === "feed" || CAM === "section";
-  const wp = free ? [(S.P.x + n.pose.x) / 2, (S.P.y + n.pose.y) / 2] : S.t > T.bi0 ? [HP(S.t).x + 0.75, W.HOME.y] : [0.3, 0.0], wk = [work ? 0.4 : 0.9, work ? 1 : 0.12, work ? 1 : 0.12, S.t > T.bi0 && !(close && focusBench(S.t)) ? 1 : close ? 0.05 : 0.35];
-  { const h = WK(); const two = !close && CAM !== "birth" && S.t < T.P0; [1, 2].forEach((i) => { const b = two ? (i === 1 ? W.BENCH : W.HOME) : h, u = CU.uLs.value[i], gx = b.x + (two ? 0 : i === 1 ? -0.42 : 0.42), gy = b.y - 0.25; u.x += (gx - u.x) * k; u.y += (gy - u.y) * k; LAMPS[i].position.set(u.x, u.y, u.z); LAMPS[i].target.position.set(u.x, u.y, 0); }); }
-  for (let i = 0; i < 4; i++) { const u = CU.uLs.value[i], w = LAMP0[i][3] * wk[i]; u.w += (w - u.w) * k; if (i === 3) { u.x += (wp[0] - u.x) * k; u.y += (wp[1] - u.y) * k; LAMPS[i].position.set(u.x, u.y, u.z); LAMPS[i].target.position.set(u.x, u.y, 0); } LAMPS[i].intensity = CU.uLI.value * u.w; }
-  const bn = close ? 0.1 : 0.3; R3.bounce.intensity += (bn - R3.bounce.intensity) * k;
+function stepWalls() {
   // the glass walls between the camera and the tank are not drawn (like the near side of a bowl in a cell view)
   const cp = R3.camera.position, K = TANK; for (const m of GAL.walls) { const o = m.position; m.visible = !(Math.abs(o.x - K.x0) < 0.1 ? cp.x < K.x0 : Math.abs(o.x - K.x1) < 0.1 ? cp.x > K.x1 : o.y < (K.y0 + K.y1) / 2 ? cp.y < K.y0 : cp.y > K.y1); }
 }
@@ -419,7 +413,7 @@ function makeLens(list, t) { const V = [], Ln = []; for (const q of list) { cons
   onL2(m); onL2(ln); return { m, ln, lens: true, layers: list.length, vN: V.length / 3 / list.length, lN: Ln.length / 3 / list.length }; }
 function setPack(p, mat, frac, Hh) { if (p.lens) { const k = Math.floor(frac * p.layers + 1e-6); p.m.matrix.copy(mat); p.m.matrixWorldNeedsUpdate = true; p.ln.matrix.copy(mat); p.ln.matrixWorldNeedsUpdate = true; p.m.geometry.setDrawRange(0, p.vN * k); p.ln.geometry.setDrawRange(0, p.lN * k); return; } const h = Math.max(0.0005, frac * Hh); p.m.matrix.copy(mat).multiply(new THREE.Matrix4().makeScale(1, 1, h)); p.m.matrixWorldNeedsUpdate = true; p.ln.matrix.copy(mat).multiply(new THREE.Matrix4().makeScale(1.001, 1.001, Hh)); p.ln.matrixWorldNeedsUpdate = true; p.ln.geometry.setDrawRange(0, p.per * Math.floor(frac * p.layers + 1e-6)); }
 function buildScene() {
-  buildGallery(); buildWater(); buildLamps(); CINE.haze.uniforms.uAir.value = 0.007; CINE.haze.uniforms.uWat.value = 0.006;
+  buildGallery(); buildWater(); buildLamps(); CINE.haze.uniforms.uAir.value = 0.0012; CINE.haze.uniforms.uWat.value = 0.003;
   for (const n in ARMJ.parts) { const p = ARMJ.parts[n], g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(b64f32(p.p), 3)); g.setIndex(new THREE.BufferAttribute(b64u32(p.i), 1)); g.computeVertexNormals(); ARMGEO[n] = g; }
   TAILG = tailGeo(); TAILSEC = tailSection();
   OBJ.bowls.P = makeBowl("parent", 1); OBJ.bowls.P.gel = makeGel(OBJ.bowls.P); OBJ.bowls.Q = makeBowl("parent", 1); OBJ.bowls.Q.gel = makeGel(OBJ.bowls.Q);
@@ -796,7 +790,7 @@ function tick(dtOverride) {
   const t = d2r(TL.T), S = W.state(t); STATE = S; CLOCK = t; UW.uTime.value = now;
   const st = stageAt(TL.T); if (st.i !== TL.lastStage) { TL.lastStage = st.i; log("stage " + (st.i + 1) + ": " + st.name, "a"); }
   const e = lastEvent(t); if (e && e !== TL.lastEv) { TL.lastEv = e; log(e.text); }
-  applyState(S, now); if (AUTO) autoCam(S); const snapL = CAMSNAP; stepCam(dt); stepLamps(S, dt, snapL || dtOverride !== undefined);
+  applyState(S, now); if (AUTO) autoCam(S); stepCam(dt); stepWalls();
   R3.controls.update(); cineRender(now, dt); renderInset(S); updateLabels(S); updateLesson(S);
   if (now - lastRO > 0.15 || dtOverride !== undefined) { lastRO = now; renderReadouts(S); renderOverlay(S); updateTrack(); }
 }
