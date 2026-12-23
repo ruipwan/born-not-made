@@ -16,7 +16,7 @@
     { g: "evolution", label: "Evolution", tabs: [["evolution", "Evolution", "robots, read along reproduction"]] },
     { g: "fiction", label: "Fiction", tabs: [["fiction", "Fiction", "the world, read as a novel"], ["machine-fiction", "Machines in fiction", "nine readings on machines and their offspring"]] },
     { g: "artistic", label: "Artistic Version", tabs: [["artistic", "Artistic Version"]] },
-    { g: "archive", label: "Archive", tabs: [["lineage", "Lineage"]] },
+    { g: "archive", label: "Archive", tabs: [["lineage", "Lineage"], ["a-console-1223", "Printing console, 23 Dec"], ["a-chips3-1223", "Chips v3, 23 Dec"], ["a-simple-1223", "Simple version, 23 Dec"], ["a-breath-1223", "Breath version, 23 Dec"], ["a-complex-1223", "Complex machine c1, 23 Dec"]] },
   ];
   /* tabs that are pages of their own */
   const PAGES = {
@@ -24,6 +24,8 @@
     transparent: "simulator/transparent/?v=t14", doublewall: "simulator/doublewall/?v=clean1", tailcopy: "simulator/tailcopy/?v=clean1", simplever: "simulator/simple/",
     breath: "simulator/breath/", complex: "simulator/complex/?v=c1", eco62: "simulator/eco62/", inheritance: "inheritance/?v=fold1", grow: "grow/?v=g2",
     physics: "build/?view=physics", eating: "eating/", society: "society/", lineage: "simulator/lineage/?v=hybrid6",
+    "a-console-1223": "archive/printing-console-2026-12-23/", "a-chips3-1223": "archive/chips-v3-2026-12-23/", "a-simple-1223": "archive/simple-2026-12-23/",
+    "a-breath-1223": "archive/breath-2026-12-23/", "a-complex-1223": "archive/complex-c1-2026-12-23/",
   };
   const href = (id) => ROOT + (Object.hasOwn(PAGES, id) ? PAGES[id] : "#" + id);
   window.SITE = { ROOT, GROUPS, PAGES, href };
