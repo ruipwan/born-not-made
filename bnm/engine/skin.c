@@ -162,9 +162,9 @@ int main(int ac, char **av) {
   P(mu, "-mu", 0.3); P(mus, "-mus", mu);                                                    /* friction with the solid, with itself */
   P(dt, "-dt", 1e-4); P(tEnd, "-end", 10); const int nf = arg(ac, av, "-frames", 100);
   P(grav, "-g", 9.81); P(zw, "-zw", -1e9); P(rhow, "-rhow", 1000); P(lx, "-lx", -1e9); P(lz, "-lz", -1e9);      /* water level; for x < lx in the frame of the solid the level is lz (gel) */
-  P(airk, "-airk", 1e4); P(airc, "-airc", 3000); P(pmin, "-pmin", -300); P(pmax, "-pmax", 3000);
+  P(airk, "-airk", 1e4); P(watk, "-watk", 3e4); P(airc, "-airc", 3000); P(pmin, "-pmin", -300); P(pmax, "-pmax", 3000);
   P(drag, "-drag", 8); P(dragl, "-dragl", 20); P(damp, "-damp", 0.012);                     /* braking by the liquid, 1/s (numerical, stronger than real water at slow speed), in the second region; inner friction of the rubber, s */
-  P(gap, "-gap", th + 0.0006); P(ks, "-ks", 600); P(kw, "-kw", 1500); P(vmax, "-vmax", 0.6); P(hk, "-hk", 60); P(hf, "-hf", 5); P(kt, "-kt", 2000); P(floorz, "-floor", -1e9);      /* contact distance of two layers, contact stiffness, speed limit; handle: stiffness per point, largest force; stiffness of a thread */
+  P(gap, "-gap", th + 0.0006); P(ks, "-ks", 600); P(kw, "-kw", 1500); P(vmax, "-vmax", 0.6); P(hk, "-hk", 60); P(hf, "-hf", 5); const int nh0 = arg(ac, av, "-nh0", 0); P(kt, "-kt", 2000); P(floorz, "-floor", -1e9);      /* contact distance of two layers, contact stiffness, speed limit; handle: stiffness per point, largest force; stiffness of a thread */
   WR = arg(ac, av, "-wr", 0.02);
   rest_setup();
   D area = 0, M = 0, Mi = 0, V0 = 0, el = 0; D *ms = calloc(N, sizeof(D)), *mg = malloc(sizeof(D) * N), *K = calloc(N, sizeof(D)), *lift = calloc(N, sizeof(D));      /* the points are the middle of the skin: a closed body pushes aside its hollow, the outer half of its skin and its seams */
@@ -198,14 +198,14 @@ int main(int ac, char **av) {
         fb[w->a] = add(fb[w->a], mul(ga, F)); fb[w->b] = add(fb[w->b], mul(gb, F)); fb[w->c] = add(fb[w->c], mul(gc, F)); fb[w->d] = add(fb[w->d], mul(gd, F)); } }
     if (nB) {      /* air inside, liquid outside */
       D W[nB]; for (int b = 0; b < nB; b++) W[b] = 0;
-      for (int k = 0; k < nT; k++) { const int bk = bo[k]; if (bk < 0) continue; V a = x[T[k][0]], b = x[T[k][1]], c = x[T[k][2]], n = crs(sub(b, a), sub(c, a)); W[bk] += dot(a, crs(b, c)) / 6; D zc = (a.z + b.z + c.z) / 3, lv = (a.x + b.x + c.x) / 3 - so.x < lx ? lz : zw, pe = zc < lv ? rhow * grav * (lv - zc) : 0; n = mul(n, (pg[bk] - pe) / 6); for (int j = 0; j < 3; j++) f[T[k][j]] = add(f[T[k][j]], n); }
-      for (int b = 0; b < nB; b++) { Vn[b] = W[b]; if (st == 0) Vp[b] = W[b]; if (mode[b] == 1) { D p = airk * (o[11 + b] / fmax(Vn[b], 1e-6) - 1) - airc * (Vn[b] - Vp[b]) / dt; pg[b] = p > pmax ? pmax : p < pmin ? pmin : p; } else pg[b] = mode[b] == 2 ? o[11 + b] : 0; Vp[b] = Vn[b]; }
+      for (int k = 0; k < nT; k++) { const int bk = bo[k]; if (bk < 0) continue; V a = x[T[k][0]], b = x[T[k][1]], c = x[T[k][2]], n = crs(sub(b, a), sub(c, a)); W[bk] += dot(a, crs(b, c)) / 6; D zc = (a.z + b.z + c.z) / 3, lv = (a.x + b.x + c.x) / 3 - so.x < lx ? lz : zw, pe = zc < lv ? rhow * grav * (lv - zc) : 0; n = mul(n, (pg[bk] - (mode[bk] == 3 ? rhow * grav * zc : 0) - pe) / 6); for (int j = 0; j < 3; j++) f[T[k][j]] = add(f[T[k][j]], n); }
+      for (int b = 0; b < nB; b++) { Vn[b] = W[b]; if (st == 0) Vp[b] = W[b]; if (mode[b] == 1 || mode[b] == 3) { D p = (mode[b] == 3 ? watk * (o[11 + b] - Vn[b]) / 4e-4 : airk * (o[11 + b] / fmax(Vn[b], 1e-6) - 1)) - airc * (Vn[b] - Vp[b]) / dt; const D lo_ = mode[b] == 3 ? -5000 : pmin, hi_ = mode[b] == 3 ? 8000 : pmax; pg[b] = p > hi_ ? hi_ : p < lo_ ? lo_ : p; }      /* 3: filled with water, pg is its pressure at z = 0 */ else pg[b] = mode[b] == 2 ? o[11 + b] : 0; Vp[b] = Vn[b]; }
     }
     for (int i = 0; i < nTi; i++) {      /* threads: they pull and never push */
       const int a = ti[i][0], b = ti[i][1]; V d = sub(x[b], x[a]); D l = len(d) + 1e-12; if (l <= tl[i]) continue; d = mul(d, 1 / l); D F = kt * (l - tl[i]) + 0.1 * dot(sub(v[b], v[a]), d) / ((1 / ma[a] + 1 / ma[b]) * dt); if (F < 0) F = 0; f[a] = add(f[a], mul(d, F)); f[b] = sub(f[b], mul(d, F)); }
-    if (nG) { const V go = v3(o[7], o[8], o[9]), gv = v3(r[7], r[8], r[9]); V F = v3(0, 0, 0); D s = 0; const D hc = 2 * sqrt(hk * M / N) * 0.5;      /* handles */
-      for (int i = 0; i < nG; i++) { V d = sub(add(hx0[i], go), x[hd[i]]); s += hk * len(d); } D sc = s > hf ? hf / s : 1; sc *= o[10];
-      for (int i = 0; i < nG; i++) { int k = hd[i]; V d = mul(add(mul(sub(add(hx0[i], go), x[k]), hk), mul(sub(gv, v[k]), hc)), sc); f[k] = add(f[k], d); F = add(F, d); } hF = add(mul(hF, 1 - dt / 0.02), mul(F, dt / 0.02)); }
+    if (nG) { const V go = v3(o[7], o[8], o[9]), gv = v3(r[7], r[8], r[9]); V F = v3(0, 0, 0); D s = 0; const D hc = 2 * sqrt(hk * M / N) * 0.5;      /* handles: the first nh0 points are only held where they are, with any force; the others follow the path with at most hf */
+      for (int i = nh0; i < nG; i++) { V d = sub(add(hx0[i], go), x[hd[i]]); s += hk * len(d); } D sc = s > hf ? hf / s : 1; sc *= o[10];
+      for (int i = 0; i < nG; i++) { int k = hd[i]; const int w = i >= nh0; V d = mul(add(mul(sub(w ? add(hx0[i], go) : hx0[i], x[k]), hk), mul(sub(w ? gv : v3(0, 0, 0), v[k]), hc)), w ? sc : 1); f[k] = add(f[k], d); if (w) F = add(F, d); } hF = add(mul(hF, 1 - dt / 0.02), mul(F, dt / 0.02)); }
     if (st % 25 == 0) pairs(gap, m);
     for (int i = 0; i < N; i++) {      /* weight, lift of the skin itself, braking, outside force */
       int in = x[i].x - so.x < lx; D lv = in ? lz : zw, sb = (lv - x[i].z) / 0.012 + 0.5; sb = sb < 0 ? 0 : sb > 1 ? 1 : sb; D c = (in ? dragl : drag) * mg[i] * (0.15 + sb) * 2; V w = in ? sub(v[i], sv) : v[i];
