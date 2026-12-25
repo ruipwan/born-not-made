@@ -1,5 +1,7 @@
 # The fold engine (23 Dec 2026)
 
+24 Dec 2026: the way in use is now in the folder open/, where the newborn has its two openings. What follows describes the closed body, not used any more; run.py and mesh.py are still shared.
+
 Computes the newborn head of the Whole process page as one soft sheet with printed folds: opening in the gel, the way out over the lip, growing up. Output: `simulator/whole/fold.json` and `fold.bin` on main.
 
 Run, about 25 minutes on two cores (the way in use since 23 Dec, midday):
